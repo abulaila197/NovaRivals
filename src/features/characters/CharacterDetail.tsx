@@ -80,7 +80,7 @@ export function CharacterDetail({ id }: { id: CharId }) {
           >
             <Image source={it.src} style={{ width: 54 * k, height: 54 * k, opacity: usable ? 1 : 0.55 }} contentFit="contain" transition={0} />
             <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: (it.label[lang].length > 14 ? 9.5 : it.label[lang].length > 12 ? 10.5 : 12) * k, lineHeight: 16 * k, color: C.brownMid, includeFontPadding: false }}>{it.label[lang]}</Text>
-            {it.unlock === 'paid' && it.price ? <PriceTag k={k} text={it.price} /> : it.unlock === 'mission' ? <PriceTag k={k} text={t('mission')} green /> : null}
+            {it.unlock === 'paid' ? <PriceTag k={k} text={t('shop')} /> : it.unlock === 'mission' ? <PriceTag k={k} text={t('mission')} green /> : null}
             {/* bonus: skins = longer special effect, weapons = shield against rival effects */}
             {it.bonus > 0 ? (
               <View style={{ position: 'absolute', top: 6 * k, [isRTL ? 'right' : 'left']: 6 * k, flexDirection: row, alignItems: 'center', gap: 2 * k, backgroundColor: kind === 'skin' ? '#F6D470' : '#7FC3E8', borderRadius: 7 * k, paddingHorizontal: 4 * k }}>
@@ -198,7 +198,7 @@ export function CharacterDetail({ id }: { id: CharId }) {
           </View>
         ) : paid && c.unlock.kind === 'paid' ? (
           <View style={{ height: 36 * k, borderRadius: 12 * k, paddingHorizontal: 22 * k, backgroundColor: '#E46F73', alignItems: 'center', justifyContent: 'center', boxShadow: `0px ${3 * k}px 0px #B04C53` }}>
-            <Text style={{ fontFamily: heavyFont, fontSize: 16 * k, color: '#fff' }}>{c.unlock.price}</Text>
+            <Text style={{ fontFamily: heavyFont, fontSize: 16 * k, color: '#fff' }}>{t('shop')}</Text>
           </View>
         ) : (
           <View style={{ alignItems: 'center', gap: 6 * k }}>

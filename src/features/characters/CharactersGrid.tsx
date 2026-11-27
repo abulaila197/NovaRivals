@@ -43,7 +43,7 @@ export function ProgressBar({ k, value, width = 46 }: { k: number; value: number
 }
 
 function Cell({ c, k, w }: { c: CharDef; k: number; w: number }) {
-  const { lang, heavyFont } = useI18n();
+  const { t, lang, heavyFont } = useI18n();
   const { player, charState } = usePlayer();
   const owned = player.owned.includes(c.id);
   const paid = !owned && c.unlock.kind === 'paid';
@@ -70,7 +70,7 @@ function Cell({ c, k, w }: { c: CharDef; k: number; w: number }) {
       <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 13 * k, lineHeight: 18 * k, color: locked ? C.brownSoft : C.brownMid, includeFontPadding: false, maxWidth: w - 4 * k }}>{label}</Text>
       <Stars n={c.stars} size={11} k={k} />
       {locked ? <ProgressBar k={k} value={(player.progress[c.id] ?? 0) / steps} /> : null}
-      {paid && c.unlock.kind === 'paid' ? <PriceTag k={k} text={c.unlock.price} /> : null}
+      {paid && c.unlock.kind === 'paid' ? <PriceTag k={k} text={t('shop')} /> : null}
     </Pressable>
   );
 }
