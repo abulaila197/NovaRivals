@@ -12,7 +12,7 @@ import { useFrame } from '@/theme/scale';
 import { CHARACTERS, type CharDef } from './data';
 import { usePlayer } from './store';
 
-const BACKDROP = require('../../../assets/images/backdrop.jpg');
+const BACKDROP = require('../../../assets/images/backdrop.webp');
 
 export function LockBadge({ k, size = 24 }: { k: number; size?: number }) {
   return (

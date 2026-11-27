@@ -14,7 +14,7 @@ import { LOOKS, type Look } from './looks';
 import { NameSheet } from './NameSheet';
 import { usePlayer } from './store';
 
-const BACKDROP = require('../../../assets/images/backdrop.jpg');
+const BACKDROP = require('../../../assets/images/backdrop.webp');
 type Tab = 'skins' | 'weapons';
 
 /**

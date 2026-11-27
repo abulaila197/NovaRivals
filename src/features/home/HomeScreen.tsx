@@ -20,14 +20,14 @@ import { useFrame } from '@/theme/scale';
 import { HEROES } from './heroes';
 import { EASE, IntroFx, T, useProgress, useReduceMotion } from './intro';
 
-const BACKDROP = require('../../../assets/images/backdrop.jpg');
-const LOGO = require('../../../assets/images/logo-shadow.png');
-const LOGO_PLAIN = require('../../../assets/images/logo.png');
+const BACKDROP = require('../../../assets/images/backdrop.webp');
+const LOGO = require('../../../assets/images/logo-shadow.webp');
+const LOGO_PLAIN = require('../../../assets/images/logo.webp');
 const STAMPS = {
-  characters: require('../../../assets/stamps/bibo-shadow.png'),
-  quests: require('../../../assets/stamps/quests-shadow.png'),
-  shop: require('../../../assets/stamps/shop-shadow.png'),
-  signatures: require('../../../assets/stamps/signatures-shadow.png'),
+  characters: require('../../../assets/stamps/bibo-shadow.webp'),
+  quests: require('../../../assets/stamps/quests-shadow.webp'),
+  shop: require('../../../assets/stamps/shop-shadow.webp'),
+  signatures: require('../../../assets/stamps/signatures-shadow.webp'),
 };
 
 /** Where each side stamp leads (only Characters is built so far). */
