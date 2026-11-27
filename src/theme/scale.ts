@@ -3,8 +3,6 @@ import { useWindowDimensions } from 'react-native';
 // Everything is designed on a 390 x 844 phone frame.
 export const DESIGN_W = 390;
 export const DESIGN_H = 844;
-// Tablets and wide screens get a centred column; the backdrop stays full-bleed.
-const MAX_COL_W = 520;
 
 export type Frame = {
   /** scale factor from design px to real px */
@@ -12,9 +10,9 @@ export type Frame = {
   /** real width/height of the screen */
   W: number;
   H: number;
-  /** width of the centred content column */
+  /** width the layout spreads over (the whole screen; tablets spread to the real edges) */
   colW: number;
-  /** left offset of the column */
+  /** left offset of that area */
   colX: number;
   /** extra vertical space (real px) compared with the design ratio */
   spareH: number;
@@ -23,8 +21,8 @@ export type Frame = {
 
 export function useFrame(): Frame {
   const { width: W, height: H } = useWindowDimensions();
-  const colW = Math.min(W, MAX_COL_W);
-  const k = Math.min(colW / DESIGN_W, H / DESIGN_H);
+  // Sizes follow the tighter side, so a tablet grows by its height; placement uses the full width.
+  const k = Math.min(W / DESIGN_W, H / DESIGN_H);
   const spareH = Math.max(0, H - DESIGN_H * k);
-  return { k, W, H, colW, colX: (W - colW) / 2, spareH, s: (n: number) => Math.round(n * k * 10) / 10 };
+  return { k, W, H, colW: W, colX: 0, spareH, s: (n: number) => Math.round(n * k * 10) / 10 };
 }

@@ -35,7 +35,8 @@ const MODES: { key: ModeKey; label: StringKey }[] = [
 /**
  * Home (approved preview v8). Laid out on a 390 x 844 frame in three groups:
  * top (Sparks, settings, logo) sticks to the top, the middle (hero + side stamps) takes half of any spare height,
- * and the mode buttons stick to the bottom. Tablets get a centred column; the backdrop stays full-bleed.
+ * and the mode buttons stick to the bottom. On tablets everything spreads to the real screen edges (Yazan 2026-11-27):
+ * corners and side stamps sit at the edges, logo and hero grow with the height, the mode buttons stay stacked but wider.
  */
 export function HomeScreen() {
   const { k, colW, colX, spareH } = useFrame();
@@ -46,6 +47,11 @@ export function HomeScreen() {
   const topShift = topY - 34 * k;
   const midY = spareH / 2; // added to every middle-group y
   const bottomY = Math.max(88 * k, insets.bottom + 40 * k);
+
+  // Side margin for the stamps: 14 on the phone frame, a little more air on wide screens.
+  const sideX = Math.max(14 * k, colW * 0.035);
+  // Mode buttons: full width on phones (350 of 390), about 72% of the width on tablets.
+  const btnW = Math.min(colW - 40 * k, Math.max(350 * k, colW * 0.72));
 
   const logoW = 180 * k;
   const heroH = 336 * k;
@@ -92,19 +98,19 @@ export function HomeScreen() {
         </View>
 
         {/* side stamps */}
-        <View style={[s.side, { top: 226 * k + midY, left: 14 * k, gap: 18 * k }]}>
+        <View style={[s.side, { top: 226 * k + midY, left: sideX, gap: 18 * k }]}>
           {startCol.map((b) => (
             <StampButton key={b.key} k={k} source={STAMPS[b.key]} label={b.label} />
           ))}
         </View>
-        <View style={[s.side, { top: 226 * k + midY, right: 14 * k, gap: 18 * k }]}>
+        <View style={[s.side, { top: 226 * k + midY, right: sideX, gap: 18 * k }]}>
           {endCol.map((b) => (
             <StampButton key={b.key} k={k} source={STAMPS[b.key]} label={b.label} />
           ))}
         </View>
 
         {/* mode buttons */}
-        <View style={[s.modes, { bottom: bottomY, left: 20 * k, right: 20 * k, gap: 10 * k }]}>
+        <View style={[s.modes, { bottom: bottomY, left: (colW - btnW) / 2, width: btnW, gap: 10 * k }]}>
           {MODES.map((m) => (
             <ModeButton key={m.key} k={k} mode={m.key} label={t(m.label)} />
           ))}
