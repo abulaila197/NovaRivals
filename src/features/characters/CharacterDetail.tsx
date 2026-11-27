@@ -27,7 +27,7 @@ export function CharacterDetail({ id }: { id: CharId }) {
   const c = CHAR_BY_ID[id];
   const { k, W, spareH } = useFrame();
   const { t, lang, isRTL, titleFont, heavyFont, bodyFont } = useI18n();
-  const { player, charState, update } = usePlayer();
+  const { player, charState, update, setMain } = usePlayer();
   const [tab, setTab] = useState<Tab>('weapons');
   const [naming, setNaming] = useState(false);
   if (!c) return null;
@@ -153,9 +153,23 @@ export function CharacterDetail({ id }: { id: CharId }) {
       {/* score, or how to unlock */}
       <View style={{ position: 'absolute', top: 512 * k + midY, left: side, right: side, alignItems: 'center' }}>
         {owned ? (
-          <View style={[s.chip, { flexDirection: row, gap: 6 * k, borderRadius: 12 * k, paddingHorizontal: 12 * k, paddingVertical: 3 * k }]}>
-            <Text style={{ fontFamily: bodyFont, fontSize: 13 * k, lineHeight: 20 * k, color: C.brownSoft }}>{t('score')}</Text>
-            <Text style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: 20 * k, color: C.brown }}>{st.score.toLocaleString('en-US')}</Text>
+          <View style={{ flexDirection: row, gap: 8 * k, alignItems: 'center' }}>
+            <View style={[s.chip, { flexDirection: row, gap: 6 * k, borderRadius: 12 * k, paddingHorizontal: 12 * k, paddingVertical: 3 * k }]}>
+              <Text style={{ fontFamily: bodyFont, fontSize: 13 * k, lineHeight: 20 * k, color: C.brownSoft }}>{t('score')}</Text>
+              <Text style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: 20 * k, color: C.brown }}>{st.score.toLocaleString('en-US')}</Text>
+            </View>
+            {/* pick the character shown big on the home screen */}
+            {(player.main ?? 'bibo') === id ? (
+              <View style={[s.chip, { flexDirection: row, gap: 4 * k, borderRadius: 12 * k, paddingHorizontal: 12 * k, paddingVertical: 3 * k }]}>
+                <Svg width={14 * k} height={14 * k} viewBox="0 0 24 24" fill="none" stroke="#4F8A40" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"><Path d="M5 12.5l4.5 4.5L19 7.5" /></Svg>
+                <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: 20 * k, color: '#4F8A40' }}>{t('onHome')}</Text>
+              </View>
+            ) : (
+              <Pressable accessibilityRole="button" onPress={() => setMain(id)}
+                style={{ borderRadius: 12 * k, paddingHorizontal: 12 * k, paddingVertical: 3 * k, backgroundColor: C.brown, boxShadow: `0px ${2 * k}px 0px ${C.brownDark}` }}>
+                <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: 20 * k, color: C.cream }}>{t('useOnHome')}</Text>
+              </Pressable>
+            )}
           </View>
         ) : paid && c.unlock.kind === 'paid' ? (
           <View style={{ height: 36 * k, borderRadius: 12 * k, paddingHorizontal: 22 * k, backgroundColor: '#E46F73', alignItems: 'center', justifyContent: 'center', boxShadow: `0px ${3 * k}px 0px #B04C53` }}>

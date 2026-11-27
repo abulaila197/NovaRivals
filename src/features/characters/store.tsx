@@ -4,16 +4,18 @@ import type { CharId } from './data';
 
 /** What the player owns and picked for each character. Saved on the phone only (the app is fully offline). */
 export type CharState = { name?: string; skin: string; weapon: string; colour: number; weaponColour: number; score: number };
-export type Player = { owned: CharId[]; progress: Partial<Record<CharId, number>>; chars: Partial<Record<CharId, CharState>> };
+/** main = the character shown big on the home screen. */
+export type Player = { main?: CharId; owned: CharId[]; progress: Partial<Record<CharId, number>>; chars: Partial<Record<CharId, CharState>> };
 
 const KEY = 'nr.player.v1';
-const START: Player = { owned: ['bibo'], progress: {}, chars: { bibo: { skin: 'classic', weapon: 'w1', colour: 0, weaponColour: 0, score: 0 } } };
+const START: Player = { main: 'bibo', owned: ['bibo'], progress: {}, chars: { bibo: { skin: 'classic', weapon: 'w1', colour: 0, weaponColour: 0, score: 0 } } };
 
 type Ctx = {
   player: Player;
   ready: boolean;
   charState: (id: CharId) => CharState;
   update: (id: CharId, patch: Partial<CharState>) => void;
+  setMain: (id: CharId) => void;
 };
 const C = createContext<Ctx | null>(null);
 
@@ -41,7 +43,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       }),
     [save],
   );
-  const value = useMemo(() => ({ player, ready, charState, update }), [player, ready, charState, update]);
+  const setMain = useCallback(
+    (id: CharId) =>
+      setPlayer((p) => {
+        const next = { ...p, main: id };
+        save(next);
+        return next;
+      }),
+    [save],
+  );
+  const value = useMemo(() => ({ player, ready, charState, update, setMain }), [player, ready, charState, update, setMain]);
   return <C.Provider value={value}>{children}</C.Provider>;
 }
 

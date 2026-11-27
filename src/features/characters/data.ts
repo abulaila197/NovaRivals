@@ -2,7 +2,7 @@ import type { ImageSource } from 'expo-image';
 
 export type CharId =
   | 'bibo' | 'cortex' | 'pixel' | 'bloop' | 'nimbus' | 'bulwark' | 'kit'
-  | 'sprocket' | 'sovereign' | 'argo' | 'ember' | 'vex' | 'linky';
+  | 'sprocket' | 'sovereign' | 'argo' | 'ember' | 'vex' | 'linky' | 'zenith' | 'halo';
 
 export type Unlock = { kind: 'start' } | { kind: 'mission'; steps: number } | { kind: 'paid'; price: string };
 
@@ -39,13 +39,15 @@ export const CHARACTERS: CharDef[] = [
   { id: 'nimbus', stars: 3, w: 543, h: 666, name: { en: 'Nimbus', ar: 'نيمبس' }, full: require('../../../assets/characters/full/nimbus.webp'), stamp: require('../../../assets/characters/stamps/nimbus.png'), grey: require('../../../assets/characters/stamps-grey/nimbus.png'), head: 124, feet: 727, mult: 1, unlock: { kind: 'mission', steps: 6 } },
   { id: 'ember', stars: 4, w: 468, h: 772, name: { en: 'Ember', ar: 'إمبر' }, full: require('../../../assets/characters/full/ember.webp'), stamp: require('../../../assets/characters/stamps/ember.png'), grey: require('../../../assets/characters/stamps-grey/ember.png'), head: 40, feet: 793, mult: 1, unlock: { kind: 'mission', steps: 8 } },
   { id: 'cortex', stars: 4, w: 482, h: 661, name: { en: 'Cortex', ar: 'كورتكس' }, full: require('../../../assets/characters/full/cortex.webp'), stamp: require('../../../assets/characters/stamps/cortex.png'), grey: require('../../../assets/characters/stamps-grey/cortex.png'), head: 13, feet: 658, mult: 1, unlock: { kind: 'mission', steps: 5 } },
+  { id: 'zenith', stars: 4, w: 639, h: 705, name: { en: 'Zenith', ar: 'زينيث' }, full: require('../../../assets/characters/full/zenith.webp'), stamp: require('../../../assets/characters/stamps/zenith.png'), grey: require('../../../assets/characters/stamps-grey/zenith.png'), head: 20, feet: 705, mult: 1, unlock: { kind: 'mission', steps: 8 } },
   { id: 'argo', stars: 5, w: 531, h: 681, name: { en: 'Argo', ar: 'آرغو' }, full: require('../../../assets/characters/full/argo.webp'), stamp: require('../../../assets/characters/stamps/argo.png'), grey: require('../../../assets/characters/stamps-grey/argo.png'), head: 12, feet: 676, mult: 1, unlock: { kind: 'mission', steps: 7 } },
   { id: 'sovereign', stars: 5, w: 534, h: 756, name: { en: 'Sovereign', ar: 'سوفرين' }, full: require('../../../assets/characters/full/sovereign.webp'), stamp: require('../../../assets/characters/stamps/sovereign.png'), grey: require('../../../assets/characters/stamps-grey/sovereign.png'), head: 129, feet: 762, mult: 1, unlock: { kind: 'paid', price: '2.99 $' } },
+  { id: 'halo', stars: 5, w: 666, h: 835, name: { en: 'Halo', ar: 'هالو' }, full: require('../../../assets/characters/full/halo.webp'), stamp: require('../../../assets/characters/stamps/halo.png'), grey: require('../../../assets/characters/stamps-grey/halo.png'), head: 100, feet: 835, mult: 1, unlock: { kind: 'paid', price: '2.99 $' } },
 ];
 
 export const CHAR_BY_ID = Object.fromEntries(CHARACTERS.map((c) => [c.id, c])) as Record<CharId, CharDef>;
 
-/** 4 weapons per character, each its own (Yazan 2026-11-27); which are paid is decided after the art.
+/** 3 weapons per character, each its own (Yazan 2026-11-27); which are paid is decided after the art.
  * Placeholder look items until the Flow art arrives. `price` = real money, `mission` = earned. */
 export type LookItem = { id: string; label: { en: string; ar: string }; unlock: 'free' | 'mission' | 'paid'; price?: string };
 
@@ -60,7 +62,6 @@ export const WEAPONS: LookItem[] = [
   { id: 'w1', label: { en: 'Starter', ar: 'البداية' }, unlock: 'free' },
   { id: 'w2', label: { en: 'Weapon 2', ar: 'سلاح 2' }, unlock: 'mission' },
   { id: 'w3', label: { en: 'Weapon 3', ar: 'سلاح 3' }, unlock: 'mission' },
-  { id: 'w4', label: { en: 'Weapon 4', ar: 'سلاح 4' }, unlock: 'mission' },
 ];
 
 /**

@@ -9,17 +9,19 @@ import { ModeButton } from '@/components/ModeButton';
 import { SettingsButton } from '@/components/SettingsButton';
 import { SparksPill } from '@/components/SparksPill';
 import { StampButton } from '@/components/StampButton';
+import { CHAR_BY_ID } from '@/features/characters/data';
+import { usePlayer } from '@/features/characters/store';
 import { useBootDone } from '@/features/start/boot';
 import { useI18n } from '@/i18n';
 import type { StringKey } from '@/i18n/strings';
 import type { ModeKey } from '@/theme/colors';
 import { useFrame } from '@/theme/scale';
+import { HEROES } from './heroes';
 import { EASE, IntroFx, T, useProgress, useReduceMotion } from './intro';
 
 const BACKDROP = require('../../../assets/images/backdrop.jpg');
 const LOGO = require('../../../assets/images/logo-shadow.png');
 const LOGO_PLAIN = require('../../../assets/images/logo.png');
-const HERO = require('../../../assets/images/hero-sovereign.png');
 const STAMPS = {
   characters: require('../../../assets/stamps/bibo-shadow.png'),
   quests: require('../../../assets/stamps/quests-shadow.png'),
@@ -34,7 +36,6 @@ const OPEN: Partial<Record<keyof typeof STAMPS, () => void>> = {
 
 // Picture ratios
 const LOGO_AR = 806 / 837; // logo with its baked shadow (16 dp padding around a 148 dp logo)
-const HERO_AR = 534 / 767;
 /** The logo is this much bigger in the middle of the screen during the intro than at its home spot. */
 const INTRO_SCALE = 260 / 148;
 
@@ -99,8 +100,13 @@ export function HomeScreen() {
   const logoW = 180 * k;
   const logoH = logoW * LOGO_AR;
   const logoTop = (70 - 16) * k + topShift;
-  const heroH = 336 * k;
-  const heroW = heroH * HERO_AR;
+  // The player's main character, from its full art with the fade into the buttons baked in (tools/make_heroes.py).
+  // Every character stands on the same feet line at its agreed height, so big ones (Bulwark) stay big.
+  const { player, ready } = usePlayer();
+  const mainId = player.main && player.main in CHAR_BY_ID ? player.main : 'bibo';
+  const hero = HEROES[mainId];
+  const heroW = hero.w * hero.s * k;
+  const heroH = hero.h * hero.s * k;
   // where the sabers cross and the logo slams in (design y 430 / 414, moved with the middle group)
   const crossY = 430 * k + midY;
   const introDY = 414 * k + midY - (logoTop + logoH / 2);
@@ -146,10 +152,12 @@ export function HomeScreen() {
       </Animated.View>
 
       <View style={[s.col, { left: colX, width: colW }]} pointerEvents={done ? 'auto' : 'none'}>
-        {/* hero character (fade into the buttons is baked into the picture) */}
-        <Animated.View style={[{ position: 'absolute', top: 258 * k + midY, left: (colW - heroW) / 2, width: heroW, height: heroH }, heroSt]}>
-          <Image source={HERO} style={{ width: heroW, height: heroH }} contentFit="contain" transition={0} accessibilityIgnoresInvertColors />
-        </Animated.View>
+        {/* hero = the player's main character (fade into the buttons is baked into each picture); waits for the saved pick */}
+        {ready ? (
+          <Animated.View style={[{ position: 'absolute', top: hero.top * k + midY, left: (colW - heroW) / 2, width: heroW, height: heroH }, heroSt]}>
+            <Image source={hero.src} style={{ width: heroW, height: heroH }} contentFit="fill" transition={0} accessibilityIgnoresInvertColors />
+          </Animated.View>
+        ) : null}
 
         {/* logo */}
         <Animated.View style={[{ position: 'absolute', top: logoTop, left: (colW - logoW) / 2, width: logoW, height: logoH, zIndex: 20 }, logoSt]}>
