@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { router } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { Easing, interpolate, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
@@ -24,6 +25,11 @@ const STAMPS = {
   quests: require('../../../assets/stamps/quests-shadow.png'),
   shop: require('../../../assets/stamps/shop-shadow.png'),
   signatures: require('../../../assets/stamps/signatures-shadow.png'),
+};
+
+/** Where each side stamp leads (only Characters is built so far). */
+const OPEN: Partial<Record<keyof typeof STAMPS, () => void>> = {
+  characters: () => router.push('/characters'),
 };
 
 // Picture ratios
@@ -166,12 +172,12 @@ export function HomeScreen() {
         {/* side stamps */}
         <Animated.View style={[s.side, { top: 226 * k + midY, left: sideX, gap: 18 * k }, startSideSt]}>
           {startCol.map((b) => (
-            <StampButton key={b.key} k={k} source={STAMPS[b.key]} label={b.label} />
+            <StampButton key={b.key} k={k} source={STAMPS[b.key]} label={b.label} onPress={OPEN[b.key]} />
           ))}
         </Animated.View>
         <Animated.View style={[s.side, { top: 226 * k + midY, right: sideX, gap: 18 * k }, endSideSt]}>
           {endCol.map((b) => (
-            <StampButton key={b.key} k={k} source={STAMPS[b.key]} label={b.label} />
+            <StampButton key={b.key} k={k} source={STAMPS[b.key]} label={b.label} onPress={OPEN[b.key]} />
           ))}
         </Animated.View>
 

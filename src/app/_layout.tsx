@@ -12,6 +12,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { BootSplash } from '@/features/start/BootSplash';
 import { BootDone } from '@/features/start/boot';
+import { PlayerProvider } from '@/features/characters/store';
 import { I18nProvider } from '@/i18n';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -39,6 +40,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: go ? '#F3E5CC' : '#000000' }}>
       <SafeAreaProvider>
         <I18nProvider>
+          <PlayerProvider>
           <StatusBar style="dark" />
           {loaded ? (
             <BootDone.Provider value={go}>
@@ -48,6 +50,7 @@ export default function RootLayout() {
             </BootDone.Provider>
           ) : null}
           <BootSplash hide={go} />
+          </PlayerProvider>
         </I18nProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

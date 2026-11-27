@@ -1,0 +1,100 @@
+import { Image } from 'expo-image';
+import { router } from 'expo-router';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path, Rect } from 'react-native-svg';
+
+import { TopBar } from '@/components/TopBar';
+import { useI18n } from '@/i18n';
+import { C } from '@/theme/colors';
+import { useFrame } from '@/theme/scale';
+import { CHARACTERS, type CharDef } from './data';
+import { usePlayer } from './store';
+
+const BACKDROP = require('../../../assets/images/backdrop.jpg');
+
+export function LockBadge({ k, size = 24 }: { k: number; size?: number }) {
+  return (
+    <View style={{ width: size * k, height: size * k, borderRadius: (size / 2) * k, backgroundColor: C.cream, alignItems: 'center', justifyContent: 'center', boxShadow: `0px ${1 * k}px ${4 * k}px rgba(90,52,32,0.25)` }}>
+      <Svg width={13 * k} height={15 * k} viewBox="0 0 14 16">
+        <Rect x={1.5} y={7} width={11} height={8} rx={2} fill={C.brownMid} />
+        <Path d="M4 7V5a3 3 0 0 1 6 0v2" stroke={C.brownMid} strokeWidth={2} fill="none" />
+      </Svg>
+    </View>
+  );
+}
+
+export function PriceTag({ k, text, green }: { k: number; text: string; green?: boolean }) {
+  const { heavyFont } = useI18n();
+  return (
+    <View style={{ backgroundColor: green ? '#76B761' : '#E46F73', borderRadius: 8 * k, paddingHorizontal: 6 * k }}>
+      <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 10.5 * k, lineHeight: 16 * k, color: '#fff', includeFontPadding: false }}>{text}</Text>
+    </View>
+  );
+}
+
+export function ProgressBar({ k, value, width = 46 }: { k: number; value: number; width?: number }) {
+  return (
+    <View style={{ width: width * k, height: 6 * k, borderRadius: 3 * k, backgroundColor: '#E2CDB0', overflow: 'hidden' }}>
+      <View style={{ width: `${Math.round(Math.max(0, Math.min(1, value)) * 100)}%`, height: '100%', backgroundColor: '#76B761' }} />
+    </View>
+  );
+}
+
+function Cell({ c, k, w }: { c: CharDef; k: number; w: number }) {
+  const { lang, heavyFont } = useI18n();
+  const { player, charState } = usePlayer();
+  const owned = player.owned.includes(c.id);
+  const paid = !owned && c.unlock.kind === 'paid';
+  const locked = !owned && !paid;
+  const label = (owned && charState(c.id).name) || c.name[lang];
+  const steps = c.unlock.kind === 'mission' ? c.unlock.steps : 1;
+  const d = 76 * k;
+  const pad = 8 * k; // baked shadow padding
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={() => router.push({ pathname: '/characters/[id]', params: { id: c.id } })}
+      style={({ pressed }) => ({ width: w, alignItems: 'center', gap: 3 * k, transform: [{ scale: pressed ? 0.95 : 1 }] })}
+    >
+      <View style={{ width: d, height: d }}>
+        <Image source={locked ? c.grey : c.stamp} style={{ width: d + 2 * pad, height: d + 2 * pad, margin: -pad }} contentFit="contain" transition={0} />
+        {locked ? (
+          <View style={{ position: 'absolute', right: -2 * k, bottom: -2 * k }}>
+            <LockBadge k={k} />
+          </View>
+        ) : null}
+      </View>
+      <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 13 * k, lineHeight: 18 * k, color: locked ? C.brownSoft : C.brownMid, includeFontPadding: false, maxWidth: w - 4 * k }}>{label}</Text>
+      {locked ? <ProgressBar k={k} value={(player.progress[c.id] ?? 0) / steps} /> : null}
+      {paid && c.unlock.kind === 'paid' ? <PriceTag k={k} text={c.unlock.price} /> : null}
+    </Pressable>
+  );
+}
+
+/** Characters, step 1 (Yazan picked "grid first, then detail" 2026-11-27): all 13 stamps in a grid. */
+export function CharactersGrid() {
+  const { k, W } = useFrame();
+  const { t, isRTL } = useI18n();
+  const insets = useSafeAreaInsets();
+  const cols = W >= 700 ? 5 : W >= 540 ? 4 : 3;
+  const side = 18 * k;
+  const cellW = (W - 2 * side) / cols;
+  const top = Math.max(34 * k, insets.top + 6 * k) + 44 * k + 26 * k;
+  return (
+    <View style={s.root}>
+      <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
+      <ScrollView contentContainerStyle={{ paddingTop: top, paddingBottom: insets.bottom + 30 * k, paddingHorizontal: side }}>
+        <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', flexWrap: 'wrap', rowGap: 16 * k }}>
+          {CHARACTERS.map((c) => (
+            <Cell key={c.id} c={c} k={k} w={cellW} />
+          ))}
+        </View>
+      </ScrollView>
+      <TopBar k={k} title={t('characters')} />
+    </View>
+  );
+}
+
+const s = StyleSheet.create({ root: { flex: 1, backgroundColor: '#F3E5CC' } });
