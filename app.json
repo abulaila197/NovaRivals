@@ -1,0 +1,27 @@
+{
+  "expo": {
+    "name": "Nova Rivals",
+    "slug": "nova-rivals",
+    "scheme": "novarivals",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#000000",
+    "ios": {
+      "bundleIdentifier": "com.Novagames.NovaRivals",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.novagames.novarivals",
+      "edgeToEdgeEnabled": true
+    },
+    "web": { "bundler": "metro", "output": "single" },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-localization",
+      ["expo-splash-screen", { "image": "./assets/images/splash-blank.png", "backgroundColor": "#000000", "imageWidth": 1 }]
+    ],
+    "experiments": { "typedRoutes": false }
+  }
+}
