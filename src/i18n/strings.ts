@@ -14,7 +14,6 @@ export const STRINGS = {
     back: 'Back',
     skins: 'Skins',
     weapons: 'Weapons',
-    colours: 'Colours',
     score: 'Score',
     mission: 'Mission',
     equipped: 'Equipped',
@@ -28,8 +27,6 @@ export const STRINGS = {
     onHome: 'On home',
     lockedMission: 'Finish its missions to unlock',
     power: 'Power',
-    outfitColour: 'Outfit',
-    weaponColour: 'Weapon',
   },
   ar: {
     modeFree: 'لعب حر',
@@ -45,7 +42,6 @@ export const STRINGS = {
     back: 'رجوع',
     skins: 'الأزياء',
     weapons: 'الأسلحة',
-    colours: 'الألوان',
     score: 'النقاط',
     mission: 'مهمة',
     equipped: 'مُختار',
@@ -59,8 +55,6 @@ export const STRINGS = {
     onHome: 'في الرئيسية',
     lockedMission: 'أكمل مهامها لفتحها',
     power: 'القدرة',
-    outfitColour: 'الزي',
-    weaponColour: 'السلاح',
   },
 } as const;
 

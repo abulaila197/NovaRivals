@@ -104,7 +104,8 @@ export function HomeScreen() {
   // The player's main character, from its full art with the fade into the buttons baked in (tools/make_heroes.py).
   // Every character stands on the same feet line at its agreed height, so big ones (Bulwark) stay big.
   const { player, ready } = usePlayer();
-  const mainId = player.main && player.main in CHAR_BY_ID ? player.main : 'bibo';
+  // before the first game home shows Sovereign; after it, the player's main (Bibo first) (Yazan 2026-11-27)
+  const mainId = !player.firstGame ? 'sovereign' : player.main && player.main in CHAR_BY_ID ? player.main : 'bibo';
   const hero = HEROES[mainId];
   const heroW = hero.w * hero.s * k;
   const heroH = hero.h * hero.s * k;

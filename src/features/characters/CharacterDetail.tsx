@@ -9,19 +9,18 @@ import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
 import { useFrame } from '@/theme/scale';
 import { LockBadge, PriceTag, ProgressBar } from './CharactersGrid';
-import { CHAR_BY_ID, COLOURS, SKINS, WEAPONS, type CharId, type LookItem } from './data';
+import { CHAR_BY_ID, SKIN_UNLOCK, WEAPON_UNLOCK, type CharId, type SlotUnlock } from './data';
+import { LOOKS, type Look } from './looks';
 import { NameSheet } from './NameSheet';
 import { usePlayer } from './store';
-import { WeaponArt } from './WeaponArt';
 
 const BACKDROP = require('../../../assets/images/backdrop.jpg');
-const tintOf = (i: number) => (i > 0 ? COLOURS[i] : undefined);
-type Tab = 'skins' | 'weapons' | 'colours';
+type Tab = 'skins' | 'weapons';
 
 /**
  * Characters, step 2: one character's page (preview characters-v1, layout B).
- * Big character on a soft spotlight, nameplate (tap to rename), score, then Skins / Weapons / Colours tabs.
- * Skins and weapons are placeholders until the Flow art; colour recolouring comes with the colour masks.
+ * Big character on a soft spotlight, nameplate (tap to rename), score, then Skins / Weapons tabs.
+ * An owned character stands in its fist pose wearing the picked skin, the picked weapon behind the fist (layered art).
  */
 export function CharacterDetail({ id }: { id: CharId }) {
   const c = CHAR_BY_ID[id];
@@ -49,10 +48,21 @@ export function CharacterDetail({ id }: { id: CharId }) {
   const contentW = W - 2 * side;
   const row = isRTL ? 'row-reverse' : 'row';
 
-  const tiles = (items: LookItem[], kind: 'skin' | 'weapon') => (
+  // layered look: skin and weapon pictures placed on the shared 1024 px Flow canvas
+  const looks = LOOKS[id];
+  const skin = looks.skins.find((x) => x.id === st.skin) ?? looks.skins[0];
+  const weapon = looks.weapons.find((x) => x.id === st.weapon) ?? looks.weapons[0];
+  const lsc = bodyH / (looks.feet - looks.head);
+  const base = looks.skins[0].box;
+  const ox = W / 2 - (base[0] + base[2] / 2) * lsc;
+  const oy = feetY - looks.feet * lsc;
+  const place = (b: Look['box']) => ({ position: 'absolute' as const, left: ox + b[0] * lsc, top: oy + b[1] * lsc, width: b[2] * lsc, height: b[3] * lsc });
+
+  const tiles = (items: Look[], unlocks: SlotUnlock[], kind: 'skin' | 'weapon') => (
     <View style={{ flexDirection: row, gap: 10 * k }}>
-      {items.map((it) => {
-        const on = (kind === 'skin' ? st.skin : st.weapon) === it.id;
+      {items.map((look, i) => {
+        const it = { ...look, ...(unlocks[i] ?? unlocks[unlocks.length - 1]) };
+        const on = (kind === 'skin' ? skin.id : weapon.id) === it.id;
         const free = it.unlock === 'free';
         const usable = owned && free;
         return (
@@ -67,14 +77,8 @@ export function CharacterDetail({ id }: { id: CharId }) {
               boxShadow: `0px ${3 * k}px 0px #E2CDB0`, borderWidth: on && owned ? 3 * k : 0, borderColor: '#ECBE47',
             }}
           >
-            {kind === 'skin' ? (
-              <Image source={free ? c.stamp : c.grey} style={{ width: 52 * k, height: 52 * k }} contentFit="contain" transition={0} />
-            ) : (
-              <View style={{ opacity: usable ? 1 : 0.55 }}>
-                <WeaponArt id={it.id} size={48 * k} tint={owned ? tintOf(st.weaponColour) : undefined} />
-              </View>
-            )}
-            <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 12 * k, lineHeight: 16 * k, color: C.brownMid, includeFontPadding: false }}>{it.label[lang]}</Text>
+            <Image source={it.src} style={{ width: 54 * k, height: 54 * k, opacity: usable ? 1 : 0.55 }} contentFit="contain" transition={0} />
+            <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: (it.label[lang].length > 14 ? 9.5 : it.label[lang].length > 12 ? 10.5 : 12) * k, lineHeight: 16 * k, color: C.brownMid, includeFontPadding: false }}>{it.label[lang]}</Text>
             {it.unlock === 'paid' && it.price ? <PriceTag k={k} text={it.price} /> : it.unlock === 'mission' ? <PriceTag k={k} text={t('mission')} green /> : null}
             {!usable ? (
               <View style={{ position: 'absolute', top: 6 * k, [isRTL ? 'left' : 'right']: 6 * k }}>
@@ -109,20 +113,21 @@ export function CharacterDetail({ id }: { id: CharId }) {
         </Svg>
       </View>
 
-      {/* weapon (placeholder: floats beside the character until the fist-pose art arrives) */}
       {owned ? (
-        <View pointerEvents="none" style={{ position: 'absolute', top: feetY - bodyH * 0.62, left: W / 2 + imgW * 0.32, transform: [{ rotate: '-12deg' }], zIndex: 3 }}>
-          <WeaponArt id={st.weapon} size={64 * k} tint={tintOf(st.weaponColour)} />
-        </View>
-      ) : null}
-
-      <Image
-        source={c.full}
-        style={{ position: 'absolute', top: imgTop, left: (W - imgW) / 2, width: imgW, height: imgH, opacity: owned || paid ? 1 : 0.9 }}
-        contentFit="contain"
-        transition={0}
-        accessibilityLabel={name}
-      />
+        <>
+          {/* weapon behind the fist, then the skin */}
+          <Image pointerEvents="none" source={weapon.src} style={place(weapon.box)} contentFit="contain" transition={0} />
+          <Image source={skin.src} style={place(skin.box)} contentFit="contain" transition={0} accessibilityLabel={name} />
+        </>
+      ) : (
+        <Image
+          source={c.full}
+          style={{ position: 'absolute', top: imgTop, left: (W - imgW) / 2, width: imgW, height: imgH, opacity: paid ? 1 : 0.9 }}
+          contentFit="contain"
+          transition={0}
+          accessibilityLabel={name}
+        />
+      )}
 
       {/* nameplate */}
       <View style={{ position: 'absolute', top: 446 * k + midY, left: 0, right: 0, alignItems: 'center' }}>
@@ -159,7 +164,7 @@ export function CharacterDetail({ id }: { id: CharId }) {
               <Text style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: 20 * k, color: C.brown }}>{st.score.toLocaleString('en-US')}</Text>
             </View>
             {/* pick the character shown big on the home screen */}
-            {(player.main ?? 'bibo') === id ? (
+            {player.firstGame && (player.main ?? 'bibo') === id ? (
               <View style={[s.chip, { flexDirection: row, gap: 4 * k, borderRadius: 12 * k, paddingHorizontal: 12 * k, paddingVertical: 3 * k }]}>
                 <Svg width={14 * k} height={14 * k} viewBox="0 0 24 24" fill="none" stroke="#4F8A40" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"><Path d="M5 12.5l4.5 4.5L19 7.5" /></Svg>
                 <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: 20 * k, color: '#4F8A40' }}>{t('onHome')}</Text>
@@ -185,7 +190,7 @@ export function CharacterDetail({ id }: { id: CharId }) {
 
       {/* tabs */}
       <View style={{ position: 'absolute', top: 562 * k + midY, left: side, width: contentW, flexDirection: row, backgroundColor: '#EAD6B8', borderRadius: 16 * k, padding: 4 * k, gap: 4 * k }}>
-        {(['skins', 'weapons', 'colours'] as Tab[]).map((x) => (
+        {(['skins', 'weapons'] as Tab[]).map((x) => (
           <Pressable key={x} accessibilityRole="tab" accessibilityState={{ selected: tab === x }} onPress={() => setTab(x)}
             style={{ flex: 1, alignItems: 'center', paddingVertical: 5 * k, borderRadius: 12 * k, backgroundColor: tab === x ? C.brownMid : 'transparent' }}>
             <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: 22 * k, color: tab === x ? C.cream : C.brownSoft, includeFontPadding: false }}>{t(x)}</Text>
@@ -194,30 +199,7 @@ export function CharacterDetail({ id }: { id: CharId }) {
       </View>
 
       <View style={{ position: 'absolute', top: 610 * k + midY, left: side, width: contentW }}>
-        {tab === 'skins' ? tiles(SKINS, 'skin') : tab === 'weapons' ? tiles(WEAPONS, 'weapon') : (
-          <View style={{ gap: 14 * k, paddingTop: 2 * k }}>
-            {([['outfitColour', 'colour'], ['weaponColour', 'weaponColour']] as const).map(([label, key]) => (
-              <View key={key} style={{ flexDirection: row, alignItems: 'center', gap: 10 * k }}>
-                <Text numberOfLines={1} style={{ width: 70 * k, fontFamily: heavyFont, fontSize: 14 * k, lineHeight: 20 * k, color: C.brownMid, textAlign: isRTL ? 'right' : 'left' }}>{t(label)}</Text>
-                <View style={{ flex: 1, flexDirection: row, justifyContent: 'space-between' }}>
-                  {COLOURS.map((col, i) => {
-                    const on = st[key] === i && owned;
-                    const d = 38 * k;
-                    return (
-                      <Pressable key={col} accessibilityRole="button" accessibilityLabel={`${t(label)} ${i + 1}`} disabled={!owned} onPress={() => update(id, { [key]: i })}
-                        style={{ width: d, height: d, borderRadius: d / 2, backgroundColor: col === 'original' ? C.cream : col, borderWidth: 3 * k, borderColor: C.cream, alignItems: 'center', justifyContent: 'center', overflow: 'visible',
-                          boxShadow: on ? `0px 0px 0px ${3 * k}px #ECBE47` : `0px ${2 * k}px ${5 * k}px rgba(90,52,32,0.2)`, opacity: owned ? 1 : 0.5 }}>
-                        {col === 'original' ? (key === 'colour'
-                          ? <Image source={c.stamp} style={{ width: d - 4 * k, height: d - 4 * k }} contentFit="contain" transition={0} />
-                          : <WeaponArt id={st.weapon} size={24 * k} />) : null}
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </View>
-            ))}
-          </View>
-        )}
+        {tab === 'skins' ? tiles(looks.skins, SKIN_UNLOCK, 'skin') : tiles(looks.weapons, WEAPON_UNLOCK, 'weapon')}
       </View>
 
       <TopBar k={k} title={name} />
