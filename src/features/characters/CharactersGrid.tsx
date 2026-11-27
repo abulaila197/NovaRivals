@@ -78,17 +78,23 @@ export function CharactersGrid() {
   const { k, W } = useFrame();
   const { t, isRTL } = useI18n();
   const insets = useSafeAreaInsets();
-  const cols = W >= 700 ? 5 : W >= 540 ? 4 : 3;
+  const { H } = useFrame();
+  const cols = W >= 540 ? 4 : 3;
   const side = 18 * k;
   const cellW = (W - 2 * side) / cols;
   const top = Math.max(34 * k, insets.top + 6 * k) + 44 * k + 26 * k;
+  // Big screens: grow the stamps so the grid fills the page instead of leaving the bottom half empty.
+  const rows = Math.ceil(CHARACTERS.length / cols);
+  const avail = H - top - insets.bottom - 30 * k;
+  const g = Math.max(1, Math.min(avail / (rows * 128 * k), cellW / (100 * k), 1.6));
+  const kc = k * g;
   return (
     <View style={s.root}>
       <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
       <ScrollView contentContainerStyle={{ paddingTop: top, paddingBottom: insets.bottom + 30 * k, paddingHorizontal: side }}>
-        <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', flexWrap: 'wrap', rowGap: 16 * k }}>
+        <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', flexWrap: 'wrap', rowGap: 16 * kc }}>
           {CHARACTERS.map((c) => (
-            <Cell key={c.id} c={c} k={k} w={cellW} />
+            <Cell key={c.id} c={c} k={kc} w={cellW} />
           ))}
         </View>
       </ScrollView>
