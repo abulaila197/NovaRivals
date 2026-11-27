@@ -81,22 +81,28 @@ export function CharactersGrid() {
   const { t, isRTL } = useI18n();
   const insets = useSafeAreaInsets();
   const { H } = useFrame();
-  const cols = W >= 540 ? 4 : 3;
+  // One row per star rank (1 to 5), weakest at the top.
+  const tiers = [1, 2, 3, 4, 5].map((n) => CHARACTERS.filter((c) => c.stars === n)).filter((r) => r.length);
+  const cols = Math.max(3, ...tiers.map((r) => r.length));
   const side = 18 * k;
   const cellW = (W - 2 * side) / cols;
-  const top = Math.max(34 * k, insets.top + 6 * k) + 44 * k + 26 * k;
-  // Big screens: grow the stamps so the grid fills the page instead of leaving the bottom half empty.
-  const rows = Math.ceil(CHARACTERS.length / cols);
-  const avail = H - top - insets.bottom - 30 * k;
-  const g = Math.max(1, Math.min(avail / (rows * 128 * k), cellW / (100 * k), 1.6));
+  const top = Math.max(34 * k, insets.top + 6 * k) + 44 * k + 20 * k;
+  // Shrink the stamps so all ranks fit on one screen without scrolling.
+  const ROW = 146; // design height of one row incl. gap
+  const avail = H - top - insets.bottom - 16 * k;
+  const g = Math.max(0.6, Math.min(avail / (tiers.length * ROW * k), cellW / (100 * k), 0.86));
   const kc = k * g;
   return (
     <View style={s.root}>
       <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
       <ScrollView contentContainerStyle={{ paddingTop: top, paddingBottom: insets.bottom + 30 * k, paddingHorizontal: side }}>
-        <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', flexWrap: 'wrap', rowGap: 16 * kc }}>
-          {CHARACTERS.map((c) => (
-            <Cell key={c.id} c={c} k={kc} w={cellW} />
+        <View style={{ gap: 16 * kc }}>
+          {tiers.map((row, i) => (
+            <View key={i} style={{ flexDirection: isRTL ? 'row-reverse' : 'row' }}>
+              {row.map((c) => (
+                <Cell key={c.id} c={c} k={kc} w={cellW} />
+              ))}
+            </View>
           ))}
         </View>
       </ScrollView>
