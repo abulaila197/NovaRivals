@@ -53,16 +53,32 @@ export const CHAR_BY_ID = Object.fromEntries(CHARACTERS.map((c) => [c.id, c])) a
  */
 
 /**
- * Economy (Yazan 2026-11-27). Sparks recharge 1 per N minutes, set by the character shown on home: 15/13/11/9/7 min for
- * 1-5 stars, 5 min for the paid characters (Sovereign, Halo; 5 $ each). Unlimited Sparks subscription: 3 $ a month.
- * Special effects, their motion and durations come after the first game.
+ * Economy (Yazan 2026-11-27, revised 17:46).
+ * - Special-effect TIME follows the character's stars: +0/+10/+20/+30/+40% for 1-5 stars; paid characters (Sovereign, Halo; 5 $ each) +50%.
+ * - Spark RECHARGE follows completed star sets: 1 Spark per 15 min, 2 min less for each fully owned set of 1-4 stars (down to 7),
+ *   and 5 min once the whole 5-star set (Argo, Sovereign, Halo) is owned too.
+ * - Skins make the effect bar refill faster, weapons shorten rival effects: see looks.ts.
+ * Unlimited Sparks subscription: 3 $ a month.
  */
-export const RECHARGE_MIN: Record<number, number> = { 1: 15, 2: 13, 3: 11, 4: 9, 5: 7 };
-export const PAID_RECHARGE_MIN = 5;
-export const SPARKS_SUB_PRICE = '3 $';
-export function rechargeMinutes(id: CharId) {
+export const EFFECT_TIME_BONUS: Record<number, number> = { 1: 0, 2: 10, 3: 20, 4: 30, 5: 40 };
+export const PAID_EFFECT_TIME_BONUS = 50;
+export function effectTimeBonus(id: CharId) {
   const c = CHAR_BY_ID[id];
-  return c.unlock.kind === 'paid' ? PAID_RECHARGE_MIN : RECHARGE_MIN[c.stars];
+  return c.unlock.kind === 'paid' ? PAID_EFFECT_TIME_BONUS : EFFECT_TIME_BONUS[c.stars];
+}
+export const BASE_RECHARGE_MIN = 15;
+export const SET_RECHARGE_CUT_MIN = 2;
+export const FULL_SET_RECHARGE_MIN = 5;
+export const SPARKS_SUB_PRICE = '3 $';
+/** star ranks whose characters are all owned */
+export function completedSets(owned: Iterable<CharId>) {
+  const have = new Set(owned);
+  return [1, 2, 3, 4, 5].filter((n) => CHARACTERS.filter((c) => c.stars === n).every((c) => have.has(c.id)));
+}
+export function rechargeMinutes(owned: Iterable<CharId>) {
+  const done = completedSets(owned);
+  if ([1, 2, 3, 4, 5].every((n) => done.includes(n))) return FULL_SET_RECHARGE_MIN;
+  return BASE_RECHARGE_MIN - SET_RECHARGE_CUT_MIN * done.filter((n) => n <= 4).length;
 }
 
 /** Random names for the dice button. */

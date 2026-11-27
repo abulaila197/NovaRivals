@@ -13,7 +13,7 @@ export type Player = { main?: CharId; firstGame?: boolean; owned: CharId[]; prog
 
 const KEY = 'nr.player.v1';
 const START: Player = { owned: [], progress: {}, chars: {} };
-const BLANK: CharState = { skin: 'classic', weapon: 'w1', score: 0 };
+const BLANK: CharState = { skin: 'classic', weapon: 'none', score: 0 };
 
 type Ctx = {
   player: Player;

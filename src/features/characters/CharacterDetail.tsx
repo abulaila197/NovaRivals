@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Svg, { Defs, Ellipse, Path, RadialGradient, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, Ellipse, Path, RadialGradient, Stop } from 'react-native-svg';
 
 import { Stars } from '@/components/Stars';
 import { TopBar } from '@/components/TopBar';
@@ -54,13 +54,16 @@ export function CharacterDetail({ id }: { id: CharId }) {
   const looks = LOOKS[id];
   const skins: Look[] = [{ id: 'classic', label: { en: 'Classic', ar: 'كلاسيك' }, src: c.full, w: c.w, h: c.h, unlock: 'free', bonus: 0 }, ...looks.skins];
   const skin = skins.find((x) => x.id === st.skin) ?? skins[0];
-  const weapon = looks.weapons.find((x) => x.id === st.weapon) ?? looks.weapons[0];
+  // Equipping a weapon is optional: "No weapon" first and the default (Yazan 2026-11-27)
+  const noWeapon: Look = { id: 'none', label: { en: 'No weapon', ar: 'بلا سلاح' }, src: c.full, w: 1, h: 1, unlock: 'free', bonus: 0 };
+  const weapons: Look[] = [noWeapon, ...looks.weapons];
+  const weapon = weapons.find((x) => x.id === st.weapon && x.unlock === 'free') ?? noWeapon;
   const ssc = (sc * Math.max(c.w, c.h)) / 0.8 / 1024;
-  const showWeapon = owned && tab === 'weapons';
+  const showWeapon = owned && tab === 'weapons' && weapon.id !== 'none';
   const wH = 300 * k;
   const wW = (weapon.w / weapon.h) * wH;
 
-  // 3 weapons share the row; the 5 skins scroll sideways so every name fits on one line
+  // No weapon + 3 weapons share the row; the 5 skins scroll sideways so every name fits on one line
   const tiles = (items: Look[], kind: 'skin' | 'weapon') => {
     const cells = items.map((it) => {
         const on = (kind === 'skin' ? skin.id : weapon.id) === it.id;
@@ -78,10 +81,17 @@ export function CharacterDetail({ id }: { id: CharId }) {
               boxShadow: `0px ${3 * k}px 0px #E2CDB0`, borderWidth: on && owned ? 3 * k : 0, borderColor: '#ECBE47',
             }}
           >
-            <Image source={it.src} style={{ width: 54 * k, height: 54 * k, opacity: usable ? 1 : 0.55 }} contentFit="contain" transition={0} />
+            {it.id === 'none' ? (
+              <Svg width={44 * k} height={54 * k} viewBox="0 0 24 24" fill="none" stroke={C.brownMid} strokeWidth={2.4} strokeLinecap="round">
+                <Circle cx={12} cy={12} r={8.5} />
+                <Path d="M6 18L18 6" />
+              </Svg>
+            ) : (
+              <Image source={it.src} style={{ width: 54 * k, height: 54 * k, opacity: usable ? 1 : 0.55 }} contentFit="contain" transition={0} />
+            )}
             <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: (it.label[lang].length > 14 ? 9.5 : it.label[lang].length > 12 ? 10.5 : 12) * k, lineHeight: 16 * k, color: C.brownMid, includeFontPadding: false }}>{it.label[lang]}</Text>
             {it.unlock === 'paid' ? <PriceTag k={k} text={t('shop')} /> : it.unlock === 'mission' ? <PriceTag k={k} text={t('mission')} green /> : null}
-            {/* bonus: skins = longer special effect, weapons = shield against rival effects */}
+            {/* bonus: skins = faster effect-bar refill, weapons = shield against rival effects */}
             {it.bonus > 0 ? (
               <View style={{ position: 'absolute', top: 6 * k, [isRTL ? 'right' : 'left']: 6 * k, flexDirection: row, alignItems: 'center', gap: 2 * k, backgroundColor: kind === 'skin' ? '#F6D470' : '#7FC3E8', borderRadius: 7 * k, paddingHorizontal: 4 * k }}>
                 {kind === 'weapon' ? (
@@ -219,7 +229,7 @@ export function CharacterDetail({ id }: { id: CharId }) {
       </View>
 
       <View style={{ position: 'absolute', top: 602 * k + midY, left: side, width: contentW }}>
-        {tab === 'skins' ? tiles(skins, 'skin') : tiles(looks.weapons, 'weapon')}
+        {tab === 'skins' ? tiles(skins, 'skin') : tiles(weapons, 'weapon')}
       </View>
 
       <TopBar k={k} title={name} />
