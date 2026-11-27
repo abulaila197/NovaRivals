@@ -9,7 +9,7 @@ import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
 import { useFrame } from '@/theme/scale';
 import { LockBadge, PriceTag, ProgressBar } from './CharactersGrid';
-import { CHAR_BY_ID, SKIN_UNLOCK, WEAPON_UNLOCK, type CharId, type SlotUnlock } from './data';
+import { CHAR_BY_ID, type CharId } from './data';
 import { LOOKS, type Look } from './looks';
 import { NameSheet } from './NameSheet';
 import { usePlayer } from './store';
@@ -52,7 +52,7 @@ export function CharacterDetail({ id }: { id: CharId }) {
   // Skins: Classic = the main picture, then the skin scenes (each its own pose, Flow edits of the main-pose picture
   // whose main art filled 80% of a 1024 square, so 1 canvas px = side/1024 main-art px). Weapons are shown alone (Yazan 2026-11-27).
   const looks = LOOKS[id];
-  const skins: Look[] = [{ id: 'classic', label: { en: 'Classic', ar: 'كلاسيك' }, src: c.full, w: c.w, h: c.h }, ...looks.skins];
+  const skins: Look[] = [{ id: 'classic', label: { en: 'Classic', ar: 'كلاسيك' }, src: c.full, w: c.w, h: c.h, unlock: 'free', bonus: 0 }, ...looks.skins];
   const skin = skins.find((x) => x.id === st.skin) ?? skins[0];
   const weapon = looks.weapons.find((x) => x.id === st.weapon) ?? looks.weapons[0];
   const ssc = (sc * Math.max(c.w, c.h)) / 0.8 / 1024;
@@ -61,9 +61,8 @@ export function CharacterDetail({ id }: { id: CharId }) {
   const wW = (weapon.w / weapon.h) * wH;
 
   // 3 weapons share the row; the 5 skins scroll sideways so every name fits on one line
-  const tiles = (items: Look[], unlocks: SlotUnlock[], kind: 'skin' | 'weapon') => {
-    const cells = items.map((look, i) => {
-        const it = { ...look, ...(unlocks[i] ?? unlocks[unlocks.length - 1]) };
+  const tiles = (items: Look[], kind: 'skin' | 'weapon') => {
+    const cells = items.map((it) => {
         const on = (kind === 'skin' ? skin.id : weapon.id) === it.id;
         const free = it.unlock === 'free';
         const usable = owned && free;
@@ -82,6 +81,15 @@ export function CharacterDetail({ id }: { id: CharId }) {
             <Image source={it.src} style={{ width: 54 * k, height: 54 * k, opacity: usable ? 1 : 0.55 }} contentFit="contain" transition={0} />
             <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: (it.label[lang].length > 14 ? 9.5 : it.label[lang].length > 12 ? 10.5 : 12) * k, lineHeight: 16 * k, color: C.brownMid, includeFontPadding: false }}>{it.label[lang]}</Text>
             {it.unlock === 'paid' && it.price ? <PriceTag k={k} text={it.price} /> : it.unlock === 'mission' ? <PriceTag k={k} text={t('mission')} green /> : null}
+            {/* bonus: skins = longer special effect, weapons = shield against rival effects */}
+            {it.bonus > 0 ? (
+              <View style={{ position: 'absolute', top: 6 * k, [isRTL ? 'right' : 'left']: 6 * k, flexDirection: row, alignItems: 'center', gap: 2 * k, backgroundColor: kind === 'skin' ? '#F6D470' : '#7FC3E8', borderRadius: 7 * k, paddingHorizontal: 4 * k }}>
+                {kind === 'weapon' ? (
+                  <Svg width={9 * k} height={9 * k} viewBox="0 0 24 24" fill={C.brownDark}><Path d="M12 2l8 3v6c0 5-3.4 9.3-8 11-4.6-1.7-8-6-8-11V5z" /></Svg>
+                ) : null}
+                <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 9.5 * k, lineHeight: 14 * k, color: C.brownDark, includeFontPadding: false }}>{kind === 'skin' ? `+${it.bonus}%` : `${it.bonus}%`}</Text>
+              </View>
+            ) : null}
             {!usable ? (
               <View style={{ position: 'absolute', top: 6 * k, [isRTL ? 'left' : 'right']: 6 * k }}>
                 <LockBadge k={k} size={20} />
@@ -211,7 +219,7 @@ export function CharacterDetail({ id }: { id: CharId }) {
       </View>
 
       <View style={{ position: 'absolute', top: 602 * k + midY, left: side, width: contentW }}>
-        {tab === 'skins' ? tiles(skins, SKIN_UNLOCK, 'skin') : tiles(looks.weapons, WEAPON_UNLOCK, 'weapon')}
+        {tab === 'skins' ? tiles(skins, 'skin') : tiles(looks.weapons, 'weapon')}
       </View>
 
       <TopBar k={k} title={name} />
