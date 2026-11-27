@@ -95,8 +95,8 @@ export function HomeScreen() {
 
   // Side margin for the stamps: 14 on the phone frame, a little more air on wide screens.
   const sideX = Math.max(14 * k, colW * 0.035);
-  // Mode buttons span only the space between the two side stamp columns (Yazan 2026-11-27), on every screen size.
-  const btnW = colW - 2 * (sideX + STAMP_W * k);
+  // Mode buttons reach to the middle of the side stamp columns (Yazan 2026-11-27), on every screen size.
+  const btnW = colW - 2 * (sideX + (STAMP_W / 2) * k);
 
   const logoW = 180 * k;
   const logoH = logoW * LOGO_AR;
