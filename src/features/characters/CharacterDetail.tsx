@@ -190,8 +190,9 @@ export function CharacterDetail({ id }: { id: CharId }) {
         {owned ? (
           <View style={{ flexDirection: row, gap: 8 * k, alignItems: 'center' }}>
             <View style={[s.chip, { flexDirection: row, gap: 6 * k, borderRadius: 12 * k, paddingHorizontal: 12 * k, paddingVertical: 3 * k }]}>
-              <Text style={{ fontFamily: bodyFont, fontSize: 13 * k, lineHeight: 20 * k, color: C.brownSoft }}>{t('score')}</Text>
-              <Text style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: 20 * k, color: C.brown }}>{st.score.toLocaleString('en-US')}</Text>
+              <Text numberOfLines={1} style={{ fontFamily: bodyFont, fontSize: 13 * k, lineHeight: 20 * k, color: C.brownSoft }}>{t('score')}</Text>
+              {/* the chip grows with the number, never wraps (Yazan 2026-11-27) */}
+              <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: 20 * k, color: C.brown, flexShrink: 0 }}>{st.score.toLocaleString('en-US')}</Text>
             </View>
             {/* pick the character shown big on the home screen */}
             {player.firstGame && (player.main ?? 'bibo') === id ? (
