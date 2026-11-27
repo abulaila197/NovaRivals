@@ -11,6 +11,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { BootSplash } from '@/features/start/BootSplash';
+import { BootDone } from '@/features/start/boot';
 import { I18nProvider } from '@/i18n';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -40,9 +41,11 @@ export default function RootLayout() {
         <I18nProvider>
           <StatusBar style="dark" />
           {loaded ? (
-            <View style={{ flex: 1 }}>
-              <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: '#F3E5CC' } }} />
-            </View>
+            <BootDone.Provider value={go}>
+              <View style={{ flex: 1 }}>
+                <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: '#F3E5CC' } }} />
+              </View>
+            </BootDone.Provider>
           ) : null}
           <BootSplash hide={go} />
         </I18nProvider>

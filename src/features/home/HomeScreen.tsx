@@ -1,18 +1,23 @@
 import { Image } from 'expo-image';
+import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
+import Animated, { Easing, interpolate, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ModeButton } from '@/components/ModeButton';
 import { SettingsButton } from '@/components/SettingsButton';
 import { SparksPill } from '@/components/SparksPill';
 import { StampButton } from '@/components/StampButton';
+import { useBootDone } from '@/features/start/boot';
 import { useI18n } from '@/i18n';
 import type { StringKey } from '@/i18n/strings';
 import type { ModeKey } from '@/theme/colors';
 import { useFrame } from '@/theme/scale';
+import { EASE, IntroFx, T, useProgress, useReduceMotion } from './intro';
 
 const BACKDROP = require('../../../assets/images/backdrop.jpg');
 const LOGO = require('../../../assets/images/logo-shadow.png');
+const LOGO_PLAIN = require('../../../assets/images/logo.png');
 const HERO = require('../../../assets/images/hero-sovereign.png');
 const STAMPS = {
   characters: require('../../../assets/stamps/bibo-shadow.png'),
@@ -24,6 +29,8 @@ const STAMPS = {
 // Picture ratios
 const LOGO_AR = 806 / 837; // logo with its baked shadow (16 dp padding around a 148 dp logo)
 const HERO_AR = 534 / 767;
+/** The logo is this much bigger in the middle of the screen during the intro than at its home spot. */
+const INTRO_SCALE = 260 / 148;
 
 const MODES: { key: ModeKey; label: StringKey }[] = [
   { key: 'free', label: 'modeFree' },
@@ -43,6 +50,36 @@ export function HomeScreen() {
   const { t, isRTL } = useI18n();
   const insets = useSafeAreaInsets();
 
+  // Intro A plays once the NOVA splash fades (it takes 300 ms); reduce-motion skips it.
+  const bootDone = useBootDone();
+  const reduce = useReduceMotion();
+  const skip = reduce === true;
+  const [run, setRun] = useState(false);
+  useEffect(() => {
+    if (!bootDone || reduce !== false) return;
+    const id = setTimeout(() => setRun(true), 300);
+    return () => clearTimeout(id);
+  }, [bootDone, reduce]);
+  const slam = useProgress(run, T.slam, T.slamDur, EASE.slam, skip);
+  const shake = useProgress(run, T.shake, 320, Easing.linear, skip);
+  const shine = useProgress(run, T.shine, 620, EASE.inOut, skip);
+  const glide = useProgress(run, T.glide, T.glideDur, EASE.inOut, skip);
+  const uiTop = useProgress(run, T.ui, 420, EASE.out, skip);
+  const uiHero = useProgress(run, T.ui + 80, 560, EASE.out, skip);
+  const uiSide = useProgress(run, T.ui + 180, 480, EASE.back, skip);
+  const uiM0 = useProgress(run, T.ui + 240, 460, EASE.back, skip);
+  const uiM1 = useProgress(run, T.ui + 310, 460, EASE.back, skip);
+  const uiM2 = useProgress(run, T.ui + 380, 460, EASE.back, skip);
+  const uiM3 = useProgress(run, T.ui + 450, 460, EASE.back, skip);
+  const uiModes = [uiM0, uiM1, uiM2, uiM3];
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    if (skip) setDone(true);
+    if (!run) return;
+    const id = setTimeout(() => setDone(true), T.ui + 950);
+    return () => clearTimeout(id);
+  }, [run, skip]);
+
   const topY = Math.max(34 * k, insets.top + 6 * k);
   const topShift = topY - 34 * k;
   const midY = spareH / 2; // added to every middle-group y
@@ -54,8 +91,36 @@ export function HomeScreen() {
   const btnW = Math.min(colW - 40 * k, Math.max(350 * k, colW * 0.72));
 
   const logoW = 180 * k;
+  const logoH = logoW * LOGO_AR;
+  const logoTop = (70 - 16) * k + topShift;
   const heroH = 336 * k;
   const heroW = heroH * HERO_AR;
+  // where the sabers cross and the logo slams in (design y 430 / 414, moved with the middle group)
+  const crossY = 430 * k + midY;
+  const introDY = 414 * k + midY - (logoTop + logoH / 2);
+
+  const logoSt = useAnimatedStyle(() => {
+    const sc = interpolate(slam.value, [0, 0.42, 0.7, 1], [2.3, 0.9, 1.05, 1]);
+    return {
+      opacity: interpolate(slam.value, [0, 0.42], [0, 1], 'clamp'),
+      transform: [{ translateY: introDY * (1 - glide.value) }, { scale: (INTRO_SCALE + (1 - INTRO_SCALE) * glide.value) * sc }],
+    };
+  });
+  const shakeSt = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: interpolate(shake.value, [0, 0.2, 0.4, 0.6, 0.8, 1], [0, -5, 5, -3, 2, 0]) * k },
+      { translateY: interpolate(shake.value, [0, 0.2, 0.4, 0.6, 0.8, 1], [0, 4, -3, 2, -1, 0]) * k },
+    ],
+  }));
+  // the shine: a window that sweeps across, holding a white copy of the logo that stays in place
+  const bandW = logoW * 0.3;
+  const shineX = (v: number) => -bandW + v * (logoW + bandW);
+  const bandSt = useAnimatedStyle(() => ({ opacity: shine.value > 0 && shine.value < 1 ? 1 : 0, transform: [{ translateX: shineX(shine.value) }] }));
+  const bandInnerSt = useAnimatedStyle(() => ({ transform: [{ translateX: -shineX(shine.value) }] }));
+  const topSt = useAnimatedStyle(() => ({ opacity: uiTop.value, transform: [{ translateY: (uiTop.value - 1) * 14 * k }] }));
+  const heroSt = useAnimatedStyle(() => ({ opacity: uiHero.value, transform: [{ translateY: (1 - uiHero.value) * 40 * k }, { scale: 0.96 + 0.04 * uiHero.value }] }));
+  const startSideSt = useAnimatedStyle(() => ({ opacity: Math.min(1, uiSide.value), transform: [{ translateX: (uiSide.value - 1) * 30 * k }] }));
+  const endSideSt = useAnimatedStyle(() => ({ opacity: Math.min(1, uiSide.value), transform: [{ translateX: (1 - uiSide.value) * 30 * k }] }));
 
   const leftStamps = [
     { key: 'characters' as const, label: t('characters') },
@@ -70,54 +135,63 @@ export function HomeScreen() {
 
   return (
     <View style={s.root}>
-      <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
+      <Animated.View style={[{ position: 'absolute', top: -8 * k, bottom: -8 * k, left: -8 * k, right: -8 * k }, shakeSt]}>
+        <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
+      </Animated.View>
 
-      <View style={[s.col, { left: colX, width: colW }]}>
+      <View style={[s.col, { left: colX, width: colW }]} pointerEvents={done ? 'auto' : 'none'}>
         {/* hero character (fade into the buttons is baked into the picture) */}
-        <Image
-          source={HERO}
-          style={{ position: 'absolute', top: 258 * k + midY, left: (colW - heroW) / 2, width: heroW, height: heroH }}
-          contentFit="contain"
-          transition={0}
-          accessibilityIgnoresInvertColors
-        />
+        <Animated.View style={[{ position: 'absolute', top: 258 * k + midY, left: (colW - heroW) / 2, width: heroW, height: heroH }, heroSt]}>
+          <Image source={HERO} style={{ width: heroW, height: heroH }} contentFit="contain" transition={0} accessibilityIgnoresInvertColors />
+        </Animated.View>
 
         {/* logo */}
-        <Image
-          source={LOGO}
-          style={{ position: 'absolute', top: (70 - 16) * k + topShift, left: (colW - logoW) / 2, width: logoW, height: logoW * LOGO_AR }}
-          contentFit="contain"
-          transition={0}
-          accessibilityLabel="Nova Rivals"
-        />
+        <Animated.View style={[{ position: 'absolute', top: logoTop, left: (colW - logoW) / 2, width: logoW, height: logoH, zIndex: 20 }, logoSt]}>
+          <Image source={LOGO} style={{ width: logoW, height: logoH }} contentFit="contain" transition={0} accessibilityLabel="Nova Rivals" />
+          {done ? null : (
+            <Animated.View style={[{ position: 'absolute', top: 0, left: 0, width: bandW, height: logoH, overflow: 'hidden' }, bandSt]}>
+              <Animated.View style={[{ width: logoW, height: logoH, padding: 16 * k }, bandInnerSt]}>
+                <Image source={LOGO_PLAIN} style={{ flex: 1, opacity: 0.5 }} tintColor="#FFFBEF" contentFit="contain" transition={0} />
+              </Animated.View>
+            </Animated.View>
+          )}
+        </Animated.View>
 
         {/* top row: Sparks + settings */}
-        <View style={[s.topRow, { top: topY, left: 18 * k, right: 18 * k, flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+        <Animated.View style={[s.topRow, { top: topY, left: 18 * k, right: 18 * k, flexDirection: isRTL ? 'row-reverse' : 'row' }, topSt]}>
           <SparksPill value={85} max={100} k={k} />
           <SettingsButton k={k} />
-        </View>
+        </Animated.View>
 
         {/* side stamps */}
-        <View style={[s.side, { top: 226 * k + midY, left: sideX, gap: 18 * k }]}>
+        <Animated.View style={[s.side, { top: 226 * k + midY, left: sideX, gap: 18 * k }, startSideSt]}>
           {startCol.map((b) => (
             <StampButton key={b.key} k={k} source={STAMPS[b.key]} label={b.label} />
           ))}
-        </View>
-        <View style={[s.side, { top: 226 * k + midY, right: sideX, gap: 18 * k }]}>
+        </Animated.View>
+        <Animated.View style={[s.side, { top: 226 * k + midY, right: sideX, gap: 18 * k }, endSideSt]}>
           {endCol.map((b) => (
             <StampButton key={b.key} k={k} source={STAMPS[b.key]} label={b.label} />
           ))}
-        </View>
+        </Animated.View>
 
         {/* mode buttons */}
         <View style={[s.modes, { bottom: bottomY, left: (colW - btnW) / 2, width: btnW, gap: 10 * k }]}>
-          {MODES.map((m) => (
-            <ModeButton key={m.key} k={k} mode={m.key} label={t(m.label)} />
+          {MODES.map((m, i) => (
+            <ModeRise key={m.key} p={uiModes[i]} k={k}>
+              <ModeButton k={k} mode={m.key} label={t(m.label)} />
+            </ModeRise>
           ))}
         </View>
       </View>
+      {run && !done ? <IntroFx k={k} cx={colX + colW / 2} cy={crossY} run={run} /> : null}
     </View>
   );
+}
+
+function ModeRise({ p, k, children }: { p: SharedValue<number>; k: number; children: ReactNode }) {
+  const st = useAnimatedStyle(() => ({ opacity: Math.min(1, p.value), transform: [{ translateY: (1 - p.value) * 36 * k }] }));
+  return <Animated.View style={st}>{children}</Animated.View>;
 }
 
 const s = StyleSheet.create({
