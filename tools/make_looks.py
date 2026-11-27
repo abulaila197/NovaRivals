@@ -1,71 +1,51 @@
-"""Bake each character's skins and weapons for the Characters page (layered art, Yazan 2026-11-27).
+"""Write src/features/characters/looks.ts: each character's skins and weapons for the Characters page.
 
-Input: cutouts (transparent PNG on the 1024 px Flow canvas) + bbox.json from the preview pipeline:
-  f-<id>.png = Classic fist pose, s-<id>-<n>-<slug>.png = skins, w-<id>-w1..3.png = weapons.
-Output: assets/characters/looks/<id>-<skin>.webp, <id>-w<n>.webp and src/features/characters/looks.ts with
-positions on the 1024 canvas. Weapons are scaled to 0.78 x body height, grip slimmed (approved fix),
-and sit BEHIND the fist. No recolouring (colours dropped 2026-11-27).
-Run: python3 tools/make_looks.py <cut dir> <bbox.json>
+Skins (Yazan 2026-11-27): Classic = the main picture (assets/characters/full), then 4 skin scenes, each its own pose
+(Flow edits of the main-pose picture, cut out on the 1024 canvas) in assets/characters/skins/<id>-s<n>.webp.
+Weapons are shown alone, never in the hand: assets/characters/looks/<id>-w<n>.webp.
+Names come from the Library file names newapp/characters/skins-v2/<id>-<n>-<slug>.jpg (pass that folder).
+Run: python3 tools/make_looks.py <skins-v2 folder>
 """
 import json, os, sys
 from PIL import Image
-sys.path.insert(0, os.path.dirname(__file__))
-from grip import handle_info, slim
-
-CUT, BBF = sys.argv[1], sys.argv[2]
-BB = json.load(open(BBF))
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = ROOT + '/assets/characters/looks/'
-os.makedirs(OUT, exist_ok=True)
-# fist centre on the 1024 canvas of the fist pose
-FIST = {'bibo': (768, 614), 'linky': (282, 589), 'bloop': (814, 609), 'pixel': (858, 545), 'sprocket': (870, 543), 'kit': (141, 525), 'bulwark': (883, 550),
-        'vex': (737, 568), 'nimbus': (737, 576), 'ember': (781, 584), 'cortex': (768, 584), 'zenith': (742, 563), 'argo': (282, 563), 'sovereign': (794, 627), 'halo': (282, 653)}
-FISTW = {'bulwark': 0.07, 'kit': 0.04}
+SRC = sys.argv[1]
 ORDER = ['bibo', 'linky', 'bloop', 'pixel', 'sprocket', 'kit', 'bulwark', 'vex', 'nimbus', 'ember', 'cortex', 'zenith', 'argo', 'sovereign', 'halo']
 AR = {
-    'admiral': 'الأدميرال', 'pizza': 'البيتزا', 'shadow-hood': 'قلنسوة الظل', 'paladin': 'الفارس المقدس', 'dusk-angel': 'ملاك الغروب', 'sheep': 'الخروف',
-    'day-off': 'يوم إجازة', 'winter-emperor': 'إمبراطور الشتاء', 'pharaoh': 'الفرعون', 'detective': 'المحقق', 'mad-scientist': 'العالم المجنون',
-    'tourist-dad': 'الأب السائح', 'firefighter': 'الإطفائي', 'volcano-knight': 'فارس البركان', 'grumpy-cat': 'القط الغاضب', 'pilot': 'الطيار',
-    'rock-star': 'نجم الروك', 'chicken': 'الدجاجة', 'weather-reporter': 'مذيع الطقس', 'rainy-day': 'يوم ممطر', 'sky-knight': 'فارس السماء',
-    'ninja': 'النينجا', 'ballerina': 'راقصة الباليه', 'crystal-mage': 'ساحر الكريستال', 'sumo': 'السومو', 'samurai': 'الساموراي', 'gardener': 'البستاني',
-    'pirate': 'القرصان', 'construction': 'عامل البناء', 'present': 'الهدية', 'racing': 'السباق', 'hot-dog': 'الهوت دوج', 'steampunk': 'البخاري',
-    'banana': 'الموزة', 'pixel-knight': 'فارس البكسل', 'pixel-wizard': 'ساحر البكسل', 'dinosaur': 'الديناصور', 'diver': 'الغواص', 'beach': 'الشاطئ',
-    'tourist': 'السائح', 'pop-star': 'نجم البوب', 'agent': 'العميل السري', 'bunny': 'الأرنب', 'knight': 'الفارس', 'ice-cream': 'الآيس كريم',
+    'admiral': 'الأدميرال', 'pizza': 'البيتزا', 'shadow-hood': 'قلنسوة الظل', 'hacker': 'الهاكر', 'paladin': 'الفارس المقدس', 'dusk-angel': 'ملاك الغروب',
+    'sheep': 'الخروف', 'cupid': 'كيوبيد', 'day-off': 'يوم إجازة', 'winter-emperor': 'إمبراطور الشتاء', 'pharaoh': 'الفرعون', 'chess-king': 'ملك الشطرنج',
+    'detective': 'المحقق', 'mad-scientist': 'العالم المجنون', 'tourist-dad': 'الأب السائح', 'magician': 'الساحر', 'firefighter': 'الإطفائي',
+    'volcano-knight': 'فارس البركان', 'grumpy-cat': 'القط الغاضب', 'grumpy-chef': 'الطاهي الغاضب', 'pilot': 'الطيار', 'rock-star': 'نجم الروك',
+    'chicken': 'الدجاجة', 'space-explorer': 'مستكشف الفضاء', 'weather-reporter': 'مذيع الطقس', 'rainy-day': 'يوم ممطر', 'sky-knight': 'فارس السماء',
+    'snowman': 'رجل الثلج', 'ninja': 'النينجا', 'ballerina': 'راقصة الباليه', 'crystal-mage': 'ساحر الكريستال', 'fairy': 'الجنية', 'sumo': 'السومو',
+    'samurai': 'الساموراي', 'teddy-bear': 'الدبدوب', 'football': 'لاعب الكرة', 'pirate': 'القرصان', 'construction': 'عامل البناء', 'present': 'الهدية',
+    'treasure-chest': 'صندوق الكنز', 'racing': 'السباق', 'hot-dog': 'الهوت دوج', 'steampunk': 'البخاري', 'cowboy': 'راعي البقر', 'banana': 'الموزة',
+    'pixel-knight': 'فارس البكسل', 'pixel-wizard': 'ساحر البكسل', 'superhero': 'البطل الخارق', 'dinosaur': 'الديناصور', 'diver': 'الغواص',
+    'beach': 'الشاطئ', 'viking': 'الفايكنج', 'tourist': 'السائح', 'pop-star': 'نجم البوب', 'agent': 'العميل السري', 'skater': 'المتزلج',
+    'bunny': 'الأرنب', 'knight': 'الفارس', 'ice-cream': 'الآيس كريم', 'chef': 'الطاهي',
 }
-def en(slug): return ' '.join(w.capitalize() for w in slug.split('-'))
-
-def save(im, name):
-    im.save(OUT + name + '.webp', 'WEBP', quality=86, method=6)
-
+EN = {'football': 'Football', 'hacker': 'Cyber Hacker', 'chef': 'Little Chef', 'skater': 'Street Skater', 'viking': 'Little Viking', 'superhero': 'Superhero',
+      'treasure-chest': 'Treasure Chest', 'fairy': 'Garden Fairy', 'magician': 'Magician', 'space-explorer': 'Space Explorer', 'ice-cream': 'Ice Cream'}
+def en(slug): return EN.get(slug) or ' '.join(w.capitalize() for w in slug.split('-'))
+files = sorted(f[:-4] for f in os.listdir(SRC) if f.endswith('.jpg'))
 ts = ["// Generated by tools/make_looks.py. Do not edit by hand.",
-      "// Positions are on the 1024 px Flow canvas: [left, top, width, height]. Weapons sit behind the fist.",
-      "export type Box = [number, number, number, number];",
-      "export type Look = { id: string; label: { en: string; ar: string }; src: number; box: Box };",
-      "export type CharLooks = { head: number; feet: number; skins: Look[]; weapons: Look[] };",
+      "// Skin scenes: w/h in px of the 1024 Flow canvas cut-out (bottom = feet). Weapons: w/h in px, shown alone.",
+      "import type { ImageSource } from 'expo-image';",
+      "export type Look = { id: string; label: { en: string; ar: string }; src: ImageSource | number; w: number; h: number };",
+      "export type CharLooks = { skins: Look[]; weapons: Look[] };",
       "export const LOOKS: Record<string, CharLooks> = {"]
 for cid in ORDER:
-    f = BB['f-' + cid + '.png']; bodyH = f[3] - f[1]
-    skins = [('classic', 'f-' + cid, ('Classic', 'كلاسيك'))]
-    for k in sorted(x[:-4] for x in BB if x.startswith('s-' + cid + '-')):
-        n, slug = k.split('-')[2], '-'.join(k.split('-')[3:])
-        skins.append(('s' + n, k, (en(slug), AR[slug])))
-    srows = []
-    for sid, key, (le, la) in skins:
-        x0, y0, x1, y1 = BB[key + '.png']
-        im = Image.open(CUT + key + '.png'); save(im, f'{cid}-{sid}')
-        srows.append(f"    {{ id: '{sid}', label: {{ en: {json.dumps(le)}, ar: {json.dumps(la, ensure_ascii=False)} }}, src: require('../../../assets/characters/looks/{cid}-{sid}.webp'), box: [{x0}, {y0}, {x1 - x0}, {y1 - y0}] }},")
-    wrows = []
+    ts.append(f"  {cid}: {{ skins: [")
+    for f in [x for x in files if x.startswith(cid + '-')]:
+        _, n, slug = f.split('-', 2)
+        p = f'assets/characters/skins/{cid}-s{n}.webp'; w, h = Image.open(ROOT + '/' + p).size
+        ts.append(f"    {{ id: 's{n}', label: {{ en: {json.dumps(en(slug))}, ar: {json.dumps(AR[slug], ensure_ascii=False)} }}, src: require('../../../{p}'), w: {w}, h: {h} }},")
+    ts.append("  ], weapons: [")
     for n in (1, 2, 3):
-        w = Image.open(CUT + f'w-{cid}-w{n}.png').convert('RGBA')
-        sc = bodyH * 0.78 / w.height
-        w = w.resize((max(1, int(w.width * sc)), int(w.height * sc)), Image.LANCZOS)
-        t, b, hx, hw = handle_info(w)
-        w = slim(w, t, b, hx, hw, bodyH * FISTW.get(cid, 0.05))
-        fx, fy = FIST[cid]; wx, wy = int(fx - hx), int(fy - (t + b) / 2)
-        save(w, f'{cid}-w{n}')
+        p = f'assets/characters/looks/{cid}-w{n}.webp'; w, h = Image.open(ROOT + '/' + p).size
         lab = ('Starter', 'البداية') if n == 1 else (f'Weapon {n}', f'سلاح {n}')
-        wrows.append(f"    {{ id: 'w{n}', label: {{ en: '{lab[0]}', ar: '{lab[1]}' }}, src: require('../../../assets/characters/looks/{cid}-w{n}.webp'), box: [{wx}, {wy}, {w.width}, {w.height}] }},")
-    ts += [f"  {cid}: {{ head: {f[1]}, feet: {f[3]}, skins: [", *srows, "  ], weapons: [", *wrows, "  ] },"]
+        ts.append(f"    {{ id: 'w{n}', label: {{ en: '{lab[0]}', ar: '{lab[1]}' }}, src: require('../../../{p}'), w: {w}, h: {h} }},")
+    ts.append("  ] },")
 ts.append("};")
 open(ROOT + '/src/features/characters/looks.ts', 'w').write('\n'.join(ts) + '\n')
 print('ok')

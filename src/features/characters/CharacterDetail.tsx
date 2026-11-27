@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, Ellipse, Path, RadialGradient, Stop } from 'react-native-svg';
 
 import { Stars } from '@/components/Stars';
@@ -20,15 +20,16 @@ type Tab = 'skins' | 'weapons';
 /**
  * Characters, step 2: one character's page (preview characters-v1, layout B).
  * Big character on a soft spotlight, nameplate (tap to rename), score, then Skins / Weapons tabs.
- * An owned character stands in its fist pose wearing the picked skin, the picked weapon behind the fist (layered art).
+ * Skins tab: the character in the picked skin scene. Weapons tab: the picked weapon alone, never in the hand.
  */
 export function CharacterDetail({ id }: { id: CharId }) {
   const c = CHAR_BY_ID[id];
   const { k, W, spareH } = useFrame();
   const { t, lang, isRTL, titleFont, heavyFont, bodyFont } = useI18n();
   const { player, charState, update, setMain } = usePlayer();
-  const [tab, setTab] = useState<Tab>('weapons');
+  const [tab, setTab] = useState<Tab>('skins');
   const [naming, setNaming] = useState(false);
+  const skinScroll = useRef<ScrollView>(null);
   if (!c) return null;
 
   const owned = player.owned.includes(id);
@@ -48,19 +49,20 @@ export function CharacterDetail({ id }: { id: CharId }) {
   const contentW = W - 2 * side;
   const row = isRTL ? 'row-reverse' : 'row';
 
-  // layered look: skin and weapon pictures placed on the shared 1024 px Flow canvas
+  // Skins: Classic = the main picture, then the skin scenes (each its own pose, Flow edits of the main-pose picture
+  // whose main art filled 80% of a 1024 square, so 1 canvas px = side/1024 main-art px). Weapons are shown alone (Yazan 2026-11-27).
   const looks = LOOKS[id];
-  const skin = looks.skins.find((x) => x.id === st.skin) ?? looks.skins[0];
+  const skins: Look[] = [{ id: 'classic', label: { en: 'Classic', ar: 'كلاسيك' }, src: c.full, w: c.w, h: c.h }, ...looks.skins];
+  const skin = skins.find((x) => x.id === st.skin) ?? skins[0];
   const weapon = looks.weapons.find((x) => x.id === st.weapon) ?? looks.weapons[0];
-  const lsc = bodyH / (looks.feet - looks.head);
-  const base = looks.skins[0].box;
-  const ox = W / 2 - (base[0] + base[2] / 2) * lsc;
-  const oy = feetY - looks.feet * lsc;
-  const place = (b: Look['box']) => ({ position: 'absolute' as const, left: ox + b[0] * lsc, top: oy + b[1] * lsc, width: b[2] * lsc, height: b[3] * lsc });
+  const ssc = (sc * Math.max(c.w, c.h)) / 0.8 / 1024;
+  const showWeapon = owned && tab === 'weapons';
+  const wH = 300 * k;
+  const wW = (weapon.w / weapon.h) * wH;
 
-  const tiles = (items: Look[], unlocks: SlotUnlock[], kind: 'skin' | 'weapon') => (
-    <View style={{ flexDirection: row, gap: 10 * k }}>
-      {items.map((look, i) => {
+  // 3 weapons share the row; the 5 skins scroll sideways so every name fits on one line
+  const tiles = (items: Look[], unlocks: SlotUnlock[], kind: 'skin' | 'weapon') => {
+    const cells = items.map((look, i) => {
         const it = { ...look, ...(unlocks[i] ?? unlocks[unlocks.length - 1]) };
         const on = (kind === 'skin' ? skin.id : weapon.id) === it.id;
         const free = it.unlock === 'free';
@@ -73,7 +75,7 @@ export function CharacterDetail({ id }: { id: CharId }) {
             disabled={!usable}
             onPress={() => update(id, kind === 'skin' ? { skin: it.id } : { weapon: it.id })}
             style={{
-              flex: 1, height: 104 * k, borderRadius: 16 * k, backgroundColor: C.cream, alignItems: 'center', justifyContent: 'center', gap: 2 * k,
+              ...(kind === 'skin' ? { width: 92 * k } : { flex: 1 }), height: 104 * k, borderRadius: 16 * k, backgroundColor: C.cream, alignItems: 'center', justifyContent: 'center', gap: 2 * k,
               boxShadow: `0px ${3 * k}px 0px #E2CDB0`, borderWidth: on && owned ? 3 * k : 0, borderColor: '#ECBE47',
             }}
           >
@@ -92,9 +94,21 @@ export function CharacterDetail({ id }: { id: CharId }) {
             ) : null}
           </Pressable>
         );
-      })}
-    </View>
-  );
+      });
+    if (kind === 'weapon') return <View style={{ flexDirection: row, gap: 8 * k, paddingTop: 8 * k }}>{cells}</View>;
+    return (
+      <ScrollView
+        ref={skinScroll}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={{ marginHorizontal: -side }}
+        contentContainerStyle={{ flexDirection: 'row', gap: 8 * k, paddingHorizontal: side, paddingTop: 8 * k, paddingBottom: 6 * k }}
+        onContentSizeChange={() => { if (isRTL) skinScroll.current?.scrollToEnd({ animated: false }); }}
+      >
+        {isRTL ? [...cells].reverse() : cells}
+      </ScrollView>
+    );
+  };
 
   return (
     <View style={s.root}>
@@ -113,16 +127,14 @@ export function CharacterDetail({ id }: { id: CharId }) {
         </Svg>
       </View>
 
-      {owned ? (
-        <>
-          {/* weapon behind the fist, then the skin */}
-          <Image pointerEvents="none" source={weapon.src} style={place(weapon.box)} contentFit="contain" transition={0} />
-          <Image source={skin.src} style={place(skin.box)} contentFit="contain" transition={0} accessibilityLabel={name} />
-        </>
+      {showWeapon ? (
+        <Image source={weapon.src} style={{ position: 'absolute', top: feetY - wH, left: (W - wW) / 2, width: wW, height: wH }} contentFit="contain" transition={0} accessibilityLabel={weapon.label[lang]} />
+      ) : owned && skin.id !== 'classic' ? (
+        <Image source={skin.src} style={{ position: 'absolute', top: feetY - skin.h * ssc, left: (W - skin.w * ssc) / 2, width: skin.w * ssc, height: skin.h * ssc }} contentFit="contain" transition={0} accessibilityLabel={name} />
       ) : (
         <Image
           source={c.full}
-          style={{ position: 'absolute', top: imgTop, left: (W - imgW) / 2, width: imgW, height: imgH, opacity: paid ? 1 : 0.9 }}
+          style={{ position: 'absolute', top: imgTop, left: (W - imgW) / 2, width: imgW, height: imgH, opacity: owned || paid ? 1 : 0.9 }}
           contentFit="contain"
           transition={0}
           accessibilityLabel={name}
@@ -198,8 +210,8 @@ export function CharacterDetail({ id }: { id: CharId }) {
         ))}
       </View>
 
-      <View style={{ position: 'absolute', top: 610 * k + midY, left: side, width: contentW }}>
-        {tab === 'skins' ? tiles(looks.skins, SKIN_UNLOCK, 'skin') : tiles(looks.weapons, WEAPON_UNLOCK, 'weapon')}
+      <View style={{ position: 'absolute', top: 602 * k + midY, left: side, width: contentW }}>
+        {tab === 'skins' ? tiles(skins, SKIN_UNLOCK, 'skin') : tiles(looks.weapons, WEAPON_UNLOCK, 'weapon')}
       </View>
 
       <TopBar k={k} title={name} />
