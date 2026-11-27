@@ -8,7 +8,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ModeButton } from '@/components/ModeButton';
 import { SettingsButton } from '@/components/SettingsButton';
 import { SparksPill } from '@/components/SparksPill';
-import { StampButton } from '@/components/StampButton';
+import { LangButton } from '@/components/LangButton';
+import { STAMP_W, StampButton } from '@/components/StampButton';
 import { CHAR_BY_ID } from '@/features/characters/data';
 import { usePlayer } from '@/features/characters/store';
 import { useBootDone } from '@/features/start/boot';
@@ -94,8 +95,8 @@ export function HomeScreen() {
 
   // Side margin for the stamps: 14 on the phone frame, a little more air on wide screens.
   const sideX = Math.max(14 * k, colW * 0.035);
-  // Mode buttons: full width on phones (350 of 390), about 72% of the width on tablets.
-  const btnW = Math.min(colW - 40 * k, Math.max(350 * k, colW * 0.72));
+  // Mode buttons span only the space between the two side stamp columns (Yazan 2026-11-27), on every screen size.
+  const btnW = colW - 2 * (sideX + STAMP_W * k);
 
   const logoW = 180 * k;
   const logoH = logoW * LOGO_AR;
@@ -174,7 +175,10 @@ export function HomeScreen() {
         {/* top row: Sparks + settings */}
         <Animated.View style={[s.topRow, { top: topY, left: 18 * k, right: 18 * k, flexDirection: isRTL ? 'row-reverse' : 'row' }, topSt]}>
           <SparksPill value={85} max={100} k={k} />
-          <SettingsButton k={k} />
+          <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', gap: 10 * k }}>
+            <LangButton k={k} />
+            <SettingsButton k={k} />
+          </View>
         </Animated.View>
 
         {/* side stamps */}
@@ -193,7 +197,7 @@ export function HomeScreen() {
         <View style={[s.modes, { bottom: bottomY, left: (colW - btnW) / 2, width: btnW, gap: 10 * k }]}>
           {MODES.map((m, i) => (
             <ModeRise key={m.key} p={uiModes[i]} k={k}>
-              <ModeButton k={k} mode={m.key} label={t(m.label)} />
+              <ModeButton k={k} h={52} mode={m.key} label={t(m.label)} />
             </ModeRise>
           ))}
         </View>

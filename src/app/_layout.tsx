@@ -12,6 +12,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { BootSplash } from '@/features/start/BootSplash';
 import { BootDone } from '@/features/start/boot';
+import { Reload } from '@/features/start/reload';
 import { PlayerProvider } from '@/features/characters/store';
 import { I18nProvider } from '@/i18n';
 
@@ -30,6 +31,22 @@ export default function RootLayout() {
   });
   // A font that fails falls back to the system font instead of holding the splash forever.
   const loaded = fontsLoaded || !!fontError;
+  // Bumping gen remounts the whole app under the providers: a full restart from the splash, in the new language.
+  const [gen, setGen] = useState(0);
+  return (
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: '#000000' }}>
+      <SafeAreaProvider>
+        <I18nProvider>
+          <Reload.Provider value={() => setGen((g) => g + 1)}>
+            <AppShell key={gen} loaded={loaded} />
+          </Reload.Provider>
+        </I18nProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
+  );
+}
+
+function AppShell({ loaded }: { loaded: boolean }) {
   const [minDone, setMinDone] = useState(false);
   useEffect(() => {
     const id = setTimeout(() => setMinDone(true), SPLASH_MIN_MS);
@@ -37,22 +54,18 @@ export default function RootLayout() {
   }, []);
   const go = loaded && minDone;
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: go ? '#F3E5CC' : '#000000' }}>
-      <SafeAreaProvider>
-        <I18nProvider>
-          <PlayerProvider>
-          <StatusBar style="dark" />
-          {loaded ? (
-            <BootDone.Provider value={go}>
-              <View style={{ flex: 1 }}>
-                <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: '#F3E5CC' } }} />
-              </View>
-            </BootDone.Provider>
-          ) : null}
-          <BootSplash hide={go} />
-          </PlayerProvider>
-        </I18nProvider>
-      </SafeAreaProvider>
-    </GestureHandlerRootView>
+    <View style={{ flex: 1, backgroundColor: go ? '#F3E5CC' : '#000000' }}>
+      <PlayerProvider>
+        <StatusBar style="dark" />
+        {loaded ? (
+          <BootDone.Provider value={go}>
+            <View style={{ flex: 1 }}>
+              <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: '#F3E5CC' } }} />
+            </View>
+          </BootDone.Provider>
+        ) : null}
+        <BootSplash hide={go} />
+      </PlayerProvider>
+    </View>
   );
 }

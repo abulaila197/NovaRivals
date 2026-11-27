@@ -4,7 +4,7 @@ import { useI18n } from '@/i18n';
 import { C, MODE_COLORS, type ModeKey } from '@/theme/colors';
 
 /** Big mode button: soft top-to-bottom gradient, cream rim, darker ledge under it, centred title. No icons, no subtitles. */
-export function ModeButton({ k, mode, label, onPress }: { k: number; mode: ModeKey; label: string; onPress?: () => void }) {
+export function ModeButton({ k, h = 48, mode, label, onPress }: { k: number; h?: number; mode: ModeKey; label: string; onPress?: () => void }) {
   const { titleFont, lang } = useI18n();
   const c = MODE_COLORS[mode];
   const r = 16 * k;
@@ -13,7 +13,7 @@ export function ModeButton({ k, mode, label, onPress }: { k: number; mode: ModeK
       {({ pressed }) => (
         <View
           style={{
-            height: 48 * k,
+            height: h * k,
             borderRadius: r,
             boxShadow: pressed
               ? `0px ${1 * k}px 0px ${c.ledge}, 0px ${4 * k}px ${8 * k}px rgba(90,52,32,0.12)`
