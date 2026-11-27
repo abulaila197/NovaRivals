@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
 
+import { Stars } from '@/components/Stars';
 import { TopBar } from '@/components/TopBar';
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
@@ -67,6 +68,7 @@ function Cell({ c, k, w }: { c: CharDef; k: number; w: number }) {
         ) : null}
       </View>
       <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 13 * k, lineHeight: 18 * k, color: locked ? C.brownSoft : C.brownMid, includeFontPadding: false, maxWidth: w - 4 * k }}>{label}</Text>
+      <Stars n={c.stars} size={11} k={k} />
       {locked ? <ProgressBar k={k} value={(player.progress[c.id] ?? 0) / steps} /> : null}
       {paid && c.unlock.kind === 'paid' ? <PriceTag k={k} text={c.unlock.price} /> : null}
     </Pressable>

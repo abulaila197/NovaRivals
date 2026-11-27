@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, Ellipse, Path, RadialGradient, Stop } from 'react-native-svg';
 
+import { Stars } from '@/components/Stars';
 import { TopBar } from '@/components/TopBar';
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
@@ -144,8 +145,13 @@ export function CharacterDetail({ id }: { id: CharId }) {
         </Pressable>
       </View>
 
+      {/* power stars */}
+      <View style={{ position: 'absolute', top: 488 * k + midY, left: 0, right: 0, alignItems: 'center' }}>
+        <Stars n={c.stars} size={16} k={k} />
+      </View>
+
       {/* score, or how to unlock */}
-      <View style={{ position: 'absolute', top: 494 * k + midY, left: side, right: side, alignItems: 'center' }}>
+      <View style={{ position: 'absolute', top: 512 * k + midY, left: side, right: side, alignItems: 'center' }}>
         {owned ? (
           <View style={[s.chip, { flexDirection: row, gap: 6 * k, borderRadius: 12 * k, paddingHorizontal: 12 * k, paddingVertical: 3 * k }]}>
             <Text style={{ fontFamily: bodyFont, fontSize: 13 * k, lineHeight: 20 * k, color: C.brownSoft }}>{t('score')}</Text>
@@ -164,7 +170,7 @@ export function CharacterDetail({ id }: { id: CharId }) {
       </View>
 
       {/* tabs */}
-      <View style={{ position: 'absolute', top: 552 * k + midY, left: side, width: contentW, flexDirection: row, backgroundColor: '#EAD6B8', borderRadius: 16 * k, padding: 4 * k, gap: 4 * k }}>
+      <View style={{ position: 'absolute', top: 562 * k + midY, left: side, width: contentW, flexDirection: row, backgroundColor: '#EAD6B8', borderRadius: 16 * k, padding: 4 * k, gap: 4 * k }}>
         {(['skins', 'weapons', 'colours'] as Tab[]).map((x) => (
           <Pressable key={x} accessibilityRole="tab" accessibilityState={{ selected: tab === x }} onPress={() => setTab(x)}
             style={{ flex: 1, alignItems: 'center', paddingVertical: 5 * k, borderRadius: 12 * k, backgroundColor: tab === x ? C.brownMid : 'transparent' }}>
@@ -173,7 +179,7 @@ export function CharacterDetail({ id }: { id: CharId }) {
         ))}
       </View>
 
-      <View style={{ position: 'absolute', top: 600 * k + midY, left: side, width: contentW }}>
+      <View style={{ position: 'absolute', top: 610 * k + midY, left: side, width: contentW }}>
         {tab === 'skins' ? tiles(SKINS, 'skin') : tab === 'weapons' ? tiles(WEAPONS, 'weapon') : (
           <View style={{ gap: 14 * k, paddingTop: 2 * k }}>
             {([['outfitColour', 'colour'], ['weaponColour', 'weaponColour']] as const).map(([label, key]) => (
