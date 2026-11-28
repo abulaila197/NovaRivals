@@ -8,6 +8,9 @@ import { HEART, RED } from '@/features/game/ui';
 import { FACES } from '@/features/characters/faces';
 import { line, type Cell, type Mark } from './logic';
 
+/** Web only: a quick double tap must not select (highlight) the tile. */
+const NO_SELECT = { userSelect: 'none' } as object;
+
 /** Quick double tap window (ms). */
 const DOUBLE_MS = 300;
 
@@ -110,7 +113,7 @@ export function Board({ k, size, n, reg, colors, faces, marks, mistake, locked, 
         }
         st.start = null;
       }}
-      style={{ width: size, height: size, borderRadius: 22 * k, backgroundColor: '#FFFFFF', padding: pad, boxShadow: `0px ${6 * k}px ${18 * k}px rgba(90,52,32,0.16)` }}
+      style={{ width: size, height: size, borderRadius: 22 * k, backgroundColor: '#FFFFFF', padding: pad, ...NO_SELECT, boxShadow: `0px ${6 * k}px ${18 * k}px rgba(90,52,32,0.16)` }}
     >
       <View pointerEvents="none" style={{ flex: 1, gap }}>
         {reg.map((row, r) => (

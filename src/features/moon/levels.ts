@@ -65,13 +65,19 @@ function transform(n: number, reg: number[][], sol: number[], t: number) {
 export function getLevel(index: number): Level {
   const i = ((index % LEVEL_COUNT) + LEVEL_COUNT) % LEVEL_COUNT;
   const round = Math.floor(index / LEVEL_COUNT);
-  const [cells, solStr] = RAW[i].split('|');
+  return parseLevel(RAW[i], index + 1, index * 7919 + 17, round % 8);
+}
+
+/** Builds a Level from "<sector digits>|<solution>" with colours and faces picked by `seed`. */
+export function parseLevel(raw: string, number: number, seed: number, turn = 0, firstFaces?: CharId[]): Level {
+  const [cells, solStr] = raw.split('|');
   const n = solStr.length;
   let reg = Array.from({ length: n }, (_, r) => Array.from({ length: n }, (_, c) => Number(cells[r * n + c])));
   let sol = solStr.split('').map(Number);
-  if (round > 0) ({ reg, sol } = transform(n, reg, sol, round % 8));
-  const r = rng(index * 7919 + 17);
+  if (turn > 0) ({ reg, sol } = transform(n, reg, sol, turn));
+  const r = rng(seed);
   const colors = shuffle(SECTOR_COLORS, r).slice(0, n);
-  const faces = shuffle(CAST, r).slice(0, n);
-  return { number: index + 1, n, reg, sol, colors, faces };
+  const rest = shuffle(CAST.filter((c) => !firstFaces?.includes(c)), r);
+  const faces = [...(firstFaces ?? []), ...rest].slice(0, n);
+  return { number, n, reg, sol, colors, faces };
 }

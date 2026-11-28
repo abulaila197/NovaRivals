@@ -6,6 +6,8 @@ import { TopBar } from '@/components/TopBar';
 import type { CharId } from '@/features/characters/data';
 import { FACES } from '@/features/characters/faces';
 import { SECTOR_COLORS } from '@/features/moon/levels';
+import { useMoonProgress } from '@/features/moon/progress';
+import { RankPill } from '@/features/moon/RankPill';
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
 import { useFrame } from '@/theme/scale';
@@ -30,6 +32,7 @@ export function FreePlayScreen() {
   const { k, W } = useFrame();
   const { t, titleFont, lang } = useI18n();
   const insets = useSafeAreaInsets();
+  const { rank } = useMoonProgress();
   const top = Math.max(34 * k, insets.top + 6 * k) + 64 * k;
   const cardW = Math.min(W - 36 * k, 520);
   const artW = cardW - 28 * k;
@@ -39,6 +42,7 @@ export function FreePlayScreen() {
       <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
       <TopBar k={k} title={t('modeFree')} />
       <ScrollView contentContainerStyle={{ paddingTop: top, paddingBottom: 40 * k, alignItems: 'center', gap: 18 * k }}>
+        <RankPill k={k} rank={rank} size={1.1} />
         <Pressable accessibilityRole="button" accessibilityLabel={t('moonCamp')} onPress={() => router.push('/moon-camp')} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.97 : 1 }] })}>
           <View style={{ width: cardW, borderRadius: 26 * k, backgroundColor: C.cream, padding: 14 * k, gap: 10 * k, boxShadow: `0px ${4 * k}px 0px #D9C3A0, 0px ${10 * k}px ${20 * k}px rgba(90,52,32,0.14)` }}>
             <View style={{ height: 210 * k, borderRadius: 18 * k, backgroundColor: '#2E3B6B', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>

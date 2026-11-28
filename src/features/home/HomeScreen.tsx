@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { Easing, interpolate, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -36,8 +36,11 @@ const OPEN: Partial<Record<keyof typeof STAMPS, () => void>> = {
 };
 
 /** Where each mode button leads. */
-const MODE_OPEN: Partial<Record<ModeKey, () => void>> = {
-  free: () => router.push('/free'),
+const MODE_ROUTE: Record<ModeKey, '/free' | '/league' | '/tournament' | '/coop'> = {
+  free: '/free',
+  league: '/league',
+  tournament: '/tournament',
+  race: '/coop',
 };
 
 // Picture ratios
@@ -113,6 +116,15 @@ export function HomeScreen() {
   const mainId = !player.firstGame ? 'sovereign' : player.main && player.main in CHAR_BY_ID ? player.main : 'bibo';
   // shown in its picked skin (Classic = the main photo), never with a weapon (Yazan 2026-11-27)
   const skinId = player.firstGame ? charState(mainId).skin : 'classic';
+  // first open: once the intro has played, the first game starts by itself (Yazan 2026-11-27)
+  const startedFirst = useRef(false);
+  useEffect(() => {
+    if (!done || !ready || player.firstGame || startedFirst.current) return;
+    startedFirst.current = true;
+    const id = setTimeout(() => router.push('/first'), 700);
+    return () => clearTimeout(id);
+  }, [done, ready, player.firstGame]);
+
   const hero = HEROES[`${mainId}-${skinId}`] ?? HEROES[mainId];
   const heroW = hero.w * hero.s * k;
   const heroH = hero.h * hero.s * k;
@@ -205,7 +217,7 @@ export function HomeScreen() {
         <View style={[s.modes, { bottom: bottomY, left: (colW - btnW) / 2, width: btnW, gap: 10 * k }]}>
           {MODES.map((m, i) => (
             <ModeRise key={m.key} p={uiModes[i]} k={k}>
-              <ModeButton k={k} h={52} mode={m.key} label={t(m.label)} onPress={MODE_OPEN[m.key]} />
+              <ModeButton k={k} h={52} mode={m.key} label={t(m.label)} onPress={() => router.push(player.firstGame ? MODE_ROUTE[m.key] : '/first')} />
             </ModeRise>
           ))}
         </View>
