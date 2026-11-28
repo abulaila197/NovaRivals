@@ -8,7 +8,7 @@ import { FACES } from '@/features/characters/faces';
 import { BigButton } from '@/features/game/ui';
 import { useWallet } from '@/features/game/wallet';
 import { CHATS, fill, pick } from '@/features/rivals/chats';
-import { FIRST_CHAR, type Rival } from '@/features/rivals/rival';
+import { featuredRival, type Rival } from '@/features/rivals/rival';
 import { play } from '@/features/sound';
 import { Bubble, OpeningChat, useChatOn } from '@/features/versus/Chat';
 import { Match } from '@/features/versus/Match';
@@ -64,7 +64,7 @@ export function LeagueScreen({ tier }: { tier: Tier }) {
     return L.rivals[pair[0] === -1 ? pair[1] : pair[0]];
   }, [L]);
   const boards = useMemo(() => (L ? matchBoards(info.sizes, L.day) : []), [L?.day, view === 'match']); // eslint-disable-line react-hooks/exhaustive-deps
-  const helloRival = useMemo(() => (L ? (L.first ? L.rivals.find((r) => r.char === FIRST_CHAR) ?? L.rivals[0] : pick(L.rivals)) : null), [L?.rivals]); // eslint-disable-line react-hooks/exhaustive-deps
+  const helloRival = useMemo(() => (L ? featuredRival(L.rivals, !!L.first) : null), [L?.rivals]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // once the rank change has played, it is not played again
   useEffect(() => {
@@ -85,6 +85,7 @@ export function LeagueScreen({ tier }: { tier: Tier }) {
         you={you}
         rival={todayRival}
         levels={boards}
+        talk={todayRival.char === helloRival?.char}
         skill={1 + L.day * 0.5}
         pace={info.pace}
         onQuit={() => setView('hub')}
@@ -127,6 +128,7 @@ export function LeagueScreen({ tier }: { tier: Tier }) {
       {view === 'hello' && helloRival ? <OpeningChat k={k} W={W} H={H} rival={helloRival} onDone={() => setView('hub')} /> : null}
       {view === 'end' ? (
         <LeagueEnd
+          speaker={helloRival ?? L.rivals[0]}
           k={k}
           W={W}
           H={H}
@@ -177,13 +179,10 @@ function TableRowView({ k, w, h, gap, from, to, side, isYou, pts, wl, isRTL, you
   );
 }
 
-function LeagueEnd({ k, W, H, L, place, unlocked, onClose }: { k: number; W: number; H: number; L: LeagueState; place: number; unlocked?: string; onClose: () => void }) {
+/** speaker: the featured character, who opened the League, closes it too. */
+function LeagueEnd({ k, W, H, L, place, unlocked, onClose, speaker }: { k: number; W: number; H: number; L: LeagueState; place: number; unlocked?: string; onClose: () => void; speaker: Rival }) {
   const { t, lang, titleFont } = useI18n();
   const chatOn = useChatOn();
-  // closing chat: the runner-up (or the winner, if you were not 1st) has the last word
-  const order = sortTable(L.table);
-  const speakerIdx = place === 0 ? order[1].who : order[0].who;
-  const speaker = speakerIdx === -1 ? L.rivals[0] : L.rivals[speakerIdx];
   const [line] = useState(() => fill(pick(CHATS[speaker.char][place === 0 ? 'lose' : 'win']), lang, speaker));
   useEffect(() => { play(place === 0 ? 'win' : 'heart'); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (

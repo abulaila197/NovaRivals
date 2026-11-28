@@ -83,3 +83,15 @@ export function roundScore(seconds: number, n: number, mistakes: number, finishe
 
 /** Moon Camp's first character (each game has its own; Yazan 2026-11-27). */
 export const FIRST_CHAR: CharId = 'vex';
+
+/**
+ * The character who greets you at the start of a League or Tournament and talks again in your game against them and at
+ * the end (Yazan 2026-11-28). In the player's first one it is the game's first character; otherwise a fixed pick from
+ * the rivals, so it stays the same every time the page opens.
+ */
+export function featuredRival(rivals: Rival[], first: boolean): Rival {
+  if (first) { const f = rivals.find((r) => r.char === FIRST_CHAR); if (f) return f; }
+  let h = 0;
+  for (const r of rivals) for (const ch of r.name.en) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return rivals[h % rivals.length];
+}

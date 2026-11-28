@@ -1,8 +1,8 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
-import Animated, { Easing, interpolate, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
+import { useEffect, useState, type ReactNode } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import Animated, { Easing, FadeInDown, FadeOut, interpolate, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ModeButton } from '@/components/ModeButton';
@@ -13,6 +13,8 @@ import { STAMP_W, StampButton } from '@/components/StampButton';
 import { CHAR_BY_ID } from '@/features/characters/data';
 import { usePlayer } from '@/features/characters/store';
 import { SettingsSheet } from '@/features/game/ui';
+import { useMoonProgress } from '@/features/moon/progress';
+import { play } from '@/features/sound';
 import { useBootDone } from '@/features/start/boot';
 import { useI18n } from '@/i18n';
 import type { StringKey } from '@/i18n/strings';
@@ -64,7 +66,7 @@ const MODES: { key: ModeKey; label: StringKey }[] = [
  */
 export function HomeScreen() {
   const { k, colW, colX, spareH } = useFrame();
-  const { t, isRTL } = useI18n();
+  const { t, isRTL, heavyFont, lang } = useI18n();
   const insets = useSafeAreaInsets();
 
   // Intro A plays once the NOVA splash fades (it takes 300 ms); reduce-motion skips it.
@@ -118,14 +120,15 @@ export function HomeScreen() {
   const mainId = !player.firstGame ? 'sovereign' : player.main && player.main in CHAR_BY_ID ? player.main : 'bibo';
   // shown in its picked skin (Classic = the main photo), never with a weapon (Yazan 2026-11-27)
   const skinId = player.firstGame ? charState(mainId).skin : 'classic';
-  // first open: once the intro has played, the first game starts by itself (Yazan 2026-11-27)
-  const startedFirst = useRef(false);
+  // League, Tournament and Co-op open after 5 Free play levels (Yazan 2026-11-28); How to play now lives in each game
+  const { level: moonLevel } = useMoonProgress();
+  const modesOpen = (moonLevel ?? 0) >= 5;
+  const [lockNote, setLockNote] = useState(0);
   useEffect(() => {
-    if (!done || !ready || player.firstGame || startedFirst.current) return;
-    startedFirst.current = true;
-    const id = setTimeout(() => router.push('/first'), 700);
+    if (!lockNote) return;
+    const id = setTimeout(() => setLockNote(0), 2200);
     return () => clearTimeout(id);
-  }, [done, ready, player.firstGame]);
+  }, [lockNote]);
 
   const hero = HEROES[`${mainId}-${skinId}`] ?? HEROES[mainId];
   const heroW = hero.w * hero.s * k;
@@ -217,11 +220,21 @@ export function HomeScreen() {
 
         {/* mode buttons */}
         <View style={[s.modes, { bottom: bottomY, left: (colW - btnW) / 2, width: btnW, gap: 10 * k }]}>
-          {MODES.map((m, i) => (
-            <ModeRise key={m.key} p={uiModes[i]} k={k}>
-              <ModeButton k={k} h={52} mode={m.key} label={t(m.label)} onPress={() => router.push(player.firstGame ? MODE_ROUTE[m.key] : '/first')} />
-            </ModeRise>
-          ))}
+          {lockNote ? (
+            <Animated.View key={lockNote} entering={FadeInDown.duration(180)} exiting={FadeOut.duration(200)} style={{ position: 'absolute', bottom: '100%', left: 0, right: 0, alignItems: 'center', marginBottom: 10 * k }}>
+              <View style={{ backgroundColor: 'rgba(58,30,16,0.88)', borderRadius: 14 * k, paddingHorizontal: 14 * k, paddingVertical: 6 * k }}>
+                <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: (lang === 'ar' ? 24 : 20) * k, color: '#FFF8EC' }}>{t('modesLocked')}</Text>
+              </View>
+            </Animated.View>
+          ) : null}
+          {MODES.map((m, i) => {
+            const locked = m.key !== 'free' && !modesOpen;
+            return (
+              <ModeRise key={m.key} p={uiModes[i]} k={k}>
+                <ModeButton k={k} h={52} mode={m.key} label={t(m.label)} locked={locked} onPress={() => { if (locked) { play('wrong'); setLockNote(Date.now()); } else router.push(MODE_ROUTE[m.key]); }} />
+              </ModeRise>
+            );
+          })}
         </View>
       </View>
       {run && !done ? <IntroFx k={k} cx={colX + colW / 2} cy={crossY} run={run} /> : null}

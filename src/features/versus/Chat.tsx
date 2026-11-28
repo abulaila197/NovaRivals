@@ -12,9 +12,10 @@ import { C } from '@/theme/colors';
 import { artOf, sizeOf } from './art';
 
 /** Speech bubble with a tail toward the speaker. */
-export function Bubble({ k, text, name, tail = 'start', maxW }: { k: number; text: string; name?: string; tail?: 'start' | 'end' | 'none'; maxW?: number }) {
+/** force: a line the player must see (it tells them what to do), shown even with Chats off. */
+export function Bubble({ k, text, name, tail = 'start', maxW, force }: { k: number; text: string; name?: string; tail?: 'start' | 'end' | 'none'; maxW?: number; force?: boolean }) {
   const { heavyFont, bodyFont, lang, isRTL } = useI18n();
-  if (!useChatOn()) return null;
+  if (!useChatOn() && !force) return null;
   const left = (tail === 'start') !== isRTL;
   return (
     <View style={{ maxWidth: maxW ?? 260 * k }}>
@@ -80,13 +81,13 @@ type Said = { who: 'them' | 'you'; text: string };
  * pick one of 2 follow-ups, it closes, then "Let's go!". say: a single line (Co-op teammate), then "Let's go!".
  * Only the last 3 bubbles stay on screen.
  */
-export function OpeningChat({ k, W, H, rival, onDone, y, say }: { k: number; W: number; H: number; rival: Rival; onDone: () => void; y?: number; say?: string }) {
+export function OpeningChat({ k, W, H, rival, onDone, y, say, force }: { k: number; W: number; H: number; rival: Rival; onDone: () => void; y?: number; say?: string; force?: boolean }) {
   const { t, lang, isRTL } = useI18n();
   const [talk] = useState<Talk>(() => pick(CHATS[rival.char].talks));
   const [said, setSaid] = useState<Said[]>(() => [{ who: 'them', text: say ?? fill(talk.hello, lang, rival) }]);
   const [reply, setReply] = useState<TalkReply | null>(null);
   const [stage, setStage] = useState<'r1' | 'r2' | 'wait' | 'go'>(say ? 'go' : 'r1');
-  const chatOn = useChatOn();
+  const chatOn = useChatOn() || !!force;
   // chats switched off in Settings: go straight on
   useEffect(() => { if (!chatOn) onDone(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const top = y ?? H * 0.3;
@@ -112,7 +113,7 @@ export function OpeningChat({ k, W, H, rival, onDone, y, say }: { k: number; W: 
       <View style={{ position: 'absolute', top: top - 10 * k, left: 16 * k, right: 16 * k, gap: 12 * k }}>
         {shown.map((b, i) => (
           <Animated.View key={first + i} entering={FadeInDown.delay(first + i === 0 ? 250 : 0)} layout={LinearTransition.duration(220)} style={b.who === 'them' ? { alignSelf: onRight ? 'flex-end' : 'flex-start', [onRight ? 'marginRight' : 'marginLeft']: w * 0.55 - 16 * k } : { alignSelf: onRight ? 'flex-start' : 'flex-end' }}>
-            <Bubble k={k} text={b.text} name={b.who === 'them' ? rival.name[lang] : undefined} tail={b.who === 'them' ? (onRight !== isRTL ? 'end' : 'start') : 'none'} maxW={b.who === 'them' ? Math.min(W * 0.62, W - w * 0.55 - 20 * k) : W * 0.6} />
+            <Bubble force={force} k={k} text={b.text} name={b.who === 'them' ? rival.name[lang] : undefined} tail={b.who === 'them' ? (onRight !== isRTL ? 'end' : 'start') : 'none'} maxW={b.who === 'them' ? Math.min(W * 0.62, W - w * 0.55 - 20 * k) : W * 0.6} />
           </Animated.View>
         ))}
       </View>

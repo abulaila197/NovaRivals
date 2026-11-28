@@ -1,11 +1,13 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, Text, View } from 'react-native';
+import Svg, { Path, Rect } from 'react-native-svg';
 import { useI18n } from '@/i18n';
 import { C, MODE_COLORS, type ModeKey } from '@/theme/colors';
 
 /** Big mode button: soft top-to-bottom gradient, cream rim, darker ledge under it, centred title. No icons, no subtitles. */
-export function ModeButton({ k, h = 48, mode, label, onPress }: { k: number; h?: number; mode: ModeKey; label: string; onPress?: () => void }) {
-  const { titleFont, lang } = useI18n();
+/** locked: a small lock sits at the end of the button and the title fades (still pressable, to say how to open it). */
+export function ModeButton({ k, h = 48, mode, label, onPress, locked }: { k: number; h?: number; mode: ModeKey; label: string; onPress?: () => void; locked?: boolean }) {
+  const { titleFont, lang, isRTL } = useI18n();
   const c = MODE_COLORS[mode];
   const r = 16 * k;
   return (
@@ -34,10 +36,19 @@ export function ModeButton({ k, h = 48, mode, label, onPress }: { k: number; h?:
                 includeFontPadding: false,
                 // the Arabic face sits high in its line box; nudge it to the optical centre
                 marginTop: lang === 'ar' ? 4 * k : 0,
+                opacity: locked ? 0.55 : 1,
               }}
             >
               {label}
             </Text>
+            {locked ? (
+              <View style={{ position: 'absolute', [isRTL ? 'left' : 'right']: 14 * k }}>
+                <Svg width={20 * k} height={20 * k} viewBox="0 0 24 24">
+                  <Path d="M7 10V7a5 5 0 0 1 10 0v3" stroke={C.brownDark} strokeWidth={2.6} fill="none" strokeLinecap="round" opacity={0.6} />
+                  <Rect x={4.5} y={10} width={15} height={11} rx={3} fill={C.brownDark} opacity={0.6} />
+                </Svg>
+              </View>
+            ) : null}
           </View>
         </View>
       )}

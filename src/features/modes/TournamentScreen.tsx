@@ -9,7 +9,7 @@ import { FACES } from '@/features/characters/faces';
 import { BigButton } from '@/features/game/ui';
 import { useWallet } from '@/features/game/wallet';
 import { CHATS, fill, pick } from '@/features/rivals/chats';
-import { FIRST_CHAR, type Rival } from '@/features/rivals/rival';
+import { featuredRival, type Rival } from '@/features/rivals/rival';
 import { play } from '@/features/sound';
 import { Bubble, OpeningChat, useChatOn } from '@/features/versus/Chat';
 import { Match } from '@/features/versus/Match';
@@ -57,7 +57,7 @@ export function TournamentScreen({ tier }: { tier: Tier }) {
   const oppIdx = T ? tourOpponent(T) : null;
   const opp = T && oppIdx !== null ? T.rivals[oppIdx] : null;
   const boards = useMemo(() => (T ? matchBoards(info.sizes, 1 + T.stage * 2) : []), [T?.stage, view === 'match']); // eslint-disable-line react-hooks/exhaustive-deps
-  const helloRival = useMemo(() => (T ? (T.first ? T.rivals.find((r) => r.char === FIRST_CHAR) ?? T.rivals[0] : pick(T.rivals)) : null), [T?.rivals]); // eslint-disable-line react-hooks/exhaustive-deps
+  const helloRival = useMemo(() => (T ? featuredRival(T.rivals, !!T.first) : null), [T?.rivals]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!ok || !T) return <View style={s.root} />;
   const stageName = [t('quarterFinal'), t('semiFinal'), t('final')][Math.min(2, T.stage)];
@@ -68,6 +68,7 @@ export function TournamentScreen({ tier }: { tier: Tier }) {
         you={you}
         rival={opp}
         levels={boards}
+        talk={opp.char === helloRival?.char}
         skill={1 + T.stage}
         pace={info.pace}
         replayWithAd
@@ -106,6 +107,7 @@ export function TournamentScreen({ tier }: { tier: Tier }) {
       {view === 'hello' && helloRival ? <OpeningChat k={k} W={W} H={H} rival={helloRival} onDone={() => setView('hub')} /> : null}
       {view === 'end' ? (
         <TourEnd
+          speaker={helloRival ?? T.rivals[0]}
           k={k}
           W={W}
           H={H}
@@ -235,12 +237,12 @@ function Slot({ k, x, y, fx, fy, face, side, isYou, lost, champion, delay, anima
   );
 }
 
-function TourEnd({ k, W, H, T, unlocked, onClose }: { k: number; W: number; H: number; T: TourState; unlocked?: string; onClose: () => void }) {
+/** speaker: the featured character, who opened the Tournament, closes it too. */
+function TourEnd({ k, W, H, T, unlocked, onClose, speaker }: { k: number; W: number; H: number; T: TourState; unlocked?: string; onClose: () => void; speaker: Rival }) {
   const { t, lang, titleFont } = useI18n();
   const chatOn = useChatOn();
   const champ = T.stages[T.stage][0];
   const youWon = champ === -1;
-  const speaker = youWon ? T.rivals[(T.stages[2] ?? []).find((x) => x !== -1) ?? 0] : T.rivals[champ];
   const [line] = useState(() => fill(pick(CHATS[speaker.char][youWon ? 'lose' : 'win']), lang, speaker));
   useEffect(() => { play(youWon ? 'win' : 'heart'); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (

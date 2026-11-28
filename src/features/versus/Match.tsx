@@ -32,7 +32,8 @@ type Props = {
   /** first game: the player always beats the rival */
   rigged?: boolean;
   /** skip the opening chat (it was already shown) */
-  noOpening?: boolean;
+  /** false = no opening chat and no end line (League/Tournament: only the featured character talks, Yazan 2026-11-28) */
+  talk?: boolean;
   /** rival skill grows with this (League round, Tournament stage) */
   skill?: number;
   /** tier: rival solve time multiplier (lower = quicker rivals) */
@@ -52,12 +53,12 @@ type Fx = { id: ReturnType<typeof effectOf>; ms: number; until: number } | null;
  * hidden. Both sides fill a special-effect bar. The rival casts by itself; you cast by tapping your face when it glows.
  * Every effect starts with a 1.5 s cut-in of the caster with a taunt, and locks the board while it plays.
  */
-export function Match({ you, rival, levels, rigged, noOpening, skill = 1, pace = 1, title, replayWithAd, onDone, onQuit }: Props) {
+export function Match({ you, rival, levels, rigged, talk = true, skill = 1, pace = 1, title, replayWithAd, onDone, onQuit }: Props) {
   const { k, W, H } = useFrame();
   const insets = useSafeAreaInsets();
   const { t, lang, isRTL } = useI18n();
   const topY = useTopY(k);
-  const [phase, setPhase] = useState<'chat' | 'intro' | 'play' | 'end' | 'result'>(noOpening ? 'intro' : 'chat');
+  const [phase, setPhase] = useState<'chat' | 'intro' | 'play' | 'end' | 'result'>(talk ? 'chat' : 'intro');
   const [round, setRound] = useState(0);
   const [results, setResults] = useState<RoundResult[]>([]);
   const [hearts, setHearts] = useState(HEARTS);
@@ -276,7 +277,7 @@ export function Match({ you, rival, levels, rigged, noOpening, skill = 1, pace =
 
       {phase === 'chat' ? <OpeningChat k={k} W={W} H={H} rival={rival} y={boardTop + 30 * k} onDone={() => setPhase('intro')} /> : null}
       {phase === 'result' ? (
-        <ResultCinematic k={k} W={W} H={H} you={you} rival={rival} rounds={results} endLine={endLine} onContinue={() => onDone({ rounds: results, youWin, youTotal, rivalTotal })} />
+        <ResultCinematic k={k} W={W} H={H} you={you} rival={rival} rounds={results} endLine={talk ? endLine : undefined} onContinue={() => onDone({ rounds: results, youWin, youTotal, rivalTotal })} />
       ) : null}
     </View>
   );
