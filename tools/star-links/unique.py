@@ -4,7 +4,7 @@ from pysat.solvers import Glucose3
 from pysat.card import CardEnc, EncType
 from solver import nbrs
 
-def unique(n, ends, sol):
+def unique(n, ends, sol, want_alt=False):
     N = n * n; K = len(ends)
     top = [0]
     def new():
@@ -40,7 +40,7 @@ def unique(n, ends, sol):
         used = [(i, j) for (i, j), e in edges.items() if e in m]
         loop = _loops(n, used, ep)
         if not loop:
-            return False
+            return [next(k for k in range(K) if x[i][k] in m) for i in range(N)] if want_alt else False
         s.add_clause([-edges[ij] for ij in loop])
     return False
 

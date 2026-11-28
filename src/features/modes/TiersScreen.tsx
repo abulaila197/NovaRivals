@@ -9,7 +9,7 @@ import type { GameDef } from '@/features/games/types';
 import { buzz, play } from '@/features/sound';
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
-import { useFrame } from '@/theme/scale';
+import { useFrame, listWidth } from '@/theme/scale';
 import { useModes } from './store';
 import { Medal } from './TierBits';
 import { TIERS, tierTitle, type ModeId, type Tier } from './tiers';
@@ -27,7 +27,7 @@ export function TiersScreen({ mode, game }: { mode: ModeId; game: GameDef<any> }
   const insets = useSafeAreaInsets();
   const [modes, ok] = useModes(game.id);
   const top = Math.max(34 * k, insets.top + 6 * k) + 64 * k;
-  const rowW = Math.min(W - 32 * k, 520);
+  const rowW = listWidth(k, W);
   const open = modes.open[mode];
   const progress = (tier: Tier) => {
     if (mode === 'league') {

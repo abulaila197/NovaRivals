@@ -3,13 +3,13 @@ import { router } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TopBar } from '@/components/TopBar';
-import { GameCard } from '@/features/modes/GameCard';
+import { GameCard, GameGrid } from '@/features/modes/GameCard';
 import { useGameProgress } from '@/features/games/progress';
 import { GAME_LIST } from '@/features/games/registry';
 import type { GameDef } from '@/features/games/types';
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
-import { useFrame } from '@/theme/scale';
+import { cardScale, useFrame } from '@/theme/scale';
 
 const BACKDROP = require('../../../assets/images/backdrop.webp');
 
@@ -27,7 +27,7 @@ export function FreePlayScreen() {
       <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
       <TopBar k={k} title={t('modeFree')} />
       <ScrollView contentContainerStyle={{ paddingTop: top, paddingBottom: 40 * k, alignItems: 'center', gap: 18 * k }}>
-        {GAME_LIST.map((g) => <FreeCard key={g.id} k={k} game={g} label={t('score')} />)}
+        <GameGrid>{GAME_LIST.map((g) => <FreeCard key={g.id} k={k} game={g} label={t('score')} />)}</GameGrid>
       </ScrollView>
     </View>
   );
@@ -36,7 +36,8 @@ export function FreePlayScreen() {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function FreeCard({ k, game, label }: { k: number; game: GameDef<any>; label: string }) {
   const { score } = useGameProgress(game.id);
-  return <GameCard game={game} side={<ScorePill k={k} label={label} value={score} />} onPress={() => router.push(game.route as never)} />;
+  const { W } = useFrame();
+  return <GameCard game={game} side={<ScorePill k={cardScale(k, W)} label={label} value={score} />} onPress={() => router.push(game.route as never)} />;
 }
 
 function ScorePill({ k, label, value }: { k: number; label: string; value: number }) {

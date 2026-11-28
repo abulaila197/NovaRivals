@@ -16,7 +16,7 @@ import { Match } from '@/features/versus/Match';
 import { useYou } from '@/features/versus/you';
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
-import { useFrame } from '@/theme/scale';
+import { useFrame, listWidth } from '@/theme/scale';
 import { FaceOff } from './FaceOff';
 import { TierCaption, Unlocked } from './TierBits';
 import { matchBoards } from './pool';
@@ -103,7 +103,7 @@ export function LeagueScreen({ game, tier }: { game: GameDef<any>; tier: Tier })
 
   const top = Math.max(34 * k, insets.top + 6 * k) + 60 * k;
   const rowH = 52 * k;
-  const listW = Math.min(W - 32 * k, 520);
+  const listW = listWidth(k, W);
   return (
     <View style={s.root}>
       <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
