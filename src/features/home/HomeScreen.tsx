@@ -13,7 +13,7 @@ import { STAMP_W, StampButton } from '@/components/StampButton';
 import { CHAR_BY_ID } from '@/features/characters/data';
 import { usePlayer } from '@/features/characters/store';
 import { SettingsSheet } from '@/features/game/ui';
-import { useMoonProgress } from '@/features/moon/progress';
+import { useGameProgress } from '@/features/games/progress';
 import { play } from '@/features/sound';
 import { useBootDone } from '@/features/start/boot';
 import { useI18n } from '@/i18n';
@@ -121,7 +121,7 @@ export function HomeScreen() {
   // shown in its picked skin (Classic = the main photo), never with a weapon (Yazan 2026-11-27)
   const skinId = player.firstGame ? charState(mainId).skin : 'classic';
   // League, Tournament and Co-op open after 5 Free play levels (Yazan 2026-11-28); How to play now lives in each game
-  const { level: moonLevel } = useMoonProgress();
+  const { level: moonLevel } = useGameProgress('moon-camp');
   const modesOpen = (moonLevel ?? 0) >= 5;
   const [lockNote, setLockNote] = useState(0);
   useEffect(() => {

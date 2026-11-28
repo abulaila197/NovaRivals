@@ -1,3 +1,4 @@
+import type { BoardProfile, Step } from '@/features/games/types';
 import type { Level } from './levels';
 import { scan, type Mark, type ScanKind } from './logic';
 
@@ -8,8 +9,6 @@ import { scan, type Mark, type ScanKind } from './logic';
  *
  * The steps come from solving the board the way a person would, with the same rules and order as the Scan helper.
  */
-export type Step = { w: number; place: boolean };
-export type BoardProfile = { T0: number; steps: Step[]; hardest: number };
 
 /** How much thinking each rule takes (1 = finding the last free tile of a line). */
 const RULE_W: Record<ScanKind | 'guess', number> = {

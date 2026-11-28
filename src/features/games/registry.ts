@@ -1,0 +1,11 @@
+import { MOON_CAMP } from '@/features/moon/game';
+import { STAR_LINKS } from '@/features/star/game';
+import { isGameId, type GameId } from './ids';
+import type { GameDef } from './types';
+
+/** Every game, in the order the mode pages list them. Adding a game = adding its GameDef here. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export const GAMES: Record<GameId, GameDef<any>> = { 'moon-camp': MOON_CAMP, 'star-links': STAR_LINKS };
+export const GAME_LIST = [MOON_CAMP, STAR_LINKS] as const;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export const gameOf = (id: unknown): GameDef<any> => (isGameId(id) ? GAMES[id] : MOON_CAMP);

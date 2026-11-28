@@ -1,4 +1,5 @@
 import type { CharId } from '@/features/characters/data';
+import type { GameId } from '@/features/games/ids';
 import { brain, setBrain } from './brain';
 import { VOICES } from './talks';
 
@@ -38,20 +39,21 @@ export function pickTalk(char: CharId, lang: Lang): Talk {
 /**
  * Free-play cut-in line (Yazan 2026-11-28): picked by what happened before with this character (first meeting, you
  * beat it last time, it beat you, a long time since you met, a level milestone). A line is never said again until
- * that character's list for that situation and language is used up.
+ * that character's list for that situation and language is used up. Levels are counted in the game being played.
  */
-export function cutInLine(who: { char: CharId; name: Record<Lang, string> }, lang: Lang, level: number) {
+export function cutInLine(game: GameId, who: { char: CharId; name: Record<Lang, string> }, lang: Lang, level: number) {
   const b = brain();
   const meet = b.book[who.char];
-  // the last free-play level any character broke into: passing a 500-level mark since then is a milestone
-  const ats = Object.values(b.book).map((m) => m?.at).filter((x): x is number => x !== undefined);
+  const atHere = meet?.at?.[game];
+  // the last free-play level of this game any character broke into: passing a 500-level mark since then is a milestone
+  const ats = Object.values(b.book).map((m) => m?.at?.[game]).filter((x): x is number => x !== undefined);
   const lastAny = ats.length ? Math.max(...ats) : undefined;
   let sit: Situation = 'first';
   if (lastAny !== undefined && Math.floor((level + 1) / 500) > Math.floor((lastAny + 1) / 500)) sit = 'milestone';
-  else if (meet?.at !== undefined && level - meet.at > 300) sit = 'long';
+  else if (atHere !== undefined && level - atHere > 300) sit = 'long';
   else if (meet?.last === 'you') sit = 'revenge';
   else if (meet?.last === 'it') sit = 'tease';
-  else if (meet && (meet.met > 0 || meet.at !== undefined)) sit = 'long';
+  else if (meet && (meet.met > 0 || Object.keys(meet.at ?? {}).length > 0)) sit = 'long';
   const list = VOICES[who.char][lang].cutin[sit];
   const key = `${who.char}.${sit}.${lang}`;
   const used = b.said[key] ?? [];
@@ -60,7 +62,7 @@ export function cutInLine(who: { char: CharId; name: Record<Lang, string> }, lan
   setBrain((s) => ({
     ...s,
     said: { ...s.said, [key]: free.length ? [...used, i] : [i] },
-    book: { ...s.book, [who.char]: { ...(s.book[who.char] ?? { met: 0 }), at: level } },
+    book: { ...s.book, [who.char]: { ...(s.book[who.char] ?? { met: 0 }), at: { ...(s.book[who.char]?.at ?? {}), [game]: level } } },
   }));
   return fill(list[i], lang, who);
 }

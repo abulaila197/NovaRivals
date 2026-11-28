@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { TopBar } from '@/components/TopBar';
 import { FACES } from '@/features/characters/faces';
+import type { GameDef } from '@/features/games/types';
 import { BigButton } from '@/features/game/ui';
 import { useWallet } from '@/features/game/wallet';
 import { say } from '@/features/rivals/chats';
@@ -22,7 +23,7 @@ import { FaceOff } from './FaceOff';
 import { matchBoards } from './pool';
 import { newTournament, playTourStage, setModes, tourOpponent, useModes, winTier, type TourState } from './store';
 import { TierCaption, Unlocked } from './TierBits';
-import { TIER_INFO, TIERS, TOUR_TARGET, tierIndex, tierTitle, type Tier } from './tiers';
+import { TIER_INFO, TIERS, tierIndex, tierTitle, type Tier } from './tiers';
 
 const BACKDROP = require('../../../assets/images/backdrop.webp');
 
@@ -31,33 +32,35 @@ const BACKDROP = require('../../../assets/images/backdrop.webp');
  * Winners slide forward on the bracket, losers grey out. In the player's first Tournament the game's first character
  * waits in the other half and meets them in the final.
  */
-export function TournamentScreen({ tier }: { tier: Tier }) {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function TournamentScreen({ game, tier }: { game: GameDef<any>; tier: Tier }) {
   const { k, W, H } = useFrame();
   const insets = useSafeAreaInsets();
   const { t, lang, titleFont } = useI18n();
   const you = useYou();
   const { addSparks } = useWallet();
-  const [modes, ok] = useModes();
+  const [modes, ok] = useModes(game.id);
   const [view, setView] = useState<'hub' | 'faceoff' | 'hello' | 'match' | 'end'>('hub');
   const T = modes.tours[tier];
   const finished = !!T && T.stages[T.stage].length === 1;
   const info = TIER_INFO[tier];
+  const tf = game.formula.tiers[tier];
   const PRIZE = info.cup;
   const title = tierTitle('tournament', tier, lang);
   const nextTier = TIERS[TIERS.indexOf(tier) + 1];
-  const put = (next: TourState | undefined) => setModes((m) => ({ ...m, tours: { ...m.tours, [tier]: next } }));
+  const put = (next: TourState | undefined) => setModes(game.id, (m) => ({ ...m, tours: { ...m.tours, [tier]: next } }));
 
   useEffect(() => { if (ok && !T) start(); }, [ok]); // eslint-disable-line react-hooks/exhaustive-deps
   const start = () => {
     // the game's first character waits in the final of the player's very first Tournament only
-    setModes((m) => ({ ...m, tours: { ...m.tours, [tier]: newTournament(you, tier, !m.firsts.tournament && tier === 'bronze') } }));
+    setModes(game.id, (m) => ({ ...m, tours: { ...m.tours, [tier]: newTournament(game, you, tier, !m.firsts.tournament && tier === 'bronze') } }));
     setView('faceoff');
   };
   const sides: Rival[] = useMemo(() => (T ? [you, ...T.rivals] : []), [T, you]);
   const oppIdx = T ? tourOpponent(T) : null;
   const opp = T && oppIdx !== null ? T.rivals[oppIdx] : null;
-  const boards = useMemo(() => (T ? matchBoards(info.sizes, 1 + T.stage * 2) : []), [T?.stage, view === 'match']); // eslint-disable-line react-hooks/exhaustive-deps
-  const helloRival = useMemo(() => (T ? featuredRival(T.rivals, !!T.first) : null), [T?.rivals]); // eslint-disable-line react-hooks/exhaustive-deps
+  const boards = useMemo(() => (T ? matchBoards(game, tf.sizes, 1 + T.stage * 2) : []), [T?.stage, view === 'match']); // eslint-disable-line react-hooks/exhaustive-deps
+  const helloRival = useMemo(() => (T ? featuredRival(T.rivals, !!T.first, game.firstChar) : null), [T?.rivals]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!ok || !T) return <View style={s.root} />;
   const stageName = [t('quarterFinal'), t('semiFinal'), t('final')][Math.min(2, T.stage)];
@@ -65,19 +68,20 @@ export function TournamentScreen({ tier }: { tier: Tier }) {
   if (view === 'match' && opp) {
     return (
       <Match
+        game={game}
         you={you}
         rival={opp}
         levels={boards}
         talk={opp.char === helloRival?.char}
-        ctx={{ target: TOUR_TARGET[Math.min(2, T.stage)], tierIdx: tierIndex(tier), stars: info.stars, newMode: !modes.firsts.tournament && T.stage === 0 }}
+        ctx={{ target: game.formula.tourTargets[Math.min(2, T.stage)], tierIdx: tierIndex(tier), stars: tf.stars, newMode: !modes.firsts.tournament && T.stage === 0 }}
         replayWithAd
         onQuit={() => setView('hub')}
         onDone={(r) => {
-          let next = playTourStage(T, roundWins(r.rounds));
+          let next = playTourStage(game, T, roundWins(r.rounds));
           // knocked out: the rest of the bracket plays out
-          while (next.out && next.stages[next.stage].length > 1) next = playTourStage(next, null);
+          while (next.out && next.stages[next.stage].length > 1) next = playTourStage(game, next, null);
           const done = next.stages[next.stage].length === 1;
-          setModes((m) => ({ ...m, tours: { ...m.tours, [tier]: next }, firsts: done ? { ...m.firsts, tournament: true } : m.firsts }));
+          setModes(game.id, (m) => ({ ...m, tours: { ...m.tours, [tier]: next }, firsts: done ? { ...m.firsts, tournament: true } : m.firsts }));
           setView('hub');
         }}
       />
@@ -116,7 +120,7 @@ export function TournamentScreen({ tier }: { tier: Tier }) {
             const champ = T.stages[T.stage][0];
             const inFinal = (T.stages[2] ?? []).includes(-1);
             if (!T.rewarded) {
-              if (champ === -1) { addSparks(PRIZE.champion); winTier('tournament', tier); } else if (inFinal) addSparks(PRIZE.final);
+              if (champ === -1) { addSparks(PRIZE.champion); winTier(game.id, 'tournament', tier); } else if (inFinal) addSparks(PRIZE.final);
             }
             put(undefined);
             setView('hub');

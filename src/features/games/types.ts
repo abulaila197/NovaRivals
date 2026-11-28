@@ -1,0 +1,68 @@
+import type { ComponentType, ReactNode } from 'react';
+import type { CharId } from '@/features/characters/data';
+import type { RivalFormula } from '@/features/rivals/formula';
+import type { StringKey } from '@/i18n/strings';
+import type { GameId } from './ids';
+
+/** What every game's level has: the number the player sees, the board size, and the faces on it. */
+export type BaseLevel = { number: number; n: number; faces: CharId[] };
+
+/** A board as the rival system sees it (rival system doc section 8): how hard (T0, an average player's seconds) and the
+ * steps a person takes to solve it, each with a weight; `place` steps are the pieces counted in the chase. */
+export type Step = { w: number; place: boolean };
+export type BoardProfile = { T0: number; steps: Step[]; hardest: number };
+
+/** Moves a board reports. place / unplace = a piece done or undone (faces in Moon Camp, correct trails in Star Links). */
+export type PlayAction = { kind: 'place' | 'unplace' | 'wrong' | 'helper' | 'x' | 'clear' | 'slide' | 'draw' };
+
+/** The board block (piece row, board, helpers) every mode puts on screen. Games without hearts ignore the heart props. */
+export type GamePlayProps<L extends BaseLevel> = {
+  k: number;
+  W: number;
+  top: number;
+  height: number;
+  level: L;
+  hearts: number;
+  setHearts: (h: number) => void;
+  onOutOfHearts: () => void;
+  locked?: boolean;
+  boardOverlay?: ReactNode;
+  onSolved: (info: { mistakes: number }) => void;
+  onBusy?: (busy: boolean) => void;
+  onAction?: (a: PlayAction) => void;
+  /** Co-op: each time this goes up, the teammate does one correct piece */
+  assistTick?: number;
+};
+
+/**
+ * One game, as the shell (Free play, League, Tournament, Co-op, matches) sees it. Everything game specific lives
+ * behind this: levels, board, rules, the rival formula and the board profile (Yazan 2026-11-28).
+ */
+export type GameDef<L extends BaseLevel = BaseLevel> = {
+  id: GameId;
+  label: StringKey;
+  /** free-play route */
+  route: string;
+  /** Moon Camp has 3 hearts; Star Links has none (Yazan 2026-11-28) */
+  hearts: boolean;
+  /** the character of this game's first level cut-in and of the player's first League / Tournament / Co-op */
+  firstChar: CharId;
+  formula: RivalFormula;
+  levelCount: number;
+  getLevel: (index: number) => L;
+  /** a board of size n for rival modes, turned/recoloured so it does not look like the free-play one */
+  boardOfSize: (n: number, salt: number) => L;
+  profile: (l: L) => BoardProfile;
+  /** pieces on a board (faces / trails): what the chase and Co-op count */
+  pieces: (l: L) => number;
+  /** an average player's time on this board, for score and free-play rank */
+  par: (l: L) => number;
+  PlayArea: ComponentType<GamePlayProps<L>>;
+  /** How to play, shown the first time the game is opened from Free play */
+  Tutorial: ComponentType<{ onDone: () => void }>;
+  /** title of the free-play win sheet */
+  doneKey: StringKey;
+  /** the little board drawn on the game's card, and the card's background art */
+  CardArt: ComponentType<{ k: number; size: number }>;
+  cardBg: number;
+};

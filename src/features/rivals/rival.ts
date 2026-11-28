@@ -1,6 +1,7 @@
 import { CHAR_BY_ID, CHARACTERS, effectTimeBonus, type CharId } from '@/features/characters/data';
 import { LOOKS } from '@/features/characters/looks';
 import { BASE_EFFECT_MS, EFFECT_OF, type EffectId } from './effects';
+import type { RivalFormula } from './formula';
 
 /** Rival display names: always different from each other in one mode (Yazan 2026-11-27). */
 const NAMES: { en: string; ar: string }[] = [
@@ -55,31 +56,21 @@ export function effectMs(caster: Rival, target: Rival) {
   return Math.round(BASE_EFFECT_MS * up * down);
 }
 
-/** Seconds for the effect bar to fill; skins make it refill faster (+10..+50%). */
-export const BAR_BASE_S = 32;
-export function barSeconds(side: Rival) {
-  return BAR_BASE_S / (1 + lookBonus(side.char, 'skins', side.skin) / 100);
+/** Seconds for the effect bar to fill in this game; skins make it refill faster (+10..+50%). */
+export function barSeconds(f: RivalFormula, side: Rival) {
+  return f.bar.baseS / (1 + lookBonus(side.char, 'skins', side.skin) / 100);
 }
 
 export function effectOf(side: Rival): EffectId { return EFFECT_OF[side.char]; }
 
-/** Round score: quicker is better, a wrong placement costs points. */
-export function roundScore(seconds: number, n: number, mistakes: number, finished: boolean) {
-  if (!finished) return 0;
-  const par = n * n * 1.6 + 10;
-  return Math.max(100, Math.round(1000 * Math.min(1.6, par / Math.max(seconds, 1)) - mistakes * 80));
-}
-
-/** Moon Camp's first character (each game has its own; Yazan 2026-11-27). */
-export const FIRST_CHAR: CharId = 'vex';
 
 /**
  * The character who greets you at the start of a League or Tournament and talks again in your game against them and at
  * the end (Yazan 2026-11-28). In the player's first one it is the game's first character; otherwise a fixed pick from
- * the rivals, so it stays the same every time the page opens.
+ * the rivals, so it stays the same every time the page opens. `firstChar` = the game's first character.
  */
-export function featuredRival(rivals: Rival[], first: boolean): Rival {
-  if (first) { const f = rivals.find((r) => r.char === FIRST_CHAR); if (f) return f; }
+export function featuredRival(rivals: Rival[], first: boolean, firstChar: CharId): Rival {
+  if (first) { const f = rivals.find((r) => r.char === firstChar); if (f) return f; }
   let h = 0;
   for (const r of rivals) for (const ch of r.name.en) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return rivals[h % rivals.length];

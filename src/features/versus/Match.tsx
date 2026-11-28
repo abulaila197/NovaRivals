@@ -6,14 +6,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FACES } from '@/features/characters/faces';
 import { GameHeader, HEARTS, useTopY } from '@/features/game/GameHeader';
 import { AdBadge, AdStub, BigButton, HeartIcon, Sheet, SheetTitle } from '@/features/game/ui';
-import type { Level } from '@/features/moon/levels';
-import { PlayArea } from '@/features/moon/PlayArea';
+import { roundScore } from '@/features/games/progress';
+import type { BaseLevel, GameDef } from '@/features/games/types';
 import { say } from '@/features/rivals/chats';
 import { EffectOverlay } from '@/features/rivals/effects';
-import { boardProfile } from '@/features/moon/profile';
-import { AD_BOOST, matchChance, recordMatch, recordSolve, rivalTime, roundChance, type Ctx } from '@/features/rivals/brain';
+import { matchChance, recordMatch, recordSolve, replayChance, rivalTime, roundChance, type Ctx } from '@/features/rivals/brain';
 import { chaseSpeed, makePlan, planAt, type Mood, type Plan } from '@/features/rivals/chase';
-import { barSeconds, effectMs, effectOf, roundScore, type Rival } from '@/features/rivals/rival';
+import { barSeconds, effectMs, effectOf, type Rival } from '@/features/rivals/rival';
 import { CHAR_BY_ID } from '@/features/characters/data';
 import { buzz, play } from '@/features/sound';
 import { useI18n } from '@/i18n';
@@ -32,9 +31,12 @@ const TICK = 100;
 export type MatchResult = { rounds: RoundResult[]; youWin: boolean; youTotal: number; rivalTotal: number };
 
 type Props = {
+  /** the game being played: its boards, rules and its own rival formula */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  game: GameDef<any>;
   you: Rival;
   rival: Rival;
-  levels: Level[];
+  levels: BaseLevel[];
   /** false = no opening chat and no end line (League/Tournament: only the featured character talks, Yazan 2026-11-28) */
   talk?: boolean;
   /** the mode's target win chance and tier (rival system: League tier, Tournament stage) */
@@ -54,7 +56,7 @@ type Fx = { id: ReturnType<typeof effectOf>; ms: number; until: number } | null;
  * hidden. Both sides fill a special-effect bar. The rival casts by itself; you cast by tapping your face when it glows.
  * Every effect starts with a 1.5 s cut-in of the caster with a taunt, and locks the board while it plays.
  */
-export function Match({ you, rival, levels, talk = true, ctx, title, replayWithAd, onDone, onQuit }: Props) {
+export function Match({ game, you, rival, levels, talk = true, ctx, title, replayWithAd, onDone, onQuit }: Props) {
   const { k, W, H } = useFrame();
   const insets = useSafeAreaInsets();
   const { t, lang, isRTL } = useI18n();
@@ -73,24 +75,26 @@ export function Match({ you, rival, levels, talk = true, ctx, title, replayWithA
   const [endText, setEndText] = useState('');
 
   const lv = levels[round];
+  const f = game.formula;
+  const PlayArea = game.PlayArea;
   // rival system: your chance to win this match, and the round chance that gives it in a best of 3 (so 2-1 happens)
-  const P = useMemo(() => matchChance(rival, ctx), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const P = useMemo(() => matchChance(game, rival, ctx), []); // eslint-disable-line react-hooks/exhaustive-deps
   const pRound = useMemo(() => roundChance(P), [P]);
   const stars = CHAR_BY_ID[rival.char].stars;
   // hidden rival clock for this round: it follows its plan step by step
-  const clock = useRef({ you: 0, rival: 0, youBar: 0, rivalBar: 0, frozenUntil: 0, lockUntil: 0, lockT: 0, fullFor: 0, lastCast: -99, mistakes: 0, placed: 0, delay: 0, step: 0, mood: null as Mood });
+  const clock = useRef({ you: 0, rival: 0, youBar: 0, rivalBar: 0, frozenUntil: 0, lockUntil: 0, lockT: 0, fullFor: 0, lastCast: -99, mistakes: 0, placed: 0, best: 0, delay: 0, step: 0, mood: null as Mood });
   const plan = useRef<Plan>({ steps: [], total: 1 });
   const startRound = () => {
     const c = clock.current;
     const again = replayed.current.has(round);
-    c.you = 0; c.rival = 0; c.mistakes = 0; c.placed = 0; c.frozenUntil = 0; c.lockUntil = 0; c.lockT = 0; c.fullFor = 0; c.lastCast = -99; c.step = 0; c.mood = null;
-    const prof = boardProfile(lv);
-    // ad replay (Yazan 2026-11-28): a real second chance, +15% on this round, and the rival starts tired
-    const p = again ? Math.max(pRound, Math.min(0.88, pRound + AD_BOOST)) : pRound;
-    let total = rivalTime(rival, prof.T0, p, round);
+    c.you = 0; c.rival = 0; c.mistakes = 0; c.placed = 0; c.best = 0; c.frozenUntil = 0; c.lockUntil = 0; c.lockT = 0; c.fullFor = 0; c.lastCast = -99; c.step = 0; c.mood = null;
+    const prof = game.profile(lv);
+    // ad replay (Yazan 2026-11-28): a real second chance, + the game's boost on this round, and the rival starts tired
+    const p = again ? replayChance(game, pRound) : pRound;
+    let total = rivalTime(game, rival, prof.T0, p, round);
     // screenshot builds only: a fast rival, so a lost round can be captured
     if (process.env.EXPO_PUBLIC_SHOTS === '1' && (globalThis as { __nrFastRival?: boolean }).__nrFastRival) total = 4;
-    plan.current = makePlan(rival, prof.steps, total);
+    plan.current = makePlan(f, rival, prof.steps, total);
     c.delay = again ? 2 : 0;
     if (again) c.rivalBar = 0;
     setHearts(HEARTS);
@@ -119,28 +123,28 @@ export function Match({ you, rival, levels, talk = true, ctx, title, replayWithA
       const pl = plan.current;
       c.you += dt;
       if (now < c.lockUntil) c.lockT += dt;
-      c.youBar = Math.min(1, c.youBar + dt / barSeconds(you));
+      c.youBar = Math.min(1, c.youBar + dt / barSeconds(f, you));
       const frozen = now < c.frozenUntil;
-      const youProg = c.placed / lv.n;
+      const youProg = c.placed / game.pieces(lv);
       let at = planAt(pl, c.rival);
       if (!frozen) {
         if (c.delay > 0) c.delay -= dt;
-        else c.rival += dt * chaseSpeed(youProg, at.faces, at.prog);
-        c.rivalBar = Math.min(1, c.rivalBar + dt / barSeconds(rival));
+        else c.rival += dt * chaseSpeed(f, youProg, at.faces, at.prog);
+        c.rivalBar = Math.min(1, c.rivalBar + dt / barSeconds(f, rival));
         // each step it finishes: a face placed fills its bar, a mistake drains it
         at = planAt(pl, c.rival);
         for (; c.step < at.i; c.step++) {
           const st = pl.steps[c.step];
-          if (st.mistake) c.rivalBar = Math.max(0, c.rivalBar - 0.04);
-          if (st.place) c.rivalBar = Math.min(1, c.rivalBar + 0.06);
+          if (st.mistake) c.rivalBar = Math.max(0, c.rivalBar - f.bar.onMistake);
+          if (st.place) c.rivalBar = Math.min(1, c.rivalBar + f.bar.onPlace);
         }
         c.mood = at.mood;
       }
-      // rival casts when its bar is full and the moment is good: you are ahead, the board is in its last 30%, or it
-      // has waited 6 s (1-star rivals cast at once). One effect every 12 s at most, never in its last 3 s.
+      // rival casts when its bar is full and the moment is good: you are ahead, the board is late in its plan, or it
+      // has waited a while (1-star rivals cast at once). Spaced out, never right before it finishes (game's formula).
       if (c.rivalBar >= 1 && !frozen) c.fullFor += dt;
-      const goodMoment = stars <= 1 || youProg > at.faces || at.prog > 0.7 || c.fullFor >= 6;
-      if (c.rivalBar >= 1 && !frozen && now > c.lockUntil && goodMoment && c.you - c.lastCast >= 12 && pl.total - c.rival > 3) {
+      const goodMoment = stars <= 1 || youProg > at.faces || at.prog > f.bar.late || c.fullFor >= f.bar.waitS;
+      if (c.rivalBar >= 1 && !frozen && now > c.lockUntil && goodMoment && c.you - c.lastCast >= f.bar.gapS && pl.total - c.rival > f.bar.endS) {
         c.rivalBar = 0;
         c.fullFor = 0;
         c.lastCast = c.you;
@@ -178,12 +182,12 @@ export function Match({ you, rival, levels, talk = true, ctx, title, replayWithA
     const c = clock.current;
     const youSec = gaveUp || !youFirst ? null : c.you;
     // your speed teaches the brain (time lost to effects does not count)
-    if (youSec !== null) recordSolve(c.you - c.lockT, boardProfile(lv).T0);
+    if (youSec !== null) recordSolve(game, c.you - c.lockT, game.profile(lv).T0);
     // when you finish first, the rival still crosses the line a little later (shown on the result screen)
     const rivalSec = youFirst ? Math.max(c.you + 0.4 + Math.random() * 1.5, plan.current.total) : c.rival;
     const res: RoundResult = {
-      you: { sec: youSec, score: roundScore(c.you, lv.n, c.mistakes, youSec !== null) },
-      rival: { sec: rivalSec, score: roundScore(rivalSec, lv.n, 0, true) },
+      you: { sec: youSec, score: roundScore(c.you, game.par(lv), c.mistakes, youSec !== null) },
+      rival: { sec: rivalSec, score: roundScore(rivalSec, game.par(lv), 0, true) },
     };
     if (youSec !== null && res.you.score <= res.rival.score) res.you.score = res.rival.score + 10 + Math.round(Math.random() * 40);
     if (youSec === null) { play('wrong'); buzz('error'); }
@@ -238,7 +242,7 @@ export function Match({ you, rival, levels, talk = true, ctx, title, replayWithA
   return (
     <View style={s.root}>
       <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
-      <GameHeader k={k} title={title ?? `${t('round')} ${round + 1}/${levels.length}`} hearts={hearts} onBack={onQuit} onSettings={setPaused} />
+      <GameHeader k={k} title={title ?? `${t('round')} ${round + 1}/${levels.length}`} hearts={game.hearts ? hearts : undefined} onBack={onQuit} onSettings={setPaused} />
 
       {/* you vs rival strip: faces, effect bars, your play time in the middle */}
       <View style={{ position: 'absolute', top: stripTop, left: 16 * k, right: 16 * k, height: stripH, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -266,8 +270,11 @@ export function Match({ you, rival, levels, talk = true, ctx, title, replayWithA
           onBusy={setPaused}
           onAction={(a) => {
             const cc = clock.current;
-            if (a.kind === 'wrong') { cc.mistakes += 1; cc.youBar = Math.max(0, cc.youBar - 0.04); }
-            if (a.kind === 'place') { cc.placed += 1; cc.youBar = Math.min(1, cc.youBar + 0.06); }
+            if (a.kind === 'wrong') { cc.mistakes += 1; cc.youBar = Math.max(0, cc.youBar - f.bar.onMistake); }
+            // the bar fills only for new progress, so cutting a correct trail and drawing it again earns nothing
+            if (a.kind === 'place') { cc.placed += 1; if (cc.placed > cc.best) { cc.best = cc.placed; cc.youBar = Math.min(1, cc.youBar + f.bar.onPlace); } }
+            // Star Links: a correct trail that gets cut no longer counts in the chase
+            if (a.kind === 'unplace') cc.placed = Math.max(0, cc.placed - 1);
           }}
         />
       ) : null}
@@ -307,7 +314,7 @@ export function Match({ you, rival, levels, talk = true, ctx, title, replayWithA
 
       {phase === 'chat' ? <OpeningChat k={k} W={W} H={H} rival={rival} y={boardTop + 30 * k} onDone={() => setPhase('intro')} /> : null}
       {phase === 'result' ? (
-        <ResultCinematic k={k} W={W} H={H} you={you} rival={rival} rounds={results} endLine={talk ? endLine : undefined} onContinue={() => { recordMatch(rival, youWin, P); onDone({ rounds: results, youWin, youTotal, rivalTotal }); }} />
+        <ResultCinematic k={k} W={W} H={H} you={you} rival={rival} rounds={results} endLine={talk ? endLine : undefined} onContinue={() => { recordMatch(game, rival, youWin, P); onDone({ rounds: results, youWin, youTotal, rivalTotal }); }} />
       ) : null}
     </View>
   );

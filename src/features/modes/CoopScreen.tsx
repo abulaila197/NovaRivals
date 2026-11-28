@@ -4,16 +4,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, FadeIn, FadeInDown, FadeOut, useAnimatedStyle, useSharedValue, withDelay, withTiming, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CHAR_BY_ID } from '@/features/characters/data';
 import { FACES } from '@/features/characters/faces';
 import { GameHeader, HEARTS, useTopY } from '@/features/game/GameHeader';
 import { AdBadge, AdStub, BigButton, HeartIcon, Sheet, SheetTitle } from '@/features/game/ui';
-import type { Level } from '@/features/moon/levels';
-import { PlayArea } from '@/features/moon/PlayArea';
+import type { BaseLevel, GameDef } from '@/features/games/types';
 import { say } from '@/features/rivals/chats';
-import { COOP_CLEAR, coopLimit } from '@/features/rivals/brain';
-import { boardProfile } from '@/features/moon/profile';
-import { FIRST_CHAR, makeRivals, type Rival } from '@/features/rivals/rival';
+import { coopHelpEvery, coopLimit } from '@/features/rivals/brain';
+import { makeRivals, type Rival } from '@/features/rivals/rival';
 import { buzz, play } from '@/features/sound';
 import { fmtTime } from '@/features/versus/art';
 import { Bubble, OpeningChat, useChatOn } from '@/features/versus/Chat';
@@ -21,27 +18,29 @@ import { useYou } from '@/features/versus/you';
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
 import { useFrame } from '@/theme/scale';
-import { boardOfSize } from './pool';
 import { setModes, useModes, type CoopRun } from './store';
 
 const BACKDROP = require('../../../assets/images/backdrop.webp');
-/** 5 games, boards growing and the clock getting tighter (Yazan 2026-11-27). */
-const SIZES = [5, 6, 7, 8, 9];
 
 /**
- * Co-op (was Race): you and a teammate against the clock, 5 games in a row. The teammate places a correct face every
- * few seconds (stronger characters help more often). Clear all 5 to finish; the run's score goes on the Co-op
+ * Co-op (was Race): you and a teammate against the clock, 5 games in a row, boards growing and the clock getting
+ * tighter (Yazan 2026-11-27). The teammate does one correct piece (a face, a trail) every few seconds (stronger
+ * characters help more often). Sizes, clear chances and help timing come from the game's own formula. Clear all 5 to finish; the run's score goes on the Co-op
  * leaderboard. The game's first character is your teammate in your first Co-op.
  */
-export function CoopScreen() {
-  const [modes, ok] = useModes();
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function CoopScreen({ game }: { game: GameDef<any> }) {
+  const [modes, ok] = useModes(game.id);
   const you = useYou();
-  const mate = useMemo<Rival>(() => makeRivals(1, { not: [you.char], usedNames: [you.name.en, you.name.ar], first: modes.firsts.coop ? undefined : FIRST_CHAR })[0], [ok]); // eslint-disable-line react-hooks/exhaustive-deps
+  const mate = useMemo<Rival>(() => makeRivals(1, { not: [you.char], usedNames: [you.name.en, you.name.ar], first: modes.firsts.coop ? undefined : game.firstChar })[0], [ok]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!ok) return <View style={s.root} />;
-  return <CoopRunView key={mate.char} you={you} mate={mate} board={modes.coopBoard} />;
+  return <CoopRunView key={mate.char} game={game} you={you} mate={mate} board={modes.coopBoard} />;
 }
 
-function CoopRunView({ you, mate, board }: { you: Rival; mate: Rival; board: CoopRun[] }) {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function CoopRunView({ game: def, you, mate, board }: { game: GameDef<any>; you: Rival; mate: Rival; board: CoopRun[] }) {
+  const SIZES = def.formula.coop.sizes;
+  const PlayArea = def.PlayArea;
   const { k, W, H } = useFrame();
   const insets = useSafeAreaInsets();
   const { t, lang, isRTL } = useI18n();
@@ -51,10 +50,10 @@ function CoopRunView({ you, mate, board }: { you: Rival; mate: Rival; board: Coo
   const phaseRef = useRef<string>('hello');
   const [hearts, setHearts] = useState(HEARTS);
   const [score, setScore] = useState(0);
-  const levels: Level[] = useMemo(() => SIZES.map((n, i) => boardOfSize(n, i * 31 + Math.random() * 999)), []);
-  const helpEvery = 16 - CHAR_BY_ID[mate.char].stars * 1.5;
+  const levels: BaseLevel[] = useMemo(() => SIZES.map((n, i) => def.boardOfSize(n, i * 31 + Math.random() * 999)), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const helpEvery = coopHelpEvery(def, mate);
   // rival system: each countdown is set from your speed so a normal team clears the run about 60% of the time
-  const limitFor = (i: number) => coopLimit(boardProfile(levels[i]).T0, levels[i].n, helpEvery, COOP_CLEAR[i]);
+  const limitFor = (i: number) => coopLimit(def, def.profile(levels[i]).T0, def.pieces(levels[i]), helpEvery, def.formula.coop.clear[i]);
   const [left, setLeft] = useState(() => limitFor(0));
   const leftRef = useRef(left);
   const [assist, setAssist] = useState(0);
@@ -113,7 +112,7 @@ function CoopRunView({ you, mate, board }: { you: Rival; mate: Rival; board: Coo
     const base = board.length ? board.map((r) => ({ ...r, mine: false })) : seedBoard([you.name.en, you.name.ar, mate.name.en, mate.name.ar]);
     const next = [...base, mine].sort((a, b) => b.score - a.score).slice(0, 12);
     setSavedBoard(next);
-    setModes((m) => ({ ...m, coopBoard: next, firsts: { ...m.firsts, coop: true } }));
+    setModes(def.id, (m) => ({ ...m, coopBoard: next, firsts: { ...m.firsts, coop: true } }));
   }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const lv = levels[game];
@@ -124,7 +123,7 @@ function CoopRunView({ you, mate, board }: { you: Rival; mate: Rival; board: Coo
   return (
     <View style={s.root}>
       <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
-      <GameHeader k={k} title={`${t('game')} ${game + 1}/${SIZES.length}`} hearts={hearts} onSettings={setPaused} />
+      <GameHeader k={k} title={`${t('game')} ${game + 1}/${SIZES.length}`} hearts={def.hearts ? hearts : undefined} onSettings={setPaused} />
       <View style={{ position: 'absolute', top: stripTop, left: 16 * k, right: 16 * k, height: 64 * k, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <MateChip k={k} side={you} label={t('you')} />
         <View style={{ alignItems: 'center', backgroundColor: urgent ? '#E8454F' : C.cream, borderRadius: 18 * k, paddingHorizontal: 16 * k, paddingVertical: 2 * k, boxShadow: `0px ${2 * k}px ${8 * k}px ${C.shadow}` }}>
@@ -168,7 +167,7 @@ function CoopRunView({ you, mate, board }: { you: Rival; mate: Rival; board: Coo
       ) : null}
       {sheet === 'ad' ? <AdStub k={k} onDone={() => { play('heart'); setHearts(1); setSheet(null); }} /> : null}
       {phase === 'hello' ? <OpeningChat k={k} W={W} H={H} rival={mate} say={hello} y={H * 0.3} onDone={() => { phaseRef.current = 'play'; setPhase('play'); }} /> : null}
-      {phase === 'over' && savedBoard ? <CoopEnd k={k} W={W} H={H} mate={mate} line={bye} score={score} cleared={cleared} board={savedBoard} /> : null}
+      {phase === 'over' && savedBoard ? <CoopEnd k={k} W={W} H={H} games={SIZES.length} mate={mate} line={bye} score={score} cleared={cleared} board={savedBoard} /> : null}
     </View>
   );
 }
@@ -194,7 +193,7 @@ function MateChip({ k, side, end, label, progress }: { k: number; side: Rival; e
   );
 }
 
-function CoopEnd({ k, W, H, mate, line, score, cleared, board }: { k: number; W: number; H: number; mate: Rival; line: string; score: number; cleared: number; board: CoopRun[] }) {
+function CoopEnd({ k, W, H, games, mate, line, score, cleared, board }: { k: number; W: number; H: number; games: number; mate: Rival; line: string; score: number; cleared: number; board: CoopRun[] }) {
   const { t, lang, titleFont, heavyFont, isRTL } = useI18n();
   const chatOn = useChatOn();
   const insets = useSafeAreaInsets();
@@ -203,7 +202,7 @@ function CoopEnd({ k, W, H, mate, line, score, cleared, board }: { k: number; W:
   const shown = board.slice(0, 8);
   return (
     <Animated.View entering={FadeIn} style={{ position: 'absolute', top: 0, left: 0, width: W, height: H, backgroundColor: 'rgba(58,30,16,0.72)', alignItems: 'center', paddingTop: Math.max(40 * k, insets.top + 20 * k), paddingHorizontal: 20 * k, gap: 12 * k, zIndex: 90 }}>
-      <Animated.Text entering={ZoomIn.springify().damping(8)} style={{ fontFamily: titleFont, fontSize: 34 * k, lineHeight: (lang === 'ar' ? 52 : 42) * k, color: '#FFD23F' }}>{cleared >= SIZES.length ? t('cleared') : t('timeUp')}</Animated.Text>
+      <Animated.Text entering={ZoomIn.springify().damping(8)} style={{ fontFamily: titleFont, fontSize: 34 * k, lineHeight: (lang === 'ar' ? 52 : 42) * k, color: '#FFD23F' }}>{cleared >= games ? t('cleared') : t('timeUp')}</Animated.Text>
       <Text style={{ fontFamily: heavyFont, fontSize: 18 * k, color: '#FFF8EC' }}>{`${t('teamScore')}: ${score}`}</Text>
       {chatOn ? (
         <Animated.View entering={FadeInDown.delay(300)} style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 * k, alignSelf: 'stretch' }}>

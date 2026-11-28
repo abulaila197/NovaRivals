@@ -1,3 +1,4 @@
+import type { GameId } from '@/features/games/ids';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
@@ -9,10 +10,11 @@ export const HELPERS: HelperId[] = ['reveal', 'fix', 'scan'];
  * Sparks + helper counts + the box counter, saved on the phone.
  * Sparks max shown on the pill is 100; boxes and wins may go over it.
  */
-export type Wallet = { sparks: number; helpers: Record<HelperId, number>; gamesSinceBox: number };
+/** gamesSinceBox: counted per game (a box every 10 games of THAT game, Yazan 2026-11-27). */
+export type Wallet = { sparks: number; helpers: Record<HelperId, number>; gamesSinceBox: Partial<Record<GameId, number>> };
 const KEY = 'nr.wallet.v1';
 export const SPARKS_MAX = 100;
-const START: Wallet = { sparks: 85, helpers: { reveal: 1, fix: 1, scan: 1 }, gamesSinceBox: 0 };
+const START: Wallet = { sparks: 85, helpers: { reveal: 1, fix: 1, scan: 1 }, gamesSinceBox: {} };
 
 /** A box comes every this many finished games (Yazan 2026-11-28). */
 export const BOX_EVERY = 10;
@@ -51,7 +53,7 @@ type Ctx = {
   addHelper: (h: HelperId, n?: number) => void;
   addSparks: (n: number) => void;
   /** call when a game is finished; returns true when this game earns a box */
-  countGame: () => boolean;
+  countGame: (game: GameId) => boolean;
   claimBox: (p: BoxPrize) => void;
 };
 const C = createContext<Ctx | null>(null);
@@ -60,7 +62,13 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const [wallet, setWallet] = useState<Wallet>(START);
   useEffect(() => {
     AsyncStorage.getItem(KEY)
-      .then((v) => { if (v) { const w = JSON.parse(v) as Partial<Wallet>; setWallet({ ...START, ...w, helpers: { ...START.helpers, ...w.helpers } }); } })
+      .then((v) => {
+        if (!v) return;
+        const w = JSON.parse(v) as Partial<Omit<Wallet, 'gamesSinceBox'>> & { gamesSinceBox?: number | Wallet['gamesSinceBox'] };
+        // an old save counted one number: it was Moon Camp's (the only game then)
+        const since = typeof w.gamesSinceBox === 'number' ? { 'moon-camp': w.gamesSinceBox } : (w.gamesSinceBox ?? {});
+        setWallet({ ...START, ...w, helpers: { ...START.helpers, ...w.helpers }, gamesSinceBox: since });
+      })
       .catch(() => {});
   }, []);
   const change = useCallback((f: (w: Wallet) => Wallet) => {
@@ -80,9 +88,9 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   );
   const addHelper = useCallback((h: HelperId, n = 1) => change((w) => ({ ...w, helpers: { ...w.helpers, [h]: w.helpers[h] + n } })), [change]);
   const addSparks = useCallback((n: number) => change((w) => ({ ...w, sparks: w.sparks + n })), [change]);
-  const countGame = useCallback(() => {
-    const earned = wallet.gamesSinceBox + 1 >= BOX_EVERY;
-    change((w) => ({ ...w, gamesSinceBox: earned ? 0 : w.gamesSinceBox + 1 }));
+  const countGame = useCallback((game: GameId) => {
+    const earned = (wallet.gamesSinceBox[game] ?? 0) + 1 >= BOX_EVERY;
+    change((w) => ({ ...w, gamesSinceBox: { ...w.gamesSinceBox, [game]: earned ? 0 : (w.gamesSinceBox[game] ?? 0) + 1 } }));
     return earned;
   }, [wallet, change]);
   const claimBox = useCallback(

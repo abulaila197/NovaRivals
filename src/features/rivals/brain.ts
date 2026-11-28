@@ -1,12 +1,15 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CHAR_BY_ID, type CharId } from '@/features/characters/data';
 import { LOOKS } from '@/features/characters/looks';
+import type { GameId } from '@/features/games/ids';
+import type { RivalFormula } from './formula';
 import type { Rival } from './rival';
 
 /**
  * The rival brain (Yazan 2026-11-28, rival system doc): hidden ratings, the win chance of each match and round, and
- * where the rival's finish time lands so races stay close. Shared by every game; a game only gives its board profile
- * (T0 and steps). All on the phone, offline.
+ * where the rival's finish time lands so races stay close. This file is only the maths: every number comes from the
+ * game's own formula (Yazan 2026-11-28: formulas are game specific), and every saved number (your rating, speed,
+ * streak) is kept per game. A game gives its formula and its board profile (T0 and steps). All on the phone, offline.
  */
 
 // ---------- maths helpers ----------
@@ -33,9 +36,13 @@ export function probit(p: number) {
 }
 
 // ---------- the player, saved on the phone ----------
-export type Meet = { met: number; last?: 'you' | 'it'; at?: number };
-export type BrainState = {
-  /** your hidden rating (starts at 1000, never under 800) */
+/** A game as the brain sees it: which saved numbers to use and which formula. */
+export type BrainGame = { id: GameId; formula: RivalFormula };
+
+export type Meet = { met: number; last?: 'you' | 'it'; at?: Partial<Record<GameId, number>> };
+/** Your numbers in ONE game. */
+export type GameBrain = {
+  /** your hidden rating (starts at the formula's start, never under its floor) */
   rating: number;
   /** your speed: log of (your time / T0), averaged over recent boards, and its spread */
   lrho: number;
@@ -44,50 +51,94 @@ export type BrainState = {
   /** rival matches played, and wins (+) or losses (-) in a row */
   matches: number;
   streak: number;
-  /** per character: times met, who won last, the free-play level of the last cut-in */
+};
+export type BrainState = {
+  games: Partial<Record<GameId, GameBrain>>;
+  /** per character (shared by all games: it is the character who remembers you): times met, who won last, and the
+   * free-play level of its last cut-in in each game */
   book: Partial<Record<CharId, Meet>>;
   /** cut-in lines already said: "char.situation.lang" -> indexes, so none repeats before the pool is used up */
   said: Record<string, number[]>;
 };
-const KEY = 'nr.brain.v1';
-const START: BrainState = { rating: 1000, lrho: 0, lvar: 0.25 * 0.25, boards: 0, matches: 0, streak: 0, book: {}, said: {} };
+// v2 (2026-11-28): numbers per game. A v1 save (one set of numbers) was Moon Camp's, so it becomes Moon Camp's.
+const KEY = 'nr.brain.v2';
+const OLD_KEY = 'nr.brain.v1';
+const START: BrainState = { games: {}, book: {}, said: {} };
 let state: BrainState = START;
-AsyncStorage.getItem(KEY).then((v) => { if (v) state = { ...START, ...(JSON.parse(v) as Partial<BrainState>) }; }).catch(() => {});
+AsyncStorage.getItem(KEY)
+  .then(async (v) => {
+    if (v) { state = { ...START, ...(JSON.parse(v) as Partial<BrainState>) }; return; }
+    const old = await AsyncStorage.getItem(OLD_KEY);
+    if (!old) return;
+    const o = JSON.parse(old) as { rating?: number; lrho?: number; lvar?: number; boards?: number; matches?: number; streak?: number; book?: Record<string, { met: number; last?: 'you' | 'it'; at?: number }>; said?: Record<string, number[]> };
+    const book: BrainState['book'] = {};
+    for (const [c, m] of Object.entries(o.book ?? {})) book[c as CharId] = { met: m.met, last: m.last, at: m.at === undefined ? undefined : { 'moon-camp': m.at } };
+    state = {
+      games: { 'moon-camp': { rating: o.rating ?? 1000, lrho: o.lrho ?? 0, lvar: o.lvar ?? 0.0625, boards: o.boards ?? 0, matches: o.matches ?? 0, streak: o.streak ?? 0 } },
+      book,
+      said: o.said ?? {},
+    };
+    save();
+  })
+  .catch(() => {});
 const save = () => { AsyncStorage.setItem(KEY, JSON.stringify(state)).catch(() => {}); };
 export const brain = () => state;
 export function setBrain(f: (s: BrainState) => BrainState) { state = f(state); save(); }
 
-/** A solved board teaches the brain how fast you are (free play and rival games). */
-export function recordSolve(seconds: number, T0: number) {
+/**
+ * Your numbers in this game. A game you have not played yet starts from the formula, but if you already have a speed
+ * in another game it starts halfway to that speed with a wider spread, and learns quickly over the first boards.
+ */
+export function gameBrain(g: BrainGame): GameBrain {
+  const have = state.games[g.id];
+  if (have) return have;
+  const others = Object.values(state.games).filter((x): x is GameBrain => !!x && x.boards >= 5);
+  const lrho = others.length ? (0.5 * others.reduce((a, x) => a + x.lrho, 0)) / others.length : 0;
+  return { rating: g.formula.rating.start, lrho, lvar: g.formula.speed.startSigma ** 2, boards: 0, matches: 0, streak: 0 };
+}
+function setGame(g: BrainGame, f: (x: GameBrain) => GameBrain) {
+  setBrain((s) => ({ ...s, games: { ...s.games, [g.id]: f(gameBrain(g)) } }));
+}
+
+/** A solved board teaches the brain how fast you are in this game (free play and rival games). */
+export function recordSolve(g: BrainGame, seconds: number, T0: number) {
   if (!(seconds > 1) || !(T0 > 0)) return;
   const x = Math.log(seconds / T0);
-  setBrain((s) => {
+  const sp = g.formula.speed;
+  setGame(g, (s) => {
     // quicker learning for the first boards, then a steady average of about the last 10
-    const a = s.boards < 5 ? 0.35 : 0.15;
+    const a = s.boards < sp.fastBoards ? sp.fastRate : sp.rate;
     const d = x - s.lrho;
     const lrho = s.lrho + a * d;
     const lvar = (1 - a) * (s.lvar + a * d * d);
     return { ...s, lrho, lvar, boards: s.boards + 1 };
   });
 }
-/** Your expected time on a board, and how steady you are (σp, never under 0.12). */
-export function youModel(T0: number) {
-  const s = state;
-  return { T: T0 * Math.exp(s.lrho), sigma: clamp(Math.sqrt(s.lvar), 0.12, 0.45) };
+/** Your expected time on a board of this game, and how steady you are. */
+export function youModel(g: BrainGame, T0: number) {
+  const s = gameBrain(g);
+  return { T: T0 * Math.exp(s.lrho), sigma: clamp(Math.sqrt(s.lvar), g.formula.speed.sigmaMin, g.formula.speed.sigmaMax) };
 }
 
 // ---------- ratings and win chance (Formula 1) ----------
 const lookLevel = (char: CharId, kind: 'skins' | 'weapons', id: string) => Math.max(0, (LOOKS[char]?.[kind].findIndex((l) => l.id === id) ?? -1) + 1);
-/** A rival's hidden rating: stars, skin, weapon, and the tier it plays in. */
-export function rivalRating(r: Rival, tierIdx = 0) {
+/** A rival's hidden rating in this game: stars, skin, weapon, and the tier it plays in. */
+export function rivalRating(g: BrainGame, r: Rival, tierIdx = 0) {
+  const R = g.formula.rating;
   const S = CHAR_BY_ID[r.char].stars;
-  return 1000 + 150 * (S - 1) + 20 * lookLevel(r.char, 'skins', r.skin) + 25 * lookLevel(r.char, 'weapons', r.weapon) + 40 * tierIdx;
+  return R.start + R.perStar * (S - 1) + R.perSkin * lookLevel(r.char, 'skins', r.skin) + R.perWeapon * lookLevel(r.char, 'weapons', r.weapon) + R.perTier * tierIdx;
 }
 export const elo = (Ra: number, Rb: number) => 1 / (1 + 10 ** ((Rb - Ra) / 400));
 /** The average rival of a tier (its star rank, a middle skin and weapon). */
-export const tierPar = (stars: number, tierIdx: number) => 1000 + 150 * (stars - 1) + 20 * 2 + 25 * 1.5 + 40 * tierIdx;
-/** Rivals grow with you: every rating point you gain above 1000 makes rivals 0.3 stronger (at most +300). */
-export const growth = () => clamp(0.3 * (state.rating - 1000), -150, 300);
+export function tierPar(g: BrainGame, stars: number, tierIdx: number) {
+  const R = g.formula.rating;
+  return R.start + R.perStar * (stars - 1) + R.perSkin * R.parSkin + R.perWeapon * R.parWeapon + R.perTier * tierIdx;
+}
+/** Rivals grow with you in this game: a share of every rating point you gain above the start. */
+export function growth(g: BrainGame) {
+  const R = g.formula.rating;
+  return clamp(R.growth * (gameBrain(g).rating - R.start), R.growthMin, R.growthMax);
+}
 
 export type Ctx = {
   /** the mode's target win chance for you (League tier, Tournament stage, ...) */
@@ -102,15 +153,16 @@ export type Ctx = {
  * Your chance to win this match: the mode's target, moved by how this rival compares with the tier's average rival
  * (plus how much rivals have grown with you), streak help and the new-player bonus.
  */
-export function matchChance(r: Rival, ctx: Ctx) {
-  const s = state;
+export function matchChance(g: BrainGame, r: Rival, ctx: Ctx) {
+  const f = g.formula;
+  const s = gameBrain(g);
   const ti = ctx.tierIdx ?? 0;
-  const vsPar = elo(tierPar(ctx.stars ?? CHAR_BY_ID[r.char].stars, ti), rivalRating(r, ti) + growth()) - 0.5;
+  const vsPar = elo(tierPar(g, ctx.stars ?? CHAR_BY_ID[r.char].stars, ti), rivalRating(g, r, ti) + growth(g)) - 0.5;
   let streak = 0;
-  if (s.streak <= -4) streak = 0.28; else if (s.streak <= -3) streak = 0.18; else if (s.streak <= -2) streak = 0.1;
-  else if (s.streak >= 5) streak = -0.12; else if (s.streak >= 3) streak = -0.08;
-  const fresh = s.matches < 5 || ctx.newMode ? 0.1 : 0;
-  return clamp(ctx.target + 0.5 * vsPar + streak + fresh, 0.2, 0.88);
+  if (s.streak <= -4) streak = f.streak.lose4; else if (s.streak <= -3) streak = f.streak.lose3; else if (s.streak <= -2) streak = f.streak.lose2;
+  else if (s.streak >= 5) streak = f.streak.win5; else if (s.streak >= 3) streak = f.streak.win3;
+  const fresh = s.matches < f.fresh.matches || ctx.newMode ? f.fresh.bonus : 0;
+  return clamp(ctx.target + f.rating.vsParWeight * vsPar + streak + fresh, f.chanceMin, f.chanceMax);
 }
 /** Best of 3: the round chance p that gives match chance P (p²(3-2p) = P), so 2-1 results come up by themselves. */
 export function roundChance(P: number) {
@@ -119,40 +171,42 @@ export function roundChance(P: number) {
   for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (m * m * (3 - 2 * m) < P) lo = m; else hi = m; }
   return (lo + hi) / 2;
 }
-/** Ad replay (Yazan 2026-11-28): the replayed round is a real second chance, +15%, still capped. */
-export const AD_BOOST = 0.15;
+/** Ad replay (Yazan 2026-11-28): the replayed round is a real second chance, + the game's boost, still capped. */
+export const replayChance = (g: BrainGame, p: number) => Math.max(p, Math.min(g.formula.adCap, p + g.formula.adBoost));
 
-/** After a match: your rating moves (more for beating a stronger rival), streaks and the rival's book update. */
-export function recordMatch(r: Rival, won: boolean, P: number) {
-  setBrain((s) => ({
+/** After a match: your rating in this game moves (more for beating a stronger rival), streaks and the rival's book update. */
+export function recordMatch(g: BrainGame, r: Rival, won: boolean, P: number) {
+  const R = g.formula.rating;
+  setGame(g, (s) => ({
     ...s,
-    rating: Math.max(800, s.rating + 24 * ((won ? 1 : 0) - P)),
+    rating: Math.max(R.floor, s.rating + R.k * ((won ? 1 : 0) - P)),
     matches: s.matches + 1,
     streak: won ? Math.max(1, s.streak + 1) : Math.min(-1, s.streak - 1),
-    book: { ...s.book, [r.char]: { ...(s.book[r.char] ?? { met: 0 }), met: (s.book[r.char]?.met ?? 0) + 1, last: won ? 'you' : 'it' } },
   }));
+  setBrain((s) => ({ ...s, book: { ...s.book, [r.char]: { ...(s.book[r.char] ?? { met: 0 }), met: (s.book[r.char]?.met ?? 0) + 1, last: won ? 'you' : 'it' } } }));
 }
 
 // ---------- the rival's finish time (Formula 2) ----------
-/** How much a rival's speed varies round to round: 0.22 at 1 star down to 0.10 at 5 stars. */
-export const rivalSpread = (r: Rival) => 0.22 - 0.03 * (CHAR_BY_ID[r.char].stars - 1);
+/** How much a rival's speed varies round to round in this game (stronger = steadier). */
+export const rivalSpread = (g: BrainGame, r: Rival) => g.formula.rivalTime.spread1 - g.formula.rivalTime.spreadPerStar * (CHAR_BY_ID[r.char].stars - 1);
 /**
  * Places the rival's finish time around yours: slower than you with chance p, a little faster otherwise, and close
- * either way. Never quicker than a perfect player (0.45 T0) nor slower than a stuck one (2.5 T0). Round 3 is tighter.
+ * either way. Never quicker than a perfect player nor slower than a stuck one. Round 3 is tighter.
  */
-export function rivalTime(r: Rival, T0: number, p: number, round: number, rand = Math.random) {
-  const you = youModel(T0);
-  const tight = round >= 2 ? 2 / 3 : 1;
-  const sr = rivalSpread(r) * tight;
+export function rivalTime(g: BrainGame, r: Rival, T0: number, p: number, round: number, rand = Math.random) {
+  const RT = g.formula.rivalTime;
+  const you = youModel(g, T0);
+  const tight = round >= 2 ? RT.round3 : 1;
+  const sr = rivalSpread(g, r) * tight;
   const sp = you.sigma * tight;
   const lnm = probit(p) * Math.sqrt(sp * sp + sr * sr) + sr * gauss(rand);
-  return clamp(you.T * Math.exp(lnm), 0.45 * T0, 2.5 * T0);
+  return clamp(you.T * Math.exp(lnm), RT.min * T0, RT.max * T0);
 }
 
 // ---------- rival vs rival (League table, Tournament bracket) ----------
-/** A best-of-3 between two rivals from their ratings: [rounds won by a, by b]. */
-export function aiMatch(a: Rival, b: Rival, tierIdx: number, boostA = 0, boostB = 0): [number, number] {
-  const p = roundChance(clamp(elo(rivalRating(a, tierIdx) + boostA, rivalRating(b, tierIdx) + boostB), 0.1, 0.9));
+/** A best-of-3 between two rivals from their ratings in this game: [rounds won by a, by b]. */
+export function aiMatch(g: BrainGame, a: Rival, b: Rival, tierIdx: number, boostA = 0, boostB = 0): [number, number] {
+  const p = roundChance(clamp(elo(rivalRating(g, a, tierIdx) + boostA, rivalRating(g, b, tierIdx) + boostB), 0.1, 0.9));
   let wa = 0;
   let wb = 0;
   while (wa < 2 && wb < 2) { if (Math.random() < p) wa += 1; else wb += 1; }
@@ -160,16 +214,17 @@ export function aiMatch(a: Rival, b: Rival, tierIdx: number, boostA = 0, boostB 
 }
 
 // ---------- Co-op ----------
-/** Chance to clear each of the 5 Co-op games: later games are tighter; all 5 together about 60% for a normal team. */
-export const COOP_CLEAR = [0.92, 0.88, 0.83, 0.79, 0.75] as const;
+/** Seconds between the teammate's helps in this game (stronger characters help more often). */
+export const coopHelpEvery = (g: BrainGame, mate: Rival) => g.formula.coop.helpBase - g.formula.coop.helpPerStar * CHAR_BY_ID[mate.char].stars;
 /**
- * Co-op countdown for one game (seconds): your expected time with the teammate's help (one face every `helpEvery`
- * seconds, never the last 2), stretched by how steady you are so the game is cleared with chance `clear`.
+ * Co-op countdown for one game (seconds): your expected time with the teammate's help (one piece every `helpEvery`
+ * seconds, never the last ones), stretched by how steady you are so the game is cleared with chance `clear`.
+ * `pieces` = faces in Moon Camp, trails in Star Links.
  */
-export function coopLimit(T0: number, n: number, helpEvery: number, clear: number) {
-  const you = youModel(T0);
-  // each face the teammate places saves you about 1/n of the board; it helps at most n - 2 times
-  const helps = Math.min(n - 2, Math.floor(you.T / (helpEvery + you.T / n)));
-  const team = you.T * (1 - helps / n);
-  return Math.max(15, Math.round(team * Math.exp(probit(clear) * you.sigma)));
+export function coopLimit(g: BrainGame, T0: number, pieces: number, helpEvery: number, clear: number) {
+  const you = youModel(g, T0);
+  // each piece the teammate does saves you about 1/pieces of the board; it never does the last ones
+  const helps = Math.max(0, Math.min(pieces - g.formula.coop.keepLast, Math.floor(you.T / (helpEvery + you.T / pieces))));
+  const team = you.T * (1 - helps / pieces);
+  return Math.max(g.formula.coop.minLimitS, Math.round(team * Math.exp(probit(clear) * you.sigma)));
 }

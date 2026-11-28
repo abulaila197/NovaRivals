@@ -5,6 +5,7 @@ import Animated, { Easing, FadeIn, FadeInDown, useAnimatedStyle, useSharedValue,
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TopBar } from '@/components/TopBar';
 import { FACES } from '@/features/characters/faces';
+import type { GameDef } from '@/features/games/types';
 import { BigButton } from '@/features/game/ui';
 import { useWallet } from '@/features/game/wallet';
 import { say } from '@/features/rivals/chats';
@@ -29,20 +30,22 @@ const BACKDROP = require('../../../assets/images/backdrop.webp');
  * game the leaderboard shows the rank change as a motion (none if nothing changed). The game's first character
  * finishes 2nd in the player's first League.
  */
-export function LeagueScreen({ tier }: { tier: Tier }) {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function LeagueScreen({ game, tier }: { game: GameDef<any>; tier: Tier }) {
   const { k, W, H } = useFrame();
   const insets = useSafeAreaInsets();
   const { t, lang, titleFont, isRTL } = useI18n();
   const you = useYou();
   const { addSparks } = useWallet();
-  const [modes, ok] = useModes();
+  const [modes, ok] = useModes(game.id);
   const [view, setView] = useState<'hub' | 'faceoff' | 'hello' | 'match' | 'end'>('hub');
   const L = modes.leagues[tier];
   const info = TIER_INFO[tier];
+  const tf = game.formula.tiers[tier];
   const PRIZE = info.league;
   const title = tierTitle('league', tier, lang);
   const nextTier = TIERS[TIERS.indexOf(tier) + 1];
-  const put = (f: (l: LeagueState | undefined) => LeagueState | undefined) => setModes((m) => ({ ...m, leagues: { ...m.leagues, [tier]: f(m.leagues[tier]) } }));
+  const put = (f: (l: LeagueState | undefined) => LeagueState | undefined) => setModes(game.id, (m) => ({ ...m, leagues: { ...m.leagues, [tier]: f(m.leagues[tier]) } }));
 
   // first visit / finished league -> a new one
   useEffect(() => {
@@ -52,7 +55,7 @@ export function LeagueScreen({ tier }: { tier: Tier }) {
   const start = () => {
     // the game's first character is in the player's very first League only
     const first = !modes.firsts.league && tier === 'bronze';
-    put(() => newLeague(you, tier, first));
+    put(() => newLeague(game, you, tier, first));
     setView('faceoff');
   };
 
@@ -63,8 +66,8 @@ export function LeagueScreen({ tier }: { tier: Tier }) {
     if (!pair) return null;
     return L.rivals[pair[0] === -1 ? pair[1] : pair[0]];
   }, [L]);
-  const boards = useMemo(() => (L ? matchBoards(info.sizes, L.day) : []), [L?.day, view === 'match']); // eslint-disable-line react-hooks/exhaustive-deps
-  const helloRival = useMemo(() => (L ? featuredRival(L.rivals, !!L.first) : null), [L?.rivals]); // eslint-disable-line react-hooks/exhaustive-deps
+  const boards = useMemo(() => (L ? matchBoards(game, tf.sizes, L.day) : []), [L?.day, view === 'match']); // eslint-disable-line react-hooks/exhaustive-deps
+  const helloRival = useMemo(() => (L ? featuredRival(L.rivals, !!L.first, game.firstChar) : null), [L?.rivals]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // once the rank change has played, it is not played again
   useEffect(() => {
@@ -82,15 +85,16 @@ export function LeagueScreen({ tier }: { tier: Tier }) {
   if (view === 'match' && todayRival) {
     return (
       <Match
+        game={game}
         you={you}
         rival={todayRival}
         levels={boards}
         talk={todayRival.char === helloRival?.char}
-        ctx={{ target: info.target, tierIdx: tierIndex(tier), stars: info.stars, newMode: !modes.firsts.league && L.day === 0 }}
+        ctx={{ target: tf.target, tierIdx: tierIndex(tier), stars: tf.stars, newMode: !modes.firsts.league && L.day === 0 }}
         onQuit={() => setView('hub')}
         onDone={(r) => {
-          const next = playLeagueDay(L, r.youWin, r.youTotal, r.rivalTotal);
-          setModes((m) => ({ ...m, leagues: { ...m.leagues, [tier]: next }, firsts: next.done ? { ...m.firsts, league: true } : m.firsts }));
+          const next = playLeagueDay(game, L, r.youWin, r.youTotal, r.rivalTotal);
+          setModes(game.id, (m) => ({ ...m, leagues: { ...m.leagues, [tier]: next }, firsts: next.done ? { ...m.firsts, league: true } : m.firsts }));
           setView(next.done ? 'end' : 'hub');
         }}
       />
@@ -138,7 +142,7 @@ export function LeagueScreen({ tier }: { tier: Tier }) {
             if (!L.rewarded) {
               if (place < PRIZE.length) { addSparks(PRIZE[place]); play('box'); }
               // 1st place opens the next tier (Yazan 2026-11-28)
-              if (place === 0) winTier('league', tier);
+              if (place === 0) winTier(game.id, 'league', tier);
             }
             put((l) => (l ? { ...l, rewarded: true } : l));
             setView('hub');
