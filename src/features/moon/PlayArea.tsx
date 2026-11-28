@@ -182,7 +182,20 @@ export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, 
       return true;
     }
     const res = scan(n, reg, sol, m);
-    if (!res) { showToast(t('scanNone')); return false; }
+    if (!res) {
+      // a wrong X could hide the answer: fix those first
+      if (wrongXs(n, sol, m).length) { showToast(t('scanNone')); return false; }
+      // no rule applies: point at a possible spot (a real one, shown as "possible" so it differs from Reveal)
+      const open = sol.map((c, r) => [r, c] as Cell).filter(([r, c]) => m[r][c] === 0);
+      if (!open.length) { showToast(t('scanNone')); return false; }
+      const spot = open[Math.floor(Math.random() * open.length)];
+      const id = Date.now();
+      setScanFx({ id, from: [], place: spot });
+      setTimeout(() => setScanFx((f) => (f && f.id === id ? null : f)), 2600);
+      showToast(t('scanMaybe'), 2600);
+      play('helper');
+      return true;
+    }
     if (res.xs.length) edit((mm) => { for (const [r, c] of res.xs) mm[r][c] = 1; });
     const id = Date.now();
     setScanFx({ id, from: res.from, place: res.place });
