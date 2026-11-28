@@ -80,6 +80,11 @@ function MoonCampGame({ level, advance, rank, setRank, addScore }: { level: numb
   const fireIntro = () => {
     if (!caster || introFired.current) return;
     introFired.current = true;
+    // a short beat after the halfway face, so it does not look automatic (Yazan 2026-11-28)
+    setTimeout(() => { if (!solvedRef.current) cutIn(); }, 1000);
+  };
+  const cutIn = () => {
+    if (!caster) return;
     const ms = effectMs(caster, you);
     setTalkLine(intro ? t('introLine') : cutInLine(caster, lang, level));
     setCast({ at: Date.now(), line: say(caster, 'taunt', lang) });
