@@ -1,6 +1,7 @@
 import type { BoardProfile, Step } from '@/features/games/types';
 import type { StarLevel } from './levels';
-import { RULE_W, solveSteps } from './logic';
+import { RULE_W } from './logic';
+import { solveOrder } from './order';
 
 /**
  * Star Links' adapter for the rival system (rival system doc section 8; Yazan 2026-11-28: the formula must fit this
@@ -11,9 +12,11 @@ import { RULE_W, solveSteps } from './logic';
  */
 /** Drawing one tile, in weight units. */
 export const DRAW_W = 0.25;
-/** Seconds one weight-1 step takes an average player. Tuned so a 5x5 board is about 20 s, a 7x7 about 40 s and a
- * 10x10 about 1 min 45 s (to be tuned again from real play). */
-export const STEP_S = 1;
+/** Seconds one weight-1 step takes an average player. Tuned (boards 7x7 to 15x15, 2026-11-28) so a 7x7 is about 30 s,
+ * a 10x10 about 1 min 5 s and a 15x15 about 3 min (to be tuned again from real play). */
+export const STEP_S = 0.75;
+/** Extra looking-over time per size step above 5x5. */
+export const SIZE_K = 0.015;
 
 const cache = new Map<string, BoardProfile>();
 
@@ -21,7 +24,7 @@ export function starProfile(lv: StarLevel): BoardProfile {
   const id = `${lv.n}|${lv.sol.join(',')}`;
   const hit = cache.get(id);
   if (hit) return hit;
-  const { steps: raw } = solveSteps(lv.n, lv.ends);
+  const raw = solveOrder(lv);
   const left = lv.paths.map((p) => p.length - 2); // tiles to find per trail (faces are given)
   const steps: Step[] = [];
   let hardest = 0;
@@ -37,7 +40,7 @@ export function starProfile(lv: StarLevel): BoardProfile {
   left.forEach((x, k) => { if (x === 0 && lv.paths[k].length === 2) steps.push({ w: 0.3, place: true }); });
   const sum = steps.reduce((a, s) => a + s.w, 0);
   // bigger boards also take longer to look over
-  const T0 = STEP_S * sum * (1 + 0.08 * (lv.n - 5)) + 4;
+  const T0 = STEP_S * sum * (1 + SIZE_K * (lv.n - 5)) + 4;
   const out = { T0, steps, hardest };
   cache.set(id, out);
   return out;

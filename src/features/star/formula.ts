@@ -6,13 +6,15 @@ import type { RivalFormula } from '@/features/rivals/formula';
  * the board profile (profile.ts: drawing time per tile, rule weights) that every number here is applied to.
  */
 export const STAR_FORMULA: RivalFormula = {
+  // boards are 7x7 to 15x15 (Yazan 2026-11-28); a match round stays at 13x13 or less so a best-of-3 stays short,
+  // the biggest boards are Free play only
   tiers: {
-    bronze: { target: 0.75, stars: 1, sizes: [5, 5, 6] },
-    silver: { target: 0.68, stars: 2, sizes: [5, 6, 7] },
-    gold: { target: 0.6, stars: 3, sizes: [6, 7, 8] },
-    platinum: { target: 0.56, stars: 3.5, sizes: [7, 8, 8] },
-    diamond: { target: 0.52, stars: 4.2, sizes: [8, 9, 9] },
-    crown: { target: 0.45, stars: 5, sizes: [9, 10, 10] },
+    bronze: { target: 0.75, stars: 1, sizes: [7, 7, 8] },
+    silver: { target: 0.68, stars: 2, sizes: [7, 8, 9] },
+    gold: { target: 0.6, stars: 3, sizes: [8, 9, 10] },
+    platinum: { target: 0.56, stars: 3.5, sizes: [9, 10, 11] },
+    diamond: { target: 0.52, stars: 4.2, sizes: [10, 11, 12] },
+    crown: { target: 0.45, stars: 5, sizes: [11, 12, 13] },
   },
   tourTargets: [0.7, 0.6, 0.5],
   rating: { start: 1000, floor: 800, k: 24, perStar: 150, perSkin: 20, perWeapon: 25, perTier: 40, parSkin: 2, parWeapon: 1.5, growth: 0.3, growthMin: -150, growthMax: 300, vsParWeight: 0.5 },
@@ -33,5 +35,5 @@ export const STAR_FORMULA: RivalFormula = {
     band: 0.6, bandMin: -0.15, bandMax: 0.2, bandOff: 0.85,
   },
   bar: { baseS: 32, onPlace: 0.06, onMistake: 0.04, late: 0.7, waitS: 6, gapS: 12, endS: 3 },
-  coop: { clear: [0.92, 0.88, 0.83, 0.79, 0.75], sizes: [5, 6, 7, 8, 9], helpBase: 16, helpPerStar: 1.5, keepLast: 2, minLimitS: 15 },
+  coop: { clear: [0.92, 0.88, 0.83, 0.79, 0.75], sizes: [7, 8, 9, 10, 11], helpBase: 16, helpPerStar: 1.5, keepLast: 2, minLimitS: 15 },
 };

@@ -6,6 +6,7 @@
  * 3. no guessing: the app's own rule solver (src/features/star/logic.ts) must solve it from the faces alone
  */
 import { spawn } from 'child_process';
+import { appendFileSync } from 'fs';
 import { createInterface } from 'readline';
 import { nbrs } from './nb.ts';
 import { RULE_W, solveSteps } from './logic.ts';
@@ -133,8 +134,9 @@ while (made < count) {
       const ends = ps.map((p) => [p[0], p[p.length - 1]] as [number, number]);
       const sol = answer(ps);
       const t1 = Date.now();
-      const res = solveSteps(n, ends);
+      const res = process.env.NOSOLVE ? { done: false, grid: [], steps: [] } : solveSteps(n, ends);
       stats.solveMs += Date.now() - t1;
+      if (process.env.DUMP) appendFileSync(process.env.DUMP, JSON.stringify({ g: str(sol), solved: res.done }) + '\n');
       if (res.done && res.grid.every((v, i) => v === sol[i])) {
         stats.solved++; made++;
         const d = res.steps.reduce((a, st) => a + RULE_W[st.rule], 0);

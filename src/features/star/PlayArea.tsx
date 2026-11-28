@@ -13,7 +13,8 @@ import type { StringKey } from '@/i18n/strings';
 import { C } from '@/theme/colors';
 import { Board, boardPad } from './Board';
 import { inner, nbrs, type StarLevel } from './levels';
-import { solveSteps, type Rule } from './logic';
+import type { Rule } from './logic';
+import { solveOrder } from './order';
 import { compose, empty, endDrag, faceOwner, fixWrong, isCorrect, isLinked, isSolved, moveDrag, owners, placeAnswer, startDrag, type Drag, type Paths } from './model';
 
 /** The reason the Scan helper shows for each rule. */
@@ -160,14 +161,15 @@ export function StarPlayArea({ k, W, top, height, level, locked, boardOverlay, o
     setTimeout(() => setScanFx((f) => (f && f.id === id ? null : f)), 1400);
   };
   /**
-   * The rule solver runs from what you have right (each trail's part from its face up to its first wrong tile), and
-   * the first step that continues one of your trails (or starts one from a face) is drawn on.
+   * From what you have right (each trail's part from its face up to its first wrong tile), the earliest step in the
+   * rule solver's order that continues one of your trails (or starts one from a face) is drawn on.
    */
   const scanStep = (p: Paths): { paths: Paths; rule: Rule; cells: number[] } | null => {
     const good = fixWrong(level, p).paths;
     const known = new Map<number, number>();
     good.forEach((q, j) => { for (const c of q) known.set(c, j); });
-    const { steps } = solveSteps(n, level.ends, known);
+    // the solver's order on this board (worked out offline), minus what you already have right
+    const steps = solveOrder(level).map((st) => ({ rule: st.rule, cells: st.cells.filter(([c]) => !known.has(c)) })).filter((st) => st.cells.length);
     const fo = faceOwner(level);
     for (const st of steps) {
       for (const [c, j] of st.cells) {

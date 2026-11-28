@@ -1,9 +1,12 @@
 import type { CharId } from '@/features/characters/data';
+import type { Rule } from './logic';
 
 /**
- * 500 Star Links boards made offline (tools/star-links/): sizes 5x5 to 10x10 in a mixed order. Each one was solved
- * by the rule solver with no guessing, checked by a SAT solver to have exactly one answer, and no board repeats even
- * when turned or flipped. Each entry is the answer: one letter per tile (a = trail 0, b = trail 1, ...), row by row.
+ * 500 Star Links boards made offline (tools/star-links/): sizes 7x7 to 15x15 in a mixed order (Yazan 2026-11-28).
+ * Each one was solved by the rule solver with no guessing, checked by a SAT solver to have exactly one answer, and no
+ * board repeats even when turned or flipped. Each entry is "<answer> <order>": the answer has one letter per tile
+ * (a = trail 0, b = trail 1, ...), row by row; the order has 3 characters per tile, the rule that finds it and the
+ * solver step it is found at (base 36), so the app never runs the solver on a level.
  */
 const RAW: string[] = require('../../../assets/levels/star-links.json');
 export const LEVEL_COUNT = RAW.length;
@@ -38,7 +41,11 @@ export type StarLevel = {
   /** each trail's character and colour */
   faces: CharId[];
   colors: string[];
+  /** per tile: the rule solver's step that finds it (0 = a face) and that step's rule; missing on hand-made boards */
+  order?: { step: number[]; rule: (Rule | null)[] };
 };
+
+const RULE_OF: Record<string, Rule> = { o: 'only', f: 'full', s: 'square', r: 'reach', c: 'cut', t: 'try' };
 
 function rng(seed: number) {
   let a = seed >>> 0;
@@ -77,9 +84,19 @@ function turn(n: number, i: number, t: number) {
 
 /** Builds a level from its answer string: trails walked from one face to the other, faces and colours by `seed`. */
 export function parseLevel(raw: string, number: number, seed: number, t = 0, firstFaces?: CharId[]): StarLevel {
-  const n = Math.round(Math.sqrt(raw.length));
+  const [ans, ord] = raw.split(' ');
+  const n = Math.round(Math.sqrt(ans.length));
   const sol = new Array<number>(n * n);
-  for (let i = 0; i < raw.length; i++) sol[turn(n, i, t)] = raw.charCodeAt(i) - 97;
+  for (let i = 0; i < ans.length; i++) sol[turn(n, i, t)] = ans.charCodeAt(i) - 97;
+  let order: StarLevel['order'];
+  if (ord) {
+    order = { step: new Array<number>(n * n), rule: new Array<Rule | null>(n * n) };
+    for (let i = 0; i < n * n; i++) {
+      const at = turn(n, i, t);
+      order.rule[at] = RULE_OF[ord[i * 3]] ?? null;
+      order.step[at] = parseInt(ord.slice(i * 3 + 1, i * 3 + 3), 36);
+    }
+  }
   const K = Math.max(...sol) + 1;
   const ends: [number, number][] = [];
   const paths: number[][] = [];
@@ -103,7 +120,7 @@ export function parseLevel(raw: string, number: number, seed: number, t = 0, fir
   const r = rng(seed);
   const rest = shuffle(CAST.filter((c) => !firstFaces?.includes(c)), r);
   const faces = [...(firstFaces ?? []), ...rest].slice(0, K);
-  return { number, n, sol, ends, paths, faces, colors: faces.map((f) => CHAR_COLOR[f]) };
+  return { number, n, sol, ends, paths, faces, colors: faces.map((f) => CHAR_COLOR[f]), order };
 }
 
 /**
@@ -118,7 +135,7 @@ export function getLevel(index: number): StarLevel {
 
 /** Boards for rival games: picked from the 500 by size, as a turned copy with fresh faces. */
 const bySize: Record<number, number[]> = {};
-RAW.forEach((g, i) => { (bySize[Math.round(Math.sqrt(g.length))] ??= []).push(i); });
+RAW.forEach((g, i) => { (bySize[Math.round(Math.sqrt(g.split(' ')[0].length))] ??= []).push(i); });
 export function boardOfSize(n: number, salt: number): StarLevel {
   const list = bySize[n] ?? bySize[7];
   const i = list[Math.abs(Math.floor(salt * 7919 + Date.now() / 1000)) % list.length];

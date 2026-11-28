@@ -157,14 +157,22 @@ export function solveSteps(
     return false;
   };
 
-  // a guess that breaks the board (the easier rules only) is ruled out; tiles with the fewest colours are tried first
+  // a guess that breaks the board (the easier rules only) is ruled out; tiles with the fewest colours are tried first.
+  // A guess that held up is not tried again until a few more tiles are known (it would most likely hold up again).
+  const tried = new Map<number, number>();
   const tryPass = () => {
+    let decided = 0;
+    for (let i = 0; i < N; i++) if (one(dom[i])) decided++;
     const open: number[] = [];
     for (let i = 0; i < N; i++) if (!one(dom[i])) open.push(i);
     open.sort((a, b) => pop(dom[a]) - pop(dom[b]));
     for (const i of open) {
       for (let k = 0; k < K; k++) {
         if (!(dom[i] & bit(k))) continue;
+        const key = i * 32 + k;
+        const at = tried.get(key);
+        if (at !== undefined && decided - at < 4) continue;
+        tried.set(key, decided);
         const d2 = dom.slice();
         d2[i] = bit(k);
         if (solveSteps(n, ends, undefined, 100000, { dom: d2, noTry: true, lite: true }).broke) {
