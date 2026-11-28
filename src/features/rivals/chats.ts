@@ -1,143 +1,66 @@
 import type { CharId } from '@/features/characters/data';
-import { TALKS } from './talks';
+import { brain, setBrain } from './brain';
+import { VOICES } from './talks';
 
 /**
- * What each character says, in its own style (Yazan 2026-11-27/28).
+ * What each character says, in its own style (Yazan 2026-11-27/28). Every character has an English voice and an
+ * Arabic voice, written separately (Yazan 2026-11-28): the Arabic is its own Egyptian Arabic, never a translation.
  * - taunt: said in the 1.5 s cut-in before its special effect. Pure trash talk: never about the effect, never its name.
- * - talks: chats before a match / League / Tournament (see talks/).
+ * - talks: chats before a match / League / Tournament (its opener, 3 replies, its answers, 2 follow-ups each).
  * - win / lose: its ending line when it beats you / loses to you.
  * - team / teamEnd: as your teammate in Co-op, at the start and at the end.
- * Arabic lines are written on their own in Egyptian Arabic (not translated word for word).
+ * - cutin: what it says when it breaks into a free-play level (see cutInLine).
  */
-export type Line = { en: string; ar: string };
-/** One chat before a game: its opener, 3 replies made for that opener, its answer to each, then 2 follow-ups. */
-export type TalkReply = { you: Line; them: Line; more: [{ you: Line; them: Line }, { you: Line; them: Line }] };
-export type Talk = { hello: Line; replies: [TalkReply, TalkReply, TalkReply] };
-export type Chat = {
-  taunt: [Line, Line, Line];
-  /** 6 chats before a game (src/features/rivals/talks) */
-  talks: Talk[];
-  win: [Line, Line, Line];
-  lose: [Line, Line, Line];
-  team: [Line, Line, Line];
-  teamEnd: [Line, Line, Line];
-};
-
-const L = (en: string, ar: string): Line => ({ en, ar });
-
-/** A line as said by this character: "{n}" becomes its own given name (rivals get random names, so lines never hard-code one). */
-export function fill(line: Line, lang: 'en' | 'ar', who: { name: Line }) {
-  return line[lang].replace(/\{n\}/g, who.name[lang]);
-}
-
-const BASE: Record<CharId, Omit<Chat, 'talks'>> = {
-  bibo: {
-    taunt: [L('Beep boop! Too slow!', 'بيب بوب! بطيء أوي!'), L('Aww, are you stuck? Cute!', 'يا عيني، اتزنقت؟ عسل!'), L('My battery is full, yours is not!', 'بطاريتي فُل، وإنت فاضي!')],
-    win: [L('Yay! {n} wins! Hug?', 'هييه! {n} كسب! حضن؟'), L('Beep! That was easy peasy.', 'بيب! كانت سهلة خالص.'), L('Better luck next reboot!', 'حظ أحسن بعد الريستارت!')],
-    lose: [L('Bzzt... {n} needs a nap.', 'بززز... {n} محتاج يريّح.'), L('No fair! I blinked!', 'مش عدل! أنا رمشت!'), L('Okay okay, you\'re good. Rematch!', 'ماشي ماشي، إنت شاطر. ماتش تاني!')],
-    team: [L('Team {n}, let\'s go!', 'فريق {n}، يلا بينا!'), L('You solve, I cheer, deal?', 'إنت تحل وأنا أشجع، اتفقنا؟'), L('We\'re gonna be so fast!', 'إحنا هنبقى سريعين أوي!')],
-    teamEnd: [L('Best team ever! High five!', 'أحلى فريق! كفك!'), L('We did great! Beep!', 'عملنا شغل حلو! بيب!'), L('Again? Again? Again?', 'تاني؟ تاني؟ تاني؟')],
-  },
-  linky: {
-    taunt: [L('Your brain is buffering!', 'مخك بيحمّل لسه!'), L('Lag much? I can wait. Not really.', 'عندك لاج؟ أستناك... لأ مش هستنى.'), L('Connection lost: your chances!', 'انقطع الاتصال: بفرصك!')],
-    win: [L('GG! Signal strong, you weak.', 'جي جي! الإشارة قوية وإنت لأ.'), L('Download complete: my win.', 'اكتمل التحميل: فوزي.'), L('Try turning yourself off and on.', 'جرّب تطفي نفسك وتشغّلها.')],
-    lose: [L('Ugh, my Wi-Fi dropped!', 'أوف، الواي فاي فصل!'), L('That was lag. Totally lag.', 'ده كان لاج. لاج أكيد.'), L('Okay, you\'re fast. Respect.', 'ماشي، إنت سريع. احترامي.')],
-    team: [L('Linked up! We\'re one network now.', 'اتربطنا! بقينا شبكة واحدة.'), L('I\'ll keep us connected, you solve.', 'أنا أخلي الخط شغال وإنت حل.'), L('Two antennas, zero lag!', 'إريالين، صفر لاج!')],
-    teamEnd: [L('Great connection, partner!', 'اتصال حلو يا شريكي!'), L('We were in perfect sync!', 'كنا ماشيين على نفس الموجة!'), L('Saving this team to favourites.', 'هحفظ الفريق ده في المفضلة.')],
-  },
-  bloop: {
-    taunt: [L('Mmm... you\'re slower than me. And I\'m sleepy.', 'امم... إنت أبطأ مني وأنا نعسان.'), L('Relax... you lost already.', 'ريّح... إنت خسرت خلاص.'), L('Bloop. That\'s the sound of you losing.', 'بلوب. ده صوت خسارتك.')],
-    win: [L('Bloop. Told you. Goodnight.', 'بلوب. قلتلك. تصبح على خير.'), L('Didn\'t even wake up for that.', 'مصحيتش حتى عشانها.'), L('Chill always wins.', 'الروقان دايمًا بيكسب.')],
-    lose: [L('Hm. I was dreaming anyway.', 'همم. كنت بحلم أصلًا.'), L('You woke me up for this?', 'صحيتني عشان كده؟'), L('Okay... you\'re quick. Zzz.', 'ماشي... إنت سريع. خخخ.')],
-    team: [L('Let\'s float through this together.', 'يلا نعوم فيها سوا.'), L('You do the fast part, okay?', 'إنت اعمل الحتة السريعة، ماشي؟'), L('Calm minds, quick hands.', 'دماغ رايقة وإيد سريعة.')],
-    teamEnd: [L('Nice... now we nap.', 'حلو... كده ننام.'), L('Good team. Very relaxing.', 'فريق حلو. مريح جدًا.'), L('Bloop of approval.', 'بلوب موافقة.')],
-  },
-  pixel: {
-    taunt: [L('Noob detected. 8-bit noob.', 'اتكشف نوب. نوب 8 بت.'), L('Game over is coming for you.', 'جيم أوفر جايلك.'), L('Even my sunglasses play better.', 'حتى نضارتي بتلعب أحسن منك.')],
-    win: [L('New high score! Not yours.', 'هاي سكور جديد! مش بتاعك.'), L('Insert coin to try again.', 'حط عملة وجرّب تاني.'), L('Flawless victory. Too cool.', 'فوز نضيف. كول أوي.')],
-    lose: [L('What?! My controller lagged!', 'إيه؟! الدراع علّق!'), L('Okay, you unlocked respect.', 'ماشي، فتحت احترامي.'), L('Saving... retry incoming.', 'بحفظ... وراجع تاني.')],
-    team: [L('Co-op mode unlocked!', 'وضع التعاون اتفتح!'), L('Two players, one high score.', 'لاعبين، سكور واحد.'), L('Let\'s speedrun this, partner.', 'يلا نسبيدرن يا شريكي.')],
-    teamEnd: [L('GG, partner. Top team.', 'جي جي يا شريكي. فريق توب.'), L('Achievement: best duo.', 'إنجاز: أحسن ثنائي.'), L('Save file: legends.', 'ملف الحفظ: أساطير.')],
-  },
-  sprocket: {
-    taunt: [L('Your gears are rusty, friend.', 'تروسك صدّت يا صاحبي.'), L('I\'ve fixed toasters smarter than you.', 'صلّحت محمصات أذكى منك.'), L('Tick tock, slowpoke.', 'تيك توك يا بطيء.')],
-    win: [L('Another job done right.', 'شغلانة تانية خلصت صح.'), L('Needs more practice. And oil.', 'محتاج تمرين. وزيت.'), L('Clean work, if I say so myself.', 'شغل نضيف، بشهادتي.')],
-    lose: [L('A loose bolt somewhere...', 'في مسمار فالت في حتة...'), L('Fine. You\'re well built.', 'ماشي. إنت متركب كويس.'), L('Back to the workshop for me.', 'راجع الورشة.')],
-    team: [L('Let\'s build a win together.', 'يلا نبني فوز سوا.'), L('I\'ll keep the engine running.', 'أنا هخلي الموتور دايرين.'), L('Two mechanics, zero mistakes.', 'ميكانيكيين، صفر غلطات.')],
-    teamEnd: [L('Smooth machine, us two.', 'إحنا الاتنين ماكينة ناعمة.'), L('Good work. Real good work.', 'شغل حلو. حلو بجد.'), L('Partner, you\'ve got skills.', 'يا شريكي، إيدك تتلف في حرير.')],
-  },
-  kit: {
-    taunt: [L('Need a hand? I have three.', 'محتاج إيد؟ عندي تلاتة.'), L('Clamp down, you\'re falling behind!', 'شد حيلك، إنت ورا!'), L('Toolbox open. Your chances closed.', 'العدة اتفتحت. فرصك اتقفلت.')],
-    win: [L('Fixed it! The win, I mean.', 'صلّحتها! قصدي الفوز.'), L('Job done, tools packed.', 'الشغل خلص والعدة اتلمت.'), L('Need a manual for next time?', 'محتاج كتالوج للمرة الجاية؟')],
-    lose: [L('Wrong tool for the job!', 'العدة كانت غلط!'), L('Okay, you out-fixed me.', 'ماشي، صلّحت أحسن مني.'), L('Back in the box I go.', 'راجع العلبة.')],
-    team: [L('Team toolbox, assemble!', 'فريق العدة، اتجمعوا!'), L('I\'ll hand you what you need.', 'أنا هناولك اللي محتاجه.'), L('Let\'s fix this board up.', 'يلا نظبط البورد دي.')],
-    teamEnd: [L('Built that together!', 'بنيناها سوا!'), L('Great teamwork, partner!', 'شغل فريق حلو يا شريكي!'), L('Same team next time?', 'نفس الفريق المرة الجاية؟')],
-  },
-  bulwark: {
-    taunt: [L('Small. Slow. You.', 'صغير. بطيء. إنت.'), L('I do not move. You do not win.', 'أنا مبتحركش. وإنت مبتكسبش.'), L('Heavy steps. Heavy loss.', 'خطوة تقيلة. خسارة تقيلة.')],
-    win: [L('Wall stands.', 'الحيطة واقفة.'), L('As expected.', 'زي ما توقعت.'), L('Come back stronger.', 'ارجع أقوى.')],
-    lose: [L('Hm. Strong.', 'همم. قوي.'), L('You passed the wall.', 'عدّيت الحيطة.'), L('Respect.', 'احترامي.')],
-    team: [L('I guard. You solve.', 'أنا أحمي. إنت تحل.'), L('Together. Unbreakable.', 'سوا. محدش يكسرنا.'), L('Lead. I follow.', 'اتقدّم. وأنا وراك.')],
-    teamEnd: [L('Good team.', 'فريق كويس.'), L('Strong. Both of us.', 'أقويا. إحنا الاتنين.'), L('Again. Soon.', 'تاني. قريب.')],
-  },
-  vex: {
-    taunt: [L('You won\'t even see me win.', 'مش هتشوفني حتى وأنا بكسب.'), L('Too slow. Too loud. Too easy.', 'بطيء. دوشة. سهل.'), L('Shh. Just lose quietly.', 'هششش. اخسر بهدوء.')],
-    win: [L('Gone before you noticed.', 'مشيت قبل ما تاخد بالك.'), L('As planned.', 'زي ما خططت.'), L('My crystal saw this coming.', 'الكريستالة بتاعتي شافت ده من بدري.')],
-    lose: [L('...Impressive. This time.', '...مبهر. المرة دي بس.'), L('You saw through me. Rare.', 'كشفتني. نادرًا ما بتحصل.'), L('Next time, I won\'t hold back.', 'المرة الجاية مش هرحمك.')],
-    team: [L('Fine. We work together. Quietly.', 'ماشي. نشتغل سوا. بهدوء.'), L('Calm minds solve faster.', 'الدماغ الرايقة بتحل أسرع.'), L('Breathe. The answer will find us.', 'خد نفسك. الحل هييجي لوحده.')],
-    teamEnd: [L('Not bad... partner.', 'مش وحش... يا شريكي.'), L('Clean work. I approve.', 'شغل نضيف. موافق.'), L('We move well together.', 'بنتحرك حلو مع بعض.')],
-  },
-  nimbus: {
-    taunt: [L('Floating past you. Bye!', 'طاير جنبك. باي!'), L('Head in the clouds, and still ahead.', 'راسي في السحاب، وبرضه قدامك.'), L('So peaceful up here. So fast too.', 'هادي هنا فوق. وسريع كمان.')],
-    win: [L('Light as a cloud, quick as rain.', 'خفيف زي السحابة وسريع زي المطر.'), L('Lovely game. For me.', 'ماتش جميل. ليّا.'), L('Look up next time!', 'بص لفوق المرة الجاية!')],
-    lose: [L('Oh! The wind changed.', 'أوه! الريح اتغيرت.'), L('You flew higher today.', 'طرت أعلى مني النهاردة.'), L('A lovely loss. Well played.', 'خسارة حلوة. لعبت حلو.')],
-    team: [L('Let\'s soar together!', 'يلا نطير سوا!'), L('Clear skies ahead for us.', 'السما صافية قدامنا.'), L('Two clouds, one storm.', 'سحابتين وعاصفة واحدة.')],
-    teamEnd: [L('What a lovely flight!', 'رحلة جميلة!'), L('We floated beautifully.', 'طرنا حلو أوي.'), L('Sky high, partner!', 'في السما يا شريكي!')],
-  },
-  ember: {
-    taunt: [L('Getting hot in here? That\'s me.', 'الدنيا بتسخن؟ ده أنا.'), L('You\'re sweating. I can tell.', 'إنت بتعرق. باين عليك.'), L('Too slow to keep up with fire.', 'أبطأ من إنك تلحق النار.')],
-    win: [L('Burned. Told you.', 'اتلسعت. قلتلك.'), L('Cool off and try again.', 'اهدى وجرّب تاني.'), L('Too hot to handle, huh?', 'سخن عليك، صح؟')],
-    lose: [L('Grr... lucky.', 'جرر... حظ.'), L('You\'re hotter than I thought.', 'إنت أسخن ما توقعت.'), L('This isn\'t over!', 'الموضوع ما خلصش!')],
-    team: [L('Let\'s set this board on fire!', 'يلا نولّعها البورد دي!'), L('Stay close. I run hot.', 'خليك جنبي. أنا سخن.'), L('Fast and fierce, let\'s go!', 'بسرعة وبشراسة، يلا!')],
-    teamEnd: [L('We were on fire!', 'كنا مولّعين!'), L('Hot team, hot score.', 'فريق سخن، سكور سخن.'), L('Not bad, partner. Not bad.', 'مش وحش يا شريكي. مش وحش.')],
-  },
-  cortex: {
-    taunt: [L('I calculated your loss. 99.9%.', 'حسبت خسارتك. 99.9٪.'), L('Think harder. Oh wait, you can\'t.', 'فكّر أكتر. آه نسيت، مش هتقدر.'), L('My second brain is bored.', 'مخي التاني زهقان.')],
-    win: [L('As my maths predicted.', 'زي ما حساباتي توقعت.'), L('Fascinating. You lost again.', 'مدهش. خسرت تاني.'), L('Study more. A lot more.', 'ذاكر أكتر. كتير أكتر.')],
-    lose: [L('An error in my data...', 'في غلطة في البيانات...'), L('Hm. You exceeded my model.', 'همم. طلعت أعلى من توقعاتي.'), L('I will recalculate.', 'هعيد الحسابات.')],
-    team: [L('Two brains. Optimal.', 'مخين. الوضع المثالي.'), L('I\'ll plan, you execute.', 'أنا أخطط وإنت تنفذ.'), L('Our odds just doubled.', 'فرصنا اتضاعفت.')],
-    teamEnd: [L('Efficient work, partner.', 'شغل كفء يا شريكي.'), L('You think well. Noted.', 'تفكيرك حلو. اتسجّل.'), L('Results: excellent.', 'النتيجة: ممتازة.')],
-  },
-  zenith: {
-    taunt: [L('Can you hear the crowd? Not for you.', 'سامع الجمهور؟ مش بيشجعك.'), L('Encore! For my win.', 'تاني! لفوزي.'), L('Stage is mine, rookie.', 'المسرح بتاعي يا مبتدئ.')],
-    win: [L('And the crowd goes wild!', 'والجمهور اتجنن!'), L('Take a bow. Not you, me.', 'انحني للجمهور. مش إنت، أنا.'), L('Another hit single!', 'هيت جديدة!')],
-    lose: [L('Whoa, you stole the show.', 'واو، خطفت العرض.'), L('Okay, rock star. Respect.', 'ماشي يا روك ستار. احترامي.'), L('That\'s just a warm-up act.', 'ده كان مجرد تسخين.')],
-    team: [L('Band\'s together! Let\'s rock!', 'الفرقة اتجمعت! يلا!'), L('You on lead, me on rhythm.', 'إنت تقود وأنا معاك.'), L('Let\'s give them a show!', 'يلا نعملهم عرض!')],
-    teamEnd: [L('What a concert!', 'يا لها من حفلة!'), L('Standing ovation for us!', 'الجمهور وقف لنا!'), L('Best duet ever!', 'أحلى دويتو!')],
-  },
-  argo: {
-    taunt: [L('Fall in line, cadet.', 'انضبط يا عسكري.'), L('Too slow. Drop and give me ten.', 'بطيء. انزل اعمل عشرة.'), L('This battle is already won.', 'المعركة دي اتحسمت.')],
-    win: [L('Mission complete. Dismissed.', 'المهمة اتمت. انصراف.'), L('Victory, as ordered.', 'نصر، زي الأوامر.'), L('Train harder, cadet.', 'اتدرب أكتر يا عسكري.')],
-    lose: [L('A worthy opponent. Salute.', 'خصم يستاهل. تحية.'), L('Retreat... for now.', 'انسحاب... مؤقتًا.'), L('You earned that rank.', 'استحقيت الرتبة دي.')],
-    team: [L('Squad formed. Move out!', 'الفرقة اتكونت. تحرك!'), L('Follow my lead, soldier.', 'امشي ورايا يا عسكري.'), L('Together we hold the line.', 'مع بعض بنثبت الجبهة.')],
-    teamEnd: [L('Outstanding service, soldier.', 'خدمة ممتازة يا عسكري.'), L('Squad performance: excellent.', 'أداء الفرقة: ممتاز.'), L('Proud to serve with you.', 'فخور إني خدمت معاك.')],
-  },
-  sovereign: {
-    taunt: [L('Kneel. It\'s quicker.', 'اركع. أسرع لك.'), L('We expected more from a subject.', 'كنا متوقعين أكتر من رعية.'), L('The crown never loses.', 'التاج عمره ما يخسر.')],
-    win: [L('As the crown commands.', 'زي ما التاج أمر.'), L('Bow out gracefully.', 'انسحب بأدب.'), L('Long live the king.', 'يعيش الملك.')],
-    lose: [L('...We allow this, once.', '...بنسمح بده مرة واحدة.'), L('You have royal skill. Rare.', 'عندك مهارة ملوك. نادر.'), L('The crown will return.', 'التاج راجع.')],
-    team: [L('You may fight beside us.', 'مسموحلك تحارب جنبنا.'), L('Royal alliance formed.', 'تحالف ملكي اتعمل.'), L('Serve well, and be rewarded.', 'اخدم كويس وهتتكافئ.')],
-    teamEnd: [L('Well served, loyal friend.', 'خدمت كويس يا صديقي الوفي.'), L('The kingdom thanks you.', 'المملكة بتشكرك.'), L('A worthy ally.', 'حليف يستاهل.')],
-  },
-  halo: {
-    taunt: [L('Bless your heart. You\'re trying.', 'ربنا يكون في عونك. بتحاول.'), L('Such a sweet little loss.', 'خسارة صغيرة لطيفة.'), L('I\'ll pray for your score.', 'هدعيلك السكور يتحسن.')],
-    win: [L('There, there. It\'s okay.', 'معلش معلش. حصل خير.'), L('Heaven was on my side.', 'السما كانت معايا.'), L('A blessed win. Thank you!', 'فوز مبارك. شكرًا!')],
-    lose: [L('Oh! You were truly blessed.', 'أوه! إنت كنت محظوظ بجد.'), L('Well played, dear one.', 'لعبت حلو يا عزيزي.'), L('I forgive you. This time.', 'مسامحك. المرة دي.')],
-    team: [L('I\'ll watch over you.', 'أنا هحرسك.'), L('Angels on our side!', 'الملايكة معانا!'), L('Let\'s shine together.', 'يلا ننوّر سوا.')],
-    teamEnd: [L('Heavenly teamwork!', 'شغل فريق سماوي!'), L('You were wonderful.', 'كنت رائع.'), L('Blessed to have you.', 'محظوظ إنك معايا.')],
-  },
-};
+export type Lang = 'en' | 'ar';
+export type TalkReply = { you: string; them: string; more: [{ you: string; them: string }, { you: string; them: string }] };
+export type Talk = { hello: string; replies: [TalkReply, TalkReply, TalkReply] };
+export type Situation = 'first' | 'revenge' | 'tease' | 'long' | 'milestone';
+export type LineKind = 'taunt' | 'win' | 'lose' | 'team' | 'teamEnd';
+export type VoiceLang = Record<LineKind, string[]> & { cutin: Record<Situation, string[]>; talks: Talk[] };
+export type Voice = Record<Lang, VoiceLang>;
 
 export function pick<T>(arr: readonly T[]) { return arr[Math.floor(Math.random() * arr.length)]; }
 
-export const CHATS = Object.fromEntries(Object.entries(BASE).map(([id, c]) => [id, { ...c, talks: TALKS[id as CharId] }])) as Record<CharId, Chat>;
+/** A line as said by this character: "{n}" becomes its own given name (rivals get random names, so lines never hard-code one). */
+export function fill(text: string, lang: Lang, who: { name: Record<Lang, string> }) {
+  return text.replace(/\{n\}/g, who.name[lang]);
+}
+
+/** One line of this kind, in this language, from that language's own list. */
+export function say(who: { char: CharId; name: Record<Lang, string> }, kind: LineKind, lang: Lang) {
+  return fill(pick(VOICES[who.char][lang][kind]), lang, who);
+}
+/** One chat before a game, in this language. */
+export function pickTalk(char: CharId, lang: Lang): Talk {
+  return pick(VOICES[char][lang].talks);
+}
+
+/**
+ * Free-play cut-in line (Yazan 2026-11-28): picked by what happened before with this character (first meeting, you
+ * beat it last time, it beat you, a long time since you met, a level milestone). A line is never said again until
+ * that character's list for that situation and language is used up.
+ */
+export function cutInLine(who: { char: CharId; name: Record<Lang, string> }, lang: Lang, level: number) {
+  const b = brain();
+  const meet = b.book[who.char];
+  // the last free-play level any character broke into: passing a 500-level mark since then is a milestone
+  const ats = Object.values(b.book).map((m) => m?.at).filter((x): x is number => x !== undefined);
+  const lastAny = ats.length ? Math.max(...ats) : undefined;
+  let sit: Situation = 'first';
+  if (lastAny !== undefined && Math.floor((level + 1) / 500) > Math.floor((lastAny + 1) / 500)) sit = 'milestone';
+  else if (meet?.at !== undefined && level - meet.at > 300) sit = 'long';
+  else if (meet?.last === 'you') sit = 'revenge';
+  else if (meet?.last === 'it') sit = 'tease';
+  else if (meet && (meet.met > 0 || meet.at !== undefined)) sit = 'long';
+  const list = VOICES[who.char][lang].cutin[sit];
+  const key = `${who.char}.${sit}.${lang}`;
+  const used = b.said[key] ?? [];
+  const free = list.map((_, i) => i).filter((i) => !used.includes(i));
+  const i = pick(free.length ? free : list.map((_, j) => j));
+  setBrain((s) => ({
+    ...s,
+    said: { ...s.said, [key]: free.length ? [...used, i] : [i] },
+    book: { ...s.book, [who.char]: { ...(s.book[who.char] ?? { met: 0 }), at: level } },
+  }));
+  return fill(list[i], lang, who);
+}

@@ -1,71 +1,97 @@
-import { talks } from './make';
+import { voice } from './make';
 
 /** Cortex: the smartest one here, and knows it; numbers, percentages, polite arrogance. */
-export default talks([
-  ['I calculated 4,000 moves. You lose in all of them.', 'حسبت ٤٠٠٠ حركة. بتخسر فيهم كلهم.', [
-    ['You missed one.', 'نسيت واحدة.', 'Impossible. ...Which one?', 'مستحيل. ...أنهي واحدة؟',
-      ['The one I play.', 'اللي هلعبها.', 'Recalculating. Annoying.', 'بعيد الحساب. مستفز.'],
-      ['Not telling.', 'مش هقولك.', 'Fine. I\'ll find it in 0.2 seconds.', 'ماشي. هلاقيها في ٠.٢ ثانية.']],
-    ['Show your math.', 'وريني حساباتك.', 'You wouldn\'t understand it.', 'مش هتفهمها.',
-      ['Try me.', 'جرب.', 'x equals your loss. Clear?', 'س تساوي خسارتك. واضح؟'],
-      ['Probably not.', 'غالبًا لأ.', 'Honest. I respect that. A little.', 'صريح. باحترمك. شوية.']],
-    ['Math isn\'t everything.', 'الحساب مش كل حاجة.', 'Name one thing that isn\'t math.', 'قولي حاجة واحدة مش حساب.',
-      ['Luck.', 'الحظ.', 'Luck is just math you can\'t do.', 'الحظ ده حساب إنت مش عارف تعمله.'],
-      ['Friendship.', 'الصحوبية.', '...Hm. Noted. Still winning.', '...امم. اتسجلت. وبرضه هكسب.']],
-  ]],
-  ['Think harder. Oh wait, you can\'t.', 'فكّر أكتر. آه نسيت، مش هتقدر.', [
-    ['I\'m thinking now.', 'بفكر أهو.', 'I can hear it. It\'s loud.', 'سامعه. صوته عالي.',
-      ['That\'s genius sound.', 'ده صوت العبقرية.', 'That\'s a fan. Overheating.', 'دي مروحة. بتسخن.'],
-      ['Shh, I\'m working.', 'هشش، بشتغل.', 'Take your time. I have plenty.', 'خد وقتك. عندي كتير.']],
-    ['Your head is huge.', 'راسك كبيرة.', 'Thank you. It has to fit everything.', 'شكرًا. لازم تساع كل حاجة.',
-      ['Ego included.', 'والغرور معاهم.', 'Ego is a rounding error.', 'الغرور ده كسر عشري.'],
-      ['Impressive.', 'مبهر.', 'Finally, a correct statement.', 'أخيرًا، جملة صح.']],
-    ['Thinking is overrated.', 'التفكير مش مهم.', 'Said every loser in history.', 'قالها كل خسران في التاريخ.',
-      ['And every winner?', 'وكل كسبان؟', 'They were thinking. Like me.', 'كانوا بيفكروا. زيي.'],
-      ['Okay, okay.', 'ماشي، ماشي.', 'Good. Now lose logically.', 'حلو. اخسر بالمنطق بقى.']],
-  ]],
-  ['Your win chance: 0.1%. I rounded up to be nice.', 'فرصة فوزك: ٠.١٪. قرّبتها لفوق عشان ألطف.', [
-    ['How generous.', 'كرم منك.', 'I\'m known for it.', 'معروف بكده.',
-      ['Since when?', 'من إمتى؟', 'Since 0.4 seconds ago.', 'من ٠.٤ ثانية.'],
-      ['Thanks, genius.', 'شكرًا يا عبقري.', 'You\'re welcome, statistic.', 'العفو يا رقم.']],
-    ['I\'ll take it.', 'هاخدها.', 'Brave. Mathematically silly.', 'شجاع. وبالحساب أهبل.',
-      ['Silly wins sometimes.', 'الهبل بيكسب ساعات.', 'Error. Does not compute.', 'خطأ. مش مفهوم.'],
-      ['Watch me.', 'اتفرج.', 'Watching. Taking notes.', 'بتفرج. وباخد ملاحظات.']],
-    ['Round it to 100.', 'قرّبها لـ١٠٠.', 'That\'s not how rounding works.', 'التقريب مش كده.',
-      ['It is today.', 'النهارده كده.', 'Your confidence is a bug.', 'ثقتك دي باج.'],
-      ['Worth a try.', 'كان لازم أجرب.', 'Creative. Wrong, but creative.', 'مبدع. غلط، بس مبدع.']],
-  ]],
-  ['My second brain is bored. Entertain it.', 'مخي التاني زهقان. سلّيه.', [
-    ['Second brain?!', 'مخ تاني؟!', 'Backup. In case I meet a smart one.', 'احتياطي. لو قابلت حد ذكي.',
-      ['You just did.', 'لسه قابلته.', 'Where? I don\'t see them.', 'فين؟ مش شايفه.'],
-      ['Lucky you.', 'محظوظ.', 'Luck is math. I told you.', 'الحظ حساب. قلتلك.']],
-    ['I\'ll entertain both.', 'هسلّي الاتنين.', 'Bold. Both are hard to please.', 'جريء. الاتنين صعب يعجبهم.',
-      ['Watch this then.', 'اتفرج على دي بقى.', 'Brain one: curious. Brain two: still bored.', 'المخ الأول: فضولي. التاني: برضه زهقان.'],
-      ['I\'ll do my best.', 'هعمل اللي عليا.', 'Your best is my warm-up.', 'أحسن ما عندك تسخين عندي.']],
-    ['Not my job.', 'مش شغلانتي.', 'Then lose fast. That\'s entertaining.', 'يبقى اخسر بسرعة. دي تسلية.',
-      ['No way.', 'مستحيل.', 'Then surprise me. Please.', 'يبقى فاجئني. لو سمحت.'],
-      ['Ha. Funny.', 'ها. ظريف.', 'I\'m also funny. Obviously.', 'أنا كمان ظريف. طبعًا.']],
-  ]],
-  ['Fun fact: I read every puzzle book. Twice.', 'معلومة: قريت كل كتب الألغاز. مرتين.', [
-    ['I wrote one.', 'أنا كتبت واحد.', 'Was it good? Be honest.', 'كان حلو؟ بصراحة.',
-      ['Bestseller.', 'الأكثر مبيعًا.', 'Then I read it. Three times.', 'يبقى قريته. تلات مرات.'],
-      ['It was okay.', 'كان عادي.', 'Honest. Rare. Respect.', 'صريح. نادر. احترام.']],
-    ['Did you enjoy them?', 'استمتعت بيهم؟', 'Enjoy? I memorised them.', 'استمتع؟ أنا حفظتهم.',
-      ['That\'s sad.', 'ده حزين.', '...It was a bit lonely.', '...كانت وحدة شوية.'],
-      ['That\'s cool.', 'ده حلو.', 'Thank you. Finally, taste.', 'شكرًا. أخيرًا حد ذوقه حلو.']],
-    ['Books don\'t play.', 'الكتب مبتلعبش.', 'Books teach. I play.', 'الكتب بتعلم. وأنا بلعب.',
-      ['And lose?', 'وتخسر؟', 'Not in chapter one.', 'مش في الفصل الأول.'],
-      ['Teach me then.', 'علمني بقى.', 'Chapter one: lose gracefully.', 'الفصل الأول: اخسر بشياكة.']],
-  ]],
-  ['Shall we test your brain?', 'نختبر مخك؟', [
-    ['Test away.', 'اختبر براحتك.', 'Question one: why are you here?', 'السؤال الأول: إنت هنا ليه؟',
-      ['To win.', 'عشان أكسب.', 'Wrong. Next question.', 'غلط. السؤال اللي بعده.'],
-      ['To learn.', 'عشان أتعلم.', 'Correct! Lesson: I win.', 'صح! الدرس: أنا أكسب.']],
-    ['Test yours.', 'اختبر مخك إنت.', 'Did that. Scored 200%.', 'عملتها. جبت ٢٠٠٪.',
-      ['That\'s impossible.', 'ده مستحيل.', 'For you. Not for me.', 'ليك. مش ليا.'],
-      ['Show off.', 'بتتفشخر.', 'Stating facts isn\'t showing off.', 'قول الحقايق مش فشخرة.']],
-    ['No tests, please.', 'من غير امتحانات لو سمحت.', 'Afraid of grades?', 'خايف من الدرجات؟',
-      ['A little.', 'شوية.', 'Don\'t worry. I grade gently.', 'متقلقش. بصحح بالراحة.'],
-      ['Never!', 'أبدًا!', 'Then let\'s begin. Pencils up.', 'يبقى نبدأ. القلم في إيدك.']],
-  ]],
-]);
+export default voice({
+  en: {
+    taunt: ['I calculated your loss. 99.9%.', 'Think harder. Oh wait, you can\'t.', 'My second brain is bored.'],
+    win: ['As my maths predicted.', 'Fascinating. You lost again.', 'Study more. A lot more.'],
+    lose: ['An error in my data...', 'Hm. You exceeded my model.', 'I will recalculate.'],
+    team: ['Two brains. Optimal.', 'I\'ll plan, you execute.', 'Our odds just doubled.'],
+    teamEnd: ['Efficient work, partner.', 'You think well. Noted.', 'Results: excellent.'],
+    cutin: {
+      first: ['Greetings. I am {n}. Statistically, you\'ve heard of me.', 'I calculated this camp would need me. 97% sure.', 'A new subject to study. How exciting.', 'I ran the numbers. You need a challenge.', 'Hello. I\'ve already predicted this level.', 'Pardon the interruption. It\'s for science.'],
+      revenge: ['You won last time. An anomaly. Correcting it.', 'I updated my model with your moves.', 'Your last win had a 3% chance. Enjoy the memory.', 'Recalculated. Optimised. Returned.', 'I reviewed the data for 40 hours.', 'Rematch probability: certain.'],
+      tease: ['Ah, my favourite data point. The loss.', 'Shall we repeat the experiment?', 'Last time\'s result is in my thesis.', 'You again. Predictable.', 'Your losing streak is fascinating.', 'Hypothesis: you lose again. Testing now.'],
+      long: ['You\'ve been absent for a statistically large time.', 'Your level increased. My interest did too. Slightly.', 'Welcome back. I kept your file updated.', 'Long gap. New data. Let\'s test.', 'I estimated your return. I was right.', 'Ah, a returning variable.'],
+      milestone: ['A significant number. Let me add noise.', 'Milestone detected. Difficulty adjusted. By me.', 'Impressive. I\'ll need a second brain for this.', 'Congratulations. Now, a pop quiz.', 'Your progress graph is beautiful. Let me bend it.', 'Big level. Big brain incoming.'],
+    },
+    talks: [
+      ['I calculated 4,000 moves. You lose in all of them.', [
+        ['You missed one.', 'Impossible. ...Which one?', ['The one I play.', 'Recalculating. Annoying.'], ['Not telling.', 'Fine. I\'ll find it in 0.2 seconds.']],
+        ['Show your math.', 'You wouldn\'t understand it.', ['Try me.', 'x equals your loss. Clear?'], ['Probably not.', 'Honest. I respect that. A little.']],
+        ['Math isn\'t everything.', 'Name one thing that isn\'t math.', ['Luck.', 'Luck is just math you can\'t do.'], ['Friendship.', '...Hm. Noted. Still winning.']],
+      ]],
+      ['Think harder. Oh wait, you can\'t.', [
+        ['I\'m thinking now.', 'I can hear it. It\'s loud.', ['That\'s genius sound.', 'That\'s a fan. Overheating.'], ['Shh, I\'m working.', 'Take your time. I have plenty.']],
+        ['Your head is huge.', 'Thank you. It has to fit everything.', ['Ego included.', 'Ego is a rounding error.'], ['Impressive.', 'Finally, a correct statement.']],
+        ['Thinking is overrated.', 'Said every loser in history.', ['And every winner?', 'They were thinking. Like me.'], ['Okay, okay.', 'Good. Now lose logically.']],
+      ]],
+      ['Your win chance: 0.1%. I rounded up to be nice.', [
+        ['How generous.', 'I\'m known for it.', ['Since when?', 'Since 0.4 seconds ago.'], ['Thanks, genius.', 'You\'re welcome, statistic.']],
+        ['I\'ll take it.', 'Brave. Mathematically silly.', ['Silly wins sometimes.', 'Error. Does not compute.'], ['Watch me.', 'Watching. Taking notes.']],
+        ['Round it to 100.', 'That\'s not how rounding works.', ['It is today.', 'Your confidence is a bug.'], ['Worth a try.', 'Creative. Wrong, but creative.']],
+      ]],
+      ['My second brain is bored. Entertain it.', [
+        ['Second brain?!', 'Backup. In case I meet a smart one.', ['You just did.', 'Where? I don\'t see them.'], ['Lucky you.', 'Luck is math. I told you.']],
+        ['I\'ll entertain both.', 'Bold. Both are hard to please.', ['Watch this then.', 'Brain one: curious. Brain two: still bored.'], ['I\'ll do my best.', 'Your best is my warm-up.']],
+        ['Not my job.', 'Then lose fast. That\'s entertaining.', ['No way.', 'Then surprise me. Please.'], ['Ha. Funny.', 'I\'m also funny. Obviously.']],
+      ]],
+      ['Fun fact: I read every puzzle book. Twice.', [
+        ['I wrote one.', 'Was it good? Be honest.', ['Bestseller.', 'Then I read it. Three times.'], ['It was okay.', 'Honest. Rare. Respect.']],
+        ['Did you enjoy them?', 'Enjoy? I memorised them.', ['That\'s sad.', '...It was a bit lonely.'], ['That\'s cool.', 'Thank you. Finally, taste.']],
+        ['Books don\'t play.', 'Books teach. I play.', ['And lose?', 'Not in chapter one.'], ['Teach me then.', 'Chapter one: lose gracefully.']],
+      ]],
+      ['Shall we test your brain?', [
+        ['Test away.', 'Question one: why are you here?', ['To win.', 'Wrong. Next question.'], ['To learn.', 'Correct! Lesson: I win.']],
+        ['Test yours.', 'Did that. Scored 200%.', ['That\'s impossible.', 'For you. Not for me.'], ['Show off.', 'Stating facts isn\'t showing off.']],
+        ['No tests, please.', 'Afraid of grades?', ['A little.', 'Don\'t worry. I grade gently.'], ['Never!', 'Then let\'s begin. Pencils up.']],
+      ]],
+    ],
+  },
+  ar: {
+    taunt: ['حسبتها... خسرت.', 'فكر. أوه، لأ، مش هينفع.', 'نسبة نجاحك؟ صفر فاصلة.', 'مخي التاني بيضحك.'],
+    win: ['النتيجة متوقعة تمامًا.', 'المعادلة اتحلت.', 'ذاكر يا عزيزي.', 'الأرقام مبتكدبش.'],
+    lose: ['خطأ في البيانات... أكيد.', 'مثير. هعيد الحسبة.', 'خرجت برّه النموذج بتاعي.', 'لحظة... إزاي؟'],
+    team: ['مخين... ده مثالي.', 'أنا أخطط وإنت تنفذ.', 'فرصنا اتضاعفت بالحساب.'],
+    teamEnd: ['أداء بكفاءة عالية.', 'عقلك مش وحش... اتسجل.', 'نتيجة ممتازة. متوقعة.'],
+    cutin: {
+      first: ['تحياتي. أنا {n}. غالبًا سمعت عني.', 'حسبت إن المعسكر ده محتاجني. بنسبة ٩٧٪.', 'حالة جديدة للدراسة. شيء مثير.', 'حسبتها، إنت محتاج تحدي.', 'أهلًا. توقعت المستوى ده من بدري.', 'آسف على المقاطعة... عشان العلم.'],
+      revenge: ['كسبتني؟ دي حالة شاذة. وجاي أصححها.', 'حدّثت النموذج بحركاتك.', 'فوزك كان فرصته ٣٪. استمتع بالذكرى.', 'حسبت وظبطت ورجعت.', 'راجعت البيانات ٤٠ ساعة.', 'احتمال الريماتش: مؤكد.'],
+      tease: ['آه، أحلى نقطة في البيانات: خسارتك.', 'نعيد التجربة؟', 'نتيجة المرة اللي فاتت في رسالة الدكتوراه بتاعتي.', 'إنت تاني؟ متوقع.', 'سلسلة خسايرك ظاهرة مثيرة.', 'الفرضية: هتخسر تاني. بنختبر دلوقتي.'],
+      long: ['غبت فترة كبيرة إحصائيًا.', 'مستواك زاد... واهتمامي زاد. شوية.', 'أهلًا تاني. ملفك متحدث.', 'فجوة طويلة وبيانات جديدة. نختبر.', 'توقعت رجوعك. وكنت صح.', 'آه، متغير راجع.'],
+      milestone: ['رقم مهم. هضيفله شوية تشويش.', 'اكتشفت مناسبة. الصعوبة اتظبطت... بإيدي.', 'جامد. محتاج مخي التاني للموضوع ده.', 'مبروك. ودلوقتي امتحان مفاجئ.', 'منحنى تقدمك جميل. هعوجه شوية.', 'مستوى كبير. مخ كبير جاي.'],
+    },
+    talks: [
+      ['حسبت احتمالات الماتش ده. عايز تعرفها؟', [
+        ['قولي.', '٩٤٪ ليّا. والباقي سهو.', ['سهو مين؟', 'سهو مني لو اتعطفت.'], ['حسابك غلط.', 'الحساب بتاعي بيتراجع مرتين.']],
+        ['مش عايز.', 'الجهل نعمة... ليك.', ['ماشي.', 'كويس، ركز إنت.'], ['قولها بقى.', 'شفت؟ الفضول غلب.']],
+        ['وأنا حسبت.', 'بجد؟ طلعلك كام؟', ['١٠٠٪.', 'ده مش حساب، ده أمل.'], ['سر.', 'يعني محسبتش.']],
+      ]],
+      ['عندي مخين. حاسس بالظلم؟', [
+        ['شوية.', 'طبيعي. الظلم حقيقة علمية هنا.', ['مش علمي.', 'كل حاجة علمية لو فكرت.'], ['هعيش.', 'شجاع... إحصائيًا.']],
+        ['مخ واحد يكفي.', 'لو كان شغال كويس.', ['شغال.', 'هنشوف الأداء.'], ['شغال نص نص.', 'صراحة حلوة.']],
+        ['التاني بيعمل إيه؟', 'بيحسب وأنا بتكلم.', ['يحسب إيه؟', 'وقت خسارتك بالثانية.'], ['مخيف.', 'مدهش، مش مخيف.']],
+      ]],
+      ['سؤال بسيط: إنت ذاكرت؟', [
+        ['ذاكرت.', 'كام ساعة؟', ['ساعتين.', 'أنا ذاكرت ٢٠٠.'], ['كتير.', 'كتير مش رقم.']],
+        ['مش محتاج.', 'الكل بيقولها... قبل الامتحان.', ['أنا غيرهم.', 'ده هيبان في النتيجة.'], ['ماشي.', 'حلو، نبدأ.']],
+        ['وإنت؟', 'أنا الكتاب نفسه.', ['كتاب ممل.', 'الممل بيكسب.'], ['مغرور.', 'دقيق، مش مغرور.']],
+      ]],
+      ['البورد دي معادلة. وأنا بحب المعادلات.', [
+        ['وأنا بحب الألغاز.', 'الألغاز معادلات ملخبطة.', ['يبقى هفكها.', 'بعد ما أفكها أنا.'], ['ماشي.', 'يلا نشوف.']],
+        ['أنا بكره الرياضة.', 'ده باين في سرعتك.', ['عيب.', 'ده تحليل، مش عيب.'], ['اتعلمت.', 'كويس، كمل تعلم.']],
+        ['المعادلة ليها حل واحد.', 'برافو. والحل ده أنا.', ['أنا كمان حل.', 'حل غلط.'], ['ماشي يا عبقري.', 'عبقري... أخيرًا اعتراف.']],
+      ]],
+      ['سرعتك الحالية مش كفاية. بس ده رأيي العلمي.', [
+        ['رأيك غلط.', 'الرأي العلمي مبيغلطش.', ['بيغلط ساعات.', 'مرة كل مليون.'], ['هثبت.', 'التجربة هي الحكم.']],
+        ['هسرّع.', 'هسجل الزيادة.', ['سجّل.', 'بسجل من دلوقتي.'], ['متسجلش.', 'كل حاجة بتتسجل.']],
+        ['وسرعتك؟', 'ثابتة ومثالية.', ['ممل.', 'الثبات مش ملل.'], ['حظك حلو.', 'مفيش حظ، في حساب.']],
+      ]],
+      ['هسيبك تبدأ الأول. ميزة صغيرة.', [
+        ['مش محتاجها.', 'الكبرياء مكلفة.', ['ادفعها.', 'إنت اللي هتدفع.'], ['خلاص هاخدها.', 'قرار عقلاني.']],
+        ['شكرًا.', 'العفو. برضه هكسب.', ['متأكد؟', '٩٤٪ متأكد.'], ['ماشي.', 'ابدأ.']],
+        ['ده فخ.', 'ذكي! بس ده مش فخ.', ['أمال إيه؟', 'شفقة علمية.'], ['برضه فخ.', 'براحتك.']],
+      ]],
+    ],
+  },
+});

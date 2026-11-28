@@ -12,10 +12,10 @@ import { rollBox, useWallet, type BoxPrize } from '@/features/game/wallet';
 import { play } from '@/features/sound';
 import { useI18n } from '@/i18n';
 import { useFrame } from '@/theme/scale';
-import { CHATS, fill, pick } from '@/features/rivals/chats';
+import { cutInLine, say } from '@/features/rivals/chats';
 import { EffectOverlay } from '@/features/rivals/effects';
-import { barSeconds, effectMs, effectOf, FIRST_CHAR, makeRivals, roundScore, type Rival } from '@/features/rivals/rival';
-import { Bubble, CutIn, OpeningChat } from '@/features/versus/Chat';
+import { effectMs, effectOf, FIRST_CHAR, makeRivals, roundScore, type Rival } from '@/features/rivals/rival';
+import { CutIn, OpeningChat } from '@/features/versus/Chat';
 import { useYou } from '@/features/versus/you';
 import { getLevel } from './levels';
 import { PlayArea } from './PlayArea';
@@ -62,9 +62,9 @@ function MoonCampGame({ level, advance, rank, setRank, addScore }: { level: numb
   const topY = useTopY(k);
   const you = useYou();
   const { lang } = useI18n();
-  // after the first game a rival only drops in now and then: about 1 level in 100 (Yazan 2026-11-28)
+  // after the first game a rival only drops in now and then: about 1 level in 100 (Yazan 2026-11-28). Free play has
+  // no race: halfway through, the rival cuts in, plays its effect, says one line and leaves, like level 1.
   const ambush = useMemo<Rival | null>(() => (level > 0 && dropIn(level) ? makeRivals(1, { not: [you.char], usedNames: [you.name.en, you.name.ar] })[0] : null), [level]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [chatDone, setChatDone] = useState(false);
   // Level 1 before the player has a character (Yazan 2026-11-28): halfway through, Moon Camp's first character jumps
   // in with its effect, then tells the player to finish 5 levels to open League, Tournament and Co-op. Solving it gives Bibo.
   const { player } = usePlayer();
@@ -74,30 +74,22 @@ function MoonCampGame({ level, advance, rank, setRank, addScore }: { level: numb
   const introFired = useRef(false);
   const [introTalk, setIntroTalk] = useState(false);
   const caster = ambush ?? introRival;
+  // the line it says after its effect: level 1 tells you what opens after 5 levels; later cut-ins pick from the
+  // character's own list for what happened before (cutInLine)
+  const [talkLine, setTalkLine] = useState('');
   const fireIntro = () => {
-    if (!introRival || introFired.current) return;
+    if (!caster || introFired.current) return;
     introFired.current = true;
-    const ms = effectMs(introRival, you);
-    setCast({ at: Date.now(), line: fill(pick(CHATS[introRival.char].taunt), lang, introRival) });
+    const ms = effectMs(caster, you);
+    setTalkLine(intro ? t('introLine') : cutInLine(caster, lang, level));
+    setCast({ at: Date.now(), line: say(caster, 'taunt', lang) });
     setTimeout(() => { setCast(null); setFx({ at: Date.now(), ms }); }, 1500);
     setTimeout(() => { setFx(null); if (!solvedRef.current) setIntroTalk(true); }, 1500 + ms);
   };
   const [cast, setCast] = useState<{ at: number; line: string } | null>(null);
   const [fx, setFx] = useState<{ at: number; ms: number } | null>(null);
   const solvedRef = useRef(false);
-  useEffect(() => { setChatDone(false); solvedRef.current = false; placed.current = 0; startedAt.current = Date.now(); }, [level]);
-  useEffect(() => {
-    if (!ambush || !chatDone) return;
-    const every = barSeconds(ambush) * 1000;
-    const id = setInterval(() => {
-      if (solvedRef.current) return;
-      const ms = effectMs(ambush, you);
-      setCast({ at: Date.now(), line: fill(pick(CHATS[ambush.char].taunt), lang, ambush) });
-      setTimeout(() => { setCast(null); setFx({ at: Date.now(), ms }); }, 1500);
-      setTimeout(() => setFx(null), 1500 + ms);
-    }, every * 0.6);
-    return () => clearInterval(id);
-  }, [ambush, chatDone]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { solvedRef.current = false; placed.current = 0; introFired.current = false; startedAt.current = Date.now(); }, [level]);
   const areaTop = topY + 96 * k;
   const bottomPad = Math.max(24 * k, insets.bottom + 14 * k);
 
@@ -130,7 +122,7 @@ function MoonCampGame({ level, advance, rank, setRank, addScore }: { level: numb
         level={lv}
         hearts={hearts}
         setHearts={setHearts}
-        locked={!!overlay || !!cast || !!fx || introTalk || (!!ambush && !chatDone)}
+        locked={!!overlay || !!cast || !!fx || introTalk}
         boardOverlay={caster && fx ? <EffectOverlay key={fx.at} id={effectOf(caster)} size={Math.min(W - 28 * k, H - areaTop - bottomPad - 158 * k, 640)} ms={fx.ms} /> : null}
         onSolved={({ mistakes }) => {
           const secs = (Date.now() - startedAt.current) / 1000;
@@ -147,13 +139,12 @@ function MoonCampGame({ level, advance, rank, setRank, addScore }: { level: numb
         onAction={(a) => {
           if (a.kind !== 'place') return;
           placed.current += 1;
-          if (intro && placed.current >= Math.ceil(lv.n / 2)) fireIntro();
+          if (caster && placed.current >= Math.ceil(lv.n / 2)) fireIntro();
         }}
         onOutOfHearts={() => setOverlay({ kind: 'hearts' })}
       />
       {cast && caster ? <CutIn key={cast.at} k={k} W={W} side={caster} fromEnd line={cast.line} y={areaTop + 110 * k} /> : null}
-      {introTalk && introRival ? <OpeningChat force k={k} W={W} H={H} rival={introRival} say={t('introLine')} y={areaTop + 110 * k} onDone={() => setIntroTalk(false)} /> : null}
-      {ambush && !chatDone ? <OpeningChat k={k} W={W} H={H} rival={ambush} y={areaTop + 110 * k} onDone={() => setChatDone(true)} /> : null}
+      {introTalk && caster ? <OpeningChat force={intro} k={k} W={W} H={H} rival={caster} say={talkLine} y={areaTop + 110 * k} onDone={() => setIntroTalk(false)} /> : null}
       {overlay?.kind === 'hearts' ? (
         <Sheet k={k}>
           <SheetTitle k={k}>{t('outOfHearts')}</SheetTitle>
@@ -183,7 +174,6 @@ function MoonCampGame({ level, advance, rank, setRank, addScore }: { level: numb
             ))}
           </View>
           {rankMove ? <RankPill k={k} rank={rankMove.to} from={rankMove.from} /> : null}
-          {ambush ? <Bubble k={k} text={fill(pick(CHATS[ambush.char].lose), lang, ambush)} name={ambush.name[lang]} tail="none" maxW={300 * k} /> : null}
           <BigButton k={k} label={t('next')} onPress={goNext} />
         </Sheet>
       ) : null}

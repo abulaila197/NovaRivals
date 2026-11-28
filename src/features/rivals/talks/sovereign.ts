@@ -1,71 +1,97 @@
-import { talks } from './make';
+import { voice } from './make';
 
 /** Sovereign: regal ruler, speaks as "we", grand and condescending, secretly enjoys a challenge. */
-export default talks([
-  ['Bow, subject. Your ruler has arrived.', 'انحني يا رعية. حاكمك وصل.', [
-    ['I don\'t bow.', 'أنا مبنحنيش.', 'How bold. We almost like you.', 'جرأة. إحنا تقريبًا معجبين بيك.',
-      ['Almost?', 'تقريبًا؟', 'Win, and it becomes "quite".', 'اكسب، وتبقى "جدًا".'],
-      ['Like me fully.', 'اعجب بيا كله.', 'Earn it, subject.', 'استحقها يا رعية.']],
-    ['A little bow.', 'انحناية صغيرة.', 'Acceptable. For a commoner.', 'مقبولة. من واحد من العامة.',
-      ['Commoner?!', 'عامة؟!', 'Fine. Upper commoner.', 'ماشي. عامة درجة أولى.'],
-      ['Thank you, Majesty.', 'شكرًا يا جلالة.', 'Manners! We are impressed.', 'أخلاق! إحنا مبهورين.']],
-    ['Ruler of what?', 'حاكم إيه؟', 'Of all boards. Including this one.', 'كل البوردات. ومنها دي.',
-      ['Not for long.', 'مش لمدة طويلة.', 'A rebel! How refreshing.', 'ثائر! حاجة تنعش.'],
-      ['Big kingdom.', 'مملكة كبيرة.', 'Bigger than your score.', 'أكبر من السكور بتاعك.']],
-  ]],
-  ['We expected more from a subject. Surprise us.', 'كنا متوقعين أكتر من الرعية. فاجئنا.', [
-    ['Prepare to be amazed.', 'استعد تتبهر.', 'We are rarely amazed.', 'إحنا نادرًا ما بنتبهر.',
-      ['First time then.', 'يبقى أول مرة.', 'Bold claim. Proceed.', 'كلام جريء. اتفضل.'],
-      ['Rarely isn\'t never.', 'نادرًا مش أبدًا.', 'Clever. We shall see.', 'ذكي. هنشوف.']],
-    ['Who\'s "we"?', 'مين "إحنا"؟', 'Us. Me. The crown. All of us.', 'إحنا. أنا. والتاج. كلنا.',
-      ['That\'s just you.', 'ده إنت بس.', 'We disagree. All of us.', 'إحنا مختلفين معاك. كلنا.'],
-      ['Okay, all of you.', 'ماشي، كلكم.', 'Finally, understanding.', 'أخيرًا، فهم.']],
-    ['Expect less.', 'توقع أقل.', 'Hm. Humble. Or sneaky.', 'امم. متواضع. أو مكار.',
-      ['Sneaky.', 'مكار.', 'Ah! A worthy subject.', 'آه! رعية تستاهل.'],
-      ['Humble.', 'متواضع.', 'Pity. We wanted a fight.', 'خسارة. كنا عايزين معركة.']],
-  ]],
-  ['The crown never loses. It merely allows others to try.', 'التاج عمره ما يخسر. بس بيسمح للغير يحاول.', [
-    ['Thanks for allowing.', 'شكرًا على السماح.', 'You\'re welcome. Do try hard.', 'العفو. حاول جامد.',
-      ['I will.', 'هحاول.', 'We shall watch with interest.', 'هنتفرج باهتمام.'],
-      ['Just wait.', 'استنى بس.', 'Royals don\'t wait. But okay.', 'الملوك مبيستنوش. بس ماشي.']],
-    ['Crowns fall.', 'التيجان بتقع.', 'Ours is glued. Royally.', 'تاجنا متلزق. بشكل ملكي.',
-      ['Glue melts.', 'الغرا بتسيح.', 'Not royal glue.', 'إلا الغرا الملكي.'],
-      ['Nice glue.', 'غرا حلوة.', 'The finest. Imported.', 'أحسن نوع. مستورد.']],
-    ['Big words.', 'كلام كبير.', 'Big crown, big words.', 'تاج كبير، كلام كبير.',
-      ['Small game.', 'لعبة صغيرة.', 'There are no small games for kings.', 'مفيش ألعاب صغيرة عند الملوك.'],
-      ['Okay, Majesty.', 'ماشي يا جلالة.', 'Good. Now kneel. Kidding. Play.', 'حلو. اركع. بهزر. العب.']],
-  ]],
-  ['Kneel. It\'s quicker.', 'اركع. أسرع لك.', [
-    ['Quicker to win?', 'أسرع للفوز؟', 'Quicker to lose with dignity.', 'أسرع تخسر بكرامة.',
-      ['No thanks.', 'لأ شكرًا.', 'Stubborn. We like stubborn.', 'عنيد. إحنا بنحب العنيد.'],
-      ['Dignity is nice.', 'الكرامة حلوة.', 'Then keep some. Play well.', 'يبقى خليك محتفظ بشوية. العب كويس.']],
-    ['You kneel.', 'اركع إنت.', 'The crown is too heavy for that.', 'التاج أتقل من كده.',
-      ['Take it off.', 'اقلعه.', 'Never. It\'s part of our face.', 'أبدًا. ده جزء من وشنا.'],
-      ['Excuses.', 'حجج.', 'Royal excuses. Very fancy.', 'حجج ملكية. شيك جدًا.']],
-    ['My knees hurt.', 'ركبي بتوجعني.', 'Then stand. We allow it today.', 'يبقى اقف. نسمحلك النهارده.',
-      ['How kind.', 'لطيف.', 'We have our moments.', 'لينا لحظاتنا.'],
-      ['Thank you.', 'شكرًا.', 'Gratitude. Good start.', 'امتنان. بداية حلوة.']],
-  ]],
-  ['Our royal schedule has five minutes for you. Use them.', 'جدولنا الملكي فيه خمس دقايق ليك. استغلهم.', [
-    ['I need two.', 'محتاج اتنين.', 'Confident. We\'ll keep the other three.', 'واثق. هنحتفظ بالتلاتة الباقيين.',
-      ['Keep them.', 'خليهم معاك.', 'For tea. After our win.', 'للشاي. بعد فوزنا.'],
-      ['Generous.', 'كريم.', 'We are known for it.', 'معروفين بكده.']],
-    ['I need ten.', 'محتاج عشرة.', 'Ten?! The audacity!', 'عشرة؟! يا للجرأة!',
-      ['Please?', 'لو سمحت؟', 'Fine. Seven. Final.', 'ماشي. سبعة. آخر كلام.'],
-      ['Okay, five.', 'ماشي، خمسة.', 'Wise choice, subject.', 'اختيار حكيم يا رعية.']],
-    ['Busy king.', 'ملك مشغول.', 'Ruling is hard work.', 'الحكم شغل صعب.',
-      ['Looks easy.', 'شكله سهل.', 'Wear the crown for a day.', 'البس التاج يوم.'],
-      ['Respect.', 'احترام.', 'Respect accepted.', 'الاحترام مقبول.']],
-  ]],
-  ['A challenger? How amusing. Proceed.', 'متحدي؟ مسلي. اتفضل.', [
-    ['Amusing? Watch.', 'مسلي؟ اتفرج.', 'We are watching. Amuse us.', 'بنتفرج. سلّينا.',
-      ['With a win.', 'بفوز.', 'That would be... very amusing.', 'ده هيبقى... مسلي جدًا.'],
-      ['With skill.', 'بمهارة.', 'Skill is rare. Show us.', 'المهارة نادرة. ورينا.']],
-    ['I\'m no jester.', 'أنا مش مهرج.', 'Then be a knight. Fight!', 'يبقى كن فارس. حارب!',
-      ['A knight it is.', 'فارس.', 'Arise, Sir Loser. Kidding!', 'قوم يا سير خسران. بهزر!'],
-      ['A king.', 'ملك.', 'There is only one king here.', 'فيه ملك واحد هنا.']],
-    ['Thank you, Majesty.', 'شكرًا يا جلالة.', 'Polite! Rare in this land.', 'مؤدب! نادر في البلد دي.',
-      ['I try.', 'بحاول.', 'Keep trying. Also lose.', 'كمّل محاولة. واخسر.'],
-      ['Let\'s play.', 'يلا نلعب.', 'As we command.', 'زي ما بنأمر.']],
-  ]],
-]);
+export default voice({
+  en: {
+    taunt: ['Kneel. It\'s quicker.', 'We expected more from a subject.', 'The crown never loses.'],
+    win: ['As the crown commands.', 'Bow out gracefully.', 'Long live the king.'],
+    lose: ['...We allow this, once.', 'You have royal skill. Rare.', 'The crown will return.'],
+    team: ['You may fight beside us.', 'Royal alliance formed.', 'Serve well, and be rewarded.'],
+    teamEnd: ['Well served, loyal friend.', 'The kingdom thanks you.', 'A worthy ally.'],
+    cutin: {
+      first: ['Bow. Sovereign {n} graces your humble camp.', 'We were passing by. Your board amused us.', 'A royal visit. You may clap.', 'We have decided to play with you. Rejoice.', 'This camp is now part of our kingdom.', 'Kneel, or at least sit up straight.'],
+      revenge: ['You defeated us once. We have not forgotten.', 'The crown demands satisfaction.', 'We allowed that loss. We will not allow another.', 'A royal rematch. Be honoured.', 'The throne remembers every insult.', 'We return to reclaim our dignity.'],
+      tease: ['Ah, our loyal loser returns.', 'Have you come to kneel again?', 'Your defeat hangs in our gallery.', 'We enjoyed beating you. Again, please.', 'The court still laughs about it.', 'Bow. You know the routine.'],
+      long: ['You vanished from our kingdom. Explain yourself.', 'We noticed your absence. Barely.', 'A long time. The crown waited. Impatiently.', 'You have grown. We approve. Slightly.', 'Welcome back, subject.', 'We kept your seat warm. Not personally.'],
+      milestone: ['A royal milestone! We bring a royal problem.', 'For your achievement, a challenge from the throne.', 'Impressive. We may knight you. After this.', 'Our kingdom celebrates you. Briefly.', 'Such a number deserves our attention.', 'We decree: a little chaos, in your honour.'],
+    },
+    talks: [
+      ['Bow, subject. Your ruler has arrived.', [
+        ['I don\'t bow.', 'How bold. We almost like you.', ['Almost?', 'Win, and it becomes "quite".'], ['Like me fully.', 'Earn it, subject.']],
+        ['A little bow.', 'Acceptable. For a commoner.', ['Commoner?!', 'Fine. Upper commoner.'], ['Thank you, Majesty.', 'Manners! We are impressed.']],
+        ['Ruler of what?', 'Of all boards. Including this one.', ['Not for long.', 'A rebel! How refreshing.'], ['Big kingdom.', 'Bigger than your score.']],
+      ]],
+      ['We expected more from a subject. Surprise us.', [
+        ['Prepare to be amazed.', 'We are rarely amazed.', ['First time then.', 'Bold claim. Proceed.'], ['Rarely isn\'t never.', 'Clever. We shall see.']],
+        ['Who\'s "we"?', 'Us. Me. The crown. All of us.', ['That\'s just you.', 'We disagree. All of us.'], ['Okay, all of you.', 'Finally, understanding.']],
+        ['Expect less.', 'Hm. Humble. Or sneaky.', ['Sneaky.', 'Ah! A worthy subject.'], ['Humble.', 'Pity. We wanted a fight.']],
+      ]],
+      ['The crown never loses. It merely allows others to try.', [
+        ['Thanks for allowing.', 'You\'re welcome. Do try hard.', ['I will.', 'We shall watch with interest.'], ['Just wait.', 'Royals don\'t wait. But okay.']],
+        ['Crowns fall.', 'Ours is glued. Royally.', ['Glue melts.', 'Not royal glue.'], ['Nice glue.', 'The finest. Imported.']],
+        ['Big words.', 'Big crown, big words.', ['Small game.', 'There are no small games for kings.'], ['Okay, Majesty.', 'Good. Now kneel. Kidding. Play.']],
+      ]],
+      ['Kneel. It\'s quicker.', [
+        ['Quicker to win?', 'Quicker to lose with dignity.', ['No thanks.', 'Stubborn. We like stubborn.'], ['Dignity is nice.', 'Then keep some. Play well.']],
+        ['You kneel.', 'The crown is too heavy for that.', ['Take it off.', 'Never. It\'s part of our face.'], ['Excuses.', 'Royal excuses. Very fancy.']],
+        ['My knees hurt.', 'Then stand. We allow it today.', ['How kind.', 'We have our moments.'], ['Thank you.', 'Gratitude. Good start.']],
+      ]],
+      ['Our royal schedule has five minutes for you. Use them.', [
+        ['I need two.', 'Confident. We\'ll keep the other three.', ['Keep them.', 'For tea. After our win.'], ['Generous.', 'We are known for it.']],
+        ['I need ten.', 'Ten?! The audacity!', ['Please?', 'Fine. Seven. Final.'], ['Okay, five.', 'Wise choice, subject.']],
+        ['Busy king.', 'Ruling is hard work.', ['Looks easy.', 'Wear the crown for a day.'], ['Respect.', 'Respect accepted.']],
+      ]],
+      ['A challenger? How amusing. Proceed.', [
+        ['Amusing? Watch.', 'We are watching. Amuse us.', ['With a win.', 'That would be... very amusing.'], ['With skill.', 'Skill is rare. Show us.']],
+        ['I\'m no jester.', 'Then be a knight. Fight!', ['A knight it is.', 'Arise, Sir Loser. Kidding!'], ['A king.', 'There is only one king here.']],
+        ['Thank you, Majesty.', 'Polite! Rare in this land.', ['I try.', 'Keep trying. Also lose.'], ['Let\'s play.', 'As we command.']],
+      ]],
+    ],
+  },
+  ar: {
+    taunt: ['اركع... هتريّح نفسك.', 'إحنا كنا متوقعين أكتر.', 'التاج مبيخسرش يا حبيبي.', 'يا رعية... اتأخرتي.'],
+    win: ['زي ما التاج أمر.', 'انسحب بأدب.', 'تحيا الملكية.', 'إحنا كده دايمًا.'],
+    lose: ['...هنعديها المرة دي.', 'عندك مهارة ملوك. نادرة.', 'التاج راجع.', 'إحنا مش زعلانين... خالص.'],
+    team: ['مسموحلك تحارب جنبنا.', 'إحنا وإنت؟ شرف ليك.', 'يلا يا فارس.'],
+    teamEnd: ['خدمت المملكة كويس.', 'المملكة شاكرة.', 'هنفكر نديك لقب.'],
+    cutin: {
+      first: ['انحني. الملك {n} نوّر معسكرك المتواضع.', 'كنا معديين... والبورد بتاعتك سلّتنا.', 'زيارة ملكية. ممكن تصقف.', 'قررنا نلعب معاك. افرح.', 'المعسكر ده بقى جزء من مملكتنا.', 'اركع... أو على الأقل اقعد عدل.'],
+      revenge: ['غلبتنا مرة. ومنسيناش.', 'التاج عايز حقه.', 'إحنا سمحنا بالخسارة دي. مش هنسمح تاني.', 'ريماتش ملكي. اتشرف.', 'العرش فاكر كل إهانة.', 'رجعنا ناخد هيبتنا.'],
+      tease: ['آه، الخسران المخلص رجع.', 'جاي تركع تاني؟', 'خسارتك متعلقة في قصرنا.', 'استمتعنا وإحنا بنغلبك. تاني لو سمحت.', 'البلاط لسه بيضحك عليها.', 'انحني. إنت عارف الحركة.'],
+      long: ['اختفيت من مملكتنا. فسّر.', 'خدنا بالنا إنك غايب... بالعافية.', 'وقت طويل، والتاج استنى... بزهق.', 'كبرت. موافقين... شوية.', 'أهلًا تاني يا رعية.', 'كرسيك فاضي ومستنيك... مش إحنا اللي سخّناه.'],
+      milestone: ['مناسبة ملكية! جبنا مشكلة ملكية.', 'عشان إنجازك: تحدي من العرش.', 'جامد. ممكن نديك لقب فارس... بعد دي.', 'المملكة بتحتفل بيك... بسرعة.', 'رقم زي ده يستاهل اهتمامنا.', 'بنأمر: شوية فوضى على شرفك.'],
+    },
+    talks: [
+      ['إحنا مش متعودين نستنى.', [
+        ['آسف يا مولاي.', 'مقبول. المرة دي.', ['شكرًا.', 'شكرك ملوش لازمة. العب.'], ['مش هتتكرر.', 'هتتكرر... وهتخسر.']],
+        ['استنى شوية.', 'إحنا؟ نستنى؟ يا للوقاحة!', ['آه.', 'هتدفع التمن على البورد.'], ['بهزر.', 'الملوك مبيهزروش.']],
+        ['مين إحنا؟', 'إحنا... الملك.', ['إنت لوحدك.', 'الملك عمره ما بيبقى لوحده.'], ['فهمت.', 'كويس.']],
+      ]],
+      ['مسموحلك تكلمنا. بإيجاز.', [
+        ['شكرًا.', 'كان إيجاز ممتاز.', ['كلمة كمان؟', 'متتماديش.'], ['يلا نلعب.', 'قرار حكيم.']],
+        ['هتكلم براحتي.', 'الراحة مش من حقك هنا.', ['أنا حر.', 'في مملكتنا مفيش أحرار.'], ['ماشي.', 'أحسنت.']],
+        ['مش عايز أكلمك.', 'جرأة... بتعجبنا أحيانًا.', ['بجد؟', 'لأ.'], ['خلاص.', 'يلا.']],
+      ]],
+      ['التاج ده تقيل. بس إحنا نقدر عليه.', [
+        ['ممكن أجربه؟', 'لما الشمس تطلع من الغرب.', ['بخيل.', 'ملكي، مش بخيل.'], ['ماشي.', 'كويس إنك فاهم.']],
+        ['ده تاج بلاستيك.', 'بلاستيك؟! ده دهب خالص!', ['شكله بلاستيك.', 'عينك عايزة نضارة ملكية.'], ['بهزر.', 'الهزار مع الملوك خطر.']],
+        ['مش لايق عليك.', 'كل حاجة لايقة علينا.', ['حتى الخسارة؟', 'إحنا مبنخسرش.'], ['ماشي.', 'أحسنت.']],
+      ]],
+      ['عندنا مملكة. وإنت عندك إيه؟', [
+        ['عندي مهارة.', 'المهارة مش مملكة.', ['بتبني مملكة.', 'كلام فلاسفة.'], ['هتشوف.', 'هنشوف.']],
+        ['ولا حاجة.', 'صراحة نادرة. بنقدّرها.', ['وبعدين؟', 'وبعدين هتخسر.'], ['شكرًا.', 'العفو يا رعية.']],
+        ['عندي البورد دي.', 'البورد دي من أراضينا.', ['مين قال؟', 'إحنا.'], ['ماشي.', 'يلا.']],
+      ]],
+      ['إحنا بنحب التحدي... سرًا.', [
+        ['مش سر خلاص.', 'هنعاقب نفسنا بعدين.', ['عقاب إيه؟', 'هنكسب أسرع.'], ['ده مش عقاب.', 'ده عقاب ليك.']],
+        ['وأنا بحب أكسب.', 'ذوق شعبي... بس مفهوم.', ['هكسب.', 'الأحلام مسموحة.'], ['ماشي.', 'يلا.']],
+        ['بجد؟', 'متقولش لحد.', ['وعد.', 'المملكة شاهدة.'], ['هقول.', 'هتتنفي.']],
+      ]],
+      ['اختار: تركع ولا تلعب؟', [
+        ['ألعب.', 'اختيار شجاع... وغلط.', ['مش غلط.', 'هيبان.'], ['ماشي.', 'يلا.']],
+        ['أركع.', 'كويس. دلوقتي العب.', ['ليه ركعت؟', 'عشان الاحترام.'], ['ماشي.', 'العب يا رعية.']],
+        ['ولا ده ولا ده.', 'مفيش اختيار تالت في مملكتنا.', ['يبقى أعمله.', 'تمرد! هيتعاقب.'], ['خلاص ألعب.', 'كده.']],
+      ]],
+    ],
+  },
+});

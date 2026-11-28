@@ -1,71 +1,97 @@
-import { talks } from './make';
+import { voice } from './make';
 
 /** Bulwark: huge armoured tank, very few words, heavy, secretly soft (flower). */
-export default talks([
-  ['{n}. Ready.', '{n}. جاهز.', [
-    ['That\'s all you say?', 'هو ده كل كلامك؟', 'Words are heavy.', 'الكلام تقيل.',
-      ['Say one more.', 'قول كلمة كمان.', '...Win.', '...فوز.'],
-      ['I respect that.', 'محترم ده.', 'Good.', 'كويس.']],
-    ['Ready to lose?', 'جاهز تخسر؟', 'No.', 'لأ.',
-      ['Ready to win?', 'جاهز تكسب؟', 'Yes.', 'أيوه.'],
-      ['Short answers.', 'ردود قصيرة.', 'Short match too.', 'وماتش قصير كمان.']],
-    ['Hi, big guy.', 'أهلًا يا كبير.', 'Hello. Small guy.', 'أهلًا. يا صغير.',
-      ['I\'m not small!', 'أنا مش صغير!', 'Next to me. Small.', 'جنبي. صغير.'],
-      ['Fair.', 'عندك حق.', 'Always.', 'دايمًا.']],
-  ]],
-  ['You. Me. Board. Now.', 'إنت. أنا. البورد. دلوقتي.', [
-    ['Okay, caveman.', 'ماشي يا راجل الكهف.', 'Caveman wins too.', 'راجل الكهف بيكسب برضه.',
-      ['With rocks?', 'بالطوب؟', 'With patience.', 'بالصبر.'],
-      ['Sorry, big guy.', 'آسف يا كبير.', 'Forgiven. Play.', 'مسامحك. العب.']],
-    ['Let\'s do it.', 'يلا بينا.', 'Good. No talking.', 'حلو. من غير كلام.',
-      ['Not even a little?', 'ولا شوية؟', 'Little. Fine.', 'شوية. ماشي.'],
-      ['Zipped.', 'سكت.', 'Respect.', 'احترام.']],
-    ['Say please.', 'قول لو سمحت.', '...Please. Now.', '...لو سمحت. دلوقتي.',
-      ['That\'s better.', 'كده أحسن.', 'Don\'t push it.', 'متزودهاش.'],
-      ['Nice manners.', 'أخلاق حلوة.', 'Mother taught me.', 'أمي علمتني.']],
-  ]],
-  ['I do not move. You do not win.', 'أنا مبتحركش. وإنت مبتكسبش.', [
-    ['Then I\'ll go around.', 'يبقى هلف حواليك.', 'I am wide.', 'أنا عريض.',
-      ['I\'ll jump over.', 'هنط من فوقك.', 'I am tall.', 'أنا طويل.'],
-      ['I\'ll dig under.', 'هحفر من تحت.', '...Clever. Hm.', '...ذكي. امم.']],
-    ['You have to move.', 'لازم تتحرك.', 'Only my fingers.', 'صوابعي بس.',
-      ['Fast fingers?', 'صوابع سريعة؟', 'Heavy fingers. Sure.', 'صوابع تقيلة. أكيدة.'],
-      ['That counts.', 'دي تتحسب.', 'Then I move. Watch.', 'يبقى بتحرك. اتفرج.']],
-    ['Deep words.', 'كلام عميق.', 'I think a lot.', 'بفكر كتير.',
-      ['About what?', 'في إيه؟', 'Flowers. And winning.', 'الورد. والفوز.'],
-      ['Me too.', 'وأنا كمان.', 'Then we are friends. Still win.', 'يبقى صحاب. وبرضه هكسب.']],
-  ]],
-  ['Heavy steps. Heavy loss. For you.', 'خطوة تقيلة. خسارة تقيلة. ليك.', [
-    ['I travel light.', 'أنا خفيف.', 'Light things fly away.', 'الحاجات الخفيفة بتطير.',
-      ['Fly to the win.', 'تطير للفوز.', 'Hm. Good answer.', 'امم. رد حلو.'],
-      ['I\'ll stay grounded.', 'هفضل على الأرض.', 'Smart.', 'ذكي.']],
-    ['Heavy is slow.', 'التقيل بطيء.', 'Heavy is sure.', 'التقيل متأكد.',
-      ['Sure of what?', 'متأكد من إيه؟', 'Of the end.', 'من النهاية.'],
-      ['Okay, philosopher.', 'ماشي يا فيلسوف.', 'Thank you.', 'شكرًا.']],
-    ['You\'re scary.', 'إنت مرعب.', 'Only outside.', 'من بره بس.',
-      ['And inside?', 'ومن جوه؟', 'A flower.', 'وردة.'],
-      ['I\'m not scared.', 'أنا مش خايف.', 'Good. Brave is better.', 'حلو. الشجاع أحسن.']],
-  ]],
-  ['The flower on my armour? Don\'t ask.', 'الوردة اللي على درعي؟ متسألش.', [
-    ['Why the flower?', 'ليه الوردة؟', '...I said don\'t ask.', '...قلتلك متسألش.',
-      ['It\'s pretty.', 'شكلها حلو.', '...Thank you. Quietly.', '...شكرًا. بهدوء.'],
-      ['Sorry.', 'آسف.', 'It\'s okay. Play.', 'خلاص. العب.']],
-    ['It suits you.', 'لايقة عليك.', 'I know.', 'عارف.',
-      ['Confident tank.', 'دبابة واثقة.', 'Always.', 'دايمًا.'],
-      ['Who gave it?', 'مين اداهالك؟', 'A friend. Like you. Maybe.', 'صاحب. زيك. يمكن.']],
-    ['I didn\'t notice.', 'مخدتش بالي.', 'Good.', 'كويس.',
-      ['Now I did.', 'دلوقتي أخدت بالي.', 'Bad.', 'وحش.'],
-      ['Let\'s play.', 'يلا نلعب.', 'Yes. Please.', 'أيوه. لو سمحت.']],
-  ]],
-  ['Stand. Fight. Lose.', 'اقف. حارب. اخسر.', [
-    ['Wrong order.', 'الترتيب غلط.', 'Stand. Fight. Win. Mine.', 'اقف. حارب. اكسب. أنا.',
-      ['Fixed it for me.', 'صلحتها لنفسي.', 'Prove it.', 'اثبت.'],
-      ['Better.', 'أحسن.', 'Agreed.', 'موافق.']],
-    ['Sit. Rest. Snack?', 'اقعد. ارتاح. سناك؟', '...Tempting.', '...مغري.',
-      ['Snack after.', 'السناك بعدين.', 'Deal.', 'اتفقنا.'],
-      ['Snack now.', 'السناك دلوقتي.', 'No. Focus.', 'لأ. ركز.']],
-    ['Three words. Cool.', 'تلات كلمات. حلو.', 'Two is better.', 'اتنين أحسن.',
-      ['Say two then.', 'قول اتنين بقى.', 'You lose.', 'هتخسر.'],
-      ['One?', 'واحدة؟', 'Go.', 'يلا.']],
-  ]],
-]);
+export default voice({
+  en: {
+    taunt: ['Small. Slow. You.', 'I do not move. You do not win.', 'Heavy steps. Heavy loss.'],
+    win: ['Wall stands.', 'As expected.', 'Come back stronger.'],
+    lose: ['Hm. Strong.', 'You passed the wall.', 'Respect.'],
+    team: ['I guard. You solve.', 'Together. Unbreakable.', 'Lead. I follow.'],
+    teamEnd: ['Good team.', 'Strong. Both of us.', 'Again. Soon.'],
+    cutin: {
+      first: ['...{n}. Here.', 'Big. New. Hello.', 'Your camp. My shadow.', 'I walked in. Ground shook. Sorry.', '...I came to play.', 'Hm. Small board. Big me.'],
+      revenge: ['You won. I remember. Heavy.', 'Rematch. Now.', '...Stronger this time.', 'Lost once. Not twice.', 'I trained. Lifted boards.', 'Back. Revenge.'],
+      tease: ['...I won. You? No.', 'Small one. Again?', 'Last time: easy.', 'You fell. I didn\'t.', 'Remember? Crunch.', 'Ha. One word: mine.'],
+      long: ['...Long time.', 'You grew. Good.', 'Missed you. ...Don\'t tell.', 'Where were you? Hm.', 'Back. Nice.', 'Quiet without you.'],
+      milestone: ['Big level. Proud. ...A bit.', 'Here. Flower. Then trouble.', 'Milestone. I knock.', 'Strong work. Now: wall.', 'Big number. Big hit.', 'Good. ...Now I play.'],
+    },
+    talks: [
+      ['{n}. Ready.', [
+        ['That\'s all you say?', 'Words are heavy.', ['Say one more.', '...Win.'], ['I respect that.', 'Good.']],
+        ['Ready to lose?', 'No.', ['Ready to win?', 'Yes.'], ['Short answers.', 'Short match too.']],
+        ['Hi, big guy.', 'Hello. Small guy.', ['I\'m not small!', 'Next to me. Small.'], ['Fair.', 'Always.']],
+      ]],
+      ['You. Me. Board. Now.', [
+        ['Okay, caveman.', 'Caveman wins too.', ['With rocks?', 'With patience.'], ['Sorry, big guy.', 'Forgiven. Play.']],
+        ['Let\'s do it.', 'Good. No talking.', ['Not even a little?', 'Little. Fine.'], ['Zipped.', 'Respect.']],
+        ['Say please.', '...Please. Now.', ['That\'s better.', 'Don\'t push it.'], ['Nice manners.', 'Mother taught me.']],
+      ]],
+      ['I do not move. You do not win.', [
+        ['Then I\'ll go around.', 'I am wide.', ['I\'ll jump over.', 'I am tall.'], ['I\'ll dig under.', '...Clever. Hm.']],
+        ['You have to move.', 'Only my fingers.', ['Fast fingers?', 'Heavy fingers. Sure.'], ['That counts.', 'Then I move. Watch.']],
+        ['Deep words.', 'I think a lot.', ['About what?', 'Flowers. And winning.'], ['Me too.', 'Then we are friends. Still win.']],
+      ]],
+      ['Heavy steps. Heavy loss. For you.', [
+        ['I travel light.', 'Light things fly away.', ['Fly to the win.', 'Hm. Good answer.'], ['I\'ll stay grounded.', 'Smart.']],
+        ['Heavy is slow.', 'Heavy is sure.', ['Sure of what?', 'Of the end.'], ['Okay, philosopher.', 'Thank you.']],
+        ['You\'re scary.', 'Only outside.', ['And inside?', 'A flower.'], ['I\'m not scared.', 'Good. Brave is better.']],
+      ]],
+      ['The flower on my armour? Don\'t ask.', [
+        ['Why the flower?', '...I said don\'t ask.', ['It\'s pretty.', '...Thank you. Quietly.'], ['Sorry.', 'It\'s okay. Play.']],
+        ['It suits you.', 'I know.', ['Confident tank.', 'Always.'], ['Who gave it?', 'A friend. Like you. Maybe.']],
+        ['I didn\'t notice.', 'Good.', ['Now I did.', 'Bad.'], ['Let\'s play.', 'Yes. Please.']],
+      ]],
+      ['Stand. Fight. Lose.', [
+        ['Wrong order.', 'Stand. Fight. Win. Mine.', ['Fixed it for me.', 'Prove it.'], ['Better.', 'Agreed.']],
+        ['Sit. Rest. Snack?', '...Tempting.', ['Snack after.', 'Deal.'], ['Snack now.', 'No. Focus.']],
+        ['Three words. Cool.', 'Two is better.', ['Say two then.', 'You lose.'], ['One?', 'Go.']],
+      ]],
+    ],
+  },
+  ar: {
+    taunt: ['تقيل.', 'اقف ورا.', '...خلص.', 'دوس.'],
+    win: ['كسبت. خلاص.', 'سهلة.', '...تقيلة عليك.', 'أنا هنا. فزت.'],
+    lose: ['...ماشي.', 'شاطر.', 'تاني.', 'هرجع.'],
+    team: ['أنا قدامك.', 'محدش هيعدي.', 'يلا.'],
+    teamEnd: ['حلو.', '...فريق كويس.', 'خد وردة.'],
+    cutin: {
+      first: ['...{n}. أنا هنا.', 'كبير. جديد. أهلًا.', 'معسكرك... ضلّي.', 'دخلت. الأرض اتهزت. آسف.', '...جاي ألعب.', 'بورد صغيرة. أنا كبير.'],
+      revenge: ['كسبتني. فاكر. تقيلة.', 'ريماتش. دلوقتي.', '...أقوى المرة دي.', 'مرة بس. مش تاني.', 'اتمرنت. شلت بوردات.', 'راجع. حقي.'],
+      tease: ['...أنا كسبت. إنت لأ.', 'يا صغير. تاني؟', 'آخر مرة: سهلة.', 'إنت وقعت. أنا لأ.', 'فاكر؟ طاخ.', 'كلمة واحدة: بتاعتي.'],
+      long: ['...بقالنا كتير.', 'كبرت. حلو.', 'وحشتني... متقولش لحد.', 'كنت فين؟ همم.', 'رجعت. كويس.', 'المكان كان ساكت من غيرك.'],
+      milestone: ['مستوى كبير. فخور... شوية.', 'خد. وردة. وبعدين مشكلة.', 'مناسبة. هخبط.', 'شغل جامد. دلوقتي: حيطة.', 'رقم كبير. خبطة كبيرة.', 'كويس... دلوقتي ألعب.'],
+    },
+    talks: [
+      ['...', [
+        ['إنت ساكت ليه؟', 'الكلام تقيل.', ['اتكلم شوية.', '...لأ.'], ['ماشي.', 'شكرًا.']],
+        ['أهلًا؟', '...أهلًا.', ['بس كده؟', 'كفاية.'], ['ودود.', '...جدًا.']],
+        ['يلا نلعب.', 'يلا.', ['أخيرًا.', '...أخيرًا.'], ['مش هتتكلم؟', 'البورد هتتكلم.']],
+      ]],
+      ['أنا تقيل.', [
+        ['باين.', 'آه.', ['تقيل في إيه؟', 'في كل حاجة.'], ['خفّ شوية.', 'مينفعش.']],
+        ['وأنا خفيف.', 'خفيف... بيطير.', ['مش هطير.', 'هنشوف.'], ['أسرع منك.', '...يمكن.']],
+        ['التقيل بيقع.', 'التقيل مبيتحركش.', ['هحركك.', 'جرّب.'], ['ماشي.', 'كويس.']],
+      ]],
+      ['بورد. حل. خلاص.', [
+        ['خطة حلوة.', 'خطة بسيطة.', ['ممكن أسرقها؟', 'خدها. مش هتنفعك.'], ['عملية.', '...شكرًا.']],
+        ['وبعدين؟', 'وبعدين وردة.', ['وردة؟', '...متسألش.'], ['حلو.', 'آه.']],
+        ['ده كلام؟', 'ده كفاية.', ['مش كفاية.', 'بالنسبالي كفاية.'], ['ماشي.', 'يلا.']],
+      ]],
+      ['في وردة جوه الدرع.', [
+        ['بجد؟ وريني.', '...لأ. سر.', ['سر حلو.', 'شكرًا.'], ['عشان مين؟', 'متسألش.']],
+        ['إنت رومانسي؟', '...لأ.', ['شكلك آه.', 'متقولش لحد.'], ['ماشي.', 'كويس.']],
+        ['وردة؟ هههه.', 'مش مضحك.', ['آسف.', 'ماشي.'], ['شوية.', '...هتخسر.']],
+      ]],
+      ['محدش بيعدي من هنا.', [
+        ['أنا هعدي.', 'جرّب.', ['هجرّب.', '...هنشوف.'], ['من جنبك.', 'أنا عريض.']],
+        ['مش عايز أعدي.', 'كويس. اقعد.', ['هقعد ألعب.', 'العب.'], ['حنين.', '...أحيانًا.']],
+        ['حتى لو بالذوق؟', 'بالذوق... يمكن.', ['من فضلك.', 'لأ.'], ['يا ساتر.', 'آه.']],
+      ]],
+      ['مستعد؟', [
+        ['مستعد.', 'كويس.', ['وإنت؟', 'دايمًا.'], ['يلا بقى.', 'يلا.']],
+        ['لأ.', 'استعد.', ['بسرعة كده؟', 'آه.'], ['ماشي.', 'كويس.']],
+        ['مستعد أكسب.', 'هنشوف.', ['هتشوف.', '...أنا شايف.'], ['ثقة.', 'تقيلة.']],
+      ]],
+    ],
+  },
+});

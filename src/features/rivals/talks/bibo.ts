@@ -1,71 +1,97 @@
-import { talks } from './make';
+import { voice } from './make';
 
 /** Bibo: tiny cute robot, bubbly, cheeky, "beep boop". */
-export default talks([
-  ['Hi hi! Wanna lose to a tiny robot?', 'هاي هاي! تحب تخسر قدام روبوت صغنن؟', [
-    ['Tiny? I\'ll crush you!', 'صغنن؟ هسحقك!', 'Eek! Big words for a snack!', 'إيييه! كلام كبير على حتة سناك!',
-      ['Snack? Watch me.', 'سناك؟ اتفرج.', 'Okay, I\'m watching... you lose!', 'ماشي، بتفرج... وإنت بتخسر!'],
-      ['Sorry, too much?', 'آسف، زودتها؟', 'Nope! {n} loves drama. Go!', 'لأ خالص! {n} بيحب الدراما. يلا!']],
-    ['Aww, you\'re cute.', 'يا عسل إنت.', 'I know! Cute AND fast. Scary, right?', 'عارف! عسل وسريع. مرعب صح؟',
-      ['Not scary at all.', 'ولا مرعب خالص.', 'Famous last words! Beep!', 'آخر كلام قبل الخسارة! بيب!'],
-      ['A little scary.', 'مرعب شوية.', 'Yay! Fear me! Hug after?', 'هييه! خاف مني! حضن بعدين؟']],
-    ['Who even made you?', 'مين اللي عملك أصلًا؟', 'A genius! And a lot of glue.', 'واحد عبقري! وشوية غِرا كتير.',
-      ['That explains a lot.', 'ده يفسر حاجات كتير.', 'Hey! The glue is strong. Like me!', 'إيه! الغِرا قوي. زيي بالظبط!'],
-      ['Cool. Let\'s play.', 'حلو. يلا نلعب.', 'Let\'s goooo! Cute mode: ON!', 'يلا بيناااا! وضع العسل اشتغل!']],
-  ]],
-  ['{n} is here! {n} is ready!', '{n} وصل! {n} جاهز!', [
-    ['Ready to lose?', 'جاهز تخسر؟', 'Lose? That word isn\'t in my memory!', 'أخسر؟ الكلمة دي مش في ذاكرتي!',
-      ['I\'ll install it.', 'هنزلهالك أنا.', 'Download failed! Ha!', 'التحميل فشل! ها!'],
-      ['Let\'s find out.', 'هنشوف.', 'Yes! Science time!', 'أيوه! وقت التجارب!']],
-    ['Me too, let\'s go!', 'وأنا كمان، يلا!', 'High five! ...Then I win.', 'كفك! ...وبعدين أكسب.',
-      ['Deal. High five!', 'اتفقنا. كفك!', 'Ow, strong hand. Uh oh.', 'آه، إيدك تقيلة. يا خبر.'],
-      ['No high fives.', 'مفيش كفوف.', 'Rude! Now I\'m extra fast.', 'قليل الذوق! كده هبقى أسرع.']],
-    ['Talk normal, please.', 'اتكلم عادي لو سمحت.', '{n} IS normal! You are weird.', '{n} عادي! إنت اللي غريب.',
-      ['Fair point.', 'عندك حق.', '{n} is always right. Mostly.', '{n} دايمًا صح. غالبًا.'],
-      ['Whatever, robot.', 'ماشي يا روبوت.', 'Whatever, human. Game on!', 'ماشي يا إنسان. يلا الماتش!']],
-  ]],
-  ['Let\'s play! I already won in my head.', 'يلا نلعب! أنا كسبت في دماغي خلاص.', [
-    ['Your head is wrong.', 'دماغك غلطانة.', 'My head is never wrong! It\'s shiny!', 'دماغي عمرها ما تغلط! دي بتلمع!',
-      ['Shiny isn\'t smart.', 'اللمعة مش ذكاء.', 'Shiny AND smart. Double trouble!', 'بتلمع وذكية. مصيبتين!'],
-      ['Okay, it is shiny.', 'ماشي، بتلمع فعلًا.', 'Thank you! I polish it daily.', 'شكرًا! بلمعها كل يوم.']],
-    ['Then why play?', 'أمال بنلعب ليه؟', 'For the fun of watching you!', 'عشان متعة إني أتفرج عليك!',
-      ['I\'ll give you a show.', 'هعملك عرض حلو.', 'Ooh! Popcorn mode ON!', 'أوه! وضع الفشار اشتغل!'],
-      ['That\'s mean.', 'ده رخامة.', 'Mean? I\'m a sweetheart! Mostly.', 'رخامة؟ أنا قلبي أبيض! تقريبًا.']],
-    ['Go easy on me?', 'براحة عليّا؟', 'Mercy, {n} size: zero!', 'رحمة على قد {n}: صفر!',
-      ['Zero? Really?', 'صفر؟ بجد؟', 'Okay... 0.5. Final offer!', 'ماشي... نص. آخر كلام!'],
-      ['Fine. No mercy.', 'خلاص. من غير رحمة.', 'Yay! Full power, beep boop!', 'هييه! بكل قوتي، بيب بوب!']],
-  ]],
-  ['Beep! New friend? New victim? Both!', 'بيب! صاحب جديد؟ ضحية جديدة؟ الاتنين!', [
-    ['Friend, I hope.', 'صاحب، أتمنى.', 'Friends after. Victim first!', 'صحاب بعدين. ضحية الأول!',
-      ['That\'s not how it works.', 'مش كده الصحوبية.', 'It is in robot school!', 'في مدرسة الروبوتات كده!'],
-      ['Deal, friend.', 'اتفقنا يا صاحبي.', 'Best friend! Now lose, please.', 'أعز صاحب! اخسر بقى لو سمحت.']],
-    ['You\'re the victim.', 'إنت الضحية.', 'Me? I\'m too cute to lose!', 'أنا؟ أنا أعسل من إني أخسر!',
-      ['Cute won\'t save you.', 'العسل مش هينقذك.', 'It saves me every time!', 'بينقذني كل مرة!'],
-      ['We\'ll see.', 'هنشوف.', 'I already saw. In my head!', 'أنا شفت خلاص. في دماغي!']],
-    ['Neither. Just play.', 'ولا ده ولا ده. العب.', 'Serious human! I like it.', 'إنسان جد! عجبني.',
-      ['Okay, serious.', 'ماشي، جد.', 'Serious face: ON. Bzzt.', 'وش جد: اشتغل. بززز.'],
-      ['Let\'s just start.', 'يلا نبدأ بقى.', 'Starting! Beep beep beep!', 'بنبدأ! بيب بيب بيب!']],
-  ]],
-  ['Is that your best face? Hehe.', 'ده أحلى وش عندك؟ هيهي.', [
-    ['Yes, and it wins.', 'أيوه، وبيكسب كمان.', 'Faces don\'t win. Fingers do!', 'الوشوش مبتكسبش. الصوابع بتكسب!',
-      ['My fingers are fast.', 'صوابعي سريعة.', 'Mine are tiny. Tiny is faster!', 'صوابعي صغننة. الصغنن أسرع!'],
-      ['You have fingers?', 'إنت عندك صوابع؟', 'Rude! Three and a half!', 'قلة ذوق! تلاتة ونص!']],
-    ['Look who\'s talking.', 'شوف مين بيتكلم.', 'Me! The cutest face here!', 'أنا! أعسل وش هنا!',
-      ['Your face is a screen.', 'وشك شاشة.', 'An HD screen! Thank you!', 'شاشة HD! شكرًا!'],
-      ['Fine, you win that.', 'ماشي، كسبت دي.', 'One win already! Next one!', 'كسبت واحدة! اللي بعدها!']],
-    ['Focus on the board.', 'ركز في البورد.', 'I can focus AND tease. Multitask!', 'أقدر أركز وأرخم. شغل مزدوج!',
-      ['Show me then.', 'وريني بقى.', 'Watch closely! Beep!', 'بص كويس! بيب!'],
-      ['Just tease less.', 'رخم أقل بس.', 'Okay. 10% less. Maybe.', 'ماشي. أقل ١٠٪. يمكن.']],
-  ]],
-  ['My battery is at 100%. Yours?', 'بطاريتي ١٠٠٪. وإنت؟', [
-    ['200%!', '٢٠٠٪!', 'That\'s not possible! ...Is it?', 'ده مستحيل! ...ولا ممكن؟',
-      ['Totally possible.', 'ممكن جدًا.', 'Show me your charger then!', 'طب وريني الشاحن بتاعك!'],
-      ['Okay, 99%.', 'ماشي، ٩٩٪.', 'Ha! I\'m one percent better!', 'ها! أنا أحسن منك بواحد في المية!']],
-    ['Kind of low, honestly.', 'واطية شوية بصراحة.', 'Aww. Want a nap? I\'ll play alone!', 'يا عيني. عايز تنام؟ ألعب لوحدي!',
-      ['Nice try.', 'محاولة حلوة.', 'Worth a shot! Beep!', 'كان لازم أجرب! بيب!'],
-      ['Low is enough for you.', 'الواطية تكفيك.', 'Ouch! That hurt my circuits.', 'آه! دي وجعت دوايري.']],
-    ['I\'m not a robot.', 'أنا مش روبوت.', 'Poor you! No battery, no power!', 'يا حرام! من غير بطارية، من غير قوة!',
-      ['I have snacks.', 'عندي سناكس.', 'Snacks?! Okay, you win this chat.', 'سناكس؟! خلاص، كسبت الكلام ده.'],
-      ['I have brains.', 'عندي مخ.', 'Brains are cool. Batteries cooler!', 'المخ حلو. البطارية أحلى!']],
-  ]],
-]);
+export default voice({
+  en: {
+    taunt: ['Beep boop! Too slow!', 'Aww, are you stuck? Cute!', 'My battery is full, yours is not!'],
+    win: ['Yay! {n} wins! Hug?', 'Beep! That was easy peasy.', 'Better luck next reboot!'],
+    lose: ['Bzzt... {n} needs a nap.', 'No fair! I blinked!', 'Okay okay, you\'re good. Rematch!'],
+    team: ['Team {n}, let\'s go!', 'You solve, I cheer, deal?', 'We\'re gonna be so fast!'],
+    teamEnd: ['Best team ever! High five!', 'We did great! Beep!', 'Again? Again? Again?'],
+    cutin: {
+      first: ['Hiii! Nobody told you about me? Beep!', 'Surprise! A tiny robot in your camp!', 'Knock knock! It\'s {n}! Can I play?', 'Ooh, a board! Mine now. Hehe.', 'Beep boop, new friend found!', 'I followed the shiny faces here!'],
+      revenge: ['You beat me last time. I remember. Beep.', 'Rematch time! My battery is angry!', 'I practised! Like, three times!', 'Last time was a glitch. Watch now!', '{n} is back for revenge! Grr... beep.', 'I told my charger about you. It\'s mad.'],
+      tease: ['Hehe, remember when I won? I do!', 'Back for more losing? Yay!', 'I still have your loss saved. Cute.', 'Beep! The champion has arrived!', 'Want a hug before you lose again?', 'I won last time! Did you cry? A little?'],
+      long: ['Wow, where were you? I missed you!', 'You got so big! Look at your level!', 'Beep... is that you? So long!', 'I waited and waited. Now I play!', 'Long time! My battery almost died!', 'Hello again, old friend!'],
+      milestone: ['Big level! Party time! Beep beep!', 'Wow, so many levels! Let me mess one up!', 'A big number! You deserve a little chaos!', 'Confetti! And then... my effect!', 'Level party! I brought trouble!', 'Look how far you came! Now stop. Hehe.'],
+    },
+    talks: [
+      ['Hi hi! Wanna lose to a tiny robot?', [
+        ['Tiny? I\'ll crush you!', 'Eek! Big words for a snack!', ['Snack? Watch me.', 'Okay, I\'m watching... you lose!'], ['Sorry, too much?', 'Nope! {n} loves drama. Go!']],
+        ['Aww, you\'re cute.', 'I know! Cute AND fast. Scary, right?', ['Not scary at all.', 'Famous last words! Beep!'], ['A little scary.', 'Yay! Fear me! Hug after?']],
+        ['Who even made you?', 'A genius! And a lot of glue.', ['That explains a lot.', 'Hey! The glue is strong. Like me!'], ['Cool. Let\'s play.', 'Let\'s goooo! Cute mode: ON!']],
+      ]],
+      ['{n} is here! {n} is ready!', [
+        ['Ready to lose?', 'Lose? That word isn\'t in my memory!', ['I\'ll install it.', 'Download failed! Ha!'], ['Let\'s find out.', 'Yes! Science time!']],
+        ['Me too, let\'s go!', 'High five! ...Then I win.', ['Deal. High five!', 'Ow, strong hand. Uh oh.'], ['No high fives.', 'Rude! Now I\'m extra fast.']],
+        ['Talk normal, please.', '{n} IS normal! You are weird.', ['Fair point.', '{n} is always right. Mostly.'], ['Whatever, robot.', 'Whatever, human. Game on!']],
+      ]],
+      ['Let\'s play! I already won in my head.', [
+        ['Your head is wrong.', 'My head is never wrong! It\'s shiny!', ['Shiny isn\'t smart.', 'Shiny AND smart. Double trouble!'], ['Okay, it is shiny.', 'Thank you! I polish it daily.']],
+        ['Then why play?', 'For the fun of watching you!', ['I\'ll give you a show.', 'Ooh! Popcorn mode ON!'], ['That\'s mean.', 'Mean? I\'m a sweetheart! Mostly.']],
+        ['Go easy on me?', 'Mercy, {n} size: zero!', ['Zero? Really?', 'Okay... 0.5. Final offer!'], ['Fine. No mercy.', 'Yay! Full power, beep boop!']],
+      ]],
+      ['Beep! New friend? New victim? Both!', [
+        ['Friend, I hope.', 'Friends after. Victim first!', ['That\'s not how it works.', 'It is in robot school!'], ['Deal, friend.', 'Best friend! Now lose, please.']],
+        ['You\'re the victim.', 'Me? I\'m too cute to lose!', ['Cute won\'t save you.', 'It saves me every time!'], ['We\'ll see.', 'I already saw. In my head!']],
+        ['Neither. Just play.', 'Serious human! I like it.', ['Okay, serious.', 'Serious face: ON. Bzzt.'], ['Let\'s just start.', 'Starting! Beep beep beep!']],
+      ]],
+      ['Is that your best face? Hehe.', [
+        ['Yes, and it wins.', 'Faces don\'t win. Fingers do!', ['My fingers are fast.', 'Mine are tiny. Tiny is faster!'], ['You have fingers?', 'Rude! Three and a half!']],
+        ['Look who\'s talking.', 'Me! The cutest face here!', ['Your face is a screen.', 'An HD screen! Thank you!'], ['Fine, you win that.', 'One win already! Next one!']],
+        ['Focus on the board.', 'I can focus AND tease. Multitask!', ['Show me then.', 'Watch closely! Beep!'], ['Just tease less.', 'Okay. 10% less. Maybe.']],
+      ]],
+      ['My battery is at 100%. Yours?', [
+        ['200%!', 'That\'s not possible! ...Is it?', ['Totally possible.', 'Show me your charger then!'], ['Okay, 99%.', 'Ha! I\'m one percent better!']],
+        ['Kind of low, honestly.', 'Aww. Want a nap? I\'ll play alone!', ['Nice try.', 'Worth a shot! Beep!'], ['Low is enough for you.', 'Ouch! That hurt my circuits.']],
+        ['I\'m not a robot.', 'Poor you! No battery, no power!', ['I have snacks.', 'Snacks?! Okay, you win this chat.'], ['I have brains.', 'Brains are cool. Batteries cooler!']],
+      ]],
+    ],
+  },
+  ar: {
+    taunt: ['بيب! اتأخرت يا حلو!', 'الزرار ده؟ لأ ده بتاعي.', 'يا خبر! إنت لسه هنا؟', 'شحني فُل، وإنت على الاحتياطي!'],
+    win: ['هييه! {n} كسب! بوسة؟', 'بيب بوب! سهلة أوي.', 'شطور... بس أنا أشطر!', 'معلش، الروبوت الصغير غلب.'],
+    lose: ['بززز... هروح أنام شوية.', 'ده ظلم! كنت بشحن!', 'طيب طيب، إنت جامد. تاني؟', 'زعلت... بس هرجعلك.'],
+    team: ['إحنا فريق؟ يا سلام! يلا!', 'إنت تفكر وأنا أزقطط.', '{n} جاهز يا كبير!'],
+    teamEnd: ['أحلى فريق في الكون! كف!', 'بيب بيب! عملناها!', 'نلعب تاني؟ بليز؟'],
+    cutin: {
+      first: ['بخ! محدش قالك عليّا؟', 'أنا {n}! ممكن ألعب معاك؟', 'لقيت بورد حلوة... بقت بتاعتي!', 'بيب! صاحب جديد يا ناس!', 'هو المعسكر ده فيه مكان لروبوت صغير؟', 'سمعت دوشة قلت أجي أبص.'],
+      revenge: ['المرة اللي فاتت غلبتني. أنا فاكر!', 'جيت آخد حقي... بيب!', 'اتمرنت! تلات مرات كاملين!', 'إنت فاكرها خلصت؟ لأ يا حبيبي.', 'شاحني زعلان منك أوي.', 'النهارده دوري أنا.'],
+      tease: ['فاكر لما كسبتك؟ أنا فاكر!', 'جاي تخسر تاني؟ هييه!', 'لسه محتفظ بخسارتك عندي.', 'البطل الصغير وصل!', 'تحب حضن قبل ما تخسر؟', 'عيطت المرة اللي فاتت؟ شوية؟'],
+      long: ['يا ساتر! كنت فين كل ده؟', 'كبرت أوي! بص مستواك!', 'إنت؟ ده إحنا زمان أوي!', 'استنيتك لحد ما البطارية قربت تخلص.', 'وحشتني يا صاحبي!', 'ده إنت بقيت محترف ولا إيه؟'],
+      milestone: ['مستوى كبير! حفلة! بيب بيب!', 'كل المستويات دي؟ لازم أبوظ واحد!', 'رقم تقيل! تستاهل شوية لخبطة.', 'جبتلك هدية... مقلب!', 'مبروك! يلا بقى أعكنن عليك.', 'شوف وصلت لفين! بس استنى.'],
+    },
+    talks: [
+      ['هاي هاي! تيجي تخسر قدام روبوت صغير؟', [
+        ['صغير بس لسانك طويل.', 'لساني أطول من رجلي! هيهي.', ['واضح.', 'ورجلي سريعة برضه!'], ['هقصّه لك.', 'لأ لأ، أنا بحبه!']],
+        ['يلا بينا.', 'يا سلام! أخيرًا حد مش خايف!', ['مين خايف؟', 'كله! بس إنت لأ. لسه.'], ['مش هرحمك.', 'وأنا مش هزعل... غالبًا.']],
+        ['مش هلعب مع عيال.', 'أنا مش عيل، أنا روبوت!', ['روبوت عيل.', 'روبوت شقي، فرق كبير!'], ['ماشي يا روبوت.', 'شكرًا! يلا نلعب بقى.']],
+      ]],
+      ['{n} وصل! {n} جاهز! {n} جعان!', [
+        ['جعان إيه؟', 'جعان فوز! وشوية كهربا.', ['أنا مش هأكلك.', 'خلاص هاكل البورد.'], ['خد كهربا.', 'ياااه! دلوقتي أكسبك أسرع!']],
+        ['اهدى شوية.', 'مقدرش! أنا متحمس طول الوقت!', ['ده متعب.', 'ليك إنت، أنا تمام!'], ['حاول.', 'حاولت... ثانيتين. خلاص.']],
+        ['وأنا كمان جاهز.', 'بجد؟ يبقى ماتش نار!', ['نار فعلًا.', 'بس أنا مش بحب الحر... هكسب بسرعة.'], ['هتخسر.', 'لأ إنت! قولتها الأول!']],
+      ]],
+      ['كسبتك في دماغي خلاص. فاضل بس على البورد.', [
+        ['دماغك صغيرة.', 'صغيرة بس سريعة!', ['سريعة في إيه؟', 'في الرغي! وفي الحل برضه.'], ['مش باين.', 'هيبان دلوقتي، استنى.']],
+        ['وأنا كسبتك في الحقيقة.', 'الحقيقة لسه ماحصلتش!', ['هتحصل.', 'لما تحصل ابقى قولي.'], ['قريب.', 'مش أوي... بيب.']],
+        ['حلم حلو.', 'كل أحلامي حلوة! وكلها فيها فوز.', ['وفيها خسارة؟', 'لأ! دي كوابيس.'], ['بطّل أحلام.', 'مقدرش، أنا على وضع الحلم.']],
+      ]],
+      ['بيب! صاحب جديد ولا ضحية جديدة؟', [
+        ['صاحب.', 'يا سلام! هكسبك برفق إذن.', ['برفق إزاي؟', 'هكسب وأطبطب عليك.'], ['ميرسي.', 'العفو! بس هتخسر برضه.']],
+        ['ضحية؟ أنا؟', 'ممكن... لو اتأخرت.', ['مش هتأخر.', 'هنشوف يا سريع.'], ['إنت اللي ضحية.', 'لأ أنا لطيف، اللطيف مش بيبقى ضحية.']],
+        ['الاتنين.', 'أحسن إجابة! صاحب بيخسر.', ['ماشي.', 'يلا يا صاحبي الخسران!'], ['مش ده المقصود.', 'اتأخرت، أنا فهمت كده.']],
+      ]],
+      ['الوش ده هو أحسن ما عندك؟ هيهي.', [
+        ['ده وش التركيز.', 'شكله وش النوم.', ['أنا صاحي.', 'طب افتح عينك أكتر شوية.'], ['ركز إنت.', 'أنا مركز في وشك. مضحك.']],
+        ['وشك إنت؟', 'وشي قمر! شاشة ونور.', ['شاشة مكسورة.', 'لأ! دي لمعة!'], ['ماشي يا قمر.', 'شكرًا! برضه هكسبك.']],
+        ['أحسن من وشك.', 'آه! جرحتني في البطارية.', ['معلش.', 'خلاص سامحتك... بعد ما أكسب.'], ['تستاهل.', 'ماشي! دلوقتي هتشوف.']],
+      ]],
+      ['بطاريتي ١٠٠٪. وإنت؟', [
+        ['١٠٠٪ برضه.', 'كداب! باين عليك ٤٠.', ['أنا فُل.', 'طب وريني على البورد.'], ['٤٠ كفاية.', 'كفاية تخسر بيها، آه.']],
+        ['أنا مش روبوت.', 'يا عيني! يعني مفيش شاحن؟', ['عندي أكل.', 'الأكل بطيء، الكهربا أسرع.'], ['عندي مخ.', 'وأنا عندي مخ وبطارية. كسبت.']],
+        ['محتاج شحن.', 'خد من عندي... لأ هزرت.', ['بخيل.', 'مش بخيل، أنا موفّر.'], ['هكسب على ٢٪.', 'جرّب يا بطل!']],
+      ]],
+    ],
+  },
+});

@@ -1,71 +1,97 @@
-import { talks } from './make';
+import { voice } from './make';
 
 /** Nimbus: friendly sky traveller, cloud themes, cheerful and breezy, but competitive. */
-export default talks([
-  ['Hello from up here! Nice weather for a win.', 'أهلًا من فوق! الجو حلو للفوز.', [
-    ['For my win.', 'لفوزي أنا.', 'Ooh, a storm is coming!', 'أوه، فيه عاصفة جاية!',
-      ['Bring the storm.', 'هات العاصفة.', 'Careful what you wish for!', 'خلي بالك من اللي بتتمناه!'],
-      ['Just a drizzle.', 'شوية رذاذ بس.', 'Drizzles win too, slowly.', 'الرذاذ بيكسب برضه، بالراحة.']],
-    ['Come down here.', 'انزل هنا.', 'And miss this view? Never!', 'وأضيّع المنظر ده؟ أبدًا!',
-      ['Then lose up there.', 'يبقى اخسر فوق.', 'Wins look better from up here.', 'الفوز شكله أحلى من فوق.'],
-      ['Describe the view.', 'وصفلي المنظر.', 'Clouds... and you, losing.', 'سحاب... وإنت بتخسر.']],
-    ['Lovely day!', 'يوم جميل!', 'Isn\'t it? Let\'s make it fun!', 'صح؟ يلا نخليه ممتع!',
-      ['Fun and fair.', 'ممتع وعادل.', 'Fair as a breeze!', 'عادل زي النسمة!'],
-      ['Fun for me.', 'ممتع ليا.', 'Ha! We\'ll see, friend.', 'ها! هنشوف يا صاحبي.']],
-  ]],
-  ['Floating by... Oh! A game? I\'m in!', 'كنت عدّي... أوه! ماتش؟ أنا معاك!', [
-    ['Welcome aboard.', 'أهلًا بيك.', 'Thanks! Mind if I win?', 'شكرًا! تسمحلي أكسب؟',
-      ['I do mind.', 'لأ مسمحش.', 'Too late, I\'m floating in!', 'فات الأوان، دخلت طاير!'],
-      ['Go ahead, try.', 'جرب براحتك.', 'So kind! Still winning.', 'لطيف أوي! برضه هكسب.']],
-    ['Float away.', 'طير بعيد.', 'Can\'t. The wind says stay.', 'مش هقدر. الهوا بيقولي اقعد.',
-      ['Tell the wind no.', 'قول للهوا لأ.', 'You don\'t argue with wind.', 'محدش بيجادل الهوا.'],
-      ['Fine, stay.', 'ماشي، اقعد.', 'Yay! Best seat in the sky.', 'هييه! أحلى كرسي في السما.']],
-    ['Where were you going?', 'كنت رايح فين؟', 'Nowhere. Everywhere. Here!', 'ولا حتة. كل حتة. هنا!',
-      ['Very helpful.', 'مفيد جدًا.', 'I\'m a cloud, not a map!', 'أنا سحابة مش خريطة!'],
-      ['Nice life.', 'حياة حلوة.', 'The best! Now let\'s play.', 'أحلى حياة! يلا نلعب.']],
-  ]],
-  ['Head in the clouds, feet on the win.', 'راسي في السحاب، ورجلي على الفوز.', [
-    ['Feet on my win.', 'رجلك على فوزي.', 'Oops! Let me check my shoes.', 'أوبس! خليني أبص على جزمتي.',
-      ['It\'s stuck there.', 'لازقة فيها.', 'Then I\'ll keep it. Thanks!', 'يبقى هحتفظ بيه. شكرًا!'],
-      ['Clean them.', 'نضفها.', 'Clouds are always clean!', 'السحاب دايمًا نضيف!']],
-    ['Get your head down.', 'نزّل راسك.', 'Can\'t, it\'s full of ideas!', 'مش هقدر، مليانة أفكار!',
-      ['Ideas of losing?', 'أفكار خسارة؟', 'Ideas of fluffy winning!', 'أفكار فوز منفوش!'],
-      ['Share one.', 'قولي واحدة.', 'Rainbow strategy. Secret!', 'خطة قوس قزح. سر!']],
-    ['Cute saying.', 'جملة لطيفة.', 'Thanks! I write them in the sky.', 'شكرًا! بكتبها في السما.',
-      ['Write my win.', 'اكتب فوزي.', 'Only room for mine, sorry!', 'المكان مكفي فوزي بس، آسف!'],
-      ['Nice job.', 'شغل حلو.', 'You\'re nice too! Still losing.', 'وإنت لطيف برضه! وبرضه خسران.']],
-  ]],
-  ['Soft as a cloud, fast as a storm!', 'ناعم زي السحاب، وسريع زي العاصفة!', [
-    ['Slow as a fog.', 'بطيء زي الشبورة.', 'Fog is sneaky! Like me!', 'الشبورة مكارة! زيي!',
-      ['Sneaky and slow.', 'مكار وبطيء.', 'Sneaky and right behind you!', 'مكار وورا ضهرك على طول!'],
-      ['Okay, sneaky.', 'ماشي يا مكار.', 'Hehe. Thanks!', 'هيهي. شكرًا!']],
-    ['I\'m the storm.', 'أنا العاصفة.', 'Then I\'m the sun after it!', 'يبقى أنا الشمس اللي بعدها!',
-      ['Suns set.', 'الشمس بتغيب.', 'And rise again! Every day!', 'وبتطلع تاني! كل يوم!'],
-      ['Nice comeback.', 'رد حلو.', 'Weather talk is my thing.', 'كلام الجو ده تخصصي.']],
-    ['Which one today?', 'أنهي واحد النهارده؟', 'Storm! Definitely storm!', 'عاصفة! أكيد عاصفة!',
-      ['I brought an umbrella.', 'جبت شمسية.', 'Umbrellas can\'t stop me!', 'الشماسي مبتوقفنيش!'],
-      ['Scary.', 'مرعب.', 'Fluffy scary. The best kind.', 'مرعب منفوش. أحلى نوع.']],
-  ]],
-  ['Wanna race? Last one to finish is a puddle!', 'تسابقني؟ اللي يخلّص الأخير يبقى بركة!', [
-    ['You\'re the puddle.', 'إنت البركة.', 'Puddles are fun to splash!', 'البرك حلو الواحد يطرطش فيها!',
-      ['Splash this.', 'طرطش في دي.', 'Hey! Rude puddle!', 'إيه! بركة قليلة الذوق!'],
-      ['Okay, I\'m in.', 'ماشي، معاك.', 'Race on! Whoosh!', 'السباق بدأ! ووووش!']],
-    ['Deal!', 'اتفقنا!', 'Yay! On your marks...', 'هييه! على علامتك...',
-      ['Get set...', 'استعد...', 'Go! Wait, too early!', 'انطلق! استنى، بدري!'],
-      ['No false starts.', 'من غير غش.', 'Me? Never! Mostly.', 'أنا؟ أبدًا! غالبًا.']],
-    ['I don\'t do races.', 'أنا مبتسابقش.', 'Then you\'re a puddle already!', 'يبقى إنت بركة من دلوقتي!',
-      ['Fine, race.', 'خلاص، نتسابق.', 'Knew you would! Go!', 'كنت عارف! يلا!'],
-      ['A happy puddle.', 'بركة مبسوطة.', 'Ha! Happy puddles lose too.', 'ها! البرك المبسوطة بتخسر برضه.']],
-  ]],
-  ['I\'ll be gentle. Like a breeze. A winning breeze.', 'هبقى رقيق. زي النسمة. نسمة كسبانة.', [
-    ['Be a hurricane.', 'خليك إعصار.', 'You asked for it! Whoosh!', 'إنت اللي طلبت! ووووش!',
-      ['Bring it!', 'هاته!', 'Hold onto your hat!', 'امسك طاقيتك!'],
-      ['Wait, breeze is fine.', 'استنى، النسمة كويسة.', 'Too late! Hurricane mode!', 'فات الأوان! وضع الإعصار!']],
-    ['Thank you.', 'شكرًا.', 'You\'re welcome! Still winning.', 'العفو! وبرضه هكسب.',
-      ['Gentle and greedy.', 'رقيق وطماع.', 'Clouds are both!', 'السحاب الاتنين!'],
-      ['We\'ll see.', 'هنشوف.', 'Look up! I\'m already there.', 'بص لفوق! أنا هناك خلاص.']],
-    ['Breezes don\'t win.', 'النسمة مبتكسبش.', 'They move mountains! Slowly.', 'بتحرك جبال! بالراحة.',
-      ['Very slowly.', 'بالراحة أوي.', 'Patience! I\'m a cloud.', 'صبر! أنا سحابة.'],
-      ['Okay, poet.', 'ماشي يا شاعر.', 'Sky poet! Thank you!', 'شاعر السما! شكرًا!']],
-  ]],
-]);
+export default voice({
+  en: {
+    taunt: ['Floating past you. Bye!', 'Head in the clouds, and still ahead.', 'So peaceful up here. So fast too.'],
+    win: ['Light as a cloud, quick as rain.', 'Lovely game. For me.', 'Look up next time!'],
+    lose: ['Oh! The wind changed.', 'You flew higher today.', 'A lovely loss. Well played.'],
+    team: ['Let\'s soar together!', 'Clear skies ahead for us.', 'Two clouds, one storm.'],
+    teamEnd: ['What a lovely flight!', 'We floated beautifully.', 'Sky high, partner!'],
+    cutin: {
+      first: ['Whoosh! Blew into your camp. Hi, I\'m {n}!', 'Weather report: sunny, with a chance of me!', 'I floated over and saw a cosy board!', 'Hello down there! Mind if I drop in?', 'A breeze brought me. A storm might follow!', 'Cloud travel is fast. Want to race?'],
+      revenge: ['You beat me last time. I\'ve been brewing!', 'Storm\'s back, and it\'s personal!', 'I flew around the world to practise!', 'Last time was a light drizzle. Now: thunder!', 'The wind changed. Rematch!', 'Revenge forecast: 100%!'],
+      tease: ['Remember when I rained on your parade?', 'Back for more cloudy days?', 'I still have the sunshine from my win!', 'Need an umbrella? You\'ll lose again!', 'The sky laughed when you lost. Hehe.', 'Hey, puddle! Missed me?'],
+      long: ['So long! I flew past three oceans!', 'You were gone so long my cloud got fluffy!', 'Welcome back! The sky missed you.', 'Long time! Your level grew like a cloud!', 'I looked for you everywhere up here!', 'Hello again, old friend of the wind!'],
+      milestone: ['Big level! Rainbows! Then a little storm!', 'A milestone! The sky is celebrating!', 'Woo! Such a big number! Here\'s some wind!', 'Congrats! Let me sprinkle some trouble.', 'High level? I fly higher!', 'Party in the clouds! You\'re invited. And soaked.'],
+    },
+    talks: [
+      ['Hello from up here! Nice weather for a win.', [
+        ['For my win.', 'Ooh, a storm is coming!', ['Bring the storm.', 'Careful what you wish for!'], ['Just a drizzle.', 'Drizzles win too, slowly.']],
+        ['Come down here.', 'And miss this view? Never!', ['Then lose up there.', 'Wins look better from up here.'], ['Describe the view.', 'Clouds... and you, losing.']],
+        ['Lovely day!', 'Isn\'t it? Let\'s make it fun!', ['Fun and fair.', 'Fair as a breeze!'], ['Fun for me.', 'Ha! We\'ll see, friend.']],
+      ]],
+      ['Floating by... Oh! A game? I\'m in!', [
+        ['Welcome aboard.', 'Thanks! Mind if I win?', ['I do mind.', 'Too late, I\'m floating in!'], ['Go ahead, try.', 'So kind! Still winning.']],
+        ['Float away.', 'Can\'t. The wind says stay.', ['Tell the wind no.', 'You don\'t argue with wind.'], ['Fine, stay.', 'Yay! Best seat in the sky.']],
+        ['Where were you going?', 'Nowhere. Everywhere. Here!', ['Very helpful.', 'I\'m a cloud, not a map!'], ['Nice life.', 'The best! Now let\'s play.']],
+      ]],
+      ['Head in the clouds, feet on the win.', [
+        ['Feet on my win.', 'Oops! Let me check my shoes.', ['It\'s stuck there.', 'Then I\'ll keep it. Thanks!'], ['Clean them.', 'Clouds are always clean!']],
+        ['Get your head down.', 'Can\'t, it\'s full of ideas!', ['Ideas of losing?', 'Ideas of fluffy winning!'], ['Share one.', 'Rainbow strategy. Secret!']],
+        ['Cute saying.', 'Thanks! I write them in the sky.', ['Write my win.', 'Only room for mine, sorry!'], ['Nice job.', 'You\'re nice too! Still losing.']],
+      ]],
+      ['Soft as a cloud, fast as a storm!', [
+        ['Slow as a fog.', 'Fog is sneaky! Like me!', ['Sneaky and slow.', 'Sneaky and right behind you!'], ['Okay, sneaky.', 'Hehe. Thanks!']],
+        ['I\'m the storm.', 'Then I\'m the sun after it!', ['Suns set.', 'And rise again! Every day!'], ['Nice comeback.', 'Weather talk is my thing.']],
+        ['Which one today?', 'Storm! Definitely storm!', ['I brought an umbrella.', 'Umbrellas can\'t stop me!'], ['Scary.', 'Fluffy scary. The best kind.']],
+      ]],
+      ['Wanna race? Last one to finish is a puddle!', [
+        ['You\'re the puddle.', 'Puddles are fun to splash!', ['Splash this.', 'Hey! Rude puddle!'], ['Okay, I\'m in.', 'Race on! Whoosh!']],
+        ['Deal!', 'Yay! On your marks...', ['Get set...', 'Go! Wait, too early!'], ['No false starts.', 'Me? Never! Mostly.']],
+        ['I don\'t do races.', 'Then you\'re a puddle already!', ['Fine, race.', 'Knew you would! Go!'], ['A happy puddle.', 'Ha! Happy puddles lose too.']],
+      ]],
+      ['I\'ll be gentle. Like a breeze. A winning breeze.', [
+        ['Be a hurricane.', 'You asked for it! Whoosh!', ['Bring it!', 'Hold onto your hat!'], ['Wait, breeze is fine.', 'Too late! Hurricane mode!']],
+        ['Thank you.', 'You\'re welcome! Still winning.', ['Gentle and greedy.', 'Clouds are both!'], ['We\'ll see.', 'Look up! I\'m already there.']],
+        ['Breezes don\'t win.', 'They move mountains! Slowly.', ['Very slowly.', 'Patience! I\'m a cloud.'], ['Okay, poet.', 'Sky poet! Thank you!']],
+      ]],
+    ],
+  },
+  ar: {
+    taunt: ['خد شتوية على الماشي!', 'الجو عندك هيقلب.', 'هوب! سحابة على راسك.', 'نشرة الأخبار: إنت هتخسر.'],
+    win: ['السما ضحكت النهارده!', 'طرت وكسبت!', 'زي النسمة... خفيفة وكسبانة.', 'معلش، الجو كان معايا.'],
+    lose: ['الريح خانتني!', 'ماشي، الشمس طلعتلك المرة دي.', 'هرجع بعاصفة.', 'إنت أسرع من الريح؟ إزاي!'],
+    team: ['يلا نطير سوا!', 'أنا الريح اللي في ضهرك!', 'الجو حلو للفوز!'],
+    teamEnd: ['فريق في السما!', 'طلعنا فوق السحاب!', 'نطير تاني؟'],
+    cutin: {
+      first: ['فوووش! طرت لعندك. أنا {n}!', 'النشرة الجوية: صحو مع فرصة لظهوري!', 'كنت طاير ولقيت بورد حلوة.', 'أهلًا يا اللي تحت! أنزل؟', 'نسمة جابتني... ويمكن عاصفة ورايا.', 'السفر بالسحاب سريع. نتسابق؟'],
+      revenge: ['غلبتني؟ أنا كنت بجهّز عاصفة!', 'العاصفة رجعت والموضوع شخصي!', 'لفيت الدنيا كلها أتمرن!', 'المرة اللي فاتت كانت رذاذ. دلوقتي رعد!', 'الريح اتغيرت. ريماتش!', 'توقعات التار: ١٠٠٪.'],
+      tease: ['فاكر لما مطّرت على حفلتك؟', 'جاي لأيام غيم تانية؟', 'لسه معايا شمس فوزي!', 'عايز شمسية؟ هتخسر تاني!', 'السما ضحكت لما خسرت. هيهي.', 'يا بركة الميه! وحشتك؟'],
+      long: ['بقالنا كتير! عديت تلات محيطات!', 'غبت لدرجة إن سحابتي نفشت!', 'أهلًا! السما كان واحشها وجودك.', 'مستواك كبر زي السحابة!', 'دورت عليك فوق في كل حتة.', 'أهلًا يا صاحب الريح القديم!'],
+      milestone: ['مستوى كبير! قوس قزح... وبعدين عاصفة صغيرة!', 'مناسبة! السما بتحتفل!', 'رقم كبير! خد شوية هوا!', 'مبروك! هرش عليك شوية مشاكل.', 'مستوى عالي؟ أنا بطير أعلى!', 'حفلة في السحاب! معزوم... ومبلول.'],
+    },
+    talks: [
+      ['الجو النهارده حلو... ليّا.', [
+        ['وليّا كمان.', 'لأ، الشمس دي محجوزة.', ['محجوزة لمين؟', 'للفايز... يعني أنا.'], ['هاخدها.', 'جرّب تطولها!']],
+        ['هيقلب عليك.', 'أنا اللي بقلّب الجو!', ['مش المرة دي.', 'هنشوف لما الغيم ييجي.'], ['ماشي يا مطر.', 'مطر جميل كمان!']],
+        ['أنا بحب الشتا.', 'يبقى هتتبسط وإنت بتخسر.', ['مش هخسر.', 'الأرصاد بتقول غير كده.'], ['ماشي.', 'يلا نطير!']],
+      ]],
+      ['تعالى نتسابق في السما!', [
+        ['معنديش جناح.', 'متقلقش، هسيبك تجري تحت.', ['كرم منك.', 'أنا كريم وسريع.'], ['هلحقك برضه.', 'هموت من الضحك.']],
+        ['يلا!', 'أيوه كده! مسك الريح.', ['ماسكها.', 'هتطير بيك... لورا.'], ['مستعد.', 'فووووش!']],
+        ['خليك على الأرض.', 'الأرض مملة! السما أحلى.', ['الأرض أضمن.', 'الضمان ممل.'], ['ماشي يا مغامر.', 'مغامر وكسبان.']],
+      ]],
+      ['سحابتي مرتاحة. وإنت؟', [
+        ['مرتاح.', 'حلو، خليك مرتاح وإنت بتخسر.', ['مش هخسر.', 'السحابة مش مصدقاك.'], ['سحابتك رغاية.', 'هي كده، بتحب الكلام.']],
+        ['متوتر شوية.', 'خد نفس هوا نضيف.', ['شكرًا.', 'العفو! وبرضه هكسب.'], ['مش نافع.', 'يبقى خد سحابة.']],
+        ['سحابتك شكلها مطر.', 'مطر للي قدامي بس!', ['وأنا قدامك.', 'بالظبط.'], ['هجيب شمسية.', 'الشمسية مش هتنفع.']],
+      ]],
+      ['مرة طرت لحد القمر. حقيقي.', [
+        ['محصلش.', 'حصل! ورجعت قبل العشا.', ['أثبت.', 'القمر يشهد.'], ['ماشي يا فضائي.', 'فضائي وكلامي صح.']],
+        ['وكان حلو؟', 'كان مليان بوردات زي دي.', ['وكسبت؟', 'كلها!'], ['ومين كان هناك؟', 'أنا ونجمة نايمة.']],
+        ['خدني معاك.', 'لما تكسبني الأول.', ['يبقى قريب.', 'يبقى بعيد أوي.'], ['اتفقنا.', 'اتفقنا يا صاحبي!']],
+      ]],
+      ['حاسس بالريح؟ دي جاية عليك.', [
+        ['حاسس.', 'كويس، اسند نفسك.', ['مسنود.', 'مش كفاية!'], ['هتهزني؟', 'هتطيرك!']],
+        ['مفيش ريح.', 'استنى ثانية.', ['لسه مفيش.', 'الريح بتحب المفاجآت.'], ['اهو حسيت.', 'قلتلك!']],
+        ['أنا الريح.', 'لأ! أنا الريح، إنت الورقة.', ['ورقة جامدة.', 'الورق بيطير برضه.'], ['ماشي.', 'يلا نشوف.']],
+      ]],
+      ['النهارده هيبقى يوم مشمس. ليّا أنا بس.', [
+        ['والضلمة ليّا؟', 'آه، وشوية رعد.', ['مش عادل.', 'الجو عمره ما كان عادل.'], ['أنا بحب الرعد.', 'هتحبه أكتر وإنت خسران.']],
+        ['هسرق الشمس.', 'الشمس تقيلة عليك.', ['هشيلها.', 'جرّب يا قوي!'], ['ماشي.', 'يلا بينا.']],
+        ['ماشي، خليها ليك.', 'جدع! هديك شعاع صغير.', ['بس شعاع؟', 'ده كتير عليك!'], ['شكرًا.', 'العفو يا صاحبي!']],
+      ]],
+    ],
+  },
+});

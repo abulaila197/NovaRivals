@@ -4,7 +4,7 @@ import { Pressable, Text, View } from 'react-native';
 import Animated, { Easing, FadeIn, FadeInDown, FadeOut, LinearTransition, SlideInLeft, SlideInRight, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { BigButton, usePrefs } from '@/features/game/ui';
-import { CHATS, fill, pick, type Line, type Talk, type TalkReply } from '@/features/rivals/chats';
+import { fill, pickTalk, type Talk, type TalkReply } from '@/features/rivals/chats';
 import type { Rival } from '@/features/rivals/rival';
 import { play } from '@/features/sound';
 import { useI18n } from '@/i18n';
@@ -83,7 +83,7 @@ type Said = { who: 'them' | 'you'; text: string };
  */
 export function OpeningChat({ k, W, H, rival, onDone, y, say, force }: { k: number; W: number; H: number; rival: Rival; onDone: () => void; y?: number; say?: string; force?: boolean }) {
   const { t, lang, isRTL } = useI18n();
-  const [talk] = useState<Talk>(() => pick(CHATS[rival.char].talks));
+  const [talk] = useState<Talk>(() => pickTalk(rival.char, lang));
   const [said, setSaid] = useState<Said[]>(() => [{ who: 'them', text: say ?? fill(talk.hello, lang, rival) }]);
   const [reply, setReply] = useState<TalkReply | null>(null);
   const [stage, setStage] = useState<'r1' | 'r2' | 'wait' | 'go'>(say ? 'go' : 'r1');
@@ -92,17 +92,17 @@ export function OpeningChat({ k, W, H, rival, onDone, y, say, force }: { k: numb
   useEffect(() => { if (!chatOn) onDone(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const top = y ?? H * 0.3;
   const { art, w, h, onRight } = useSideArt(k, rival, true);
-  const add = (you: Line, them: Line, next: 'r2' | 'go') => {
+  const add = (you: string, them: string, next: 'r2' | 'go') => {
     play('tap');
-    setSaid((x) => [...x, { who: 'you', text: you[lang] }]);
+    setSaid((x) => [...x, { who: 'you', text: you }]);
     setStage('wait');
     setTimeout(() => { setSaid((x) => [...x, { who: 'them', text: fill(them, lang, rival) }]); setStage(next); }, 550);
   };
   const shown = said.slice(-3);
   const first = said.length - shown.length;
   const options: { label: string; go: () => void }[] =
-    stage === 'r1' ? talk.replies.map((r) => ({ label: r.you[lang], go: () => { setReply(r); add(r.you, r.them, 'r2'); } }))
-    : stage === 'r2' && reply ? reply.more.map((m) => ({ label: m.you[lang], go: () => add(m.you, m.them, 'go') }))
+    stage === 'r1' ? talk.replies.map((r) => ({ label: r.you, go: () => { setReply(r); add(r.you, r.them, 'r2'); } }))
+    : stage === 'r2' && reply ? reply.more.map((m) => ({ label: m.you, go: () => add(m.you, m.them, 'go') }))
     : [];
   if (!chatOn) return null;
   return (

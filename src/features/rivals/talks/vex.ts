@@ -1,71 +1,97 @@
-import { talks } from './make';
+import { voice } from './make';
 
 /** Vex: calm purple mystic robot with a crystal, quiet, mysterious, all-seeing. */
-export default talks([
-  ['I\'ve been watching you play.', 'كنت براقبك وإنت بتلعب.', [
-    ['That\'s creepy.', 'ده مخيف.', 'Creepy is a strong word. Curious.', 'مخيف كلمة كبيرة. فضولي.',
-      ['Still creepy.', 'برضه مخيف.', 'Then I\'ll watch quietly.', 'يبقى هراقب بهدوء.'],
-      ['Curious about what?', 'فضولي على إيه؟', 'How you\'ll lose.', 'إزاي هتخسر.']],
-    ['What did you see?', 'شفت إيه؟', 'Fast hands. Slow eyes.', 'إيد سريعة. وعين بطيئة.',
-      ['My eyes are fine.', 'عيني تمام.', 'Then see this coming.', 'يبقى شوف دي جاية.'],
-      ['Teach me then.', 'علمني بقى.', 'Watch. Breathe. Wait.', 'راقب. خد نفس. استنى.']],
-    ['Like what you see?', 'عاجبك اللي شفته؟', 'Some of it.', 'جزء منه.',
-      ['Which part?', 'أنهي جزء؟', 'The part where you try.', 'الجزء اللي بتحاول فيه.'],
-      ['Ouch.', 'آه.', 'Truth stings. Gently.', 'الحقيقة بتقرص. بهدوء.']],
-  ]],
-  ['Did you think you were alone here?', 'فاكر نفسك لوحدك هنا؟', [
-    ['I did, yes.', 'أيوه، فاكر.', 'Nobody is ever alone. I\'m here.', 'محدش لوحده أبدًا. أنا هنا.',
-      ['Comforting.', 'مطمّن.', 'It shouldn\'t be.', 'المفروض لأ.'],
-      ['Go away.', 'امشي.', 'After I win. Gently.', 'بعد ما أكسب. بهدوء.']],
-    ['I knew you were.', 'كنت عارف إنك هنا.', 'Hm. Sharper than I thought.', 'امم. أذكى مما توقعت.',
-      ['Thanks.', 'شكرًا.', 'Still not sharp enough.', 'بس مش كفاية.'],
-      ['Always sharp.', 'دايمًا ذكي.', 'Then this will be fun.', 'يبقى هتبقى ممتعة.']],
-    ['Who are you?', 'إنت مين؟', '{n}. Remember it.', '{n}. افتكره.',
-      ['Why remember?', 'أفتكره ليه؟', 'You\'ll say it when you lose.', 'هتقوله وإنت بتخسر.'],
-      ['Noted.', 'اتسجل.', 'Good. Now focus.', 'حلو. ركز بقى.']],
-  ]],
-  ['One board. One winner. Not you.', 'بورد واحدة. فايز واحد. مش إنت.', [
-    ['Then who?', 'أمال مين؟', 'Look at the crystal.', 'بص في الكريستالة.',
-      ['I see me.', 'شايف نفسي.', 'That\'s a reflection. Of losing.', 'ده انعكاس. لخسارتك.'],
-      ['I see nothing.', 'مش شايف حاجة.', 'Exactly your future.', 'ده مستقبلك بالظبط.']],
-    ['Says who?', 'مين قال؟', 'The stars. And me.', 'النجوم. وأنا.',
-      ['Stars can be wrong.', 'النجوم ممكن تغلط.', 'Not tonight.', 'مش الليلة دي.'],
-      ['Mostly you.', 'إنت أكتر.', 'Mostly me. Yes.', 'أنا أكتر. أيوه.']],
-    ['We\'ll see.', 'هنشوف.', 'I already saw.', 'أنا شفت خلاص.',
-      ['Look again.', 'بص تاني.', 'Same answer. Calm.', 'نفس الإجابة. بهدوء.'],
-      ['Spoilers!', 'حرق!', 'Sorry. Act surprised.', 'آسف. اعمل نفسك متفاجئ.']],
-  ]],
-  ['Breathe in... and lose quietly.', 'خد نفس... واخسر بهدوء.', [
-    ['Breathe out... nope.', 'طلّع نفس... لأ.', 'Hm. Calm refusal. Nice.', 'امم. رفض هادي. حلو.',
-      ['Learned from you.', 'اتعلمته منك.', 'Then you\'ll lose calmly too.', 'يبقى هتخسر بهدوء برضه.'],
-      ['I\'m full of surprises.', 'أنا مليان مفاجآت.', 'I saw them all.', 'شفتها كلها.']],
-    ['I\'m breathing.', 'بتنفس أهو.', 'Good. The rest is my part.', 'حلو. والباقي عليّا.',
-      ['And the losing?', 'والخسارة؟', 'That part is yours.', 'دي عليك إنت.'],
-      ['Teamwork?', 'شغل فريق؟', 'No. Just my work.', 'لأ. شغلي أنا بس.']],
-    ['Loud loss instead.', 'لأ، خسارة بصوت عالي.', 'Too noisy. I prefer silence.', 'دوشة. أنا بحب الهدوء.',
-      ['Too bad.', 'معلش بقى.', 'Then I\'ll win louder.', 'يبقى هكسب بصوت أعلى.'],
-      ['Fine, quiet.', 'ماشي، بهدوء.', 'Thank you. Shh.', 'شكرًا. هشش.']],
-  ]],
-  ['My crystal hums. It likes your fear.', 'الكريستالة بتطن. بتحب خوفك.', [
-    ['I\'m not afraid.', 'أنا مش خايف.', 'Then why is it humming?', 'أمال بتطن ليه؟',
-      ['It\'s broken.', 'بايظة.', 'It\'s never broken. Like me.', 'عمرها ما باظت. زيي.'],
-      ['It\'s hungry.', 'جعانة.', 'Hm. Maybe. For wins.', 'امم. يمكن. للفوز.']],
-    ['Tell it to stop.', 'قولها تسكت.', 'It doesn\'t listen. Neither do I.', 'مبتسمعش. ولا أنا.',
-      ['Rude crystal.', 'كريستالة قليلة الذوق.', 'Honest crystal.', 'كريستالة صريحة.'],
-      ['Fine, hum.', 'ماشي، طنّي.', 'Mmm. Lovely sound.', 'امم. صوت جميل.']],
-    ['What else does it like?', 'بتحب إيه تاني؟', 'Calm minds. Rare ones.', 'العقول الهادية. النادرة.',
-      ['I\'m calm.', 'أنا هادي.', 'Prove it on the board.', 'اثبت على البورد.'],
-      ['Rare like me.', 'نادرة زيي.', 'We\'ll see how rare.', 'هنشوف نادر قد إيه.']],
-  ]],
-  ['Shh. Listen. That\'s the sound of me winning.', 'هشش. اسمع. ده صوت فوزي.', [
-    ['I hear nothing.', 'مش سامع حاجة.', 'Exactly. Silent wins.', 'بالظبط. فوز صامت.',
-      ['Clever.', 'ذكي.', 'I know. Quietly.', 'عارف. بهدوء.'],
-      ['That\'s nonsense.', 'ده كلام فاضي.', 'Nonsense wins too.', 'الكلام الفاضي بيكسب برضه.']],
-    ['Sounds like lag.', 'ده صوت لاج.', 'Funny. You won\'t laugh later.', 'ظريف. مش هتضحك بعدين.',
-      ['I\'ll laugh twice.', 'هضحك مرتين.', 'Laugh now, then.', 'اضحك دلوقتي بقى.'],
-      ['Okay, sorry.', 'ماشي، آسف.', 'Accepted. Calmly.', 'مقبول. بهدوء.']],
-    ['Mine is louder.', 'صوت فوزي أعلى.', 'Loud is not strong.', 'العالي مش قوي.',
-      ['Strong and loud.', 'قوي وعالي.', 'Then show me. Softly.', 'يبقى وريني. براحة.'],
-      ['Okay, quiet one.', 'ماشي يا هادي.', 'That\'s my name. Almost.', 'ده اسمي. تقريبًا.']],
-  ]],
-]);
+export default voice({
+  en: {
+    taunt: ['You won\'t even see me win.', 'Too slow. Too loud. Too easy.', 'Shh. Just lose quietly.'],
+    win: ['Gone before you noticed.', 'As planned.', 'My crystal saw this coming.'],
+    lose: ['...Impressive. This time.', 'You saw through me. Rare.', 'Next time, I won\'t hold back.'],
+    team: ['Fine. We work together. Quietly.', 'Calm minds solve faster.', 'Breathe. The answer will find us.'],
+    teamEnd: ['Not bad... partner.', 'Clean work. I approve.', 'We move well together.'],
+    cutin: {
+      first: ['I knew you\'d come to this level. I\'m {n}.', 'Shh. Don\'t be scared. I only watch. And win.', 'The crystal led me to your camp.', 'We meet at last. I saw this moment.', 'Quiet camp. I like it. For now.', 'You didn\'t hear me arrive. Nobody does.'],
+      revenge: ['You won last time. The crystal remembers.', 'I saw my loss. Now I see yours.', 'Calm. Patient. Back.', 'I let you win once. To learn you.', 'The stars changed. So did I.', 'A small debt. I\'ve come to collect it.'],
+      tease: ['I saw you lose before it happened. Again?', 'The crystal still hums your loss.', 'Back so soon? Brave.', 'You fell quietly last time. Good.', 'Same path. Same ending.', 'I won without a word. Remember?'],
+      long: ['Many moons. The crystal missed your fear.', 'You were away. I watched the empty camp.', 'Time passed. You grew. Interesting.', 'I felt you return.', 'Long silence. Now, a little noise.', 'Welcome back. I expected you.'],
+      milestone: ['A great number. The stars noticed.', 'This level was written long ago. With me in it.', 'A milestone. Let\'s test how calm you are.', 'Well done. Now breathe. Here I come.', 'Big level. Bigger shadow.', 'The crystal glows for you. And against you.'],
+    },
+    talks: [
+      ['I\'ve been watching you play.', [
+        ['That\'s creepy.', 'Creepy is a strong word. Curious.', ['Still creepy.', 'Then I\'ll watch quietly.'], ['Curious about what?', 'How you\'ll lose.']],
+        ['What did you see?', 'Fast hands. Slow eyes.', ['My eyes are fine.', 'Then see this coming.'], ['Teach me then.', 'Watch. Breathe. Wait.']],
+        ['Like what you see?', 'Some of it.', ['Which part?', 'The part where you try.'], ['Ouch.', 'Truth stings. Gently.']],
+      ]],
+      ['Did you think you were alone here?', [
+        ['I did, yes.', 'Nobody is ever alone. I\'m here.', ['Comforting.', 'It shouldn\'t be.'], ['Go away.', 'After I win. Gently.']],
+        ['I knew you were.', 'Hm. Sharper than I thought.', ['Thanks.', 'Still not sharp enough.'], ['Always sharp.', 'Then this will be fun.']],
+        ['Who are you?', '{n}. Remember it.', ['Why remember?', 'You\'ll say it when you lose.'], ['Noted.', 'Good. Now focus.']],
+      ]],
+      ['One board. One winner. Not you.', [
+        ['Then who?', 'Look at the crystal.', ['I see me.', 'That\'s a reflection. Of losing.'], ['I see nothing.', 'Exactly your future.']],
+        ['Says who?', 'The stars. And me.', ['Stars can be wrong.', 'Not tonight.'], ['Mostly you.', 'Mostly me. Yes.']],
+        ['We\'ll see.', 'I already saw.', ['Look again.', 'Same answer. Calm.'], ['Spoilers!', 'Sorry. Act surprised.']],
+      ]],
+      ['Breathe in... and lose quietly.', [
+        ['Breathe out... nope.', 'Hm. Calm refusal. Nice.', ['Learned from you.', 'Then you\'ll lose calmly too.'], ['I\'m full of surprises.', 'I saw them all.']],
+        ['I\'m breathing.', 'Good. The rest is my part.', ['And the losing?', 'That part is yours.'], ['Teamwork?', 'No. Just my work.']],
+        ['Loud loss instead.', 'Too noisy. I prefer silence.', ['Too bad.', 'Then I\'ll win louder.'], ['Fine, quiet.', 'Thank you. Shh.']],
+      ]],
+      ['My crystal hums. It likes your fear.', [
+        ['I\'m not afraid.', 'Then why is it humming?', ['It\'s broken.', 'It\'s never broken. Like me.'], ['It\'s hungry.', 'Hm. Maybe. For wins.']],
+        ['Tell it to stop.', 'It doesn\'t listen. Neither do I.', ['Rude crystal.', 'Honest crystal.'], ['Fine, hum.', 'Mmm. Lovely sound.']],
+        ['What else does it like?', 'Calm minds. Rare ones.', ['I\'m calm.', 'Prove it on the board.'], ['Rare like me.', 'We\'ll see how rare.']],
+      ]],
+      ['Shh. Listen. That\'s the sound of me winning.', [
+        ['I hear nothing.', 'Exactly. Silent wins.', ['Clever.', 'I know. Quietly.'], ['That\'s nonsense.', 'Nonsense wins too.']],
+        ['Sounds like lag.', 'Funny. You won\'t laugh later.', ['I\'ll laugh twice.', 'Laugh now, then.'], ['Okay, sorry.', 'Accepted. Calmly.']],
+        ['Mine is louder.', 'Loud is not strong.', ['Strong and loud.', 'Then show me. Softly.'], ['Okay, quiet one.', 'That\'s my name. Almost.']],
+      ]],
+    ],
+  },
+  ar: {
+    taunt: ['ششش... ركّز لو تقدر.', 'شايف الجاي؟ أنا شايفه.', 'الهدوء ده آخر حاجة هادية.', 'غمّض... وافتح على الخسارة.'],
+    win: ['زي ما شفت بالظبط.', 'الكريستالة مبتكدبش.', 'خسارة هادية. شكرًا.', 'كنت عارف من الأول.'],
+    lose: ['امم... ده ماكانش في الرؤية.', 'إنت غيّرت المكتوب.', 'هبص في الكريستالة تاني.', 'برافو. نادرًا ما بقولها.'],
+    team: ['هشوفلك الطريق.', 'امشي ورا الكريستالة.', 'إحنا الاتنين... وهدوء.'],
+    teamEnd: ['شفتها كده من الأول.', 'فريق هادي... ومنتصر.', 'الكريستالة مبسوطة.'],
+    cutin: {
+      first: ['كنت عارف إنك هتوصل للمستوى ده. أنا {n}.', 'متخافش... أنا بتفرج بس. وبكسب.', 'الكريستالة دلتني على معسكرك.', 'أخيرًا اتقابلنا. شفت اللحظة دي قبل كده.', 'معسكر هادي. عاجبني... مؤقتًا.', 'محستش بيا وأنا داخل. محدش بيحس.'],
+      revenge: ['كسبتني المرة اللي فاتت. الكريستالة فاكرة.', 'شفت خسارتي... ودلوقتي شايف خسارتك.', 'هادي... صبور... ورجعت.', 'سيبتك تكسب مرة عشان أفهمك.', 'النجوم اتغيرت، وأنا كمان.', 'دين صغير... وجاي أخده.'],
+      tease: ['شفتك بتخسر قبل ما تحصل. تاني؟', 'الكريستالة لسه بتطن بخسارتك.', 'رجعت بسرعة كده؟ شجاع.', 'وقعت بهدوء المرة اللي فاتت. كويس.', 'نفس الطريق... ونفس النهاية.', 'كسبتك من غير ولا كلمة. فاكر؟'],
+      long: ['شهور كتير... الكريستالة وحشها خوفك.', 'كنت غايب، وأنا براقب المعسكر الفاضي.', 'الوقت عدّى وإنت كبرت. مثير.', 'حسيت برجوعك.', 'سكوت طويل... ودلوقتي شوية دوشة.', 'أهلًا تاني. كنت مستنيك.'],
+      milestone: ['رقم كبير. النجوم خدت بالها.', 'المستوى ده مكتوب من زمان... وأنا فيه.', 'مناسبة. نشوف هدوءك قد إيه.', 'برافو. خد نفس... أنا جاي.', 'مستوى كبير وضل أكبر.', 'الكريستالة منورة عشانك... وضدك.'],
+    },
+    talks: [
+      ['شفتك قبل ما تيجي.', [
+        ['شفتني فين؟', 'في الكريستالة... ووشك قلقان.', ['مش قلقان.', 'الكريستالة شايفة غير كده.'], ['بطّل تبص.', 'مقدرش، دي طبيعتي.']],
+        ['ده مخيف شوية.', 'الخوف بداية الفهم.', ['فهم إيه؟', 'إنك هتخسر.'], ['مش خايف.', 'كويس... ده أحسن للعرض.']],
+        ['وشفت النتيجة؟', 'شفتها... ومش هقولك.', ['قولي.', 'هتعرف بنفسك.'], ['يبقى مش شايف.', 'هه... هنشوف.']],
+      ]],
+      ['الهدوء ده مش صدفة.', [
+        ['أمال إيه؟', 'استعداد.', ['لإيه؟', 'للحظة اللي هتتلخبط فيها.'], ['مش هتلخبط.', 'كلهم بيقولوا كده... قبلها.']],
+        ['أنا مش هادي.', 'باين... ودي نقطة ضعفك.', ['ونقطة ضعفك؟', 'معنديش... تقريبًا.'], ['هتفرق؟', 'هتفرق كتير.']],
+        ['علمني الهدوء.', 'خد نفس... واستنى.', ['استنى إيه؟', 'استنى خسارتك بهدوء.'], ['بس كده؟', 'بس كده. والباقي عليّا.']],
+      ]],
+      ['في حاجة بتلمع في عينك.', [
+        ['ثقة.', 'الثقة بتلمع... وبتنطفي.', ['مش هتنطفي.', 'نشوف لما الضلمة تيجي.'], ['حلوة الجملة.', 'عارف.']],
+        ['ده انعكاس الكريستالة.', 'ذكي... أكتر مما توقعت.', ['شكرًا.', 'متفرحش، ده مش كفاية.'], ['دايمًا ذكي.', 'هنشوف على البورد.']],
+        ['ده خوف.', 'صريح... عاجبني.', ['ده هيفرق؟', 'هيخليني أرحمك... شوية.'], ['بهزر.', 'عارف... الكريستالة قالتلي.']],
+      ]],
+      ['كل حركة ليها صدى.', [
+        ['وحركتك؟', 'صداها بيوصل بعد ما تخسر.', ['غامض أوي.', 'ده المقصود.'], ['مفهمتش.', 'هتفهم... بعدين.']],
+        ['ده كلام كبير.', 'والفعل أكبر.', ['وريني.', 'بهدوء... هوريك.'], ['خلاص اتكلمنا كتير.', 'صح. يلا.']],
+        ['أنا حركاتي سريعة.', 'السرعة صوتها عالي... وأنا بسمع كويس.', ['يعني هتعرفني؟', 'عرفتك خلاص.'], ['ماشي.', 'يلا بينا.']],
+      ]],
+      ['الكريستالة بتسألك سؤال.', [
+        ['سؤال إيه؟', 'إنت جاهز تخسر ولا لسه؟', ['لسه.', 'يبقى هستنى... ثواني.'], ['مش هخسر.', 'الكريستالة ضحكت.']],
+        ['قولها متسألش.', 'مبتسمعش الكلام... زيي.', ['عنيدة.', 'وصبورة.'], ['ماشي.', 'كويس.']],
+        ['وأنا بسألها.', 'اسأل... بس مش هترد عليك.', ['ليه؟', 'عشان بترد عليّا أنا بس.'], ['مش عادل.', 'مين قال إن في عدل؟']],
+      ]],
+      ['مش هتسمعني وأنا جاي.', [
+        ['هسمعك.', 'محدش سمعني قبل كده.', ['أنا أول واحد.', 'نشوف.'], ['خليك في حالك.', 'حالي هو إنت دلوقتي.']],
+        ['مش مهم.', 'هيفرق لما تلاقي البورد ضلمة.', ['ضلمة إزاي؟', 'هتعرف.'], ['أنا مش بخاف من الضلمة.', 'كويس... هنختبرها.']],
+        ['تعالى من قدام.', 'مش طبعي... بس ماشي.', ['شكرًا.', 'متتعودش.'], ['أخيرًا.', 'أهو. شايفني؟']],
+      ]],
+    ],
+  },
+});

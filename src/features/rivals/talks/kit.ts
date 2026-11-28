@@ -1,71 +1,97 @@
-import { talks } from './make';
+import { voice } from './make';
 
 /** Kit: orange toolbox with claw hands, handy, tricky, cheerful show-off. */
-export default talks([
-  ['{n}\'s here! Every tool, every trick.', '{n} وصل! كل عدة وكل حيلة.', [
-    ['I have tricks too.', 'وأنا عندي حيل كمان.', 'One trick? I have a whole drawer.', 'حيلة واحدة؟ عندي درج كامل.',
-      ['Quality, not drawers.', 'الجودة مش الأدراج.', 'My drawers have quality.', 'أدراجي فيها جودة.'],
-      ['Show me one.', 'وريني واحدة.', 'Tada! ...It\'s a spoon.', 'تادا! ...دي معلقة.']],
-    ['Tools won\'t save you.', 'العدة مش هتنقذك.', 'There\'s a tool for saving too!', 'فيه عدة للإنقاذ كمان!',
-      ['There isn\'t.', 'مفيش.', 'Hmm. Adding it to the list.', 'امم. هضيفها للقايمة.'],
-      ['Which one?', 'أنهي واحدة؟', 'The win-wrench. Very rare.', 'مفتاح الفوز. نادر جدًا.']],
-    ['Lend me a tool?', 'تسلفني عدة؟', 'Sure! It\'s the losing hammer.', 'أكيد! دي شاكوش الخسارة.',
-      ['Keep it.', 'خليه معاك.', 'Aww. Generous loser.', 'يا عيني. خسران كريم.'],
-      ['I\'ll use it on you.', 'هستخدمه عليك.', 'Wrong end! Ha!', 'من الناحية الغلط! ها!']],
-  ]],
-  ['Need a hand? I have three.', 'محتاج إيد؟ عندي تلاتة.', [
-    ['Two is enough.', 'اتنين كفاية.', 'Two is slow. Three is fun.', 'اتنين بطيء. تلاتة متعة.',
-      ['Three is weird.', 'تلاتة غريب.', 'Weird and winning!', 'غريب وكسبان!'],
-      ['Okay, fun.', 'ماشي، متعة.', 'Clap clap clap! See?', 'سقفة سقفة سقفة! شفت؟']],
-    ['Give me one.', 'اديني واحدة.', 'After the match. Maybe.', 'بعد الماتش. يمكن.',
-      ['Deal.', 'اتفقنا.', 'Shake on it! Pick a hand!', 'سلّم! اختار إيد!'],
-      ['Now!', 'دلوقتي!', 'Greedy! I like it.', 'طماع! عجبني.']],
-    ['Keep your claws.', 'خلّي مخالبك عندك.', 'They\'re not claws. They\'re grabbers.', 'دي مش مخالب. دي ماسكات.',
-      ['Same thing.', 'نفس الحاجة.', 'Grabbers grab wins.', 'الماسكات بتمسك الفوز.'],
-      ['Okay, grabbers.', 'ماشي، ماسكات.', 'Thank you! Grab grab!', 'شكرًا! مسكة مسكة!']],
-  ]],
-  ['Open the lid... surprise! It\'s your defeat!', 'افتح الغطا... مفاجأة! دي خسارتك!', [
-    ['Close the lid.', 'اقفل الغطا.', 'Too late! It\'s out! Run!', 'فات الأوان! خرجت! اجري!',
-      ['I\'ll catch it.', 'همسكها.', 'It\'s fast. Like me.', 'هي سريعة. زيي.'],
-      ['Run where?', 'أجري فين؟', 'To the board! Go go go!', 'على البورد! يلا يلا يلا!']],
-    ['That\'s your defeat.', 'دي خسارتك إنت.', 'Wrong box! Mine says "winner".', 'علبة غلط! بتاعتي مكتوب عليها "فايز".',
-      ['Labels lie.', 'الملصقات بتكدب.', 'Not mine! I printed it.', 'بتاعتي لأ! أنا طبعته.'],
-      ['Fine, check it.', 'ماشي، اتأكد.', 'Checked. Still winner.', 'اتأكدت. برضه فايز.']],
-    ['Lame surprise.', 'مفاجأة بايخة.', 'Ouch! I worked hard on that.', 'آه! تعبت فيها.',
-      ['Work harder.', 'اتعب أكتر.', 'I\'ll build a better one!', 'هعمل واحدة أحلى!'],
-      ['Okay, it was cute.', 'ماشي، كانت لطيفة.', 'Yay! I knew it!', 'هييه! كنت عارف!']],
-  ]],
-  ['I fix things. Today I fix the score.', 'أنا بصلّح حاجات. النهارده هصلّح السكور.', [
-    ['The score\'s fine.', 'السكور تمام.', 'It\'s missing my win!', 'ناقصه فوزي!',
-      ['It\'s missing mine.', 'ناقصه فوزي أنا.', 'Then we both need tools!', 'يبقى إحنا الاتنين محتاجين عدة!'],
-      ['Add it if you can.', 'ضيفه لو تقدر.', 'Watch me! Clank clank!', 'اتفرج! طاخ طاخ!']],
-    ['Fix my phone first.', 'صلّح موبايلي الأول.', 'After the match. Fee: one win.', 'بعد الماتش. الأجرة: فوز.',
-      ['Too expensive.', 'غالي أوي.', 'Quality costs!', 'الجودة ليها تمن!'],
-      ['Fine. Deal.', 'ماشي. اتفقنا.', 'Pleasure doing business!', 'اتشرفت بالتعامل!']],
-    ['Don\'t touch my score.', 'متلمسش السكور بتاعي.', 'Too late. I tightened it.', 'فات الأوان. ربطته.',
-      ['Loosen it!', 'فكّه!', 'Wrong direction. Oops!', 'الاتجاه الغلط. أوبس!'],
-      ['Thanks?', 'شكرًا؟', 'Anytime! Free service.', 'في أي وقت! الخدمة مجانية.']],
-  ]],
-  ['Clamp down! This will be quick.', 'شد حيلك! هتبقى سريعة.', [
-    ['Quick for who?', 'سريعة على مين؟', 'For both! Mostly for you.', 'على الاتنين! عليك إنت أكتر.',
-      ['We\'ll see.', 'هنشوف.', 'I already saw. With my third eye!', 'أنا شفت. بعيني التالتة!'],
-      ['Mostly?', 'أكتر؟', 'Okay, only for you.', 'ماشي، عليك إنت بس.']],
-    ['I like it slow.', 'بحبها بطيئة.', 'Slow is for screws. Not me.', 'البطء للمسامير. مش ليا.',
-      ['Screws hold things.', 'المسامير بتمسك.', 'True. Respect to screws.', 'صح. احترامي للمسامير.'],
-      ['Then hurry.', 'يبقى بسرعة.', 'Hurrying! Clank!', 'بسرّع! طاخ!']],
-    ['Clamped. Go.', 'شدّيت. يلا.', 'Ooh, ready already!', 'أوه، جاهز من بدري!',
-      ['Always ready.', 'دايمًا جاهز.', 'Like a good toolbox!', 'زي علبة عدة كويسة!'],
-      ['Stop talking.', 'بطّل كلام.', 'Lid closed. Zip.', 'الغطا اتقفل. زيب.']],
-  ]],
-  ['Hey! Want a sticker? It says "I lost to {n}".', 'هاي! تحب ستيكر؟ مكتوب عليه "خسرت قدام {n}".', [
-    ['Make one for you.', 'اعمل واحد لنفسك.', 'I\'d never need it!', 'عمري ما هحتاجه!',
-      ['I\'ll print it.', 'هطبعهولك.', 'Use my printer. It only prints wins.', 'استخدم طابعتي. بتطبع فوز بس.'],
-      ['Never say never.', 'متقولش أبدًا.', 'Okay... rarely say never.', 'ماشي... نادرًا ما أقول أبدًا.']],
-    ['Sure, I\'ll frame it.', 'أكيد، هبروزه.', 'Wow, good sport! Rare!', 'واو، روح رياضية! نادرة!',
-      ['I\'ll still win.', 'وبرضه هكسب.', 'Then frame that too!', 'يبقى بروز دي كمان!'],
-      ['Thanks.', 'شكرًا.', 'Stick it on your forehead.', 'لزقه على جبهتك.']],
-    ['No thanks.', 'لأ شكرًا.', 'You\'ll earn it soon anyway.', 'هتستاهله قريب على أي حال.',
-      ['Doubt it.', 'أشك.', 'I\'ll save one for you.', 'هشيلك واحد.'],
-      ['Ha, funny.', 'ها، ظريف.', 'I\'m a funny box!', 'أنا علبة ظريفة!']],
-  ]],
-]);
+export default voice({
+  en: {
+    taunt: ['Need a hand? I have three.', 'Clamp down, you\'re falling behind!', 'Toolbox open. Your chances closed.'],
+    win: ['Fixed it! The win, I mean.', 'Job done, tools packed.', 'Need a manual for next time?'],
+    lose: ['Wrong tool for the job!', 'Okay, you out-fixed me.', 'Back in the box I go.'],
+    team: ['Team toolbox, assemble!', 'I\'ll hand you what you need.', 'Let\'s fix this board up.'],
+    teamEnd: ['Built that together!', 'Great teamwork, partner!', 'Same team next time?'],
+    cutin: {
+      first: ['Ta-da! {n} the toolbox, at your service!', 'Hi! I fix things. And break them. Mostly break.', 'Ooh, a fresh camp! Got anything I can borrow?', 'Surprise visit! I brought gadgets!', 'Click-clack! New friend unlocked!', 'Pardon me, just testing a trick on you.'],
+      revenge: ['You beat me. I built a new trick for you!', 'Upgraded claws, upgraded plan!', 'I spent all night in the workshop. For you!', 'Last time was version one. Meet version two!', 'Revenge, with extra gadgets!', 'I kept your win as a blueprint. Now I fix it.'],
+      tease: ['Hey, it\'s my favourite loser! Hi!', 'Still stuck since last time? I have a tool!', 'I won so hard my claws clapped.', 'Want me to go easy? Ha, no.', 'Look who came back for another lesson!', 'My best trick? Beating you. Again soon!'],
+      long: ['Whoa! Where have you been? I polished my tools ten times!', 'Long time! You got a new level, I got new gadgets!', 'I missed you! Nobody falls for my tricks like you.', 'Welcome back, buddy!', 'You were gone so long my bolts got bored.', 'Hey stranger! Ready for a surprise?'],
+      milestone: ['Big level! I made you a gift! It explodes. Kidding!', 'Milestone! Time for my best trick!', 'Woo! Big number! Big prank!', 'Congrats! Here, hold this. Oops.', 'So many levels! You deserve chaos!', 'Party! I brought the tools and the trouble!'],
+    },
+    talks: [
+      ['{n}\'s here! Every tool, every trick.', [
+        ['I have tricks too.', 'One trick? I have a whole drawer.', ['Quality, not drawers.', 'My drawers have quality.'], ['Show me one.', 'Tada! ...It\'s a spoon.']],
+        ['Tools won\'t save you.', 'There\'s a tool for saving too!', ['There isn\'t.', 'Hmm. Adding it to the list.'], ['Which one?', 'The win-wrench. Very rare.']],
+        ['Lend me a tool?', 'Sure! It\'s the losing hammer.', ['Keep it.', 'Aww. Generous loser.'], ['I\'ll use it on you.', 'Wrong end! Ha!']],
+      ]],
+      ['Need a hand? I have three.', [
+        ['Two is enough.', 'Two is slow. Three is fun.', ['Three is weird.', 'Weird and winning!'], ['Okay, fun.', 'Clap clap clap! See?']],
+        ['Give me one.', 'After the match. Maybe.', ['Deal.', 'Shake on it! Pick a hand!'], ['Now!', 'Greedy! I like it.']],
+        ['Keep your claws.', 'They\'re not claws. They\'re grabbers.', ['Same thing.', 'Grabbers grab wins.'], ['Okay, grabbers.', 'Thank you! Grab grab!']],
+      ]],
+      ['Open the lid... surprise! It\'s your defeat!', [
+        ['Close the lid.', 'Too late! It\'s out! Run!', ['I\'ll catch it.', 'It\'s fast. Like me.'], ['Run where?', 'To the board! Go go go!']],
+        ['That\'s your defeat.', 'Wrong box! Mine says "winner".', ['Labels lie.', 'Not mine! I printed it.'], ['Fine, check it.', 'Checked. Still winner.']],
+        ['Lame surprise.', 'Ouch! I worked hard on that.', ['Work harder.', 'I\'ll build a better one!'], ['Okay, it was cute.', 'Yay! I knew it!']],
+      ]],
+      ['I fix things. Today I fix the score.', [
+        ['The score\'s fine.', 'It\'s missing my win!', ['It\'s missing mine.', 'Then we both need tools!'], ['Add it if you can.', 'Watch me! Clank clank!']],
+        ['Fix my phone first.', 'After the match. Fee: one win.', ['Too expensive.', 'Quality costs!'], ['Fine. Deal.', 'Pleasure doing business!']],
+        ['Don\'t touch my score.', 'Too late. I tightened it.', ['Loosen it!', 'Wrong direction. Oops!'], ['Thanks?', 'Anytime! Free service.']],
+      ]],
+      ['Clamp down! This will be quick.', [
+        ['Quick for who?', 'For both! Mostly for you.', ['We\'ll see.', 'I already saw. With my third eye!'], ['Mostly?', 'Okay, only for you.']],
+        ['I like it slow.', 'Slow is for screws. Not me.', ['Screws hold things.', 'True. Respect to screws.'], ['Then hurry.', 'Hurrying! Clank!']],
+        ['Clamped. Go.', 'Ooh, ready already!', ['Always ready.', 'Like a good toolbox!'], ['Stop talking.', 'Lid closed. Zip.']],
+      ]],
+      ['Hey! Want a sticker? It says "I lost to {n}".', [
+        ['Make one for you.', 'I\'d never need it!', ['I\'ll print it.', 'Use my printer. It only prints wins.'], ['Never say never.', 'Okay... rarely say never.']],
+        ['Sure, I\'ll frame it.', 'Wow, good sport! Rare!', ['I\'ll still win.', 'Then frame that too!'], ['Thanks.', 'Stick it on your forehead.']],
+        ['No thanks.', 'You\'ll earn it soon anyway.', ['Doubt it.', 'I\'ll save one for you.'], ['Ha, funny.', 'I\'m a funny box!']],
+      ]],
+    ],
+  },
+  ar: {
+    taunt: ['خد دي! صنعة إيدي.', 'تريكة صغيرة... وكبيرة عليك.', 'عندي عدة لكل مصيبة!', 'هوب! اتقفشت.'],
+    win: ['تا دا! الخدعة نجحت.', 'كيت كسب بالكماشة!', 'كانت أسهل من فك مسمار.', 'عايز تعرف السر؟ لأ.'],
+    lose: ['أوبس! العدة خانتني.', 'إنت عرفت التريكة؟ إزاي!', 'ماشي يا حريف، المرة دي.', 'هعمل اختراع جديد عشانك.'],
+    team: ['فريق العدة جاهز!', 'إنت تحل وأنا أفك الألغاز.', 'عندي أداة لكل مشكلة، يلا!'],
+    teamEnd: ['شغل حريفة!', 'إحنا اختراع ناجح!', 'تاني؟ عندي أفكار كتير!'],
+    cutin: {
+      first: ['تا دا! {n} صندوق العدة في خدمتك.', 'أهلًا! بصلّح حاجات... وببوظ أكتر.', 'معسكر جديد! عندك حاجة أستلفها؟', 'زيارة مفاجئة! وجبت معايا أدوات.', 'كليك كلاك! صاحب جديد!', 'لا مؤاخذة، بجرب تريكة عليك.'],
+      revenge: ['غلبتني؟ عملتلك تريكة جديدة!', 'كماشة جديدة وخطة جديدة!', 'سهرت في الورشة طول الليل عشانك.', 'دي النسخة التانية يا صاحبي.', 'تار بأدوات زيادة!', 'حفظت فوزك كتصميم، وجاي أصلّحه.'],
+      tease: ['أهلًا بالخسران المفضل عندي!', 'لسه متزنق من آخر مرة؟ معايا أداة.', 'كسبت لدرجة إن الكماشة صقفت.', 'عايزني أهدى عليك؟ هه، لأ.', 'شوف مين رجع ياخد درس!', 'أحلى تريكة عندي؟ إني أغلبك.'],
+      long: ['إنت فين كل ده؟ لمّعت العدة عشر مرات!', 'بقالنا كتير! إنت ليفل جديد وأنا أدوات جديدة.', 'وحشتني! محدش بيقع في تريكاتي زيك.', 'أهلًا يا صاحبي!', 'غبت لدرجة إن المسامير زهقت.', 'يا غريب! جاهز لمفاجأة؟'],
+      milestone: ['مستوى كبير! عملتلك هدية... بتفرقع. بهزر!', 'مناسبة! يبقى أحلى تريكة عندي.', 'رقم كبير، يبقى مقلب كبير!', 'مبروك! امسك دي... أوبس.', 'مستويات كتير! تستاهل شوية هرجلة.', 'حفلة! جبت العدة وجبت المشاكل.'],
+    },
+    talks: [
+      ['بص الكماشة الجديدة! حلوة؟', [
+        ['حلوة جدًا.', 'شكرًا! وبتقفش كويس.', ['تقفش إيه؟', 'نقاطك.'], ['خليها بعيد.', 'متقلقش... أو اقلق شوية.']],
+        ['شكلها خطر.', 'هي خطر فعلًا، بس على البورد.', ['متجربهاش عليّا.', 'وعد... تقريبًا.'], ['جربها.', 'إنت اللي قلت!']],
+        ['قديمة.', 'قديمة؟ دي لسه طالعة من الورشة!', ['ورشة مين؟', 'ورشتي، ومفيش أحسن منها.'], ['ماشي يا صنايعي.', 'صنايعي ونجم كمان.']],
+      ]],
+      ['عندي تريكة. عايز تشوفها؟', [
+        ['وريني.', 'مش دلوقتي، لما تبقى مش واخد بالك.', ['هاخد بالي.', 'كلهم بيقولوا كده.'], ['خبيث.', 'حريف مش خبيث.']],
+        ['لأ شكرًا.', 'هتشوفها غصب عنك.', ['هقفلّك.', 'مش هتعرف تقفل الصندوق.'], ['خلاص وريني.', 'كده أحسن.']],
+        ['أنا عندي أحسن.', 'بجد؟ نبدّل؟', ['لأ.', 'يبقى مش عندك.'], ['ماشي.', 'إنت الأول.']],
+      ]],
+      ['كل حاجة عندي ليها أداة. حتى إنت.', [
+        ['أنا ليا أداة؟', 'آه، مفك صغير يفكّك.', ['مش هتفكني.', 'دي مش مشكلة، عندي شاكوش.'], ['مفك ليه؟', 'عشان إنت مربوط أوي.']],
+        ['ده تهديد؟', 'لأ، ده كتالوج.', ['كتالوج إيه؟', 'كتالوج خسارتك.'], ['كلامك حلو.', 'وعدتي أحلى.']],
+        ['وأنا عندي حل ليك.', 'حل؟ جرّب تفتحني الأول.', ['هفتحك.', 'القفل ده بتاعي.'], ['مش محتاج.', 'يبقى نلعب.']],
+      ]],
+      ['أنا بصلّح... وساعات بفك. خمّن النهارده إيه.', [
+        ['بتصلّح.', 'غلط! النهارده يوم فك.', ['يا خبر.', 'متخافش، هركّبك بعدين.'], ['ارحمني.', 'هرحمك لما أكسب.']],
+        ['بتفك.', 'صح! خد نجمة... وخد خسارة.', ['شكرًا.', 'بلاش شكر، العب.'], ['مش هتفكني.', 'نشوف.']],
+        ['مش فارقة.', 'فارقة! أنا مصنّف لكل حاجة.', ['مصنّف إيه؟', 'مصنّف حريف.'], ['ماشي.', 'يلا يا عم.']],
+      ]],
+      ['صندوقي مليان مفاجآت. أفتح واحدة؟', [
+        ['افتح.', 'تراك تاك! مقلب.', ['مقلب إيه؟', 'هتعرف وإنت بتلعب.'], ['مش مضحك.', 'ده عشان لسه بدري.']],
+        ['لأ، اقفله.', 'متأخرة، فتحته من بدري.', ['ليه؟', 'عشان أنا مستعجل أكسب.'], ['هقفله أنا.', 'جرّب.']],
+        ['كلها لعب عيال.', 'لعب عيال بس بتغلب.', ['مش هتغلبني.', 'إنت اللي قلت.'], ['ماشي.', 'يلا بقى.']],
+      ]],
+      ['أنا مش بغش. أنا شاطر بس.', [
+        ['أكيد؟', 'أكيد... بنسبة كبيرة.', ['قد إيه؟', 'كفاية إني أكسب.'], ['مش مصدقك.', 'متصدقنيش، شوف.']],
+        ['ماشي يا شاطر.', 'أخيرًا حد معترف.', ['اعتراف مؤقت.', 'هيبقى دايم بعد الماتش.'], ['متتغرش.', 'ده مش غرور، ده اختراع.']],
+        ['ده غش.', 'ده ذكاء صناعي... من صناعة إيدي.', ['هبلّغ.', 'بلّغ، أنا مسجّل براءة اختراع.'], ['خلاص.', 'يلا نلعب.']],
+      ]],
+    ],
+  },
+});

@@ -1,23 +1,24 @@
-import type { Line, Talk, TalkReply } from '../chats';
+import type { Talk, Voice, VoiceLang } from '../chats';
 
-/** A follow-up: [your line en, ar, its answer en, ar]. */
-type RawMore = [string, string, string, string];
-/** A reply: [your line en, ar, its answer en, ar, follow-up A, follow-up B]. */
-type RawReply = [string, string, string, string, RawMore, RawMore];
-/** A talk: [its opener en, ar, 3 replies]. */
-export type RawTalk = [string, string, [RawReply, RawReply, RawReply]];
+/** A follow-up: [your line, its answer]. */
+type RawMore = [string, string];
+/** A reply: [your line, its answer, follow-up A, follow-up B]. */
+type RawReply = [string, string, RawMore, RawMore];
+/** A talk: [its opener, 3 replies made for that opener]. */
+export type RawTalk = [string, [RawReply, RawReply, RawReply]];
+type RawLang = Omit<VoiceLang, 'talks'> & { talks: RawTalk[] };
 
-const L = (en: string, ar: string): Line => ({ en, ar });
-
-/** Turns the compact talk lists in this folder into chat trees. Arabic lines are written on their own in Egyptian
- * Arabic, never translated word for word. */
-export function talks(raw: RawTalk[]): Talk[] {
-  return raw.map(([he, ha, rs]) => ({
-    hello: L(he, ha),
-    replies: rs.map(([ye, ya, te, ta, a, b]): TalkReply => ({
-      you: L(ye, ya),
-      them: L(te, ta),
-      more: [a, b].map(([y2e, y2a, t2e, t2a]) => ({ you: L(y2e, y2a), them: L(t2e, t2a) })) as TalkReply['more'],
-    })) as Talk['replies'],
+const tree = (raw: RawTalk[]): Talk[] =>
+  raw.map(([hello, rs]) => ({
+    hello,
+    replies: rs.map(([you, them, a, b]) => ({ you, them, more: [{ you: a[0], them: a[1] }, { you: b[0], them: b[1] }] })) as Talk['replies'],
   }));
+
+/**
+ * One character's voice. English and Arabic are written SEPARATELY (Yazan 2026-11-28): each language has its own
+ * lines and its own chats, and the Arabic is natural Egyptian Arabic made for the moment, never a translation of the
+ * English. The two lists do not line up and do not need the same length.
+ */
+export function voice(v: { en: RawLang; ar: RawLang }): Voice {
+  return { en: { ...v.en, talks: tree(v.en.talks) }, ar: { ...v.ar, talks: tree(v.ar.talks) } };
 }

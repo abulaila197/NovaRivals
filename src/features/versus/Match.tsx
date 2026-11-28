@@ -8,7 +8,7 @@ import { GameHeader, HEARTS, useTopY } from '@/features/game/GameHeader';
 import { AdBadge, AdStub, BigButton, HeartIcon, Sheet, SheetTitle } from '@/features/game/ui';
 import type { Level } from '@/features/moon/levels';
 import { PlayArea } from '@/features/moon/PlayArea';
-import { CHATS, fill, pick } from '@/features/rivals/chats';
+import { say } from '@/features/rivals/chats';
 import { EffectOverlay } from '@/features/rivals/effects';
 import { boardProfile } from '@/features/moon/profile';
 import { AD_BOOST, matchChance, recordMatch, recordSolve, rivalTime, roundChance, type Ctx } from '@/features/rivals/brain';
@@ -25,6 +25,8 @@ import { ResultCinematic, roundWins, type RoundResult } from './ResultCinematic'
 
 const BACKDROP = require('../../../assets/images/backdrop.webp');
 const CUT_MS = 1500;
+/** screenshot builds only: show the rival hot or tilting */
+const SHOT_MOOD = process.env.EXPO_PUBLIC_SHOTS === '1' ? ((globalThis as { __nrMood?: Mood }).__nrMood ?? null) : null;
 const TICK = 100;
 
 export type MatchResult = { rounds: RoundResult[]; youWin: boolean; youTotal: number; rivalTotal: number };
@@ -144,7 +146,7 @@ export function Match({ you, rival, levels, talk = true, ctx, title, replayWithA
         c.lastCast = c.you;
         const ms = Math.max(1500, effectMs(rival, you));
         c.lockUntil = now + CUT_MS + ms;
-        setCast({ who: 'rival', line: fill(pick(CHATS[rival.char].taunt), lang, rival), at: now });
+        setCast({ who: 'rival', line: say(rival, 'taunt', lang), at: now });
         buzz('medium');
         setTimeout(() => { setCast(null); setFx({ id: effectOf(rival), ms, until: Date.now() + ms }); }, CUT_MS);
         setTimeout(() => setFx(null), CUT_MS + ms);
@@ -163,7 +165,7 @@ export function Match({ you, rival, levels, talk = true, ctx, title, replayWithA
     c.youBar = 0;
     const ms = effectMs(you, rival);
     c.lockUntil = now + CUT_MS;
-    setCast({ who: 'you', line: fill(pick(CHATS[you.char].taunt), lang, you), at: now });
+    setCast({ who: 'you', line: say(you, 'taunt', lang), at: now });
     buzz('medium');
     // your effect hits the rival after the cut-in: its clock stops for the effect's time
     setTimeout(() => { setCast(null); clock.current.frozenUntil = Date.now() + ms; }, CUT_MS);
@@ -220,7 +222,7 @@ export function Match({ you, rival, levels, talk = true, ctx, title, replayWithA
   const rivalTotal = results.reduce((a, r) => a + r.rival.score, 0);
   const wins = roundWins(results);
   const youWin = wins.you > wins.rival;
-  const endLine = useMemo(() => fill(pick(CHATS[rival.char][youWin ? 'lose' : 'win']), lang, rival), [phase === 'result']); // eslint-disable-line react-hooks/exhaustive-deps
+  const endLine = useMemo(() => say(rival, youWin ? 'lose' : 'win', lang), [phase === 'result']); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------- layout ----------
   const c = clock.current;
@@ -244,7 +246,7 @@ export function Match({ you, rival, levels, talk = true, ctx, title, replayWithA
         <View style={{ alignItems: 'center' }}>
           <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 22 * k, lineHeight: 28 * k, color: C.brownDark }}>{fmtTime(c.you)}</Text>
         </View>
-        <SideChip k={k} side={rival} bar={c.rivalBar} end frozen={frozen} frozenMs={frozen ? c.frozenUntil - now : 0} effect={effectOf(you)} mood={phase === 'play' ? c.mood : null} />
+        <SideChip k={k} side={rival} bar={c.rivalBar} end frozen={frozen} frozenMs={frozen ? c.frozenUntil - now : 0} effect={effectOf(you)} mood={phase === 'play' ? (SHOT_MOOD ?? c.mood) : null} />
       </View>
 
       {lv ? (

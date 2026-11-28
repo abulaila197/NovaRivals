@@ -7,7 +7,7 @@ import { TopBar } from '@/components/TopBar';
 import { FACES } from '@/features/characters/faces';
 import { BigButton } from '@/features/game/ui';
 import { useWallet } from '@/features/game/wallet';
-import { CHATS, fill, pick } from '@/features/rivals/chats';
+import { say } from '@/features/rivals/chats';
 import { featuredRival, type Rival } from '@/features/rivals/rival';
 import { play } from '@/features/sound';
 import { Bubble, OpeningChat, useChatOn } from '@/features/versus/Chat';
@@ -182,7 +182,7 @@ function TableRowView({ k, w, h, gap, from, to, side, isYou, pts, wl, isRTL, you
 function LeagueEnd({ k, W, H, L, place, unlocked, onClose, speaker }: { k: number; W: number; H: number; L: LeagueState; place: number; unlocked?: string; onClose: () => void; speaker: Rival }) {
   const { t, lang, titleFont } = useI18n();
   const chatOn = useChatOn();
-  const [line] = useState(() => fill(pick(CHATS[speaker.char][place === 0 ? 'lose' : 'win']), lang, speaker));
+  const [line] = useState(() => say(speaker, place === 0 ? 'lose' : 'win', lang));
   useEffect(() => { play(place === 0 ? 'win' : 'heart'); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Animated.View entering={FadeIn} style={{ position: 'absolute', top: 0, left: 0, width: W, height: H, backgroundColor: 'rgba(58,30,16,0.6)', alignItems: 'center', justifyContent: 'center', padding: 24 * k, gap: 18 * k, zIndex: 90 }}>

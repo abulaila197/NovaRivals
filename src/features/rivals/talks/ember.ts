@@ -1,71 +1,97 @@
-import { talks } from './make';
+import { voice } from './make';
 
 /** Ember: hot-tempered dark panther robot with glowing ember lines and claws; loud, impatient, proud. */
-export default talks([
-  ['Finally! I\'ve been waiting forever. Let\'s burn!', 'أخيرًا! أنا مستني من زمان. يلا نولّعها!', [
-    ['Cool down, hothead.', 'اهدى يا سخن.', 'Cool down? I don\'t have that button!', 'أهدى؟ معنديش الزرار ده!',
-      ['Install one.', 'ركّب واحد.', 'It melted. Next question!', 'ساح. السؤال اللي بعده!'],
-      ['Sorry, sorry.', 'آسف، آسف.', 'Hmph. Fine. Now play!', 'همف. ماشي. العب بقى!']],
-    ['Let\'s burn!', 'يلا نولّعها!', 'YES! Finally someone with fire!', 'أيوه! أخيرًا حد فيه نار!',
-      ['Lots of fire.', 'نار كتير.', 'Not more than mine!', 'مش أكتر من ناري!'],
-      ['Little fire.', 'نار صغيرة.', 'Little fires grow! Careful!', 'النار الصغيرة بتكبر! حاسب!']],
-    ['It\'s been a minute.', 'من زمان؟ دي دقيقة.', 'A minute is FOREVER for me!', 'الدقيقة عندي زمن!',
-      ['Patience, kitty.', 'صبر يا قطة.', 'KITTY?! Patience is for ice cubes!', 'قطة؟! الصبر للتلج!'],
-      ['Okay, let\'s go.', 'ماشي، يلا.', 'Now you\'re talking!', 'كده الكلام!']],
-  ]],
-  ['Getting hot in here? That\'s me.', 'الدنيا بتسخن؟ ده أنا.', [
-    ['Turn it down.', 'وطّي الحرارة.', 'There\'s no down. Only up!', 'مفيش وطي. فيه علّي بس!',
-      ['Up then.', 'علّي بقى.', 'Hehe. You\'ll regret that!', 'هيهي. هتندم!'],
-      ['I\'ll get a fan.', 'هجيب مروحة.', 'Fans make fire bigger!', 'المراوح بتكبّر النار!']],
-    ['I like it hot.', 'بحبها سخنة.', 'Then you\'ll LOVE losing to me!', 'يبقى هتموت في الخسارة قدامي!',
-      ['Hot win for me.', 'فوز سخن ليا.', 'Ha! You\'ve got sparks!', 'ها! عندك شرار!'],
-      ['We\'ll see.', 'هنشوف.', 'Seeing is burning!', 'الشوف تولّيع!']],
-    ['I brought water.', 'جبت مية.', 'WHAT?! That\'s cheating!', 'إيه؟! ده غش!',
-      ['Just a sip.', 'شفطة بس.', 'Okay... sip away from me!', 'ماشي... اشرب بعيد عني!'],
-      ['A whole bucket.', 'جردل كامل.', 'Grrr! Now I\'m REALLY mad!', 'جررر! كده اتعصبت بجد!']],
-  ]],
-  ['My claws are faster than your brain.', 'مخالبي أسرع من مخك.', [
-    ['My brain is fast.', 'مخي سريع.', 'Then why\'s it smoking? Oh, that\'s me.', 'أمال بيطلع دخان ليه؟ آه، ده أنا.',
-      ['Good one.', 'حلوة دي.', 'I know! I\'m hot AND funny!', 'عارف! سخن وظريف!'],
-      ['Not funny.', 'مش ظريفة.', 'Grr! Fine! Just play!', 'جرر! ماشي! العب وخلاص!']],
-    ['Trim your claws.', 'قص مخالبك.', 'Never! They\'re my style!', 'أبدًا! دي الستايل بتاعي!',
-      ['Sharp style.', 'ستايل حاد.', 'Sharp and FAST!', 'حاد وسريع!'],
-      ['They\'re dirty.', 'وسخة.', 'They\'re SCORCHED. Big difference!', 'دي محروقة. فرق كبير!']],
-    ['Brains beat claws.', 'المخ يغلب المخالب.', 'Not when the claws are on fire!', 'مش لما المخالب تولّع!',
-      ['Fire burns out.', 'النار بتطفي.', 'Not mine! Never!', 'ناري لأ! أبدًا!'],
-      ['Scary.', 'مرعب.', 'GOOD. Be scared!', 'حلو. خاف!']],
-  ]],
-  ['Don\'t make me angry. You won\'t like me angry. I\'m always angry.', 'متعصبنيش. مش هتحبني وأنا متعصب. أنا متعصب على طول.', [
-    ['Then smile.', 'يبقى ابتسم.', 'This IS my smile!', 'دي ابتسامتي أصلًا!',
-      ['Scary smile.', 'ابتسامة مرعبة.', 'Thank you!', 'شكرًا!'],
-      ['Try harder.', 'حاول أكتر.', 'Grrrin. Better?', 'جررر... ابتسامة. أحسن؟']],
-    ['Why always angry?', 'ليه متعصب على طول؟', 'Because nobody\'s ever fast enough!', 'عشان محدش سريع كفاية!',
-      ['I am.', 'أنا سريع.', 'PROVE IT!', 'اثبت!'],
-      ['Take a breath.', 'خد نفس.', '*growls* ...Better.', '*بيزمجر* ...أحسن.']],
-    ['Me too.', 'وأنا كمان.', 'Ooh! An angry friend! Rare!', 'أوه! صاحب متعصب! نادر!',
-      ['Angry team?', 'فريق متعصبين؟', 'After I beat you!', 'بعد ما أغلبك!'],
-      ['Let\'s fight.', 'يلا نتخانق.', 'YES! Finally!', 'أيوه! أخيرًا!']],
-  ]],
-  ['I\'ll toast you like a marshmallow.', 'هحمّصك زي المارشميلو.', [
-    ['I\'m not soft.', 'أنا مش طري.', 'Everyone\'s soft near a fire.', 'الكل طري جنب النار.',
-      ['Not me.', 'إلا أنا.', 'We\'ll see, crispy!', 'هنشوف يا مقرمش!'],
-      ['Okay, a little.', 'ماشي، شوية.', 'Ha! I KNEW IT!', 'ها! كنت عارف!']],
-    ['Golden brown please.', 'دهبي لو سمحت.', 'Ha! You\'ve got guts!', 'ها! عندك جرأة!',
-      ['And skill.', 'ومهارة.', 'We\'ll see about that!', 'هنشوف الموضوع ده!'],
-      ['And snacks.', 'وسناكس.', 'Snacks?! ...Later. Focus!', 'سناكس؟! ...بعدين. ركز!']],
-    ['You\'re the marshmallow.', 'إنت المارشميلو.', 'I\'m the FIRE! Get it right!', 'أنا النار! افهم بقى!',
-      ['Melty fire.', 'نار سايحة.', 'GRRR. That\'s not a thing!', 'جررر. مفيش حاجة كده!'],
-      ['Right, fire.', 'صح، نار.', 'Thank you! Now burn!', 'شكرًا! يلا ولّع!']],
-  ]],
-  ['Fire never waits. Neither do I. GO!', 'النار مبتستناش. ولا أنا. يلا!', [
-    ['I\'m going!', 'أهو رايح!', 'Faster! FASTER!', 'أسرع! أسرع!',
-      ['Calm down!', 'اهدى!', 'NEVER!', 'أبدًا!'],
-      ['Faster than you.', 'أسرع منك.', 'Ha! Prove it, spark!', 'ها! اثبت يا شرارة!']],
-    ['Wait, rules?', 'استنى، القوانين؟', 'Rule one: be fast. Done!', 'القانون الأول: كن سريع. خلاص!',
-      ['Rule two?', 'والتاني؟', 'Rule two: be faster!', 'القانون التاني: كن أسرع!'],
-      ['That\'s it?', 'بس كده؟', 'What else is there?!', 'هو فيه إيه تاني؟!']],
-    ['You go first.', 'ابدأ إنت.', 'I ALWAYS go first!', 'أنا دايمًا اللي بابدأ!',
-      ['Then go.', 'يبقى ابدأ.', 'Already went! Twice!', 'بدأت خلاص! مرتين!'],
-      ['Not this time.', 'مش المرة دي.', 'Grr! Fine, together!', 'جرر! ماشي، مع بعض!']],
-  ]],
-]);
+export default voice({
+  en: {
+    taunt: ['Getting hot in here? That\'s me.', 'You\'re sweating. I can tell.', 'Too slow to keep up with fire.'],
+    win: ['Burned. Told you.', 'Cool off and try again.', 'Too hot to handle, huh?'],
+    lose: ['Grr... lucky.', 'You\'re hotter than I thought.', 'This isn\'t over!'],
+    team: ['Let\'s set this board on fire!', 'Stay close. I run hot.', 'Fast and fierce, let\'s go!'],
+    teamEnd: ['We were on fire!', 'Hot team, hot score.', 'Not bad, partner. Not bad.'],
+    cutin: {
+      first: ['Out of my way! {n} is here!', 'This camp is too cold. I\'ll fix that.', 'You\'re the one everyone\'s talking about? Hmph.', 'I smelled a challenge. Found you.', 'Claws out. Let\'s see what you\'ve got.', 'New prey. Nice.'],
+      revenge: ['You burned me last time. My turn!', 'I\'ve been fuming since you won!', 'Rematch! I\'m hotter than ever!', 'You got lucky. Luck burns out.', 'I never forget a loss. NEVER.', 'Back with sharper claws!'],
+      tease: ['Ha! The one I scorched last time!', 'Still smoking from your loss?', 'Bring water. You\'ll need it again.', 'Same cub, same burn.', 'You lost so fast. Do it again!', 'I still feel the heat of that win!'],
+      long: ['Where were you hiding? Scared?', 'So long! I thought you ran away.', 'You\'re back! My claws were bored.', 'Took you long enough!', 'Your level grew. My fire grew more.', 'Finally! I\'ve been pacing for ages!'],
+      milestone: ['Big level? Big fire!', 'A milestone! Let me light it up!', 'Impressive. Now feel the heat!', 'You made it this far? Burn!', 'Big number. Bigger flames.', 'Celebrate? I\'ll bring fireworks. Hot ones.'],
+    },
+    talks: [
+      ['Finally! I\'ve been waiting forever. Let\'s burn!', [
+        ['Cool down, hothead.', 'Cool down? I don\'t have that button!', ['Install one.', 'It melted. Next question!'], ['Sorry, sorry.', 'Hmph. Fine. Now play!']],
+        ['Let\'s burn!', 'YES! Finally someone with fire!', ['Lots of fire.', 'Not more than mine!'], ['Little fire.', 'Little fires grow! Careful!']],
+        ['It\'s been a minute.', 'A minute is FOREVER for me!', ['Patience, kitty.', 'KITTY?! Patience is for ice cubes!'], ['Okay, let\'s go.', 'Now you\'re talking!']],
+      ]],
+      ['Getting hot in here? That\'s me.', [
+        ['Turn it down.', 'There\'s no down. Only up!', ['Up then.', 'Hehe. You\'ll regret that!'], ['I\'ll get a fan.', 'Fans make fire bigger!']],
+        ['I like it hot.', 'Then you\'ll LOVE losing to me!', ['Hot win for me.', 'Ha! You\'ve got sparks!'], ['We\'ll see.', 'Seeing is burning!']],
+        ['I brought water.', 'WHAT?! That\'s cheating!', ['Just a sip.', 'Okay... sip away from me!'], ['A whole bucket.', 'Grrr! Now I\'m REALLY mad!']],
+      ]],
+      ['My claws are faster than your brain.', [
+        ['My brain is fast.', 'Then why\'s it smoking? Oh, that\'s me.', ['Good one.', 'I know! I\'m hot AND funny!'], ['Not funny.', 'Grr! Fine! Just play!']],
+        ['Trim your claws.', 'Never! They\'re my style!', ['Sharp style.', 'Sharp and FAST!'], ['They\'re dirty.', 'They\'re SCORCHED. Big difference!']],
+        ['Brains beat claws.', 'Not when the claws are on fire!', ['Fire burns out.', 'Not mine! Never!'], ['Scary.', 'GOOD. Be scared!']],
+      ]],
+      ['Don\'t make me angry. You won\'t like me angry. I\'m always angry.', [
+        ['Then smile.', 'This IS my smile!', ['Scary smile.', 'Thank you!'], ['Try harder.', 'Grrrin. Better?']],
+        ['Why always angry?', 'Because nobody\'s ever fast enough!', ['I am.', 'PROVE IT!'], ['Take a breath.', '*growls* ...Better.']],
+        ['Me too.', 'Ooh! An angry friend! Rare!', ['Angry team?', 'After I beat you!'], ['Let\'s fight.', 'YES! Finally!']],
+      ]],
+      ['I\'ll toast you like a marshmallow.', [
+        ['I\'m not soft.', 'Everyone\'s soft near a fire.', ['Not me.', 'We\'ll see, crispy!'], ['Okay, a little.', 'Ha! I KNEW IT!']],
+        ['Golden brown please.', 'Ha! You\'ve got guts!', ['And skill.', 'We\'ll see about that!'], ['And snacks.', 'Snacks?! ...Later. Focus!']],
+        ['You\'re the marshmallow.', 'I\'m the FIRE! Get it right!', ['Melty fire.', 'GRRR. That\'s not a thing!'], ['Right, fire.', 'Thank you! Now burn!']],
+      ]],
+      ['Fire never waits. Neither do I. GO!', [
+        ['I\'m going!', 'Faster! FASTER!', ['Calm down!', 'NEVER!'], ['Faster than you.', 'Ha! Prove it, spark!']],
+        ['Wait, rules?', 'Rule one: be fast. Done!', ['Rule two?', 'Rule two: be faster!'], ['That\'s it?', 'What else is there?!']],
+        ['You go first.', 'I ALWAYS go first!', ['Then go.', 'Already went! Twice!'], ['Not this time.', 'Grr! Fine, together!']],
+      ]],
+    ],
+  },
+  ar: {
+    taunt: ['اوعى من وشي!', 'هتتحرق يا شاطر.', 'نار ومش هتطفيها.', 'بطيء! بطيء أوي!'],
+    win: ['ده الطبيعي!', 'اتحرقت؟ قلتلك.', 'محدش يقف قدامي!', 'روح اشرب ميه.'],
+    lose: ['ده مش عدل! تاني حالًا!', 'إنت سخن أكتر ما توقعت.', 'خلي بالك، أنا راجع.', 'حظ! حظ وبس!'],
+    team: ['يلا نولّعها!', 'خليك جنبي ومتتأخرش.', 'هنكسّر الدنيا!'],
+    teamEnd: ['كنا نار!', 'ماشي... إنت مش وحش.', 'فريق سخن!'],
+    cutin: {
+      first: ['اوعى من طريقي! {n} وصل!', 'المعسكر ده ساقع أوي. هسخنه.', 'إنت اللي كلهم بيتكلموا عنه؟ همف.', 'شميت ريحة تحدي... لقيتك.', 'الضوافر برّه. وريني عندك إيه.', 'فريسة جديدة. حلو.'],
+      revenge: ['حرقتني المرة اللي فاتت؟ دوري أنا!', 'أنا بغلي من ساعة ما كسبت!', 'ريماتش! أنا أسخن من الأول!', 'كنت محظوظ. والحظ بيخلص.', 'عمري ما بنسى خسارة. أبدًا.', 'رجعت بضوافر أحدّ!'],
+      tease: ['ها! اللي شويته المرة اللي فاتت!', 'لسه الدخان طالع من خسارتك؟', 'هات ميه، هتحتاجها تاني.', 'نفس الشبل ونفس الحرقة.', 'خسرت بسرعة أوي. تعيدها؟', 'لسه حاسس بسخونية الفوز ده!'],
+      long: ['كنت مستخبي فين؟ خايف؟', 'كل ده؟ افتكرتك هربت.', 'رجعت! ضوافري كانت زهقانة.', 'أخيرًا!', 'مستواك كبر... ونارى كبرت أكتر.', 'أخيرًا! كنت رايح جاي من زمان!'],
+      milestone: ['مستوى كبير؟ يبقى نار كبيرة!', 'مناسبة! هولّعها.', 'جامد. دلوقتي حس بالحرارة!', 'وصلت لحد هنا؟ اتحرق!', 'رقم كبير، ولهب أكبر.', 'نحتفل؟ هجيب صواريخ... سخنة.'],
+    },
+    talks: [
+      ['إنت مستني إيه؟ يلا!', [
+        ['اهدى شوية.', 'أهدى؟ أنا مولود مولّع!', ['ده مش صحي.', 'الصحة للضعاف.'], ['خلاص يلا.', 'كده! أخيرًا!']],
+        ['مستنيك تهدى.', 'هتستنى للأبد.', ['عادي.', 'أنا مش عادي!'], ['خلاص بلاش.', 'يلا بقى!']],
+        ['أنا جاهز من بدري.', 'كداب! وشك لسه بيصحى.', ['ده وش التركيز.', 'ركز أسرع!'], ['هتشوف.', 'أنا شايف من دلوقتي.']],
+      ]],
+      ['ضوافري بتاكلني. لازم أكسب حاجة.', [
+        ['اكسب حد غيري.', 'لأ، إنت المختار.', ['ليه أنا؟', 'عشان شكلك سهل.'], ['مش سهل.', 'هنشوف يا صغير.']],
+        ['قصها.', 'أقصها؟ إنت اتجننت؟', ['بهزر.', 'متهزرش مع النمر.'], ['هتبقى أحسن.', 'هتبقى أضعف!']],
+        ['تعالى.', 'أيوه كده! عجبتني.', ['وإنت عجبتني.', 'متعاكسنيش، العب!'], ['بسرعة.', 'أسرع منك!']],
+      ]],
+      ['محدش بيكسبني مرتين.', [
+        ['ولا مرة؟', 'ولا مرة! خلي بالك.', ['هكون الأول.', 'تبقى أول واحد يندم.'], ['خايف؟', 'أنا؟ خايف؟ هه!']],
+        ['هكسبك تلاتة.', 'تلاتة؟! ده جنان!', ['جنان حلو.', 'جنان هيتحرق.'], ['نبدأ بواحدة.', 'ماشي، وريني.']],
+        ['ومرة واحدة؟', 'حظ، وبس.', ['ده مش حظ.', 'هنشوف يا شاطر.'], ['ماشي يا عصبي.', 'متقوليش عصبي!']],
+      ]],
+      ['الخطوط اللي عليّا دي بتنور لما أتعصب.', [
+        ['وهي منورة دلوقتي.', 'عشان إنت مستفز!', ['أنا معملتش حاجة.', 'وجودك كفاية!'], ['آسف.', 'متتأسفش... العب.']],
+        ['حلوة.', 'شكرًا... بس برضه هغلبك.', ['بالذوق؟', 'مفيش ذوق في الماتش.'], ['ماشي.', 'يلا!']],
+        ['طفيها.', 'محدش بيطفي إمبر!', ['هجرب.', 'هتتحرق إيدك.'], ['ماشي يا مولّع.', 'أيوه، مولّع!']],
+      ]],
+      ['اختار: تخسر بسرعة ولا ببطء؟', [
+        ['ولا الاتنين.', 'الاختيار ده مش موجود!', ['موجود عندي.', 'هتعرف إنه مش موجود.'], ['ماشي.', 'يبقى بسرعة!']],
+        ['ببطء.', 'مقدرش! أنا مش بعرف البطء.', ['اتعلم.', 'لأ!'], ['خلاص بسرعة.', 'أحسن اختيار!']],
+        ['إنت اللي هتختار.', 'أختار إيه؟ أنا مش بخسر!', ['المرة دي.', 'إنت جريء... ده بيعجبني.'], ['هنشوف.', 'هنشوف يا شبل!']],
+      ]],
+      ['حاسس بالحر؟ ده أنا.', [
+        ['أنا مش حاسس.', 'استنى شوية.', ['لسه.', 'هتحس... قريب.'], ['اه، حسيت.', 'قلتلك!']],
+        ['شغّل التكييف.', 'التكييف مبيعرفش يقف قدامي.', ['ده مش طبيعي.', 'أنا مش طبيعي!'], ['خلاص.', 'يلا نلعب.']],
+        ['وأنا ساقع.', 'هسخنك غصب عنك.', ['حاول.', 'مش هحاول... هعمل.'], ['مش هتعرف.', 'تحدي مقبول!']],
+      ]],
+    ],
+  },
+});

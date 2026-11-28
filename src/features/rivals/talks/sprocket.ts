@@ -1,71 +1,97 @@
-import { talks } from './make';
+import { voice } from './make';
 
 /** Sprocket: builder and fixer, precise, gears and tools, a bit grumpy. */
-export default talks([
-  ['Measured the board twice. Ready to win once.', 'قست البورد مرتين. جاهز أكسب مرة.', [
-    ['Measure your loss too.', 'قيس خسارتك كمان.', 'Did that. It\'s zero millimetres.', 'قستها. صفر ملّي.',
-      ['Measure again.', 'قيس تاني.', 'Fine. Still zero. Precise.', 'ماشي. برضه صفر. بدقة.'],
-      ['Nice tools.', 'عدة حلوة.', 'Hand-made. Like my wins.', 'صناعة يدوية. زي فوزي.']],
-    ['Twice? Overkill.', 'مرتين؟ مبالغة.', 'Overkill is my favourite size.', 'المبالغة هي مقاسي المفضل.',
-      ['Then lose twice.', 'يبقى اخسر مرتين.', 'Not in my blueprints.', 'مش في الرسومات بتاعتي.'],
-      ['Okay, engineer.', 'ماشي يا باشمهندس.', 'Thank you. Finally, respect.', 'شكرًا. أخيرًا احترام.']],
-    ['I don\'t measure.', 'أنا مبقيسش.', 'That\'s why things fall apart.', 'عشان كده الحاجات بتقع.',
-      ['I\'m held together.', 'أنا متماسك.', 'With tape, I bet.', 'بشريط لزق أكيد.'],
-      ['I just win.', 'أنا بكسب وخلاص.', 'We\'ll test that theory.', 'هنجرب النظرية دي.']],
-  ]],
-  ['Hold still. I\'m fixing your strategy.', 'اثبت. بصلّح خطتك.', [
-    ['It\'s not broken.', 'هي مش بايظة.', 'Everything\'s broken. Look closer.', 'كل حاجة بايظة. بص كويس.',
-      ['Fix yours first.', 'صلّح بتاعتك الأول.', 'Mine runs perfect. Every time.', 'بتاعتي شغالة تمام. كل مرة.'],
-      ['Fine, fix it.', 'ماشي، صلّحها.', 'Done. Now it loses properly.', 'خلصت. كده بتخسر صح.']],
-    ['Fix this instead.', 'صلّح دي بدالها.', 'That\'s not a machine. That\'s attitude.', 'دي مش مكنة. دي قلة أدب.',
-      ['Same thing.', 'نفس الحاجة.', 'Ha. Okay, that was clever.', 'ها. ماشي، كانت ذكية.'],
-      ['Sorry.', 'آسف.', 'Apology accepted. Loss pending.', 'الاعتذار مقبول. الخسارة جاية.']],
-    ['Thanks, I guess?', 'شكرًا، يعني؟', 'Don\'t thank me. Pay me.', 'متشكرنيش. ادفعلي.',
-      ['In what?', 'بإيه؟', 'In losing. Quietly.', 'بالخسارة. بهدوء.'],
-      ['Charge it.', 'حطها على الحساب.', 'Your bill is getting long.', 'فاتورتك بتطول.']],
-  ]],
-  ['Tick tock. My gears don\'t wait.', 'تيك توك. تروسي مبتستناش.', [
-    ['Mine spin faster.', 'تروسي بتلف أسرع.', 'You don\'t even have gears.', 'إنت معندكش تروس أصلًا.',
-      ['Brain gears.', 'تروس في المخ.', 'Rusty ones. I can hear them.', 'صدية. سامع صوتها.'],
-      ['Imaginary ones.', 'تروس وهمية.', 'Those are the slowest kind.', 'دي أبطأ نوع.']],
-    ['Oil them, they squeak.', 'زيّتها، بتزيّق.', 'That\'s not squeak. That\'s power.', 'دي مش زيقة. دي قوة.',
-      ['Sounds like squeak.', 'شبه الزيقة.', 'Your ears need fixing.', 'ودانك محتاجة تصليح.'],
-      ['Powerful squeak.', 'زيقة قوية.', 'Exactly. Thank you.', 'بالظبط. شكرًا.']],
-    ['Then let\'s start.', 'يبقى نبدأ.', 'Finally, someone efficient.', 'أخيرًا، حد عملي.',
-      ['Efficient and fast.', 'عملي وسريع.', 'Fast is easy. Right is hard.', 'السرعة سهلة. الصح صعب.'],
-      ['Efficient winner.', 'فايز عملي.', 'Wrong blueprint. Try again.', 'رسمة غلط. جرب تاني.']],
-  ]],
-  ['I built three robots this morning. Then breakfast.', 'بنيت تلات روبوتات الصبح. وبعدين فطرت.', [
-    ['I built a sandwich.', 'أنا عملت ساندويتش.', 'Respectable. Not three robots.', 'محترم. بس مش تلات روبوتات.',
-      ['It was delicious.', 'كان طعمه حلو.', 'Okay, maybe better than robots.', 'ماشي، يمكن أحسن من الروبوتات.'],
-      ['It had layers.', 'كان فيه طبقات.', 'Layers are engineering. I\'ll allow it.', 'الطبقات هندسة. مسموحلك.']],
-    ['Do they play better?', 'بيلعبوا أحسن منك؟', 'They play exactly like me. Perfect.', 'بيلعبوا زيي بالظبط. ممتاز.',
-      ['Copies are boring.', 'النسخ مملة.', 'Boring and winning. Fine by me.', 'مملة وكسبانة. ماشي معايا.'],
-      ['Bring them.', 'هاتهم.', 'They\'re charging. You\'re lucky.', 'بيشحنوا. إنت محظوظ.']],
-    ['Show off.', 'بتتفشخر.', 'It\'s not showing off if it\'s true.', 'مش فشخرة لو حقيقي.',
-      ['Prove it.', 'اثبت.', 'Watch my hands. Fast hands.', 'بص على إيدي. إيد سريعة.'],
-      ['Okay, true.', 'ماشي، حقيقي.', 'Good. Now we play.', 'حلو. يلا نلعب.']],
-  ]],
-  ['Every board is a machine. I know how they all work.', 'كل بورد مكنة. وأنا عارف كلهم بيشتغلوا إزاي.', [
-    ['This one\'s different.', 'دي مختلفة.', 'They all say that. They\'re not.', 'الكل بيقول كده. ومش مختلفة.',
-      ['This one bites.', 'دي بتعض.', 'Then I\'ll wear gloves.', 'يبقى هلبس جوانتي.'],
-      ['Okay, show me.', 'ماشي، وريني.', 'Open the panel. Watch.', 'افتح الغطا. اتفرج.']],
-    ['Then fix my luck.', 'صلّح حظي بقى.', 'Luck isn\'t a part. Skill is.', 'الحظ مش قطعة غيار. المهارة هي اللي.',
-      ['Sell me skill.', 'بيعلي مهارة.', 'Not in stock. Sorry.', 'مش موجودة في المخزن. آسف.'],
-      ['Fair.', 'عندك حق.', 'I\'m always fair. And right.', 'أنا دايمًا عادل. وصح.']],
-    ['How do I work?', 'وأنا بشتغل إزاي؟', 'Slowly. With a lot of noise.', 'ببطء. ودوشة كتير.',
-      ['Rude but funny.', 'رخم بس ظريف.', 'Funny is a side feature.', 'الظرف ميزة جانبية.'],
-      ['I\'m quiet!', 'أنا هادي!', 'Then the noise is your brain.', 'يبقى الدوشة دي من مخك.']],
-  ]],
-  ['Careful. I hit back with a wrench.', 'خد بالك. برد بمفتاح عجل.', [
-    ['I\'m not scared.', 'مش خايف.', 'Good. Scared hands shake.', 'حلو. الإيد الخايفة بتترعش.',
-      ['Steady hands here.', 'إيدي ثابتة.', 'We\'ll see on the board.', 'هنشوف على البورد.'],
-      ['Yours are shaking.', 'إيدك بتترعش.', 'That\'s the engine running.', 'ده الموتور داير.']],
-    ['A wrench? Really?', 'مفتاح عجل؟ بجد؟', 'Metaphorically. Mostly.', 'مجازيًا. غالبًا.',
-      ['Mostly?!', 'غالبًا؟!', 'Just play. You\'ll be fine.', 'العب بس. هتبقى كويس.'],
-      ['Okay then.', 'ماشي.', 'Good. Tools away. Brains out.', 'حلو. العدة جوه. المخ بره.']],
-    ['I hit faster.', 'أنا بضرب أسرع.', 'Fast and sloppy. Classic.', 'سريع ومكلفت. كالعادة.',
-      ['Fast and clean.', 'سريع ونضيف.', 'Show me clean then.', 'وريني النضافة بقى.'],
-      ['Sloppy wins too.', 'المكلفت بيكسب برضه.', 'Not against precision.', 'مش قدام الدقة.']],
-  ]],
-]);
+export default voice({
+  en: {
+    taunt: ['Your gears are rusty, friend.', 'I\'ve fixed toasters smarter than you.', 'Tick tock, slowpoke.'],
+    win: ['Another job done right.', 'Needs more practice. And oil.', 'Clean work, if I say so myself.'],
+    lose: ['A loose bolt somewhere...', 'Fine. You\'re well built.', 'Back to the workshop for me.'],
+    team: ['Let\'s build a win together.', 'I\'ll keep the engine running.', 'Two mechanics, zero mistakes.'],
+    teamEnd: ['Smooth machine, us two.', 'Good work. Real good work.', 'Partner, you\'ve got skills.'],
+    cutin: {
+      first: ['Hm. Who built this camp? Sloppy. I\'m {n}.', 'Your board squeaks. I came to fix it. My way.', 'Inspection time. Don\'t touch my tools.', 'New site. Same rules: I win.', 'I heard rattling. It was your strategy.', 'Clocking in. Your level is my job now.'],
+      revenge: ['You beat me. I took notes. Many notes.', 'I rebuilt myself for this rematch.', 'Last time a bolt was loose. Tightened.', 'Recalibrated. Sharpened. Annoyed.', 'Back to finish the job.', 'I don\'t forget. Gears remember.'],
+      tease: ['Ah, the one I took apart last time.', 'Still running on cheap parts?', 'I fixed my win onto the wall. Framed.', 'Need repairs after last time?', 'You again. Bring better tools.', 'I won. You squeaked. Remember?'],
+      long: ['Hm. You\'ve been gone. Rust everywhere.', 'Long time. Your level got bigger. Not better.', 'Back? Your camp needed maintenance.', 'Took you long enough.', 'I almost forgot your squeak.', 'Welcome back. Grumble.'],
+      milestone: ['Big level. Fine. Impressive. A little.', 'Milestone? I brought a wrench.', 'That many levels deserves inspection.', 'Hm. Good work. Now let me break it.', 'Big number. Don\'t get comfortable.', 'Congrats. Grudgingly.'],
+    },
+    talks: [
+      ['Measured the board twice. Ready to win once.', [
+        ['Measure your loss too.', 'Did that. It\'s zero millimetres.', ['Measure again.', 'Fine. Still zero. Precise.'], ['Nice tools.', 'Hand-made. Like my wins.']],
+        ['Twice? Overkill.', 'Overkill is my favourite size.', ['Then lose twice.', 'Not in my blueprints.'], ['Okay, engineer.', 'Thank you. Finally, respect.']],
+        ['I don\'t measure.', 'That\'s why things fall apart.', ['I\'m held together.', 'With tape, I bet.'], ['I just win.', 'We\'ll test that theory.']],
+      ]],
+      ['Hold still. I\'m fixing your strategy.', [
+        ['It\'s not broken.', 'Everything\'s broken. Look closer.', ['Fix yours first.', 'Mine runs perfect. Every time.'], ['Fine, fix it.', 'Done. Now it loses properly.']],
+        ['Fix this instead.', 'That\'s not a machine. That\'s attitude.', ['Same thing.', 'Ha. Okay, that was clever.'], ['Sorry.', 'Apology accepted. Loss pending.']],
+        ['Thanks, I guess?', 'Don\'t thank me. Pay me.', ['In what?', 'In losing. Quietly.'], ['Charge it.', 'Your bill is getting long.']],
+      ]],
+      ['Tick tock. My gears don\'t wait.', [
+        ['Mine spin faster.', 'You don\'t even have gears.', ['Brain gears.', 'Rusty ones. I can hear them.'], ['Imaginary ones.', 'Those are the slowest kind.']],
+        ['Oil them, they squeak.', 'That\'s not squeak. That\'s power.', ['Sounds like squeak.', 'Your ears need fixing.'], ['Powerful squeak.', 'Exactly. Thank you.']],
+        ['Then let\'s start.', 'Finally, someone efficient.', ['Efficient and fast.', 'Fast is easy. Right is hard.'], ['Efficient winner.', 'Wrong blueprint. Try again.']],
+      ]],
+      ['I built three robots this morning. Then breakfast.', [
+        ['I built a sandwich.', 'Respectable. Not three robots.', ['It was delicious.', 'Okay, maybe better than robots.'], ['It had layers.', 'Layers are engineering. I\'ll allow it.']],
+        ['Do they play better?', 'They play exactly like me. Perfect.', ['Copies are boring.', 'Boring and winning. Fine by me.'], ['Bring them.', 'They\'re charging. You\'re lucky.']],
+        ['Show off.', 'It\'s not showing off if it\'s true.', ['Prove it.', 'Watch my hands. Fast hands.'], ['Okay, true.', 'Good. Now we play.']],
+      ]],
+      ['Every board is a machine. I know how they all work.', [
+        ['This one\'s different.', 'They all say that. They\'re not.', ['This one bites.', 'Then I\'ll wear gloves.'], ['Okay, show me.', 'Open the panel. Watch.']],
+        ['Then fix my luck.', 'Luck isn\'t a part. Skill is.', ['Sell me skill.', 'Not in stock. Sorry.'], ['Fair.', 'I\'m always fair. And right.']],
+        ['How do I work?', 'Slowly. With a lot of noise.', ['Rude but funny.', 'Funny is a side feature.'], ['I\'m quiet!', 'Then the noise is your brain.']],
+      ]],
+      ['Careful. I hit back with a wrench.', [
+        ['I\'m not scared.', 'Good. Scared hands shake.', ['Steady hands here.', 'We\'ll see on the board.'], ['Yours are shaking.', 'That\'s the engine running.']],
+        ['A wrench? Really?', 'Metaphorically. Mostly.', ['Mostly?!', 'Just play. You\'ll be fine.'], ['Okay then.', 'Good. Tools away. Brains out.']],
+        ['I hit faster.', 'Fast and sloppy. Classic.', ['Fast and clean.', 'Show me clean then.'], ['Sloppy wins too.', 'Not against precision.']],
+      ]],
+    ],
+  },
+  ar: {
+    taunt: ['شغلك ده عايز صنايعي.', 'هات المفتاح ده، إنت مش فاهم.', 'كله سايب عندك.', 'صوت التروس دي؟ ده أنا جاي.'],
+    win: ['الشغل الصح بيكسب.', 'اتظبطت. زي ما قلت.', 'كان لازم تسمع الكلام.', 'خلصت الشغلانة.'],
+    lose: ['ترس فلت... بس.', 'هصلح نفسي وأرجعلك.', 'ماشي، شغلك نضيف المرة دي.', 'متفرحش أوي.'],
+    team: ['هنشتغل صح. فاهم؟', 'إنت شيل وأنا أركّب.', 'مفيش لعب عيال، يلا.'],
+    teamEnd: ['شغل نضيف. أنا مبسوط... شوية.', 'ده فريق يعرف يشتغل.', 'كويس. متتعودش.'],
+    cutin: {
+      first: ['مين اللي بنى المعسكر ده؟ مهمل. أنا {n}.', 'البورد بتزيّق، جيت أصلحها على طريقتي.', 'تفتيش. متلمسش العدة.', 'موقع جديد، ونفس القاعدة: أنا أكسب.', 'سمعت صوت خبط... طلعت خطتك.', 'وقّعت حضور. مستواك بقى شغلي.'],
+      revenge: ['غلبتني؟ كتبت ملاحظات. كتير.', 'ركّبت نفسي من جديد عشان دي.', 'المرة اللي فاتت كان في مسمار سايب.', 'ظبطت وسنّيت وزهقت.', 'جيت أكمل الشغلانة.', 'التروس مبتنساش.'],
+      tease: ['أهلًا باللي فكّكته المرة اللي فاتت.', 'لسه شغال بقطع غيار صيني؟', 'علّقت فوزي على الحيطة.', 'محتاج صيانة بعد آخر مرة؟', 'إنت تاني؟ هات عدة أحسن.', 'أنا كسبت وإنت زيّقت. فاكر؟'],
+      long: ['غبت كتير. الصدا ملى المكان.', 'مستواك كبر... بس مش أحسن.', 'رجعت؟ المعسكر كان محتاج صيانة.', 'أخيرًا.', 'كنت قربت أنسى صوتك.', 'أهلًا... على مضض.'],
+      milestone: ['مستوى كبير. ماشي. جامد... شوية.', 'مناسبة؟ جبتلك مفتاح إنجليزي.', 'كل المستويات دي محتاجة تفتيش.', 'شغل حلو. سيبني أبوظه بقى.', 'رقم كبير. متتعودش على الراحة.', 'مبروك... غصب عني.'],
+    },
+    talks: [
+      ['إيه البورد الكركوبة دي؟', [
+        ['دي بورد عادية.', 'عادية يعني مهملة.', ['صلّحها إنت.', 'ده اللي هعمله وأنا بكسب.'], ['متتعبش نفسك.', 'أنا مش بتعب، أنا بشتغل.']],
+        ['متكلمهاش كده.', 'هي اللي بتكلمني. بتزيّق.', ['مش سامع.', 'عشان ودنك مش مدربة.'], ['ماشي يا فنان.', 'صنايعي مش فنان.']],
+        ['إنت اللي كركوبة.', 'أنا متصان كل يوم.', ['باين.', 'طبعًا باين.'], ['مش باين.', 'عينك محتاجة صيانة.']],
+      ]],
+      ['معاك عدة؟ ولا جاي بإيدك؟', [
+        ['بإيدي.', 'الإيد لوحدها متكفيش.', ['تكفي وزيادة.', 'هنشوف لما تتعب.'], ['علمني.', 'مش بعلم ببلاش.']],
+        ['معايا مخي.', 'المخ عدة كويسة لو متشحم.', ['متشحم كويس.', 'يبقى وريني.'], ['محتاج شحم.', 'واضح والله.']],
+        ['ملكش دعوة.', 'ليا دعوة بكل حاجة بتزيّق.', ['أنا مش بزيّق.', 'بتزيّق من التوتر.'], ['خلاص يا عم.', 'يلا نشتغل.']],
+      ]],
+      ['أنا مبحبش الرغي. يلا.', [
+        ['وأنا كمان.', 'كويس. أول حاجة صح منك.', ['وآخر حاجة؟', 'لما تخسر.'], ['شكرًا.', 'متشكرنيش، العب.']],
+        ['بس إنت بترغي.', 'ده مش رغي، ده تعليمات.', ['مش محتاجها.', 'كلكم بتقولوا كده.'], ['ماشي يا ريّس.', 'ريّس، أيوه.']],
+        ['ليه بتزعق؟', 'مش بزعق، ده صوت المكنة.', ['وطّيها.', 'مبتوطّاش.'], ['خلاص اتعودت.', 'كده أحسن.']],
+      ]],
+      ['كل ترس في مكانه. وإنت؟', [
+        ['أنا كمان.', 'مش باين. في حاجة بتخبط.', ['ده قلبي.', 'يبقى قلبك عايز تظبيط.'], ['ده الحماس.', 'الحماس بيفك المسامير.']],
+        ['معنديش تروس.', 'يبقى إنت ناقص.', ['ناقص إيه؟', 'ناقص دقة.'], ['ماشي.', 'متزعلش، ده تشخيص.']],
+        ['تروسك صدّت.', 'صدا؟ عندي؟ أبدًا.', ['بص كويس.', 'بصيت. ده لمعان.'], ['بهزر.', 'متهزرش في الشغل.']],
+      ]],
+      ['خمس دقايق وأخلّص. أو أقل.', [
+        ['خليها عشرة.', 'عشرة كتير على شغلانة صغيرة.', ['مش صغيرة.', 'كل حاجة صغيرة لما تتقن.'], ['ماشي يا متقن.', 'أيوه كده.']],
+        ['أنا تلاتة.', 'تلاتة؟ هتبوظ حاجة.', ['مش هبوظ.', 'هشوف.'], ['هبوظها صح.', 'ده اسمه تخريب.']],
+        ['مش مستعجل.', 'الشغل ميستناش.', ['أنا مستنيه.', 'يبقى إنت بطيء.'], ['براحتك.', 'لأ، على سرعتي.']],
+      ]],
+      ['لو اتلخبطت، متجيش تعيط.', [
+        ['مش هتلخبط.', 'كلهم بيقولوا كده.', ['أنا غيرهم.', 'نشوف.'], ['وإنت؟', 'أنا مش بتلخبط، أنا مصنوع كده.']],
+        ['هعيط عادي.', 'طب هاتلي منديل وإنت جاي.', ['حنين.', 'لأ، منظم.'], ['معاك منديل؟', 'معايا خرقة شحم.']],
+        ['إنت اللي هتعيط.', 'التروس مبتعيطش.', ['بتزيّق.', 'الزيقة مش عياط.'], ['هنشوف.', 'هنشوف يا شاطر.']],
+      ]],
+    ],
+  },
+});
