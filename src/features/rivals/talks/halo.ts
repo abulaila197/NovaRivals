@@ -9,10 +9,10 @@ export default voice({
     team: ['I\'ll watch over you.', 'Angels on our side!', 'Let\'s shine together.'],
     teamEnd: ['Heavenly teamwork!', 'You were wonderful.', 'Blessed to have you.'],
     cutin: {
-      first: ['Hello, dear! I\'m {n}. I came to look after you.', 'Such a sweet little camp. Let me bless it. Ruthlessly.', 'Don\'t mind me, I\'m just an angel. A competitive one.', 'I heard you were doing well. How lovely. Let\'s fix that.', 'Peace be with you. Victory be with me.', 'Oh, what a precious board!'],
+      first: ['Hello, dear! I\'m {n}. I came to look after you.', 'Such a sweet little board. Let me bless it. Ruthlessly.', 'Don\'t mind me, I\'m just an angel. A competitive one.', 'I heard you were doing well. How lovely. Let\'s fix that.', 'Peace be with you. Victory be with me.', 'Oh, what a precious board!', 'Hello, dear. I\'m here to help. Mostly myself.', 'What a lovely level. Shame if it got hard.', 'Peace be with you. Victory be with me.', 'Bless this game. And my win.'],
       revenge: ['You beat me last time, sweetie. I forgave you. Mostly.', 'I prayed for a rematch. Here it is!', 'Last time was a test of patience. I passed. Now you.', 'Revenge? No, no. Just... justice.', 'I came back with an extra blessing.', 'My halo remembers, darling.'],
       tease: ['Bless your heart, you lost to me last time!', 'Back for more gentle defeat?', 'I still smile thinking of your loss. Sweetly.', 'Oh, it\'s you! The one I beat! Hello!', 'Shall I pray for you before we start?', 'You tried so hard last time. Adorable.'],
-      long: ['Oh, there you are! I was so worried. Not really.', 'Such a long time, dear! You\'ve grown!', 'Welcome back, little lamb.', 'I lit a candle for your return. It burned out.', 'Heaven missed you. I counted the days.', 'You\'re back! What a blessing. For me.'],
+      long: ['Oh, there you are! I was so worried. Not really.', 'Such a long time, dear! You\'ve grown!', 'Welcome back, little lamb.', 'I lit a candle for your return. It burned out.', 'Heaven missed you. I counted the days.', 'You\'re back! What a blessing. For me.', 'Oh, you\'re back! I prayed you\'d return. To lose.', 'Welcome back, sweetie. I kept your spot warm.'],
       milestone: ['Such a big level! You deserve a blessing. And a trial.', 'A milestone! Let me sprinkle some holy chaos.', 'Congratulations, dear. Now, be humble.', 'What an achievement! Let me test your faith.', 'Big number! Heaven sends... me.', 'Oh, how far you\'ve come! Let me slow you down.'],
     },
     talks: [
@@ -55,10 +55,10 @@ export default voice({
     team: ['أنا هحرسك.', 'الملايكة معانا!', 'يلا ننوّر سوا.'],
     teamEnd: ['شغل سماوي!', 'كنت رائع يا قلبي.', 'محظوظ بيك.'],
     cutin: {
-      first: ['أهلًا يا حبيبي! أنا {n}، جيت أخلي بالي منك.', 'معسكر صغير لطيف. هباركه... بلا رحمة.', 'متاخدش في بالك، أنا ملاك بس. ملاك بيحب يكسب.', 'سمعت إنك ماشي كويس. حلو أوي... هنصلح ده.', 'السلام عليك... والفوز ليّا.', 'يا لهوي! بورد عسل!'],
+      first: ['أهلًا يا حبيبي! أنا {n}، جيت أخلي بالي منك.', 'لوحة صغننة وحلوة. هدعيلها... وأكسرها.', 'متاخدش في بالك، أنا ملاك بس. ملاك بيحب يكسب.', 'سمعت إنك ماشي كويس. حلو أوي... هنصلح ده.', 'السلام عليك... والفوز ليّا.', 'يا لهوي! بورد عسل!', 'أهلًا يا حبيبي. جيت أساعد... نفسي.', 'مستوى حلو أوي... حرام لو اتصعّب.', 'السلام عليك... والمكسب ليّا.', 'ربنا يبارك في اللعبة... وفي مكسبي.'],
       revenge: ['كسبتني المرة اللي فاتت يا قلبي. سامحتك... تقريبًا.', 'صليت عشان ريماتش، وأهو جه!', 'المرة اللي فاتت كانت اختبار صبر، ونجحت. دورك.', 'تار؟ لأ لأ... دي عدالة بس.', 'رجعت ومعايا بركة زيادة.', 'الهالة فاكرة يا حبيبي.'],
       tease: ['يا حرام، خسرت مني المرة اللي فاتت!', 'جاي لخسارة لطيفة تانية؟', 'لسه بضحك لما أفتكر خسارتك... بلطف.', 'أوه، ده إنت! اللي غلبته! أهلًا!', 'أصليلك قبل ما نبدأ؟', 'تعبت أوي المرة اللي فاتت. عسل.'],
-      long: ['أخيرًا ظهرت! كنت قلقان... مش أوي.', 'بقالنا كتير يا حبيبي! إنت كبرت!', 'أهلًا يا خروفي الصغير.', 'ولّعتلك شمعة عشان ترجع... وخلصت.', 'السما وحشها وجودك، وأنا عديت الأيام.', 'رجعت! يا لها من بركة... ليّا.'],
+      long: ['أخيرًا ظهرت! كنت قلقان... مش أوي.', 'بقالنا كتير يا حبيبي! إنت كبرت!', 'أهلًا يا خروفي الصغير.', 'ولّعتلك شمعة عشان ترجع... وخلصت.', 'السما وحشها وجودك، وأنا عديت الأيام.', 'رجعت! يا لها من بركة... ليّا.', 'رجعت؟ كنت بدعيلك ترجع... عشان تخسر.', 'نوّرت يا قمر. حجزتلك مكانك.'],
       milestone: ['مستوى كبير! تستاهل بركة... واختبار.', 'مناسبة! هرش شوية فوضى مباركة.', 'مبروك يا قلبي. دلوقتي اتواضع.', 'إنجاز جامد! خليني أختبر إيمانك.', 'رقم كبير! والسما باعتالك... أنا.', 'شوف وصلت لفين! سيبني أهديك شوية.'],
     },
     talks: [

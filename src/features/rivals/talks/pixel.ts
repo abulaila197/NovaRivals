@@ -9,10 +9,10 @@ export default voice({
     team: ['Co-op mode unlocked!', 'Two players, one high score.', 'Let\'s speedrun this, partner.'],
     teamEnd: ['GG, partner. Top team.', 'Achievement: best duo.', 'Save file: legends.'],
     cutin: {
-      first: ['Player 2 has entered the game!', 'Insert coin... just kidding, I\'m free. Hi!', 'New level found. Time to speedrun it!', 'I\'m {n}. Highest score in this arcade.', 'Bonus stage! I\'m the bonus.', 'Press start for trouble!'],
+      first: ['Player 2 has entered the game!', 'Insert coin... just kidding, I\'m free. Hi!', 'New level found. Time to speedrun it!', 'I\'m {n}. Highest score in this arcade.', 'Bonus stage! I\'m the bonus.', 'Press start for trouble!', 'Player 2 has joined. Press start!', 'New level! High score incoming. Mine.', 'Insert coin? Nah, I play for free.', 'Bonus stage found! The bonus is me.'],
       revenge: ['You beat my high score. Not again.', 'Continue? YES. 10, 9, 8...', 'I studied your moves frame by frame.', 'Last time was a glitch in the cartridge.', 'Second life. Full health.', 'Boss rematch: unlocked.'],
       tease: ['Game over last time, remember?', 'Your name isn\'t on the high score board. Mine is.', 'Want an extra life? You\'ll need it.', 'Same player, same loss?', 'I saved my win to the memory card.', 'Ha! The pixel king returns.'],
-      long: ['Whoa, you\'ve been away for 8 bits of time!', 'Long time! Your level went up like a power-up.', 'The arcade missed you.', 'Thought you quit at the title screen!', 'Welcome back, player one.', 'Dusty cartridge, fresh game!'],
+      long: ['Whoa, you\'ve been away for 8 bits of time!', 'Long time! Your level went up like a power-up.', 'The arcade missed you.', 'Thought you quit at the title screen!', 'Welcome back, player one.', 'Dusty cartridge, fresh game!', 'Continue? Yes! Player 1 is back!', 'Long pause! Your save file got dusty.'],
       milestone: ['Big level! That deserves a boss fight.', 'Achievement unlocked! Here\'s a challenge.', 'High level, high score, high trouble!', 'Level up fanfare! Now dodge.', 'So many levels! Time for a secret stage.', 'Big number! Let\'s glitch it a bit.'],
     },
     talks: [
@@ -55,10 +55,10 @@ export default voice({
     team: ['بلاير ١ وبلاير ٢، يلا!', 'كو أوب يا معلم.', 'إنت على اليمين وأنا على الشمال.'],
     teamEnd: ['أحسن ديو في الأركيد!', 'هاي سكور جماعي!', 'نلعب ليفل كمان؟'],
     cutin: {
-      first: ['بلاير ٢ دخل اللعبة!', 'من غير كوين... أنا مجاني. أهلًا.', 'لقيت ليفل جديد، هعمله سبيد ران.', 'أنا {n}، صاحب أعلى سكور هنا.', 'مرحلة بونص! أنا البونص.', 'دوس ستارت وخد مقلب.'],
+      first: ['بلاير ٢ دخل اللعبة!', 'من غير كوين... أنا مجاني. أهلًا.', 'لقيت ليفل جديد، هعمله سبيد ران.', 'أنا {n}، صاحب أعلى سكور هنا.', 'مرحلة بونص! أنا البونص.', 'دوس ستارت وخد مقلب.', 'بلاير ٢ وصل. دوس ستارت!', 'مستوى جديد! والسكور العالي ليّا.', 'أحط كوين؟ لأ يا عم، أنا بلعب ببلاش.', 'لقيت مرحلة بونص... والبونص هو أنا.'],
       revenge: ['كسرت الهاي سكور بتاعي. مش تاني.', 'كونتنيو؟ آه! ١٠، ٩، ٨...', 'ذاكرت حركاتك فريم فريم.', 'المرة اللي فاتت الشريط كان مهنّج.', 'روح جديدة وصحة فُل.', 'ريماتش البوس اتفتح.'],
       tease: ['جيم أوفر المرة اللي فاتت، فاكر؟', 'اسمك مش في لوحة الأبطال. اسمي أنا.', 'عايز روح زيادة؟ هتحتاجها.', 'نفس اللعيب ونفس الخسارة؟', 'حافظ فوزي على الميموري كارد.', 'ملك البيكسل رجع!'],
-      long: ['يااه، غبت كتير يا بلاير.', 'مستواك طلع زي الباور أب.', 'الأركيد وحشه وجودك.', 'افتكرتك قفلت من شاشة البداية.', 'أهلًا تاني يا بلاير ١.', 'الشريط عليه تراب بس اللعبة جديدة.'],
+      long: ['يااه، غبت كتير يا بلاير.', 'مستواك طلع زي الباور أب.', 'الأركيد وحشه وجودك.', 'افتكرتك قفلت من شاشة البداية.', 'أهلًا تاني يا بلاير ١.', 'الشريط عليه تراب بس اللعبة جديدة.', 'كونتينيو؟ أيوه! بلاير ١ رجع!', 'بوز طويل! ملف السيف بتاعك اتغبّر.'],
       milestone: ['مستوى كبير! يستاهل بوس فايت.', 'إنجاز جديد! وخد تحدي هدية.', 'ليفل عالي وسكور عالي ومقلب عالي.', 'مزيكا الليفل أب! دلوقتي اهرب.', 'مستويات كتير! جه وقت المرحلة السرية.', 'رقم كبير، هعمله جليتش صغير.'],
     },
     talks: [

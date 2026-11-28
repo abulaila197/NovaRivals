@@ -9,10 +9,10 @@ export default voice({
     team: ['Band\'s together! Let\'s rock!', 'You on lead, me on rhythm.', 'Let\'s give them a show!'],
     teamEnd: ['What a concert!', 'Standing ovation for us!', 'Best duet ever!'],
     cutin: {
-      first: ['Ladies and gentlemen... {n}! Live in your camp!', 'Surprise show! Front row seat, just for you!', 'I needed a stage. Your board will do.', 'Autographs later. First, a performance!', 'Lights! Camera! Me!', 'Is this the green room? Nice camp!'],
+      first: ['Ladies and gentlemen... {n}! Live on your board!', 'Surprise show! Front row seat, just for you!', 'I needed a stage. Your board will do.', 'Autographs later. First, a performance!', 'Lights! Camera! Me!', 'Is this the green room? Nice place!', 'Lights! Music! {n} takes the stage!', 'Is this the VIP area? It is now.', 'Hold your applause. Actually, don\'t.', 'A new show starts in your level. Starring me!'],
       revenge: ['You stole my show last time. Encore time!', 'The crowd wants a rematch!', 'I rehearsed for this all week!', 'Last show was a soundcheck. This is the real gig.', 'Back on tour. First stop: revenge.', 'You got applause once. My turn.'],
       tease: ['My biggest fan is back!', 'Want another front-row view of my win?', 'That last show was a hit! For me.', 'You were my opening act. Again?', 'I signed your loss. Want it?', 'Crowd remembers. They chanted my name.'],
-      long: ['The tour went long! Did you miss me?', 'You were gone so long I did a world tour!', 'Welcome back to the show!', 'My fans asked where you went!', 'Long break! Time for a comeback concert!', 'The spotlight missed you. Just kidding, it missed me.'],
+      long: ['The tour went long! Did you miss me?', 'You were gone so long I did a world tour!', 'Welcome back to the show!', 'My fans asked where you went!', 'Long break! Time for a comeback concert!', 'The spotlight missed you. Just kidding, it missed me.', 'My favourite fan is back! Autograph?', 'Long time! The crowd kept asking for you.'],
       milestone: ['Big level! Drumroll, please!', 'A milestone deserves a show!', 'Encore! For your big number! And my effect!', 'Confetti cannon, ready!', 'Your big night! I\'m the guest star!', 'Give it up for... me, crashing your party!'],
     },
     talks: [
@@ -55,10 +55,10 @@ export default voice({
     team: ['الفرقة اكتملت!', 'إنت صوت وأنا إيقاع.', 'يلا نعملهم شو!'],
     teamEnd: ['حفلة الموسم!', 'الجمهور واقف لينا!', 'أحلى دويتو!'],
     cutin: {
-      first: ['سيداتي سادتي... {n}! على الهوا من معسكرك!', 'حفلة مفاجأة! كرسي قدام عشانك.', 'كنت محتاج مسرح، والبورد دي تنفع.', 'الأوتوجرافات بعدين. الأول العرض!', 'نور! كاميرا! أنا!', 'هو ده الكواليس؟ معسكر حلو!'],
+      first: ['سيداتي سادتي... {n}! على الهوا من عندك!', 'حفلة مفاجأة! كرسي قدام عشانك.', 'كنت محتاج مسرح، والبورد دي تنفع.', 'الأوتوجرافات بعدين. الأول العرض!', 'نور! كاميرا! أنا!', 'هي دي الكواليس؟ المكان حلو!', 'أنوار! مزيكا! {n} طالع على المسرح!', 'هي دي منطقة الـ VIP؟ بقت كده دلوقتي.', 'استنى بالتسقيف... لأ، سقّف دلوقتي.', 'عرض جديد في مستواك... والبطولة ليّا.'],
       revenge: ['سرقت الحفلة المرة اللي فاتت. وقت الإعادة!', 'الجمهور عايز ريماتش!', 'عملت بروفات طول الأسبوع عشان دي!', 'الحفلة اللي فاتت كانت ساوند تشيك.', 'رجعت للجولة. أول محطة: التار.', 'خدت تصقيف مرة. دوري أنا.'],
       tease: ['أكبر معجب عندي رجع!', 'عايز تتفرج على فوزي من الصف الأول تاني؟', 'الحفلة اللي فاتت كسّرت الدنيا... ليّا.', 'كنت فقرة الافتتاح. تاني؟', 'مضيتلك على خسارتك. تحبها؟', 'الجمهور فاكر... وكان بيهتف باسمي.'],
-      long: ['الجولة طوّلت! وحشتك؟', 'غبت لدرجة إني لفيت العالم بحفلات.', 'أهلًا بيك في العرض تاني!', 'المعجبين سألوا عليك!', 'غيبة طويلة! يبقى حفلة رجوع!', 'الأضواء وحشتها... قصدي أنا.'],
+      long: ['الجولة طوّلت! وحشتك؟', 'غبت لدرجة إني لفيت العالم بحفلات.', 'أهلًا بيك في العرض تاني!', 'المعجبين سألوا عليك!', 'غيبة طويلة! يبقى حفلة رجوع!', 'الأضواء وحشتها... قصدي أنا.', 'أحلى معجب رجع! تحب أوتوجراف؟', 'من زمان! الجمهور كان بيسأل عليك.'],
       milestone: ['مستوى كبير! طبلة من فضلكم!', 'مناسبة زي دي تستاهل عرض!', 'إعادة! عشان رقمك الكبير... وعشان تأثيري.', 'مدفع الكونفيتي جاهز!', 'ليلتك الكبيرة! وأنا ضيف الشرف.', 'صقفة كبيرة... ليّا وأنا بقلب حفلتك!'],
     },
     talks: [

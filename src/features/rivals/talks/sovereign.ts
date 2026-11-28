@@ -9,10 +9,10 @@ export default voice({
     team: ['You may fight beside us.', 'Royal alliance formed.', 'Serve well, and be rewarded.'],
     teamEnd: ['Well served, loyal friend.', 'The kingdom thanks you.', 'A worthy ally.'],
     cutin: {
-      first: ['Bow. Sovereign {n} graces your humble camp.', 'We were passing by. Your board amused us.', 'A royal visit. You may clap.', 'We have decided to play with you. Rejoice.', 'This camp is now part of our kingdom.', 'Kneel, or at least sit up straight.'],
+      first: ['Bow. Sovereign {n} graces your humble board.', 'We were passing by. Your board amused us.', 'A royal visit. You may clap.', 'We have decided to play with you. Rejoice.', 'This board is now part of our kingdom.', 'Kneel, or at least sit up straight.', 'We have arrived. You may stand.', 'The crown has chosen your level. Be honoured.', 'We grace this game with our royal presence.', 'Rejoice! Your ruler has come to play.'],
       revenge: ['You defeated us once. We have not forgotten.', 'The crown demands satisfaction.', 'We allowed that loss. We will not allow another.', 'A royal rematch. Be honoured.', 'The throne remembers every insult.', 'We return to reclaim our dignity.'],
       tease: ['Ah, our loyal loser returns.', 'Have you come to kneel again?', 'Your defeat hangs in our gallery.', 'We enjoyed beating you. Again, please.', 'The court still laughs about it.', 'Bow. You know the routine.'],
-      long: ['You vanished from our kingdom. Explain yourself.', 'We noticed your absence. Barely.', 'A long time. The crown waited. Impatiently.', 'You have grown. We approve. Slightly.', 'Welcome back, subject.', 'We kept your seat warm. Not personally.'],
+      long: ['You vanished from our kingdom. Explain yourself.', 'We noticed your absence. Barely.', 'A long time. The crown waited. Impatiently.', 'You have grown. We approve. Slightly.', 'Welcome back, subject.', 'We kept your seat warm. Not personally.', 'You return to your ruler at last.', 'We noticed your absence. We were not amused.'],
       milestone: ['A royal milestone! We bring a royal problem.', 'For your achievement, a challenge from the throne.', 'Impressive. We may knight you. After this.', 'Our kingdom celebrates you. Briefly.', 'Such a number deserves our attention.', 'We decree: a little chaos, in your honour.'],
     },
     talks: [
@@ -55,10 +55,10 @@ export default voice({
     team: ['مسموحلك تحارب جنبنا.', 'إحنا وإنت؟ شرف ليك.', 'يلا يا فارس.'],
     teamEnd: ['خدمت المملكة كويس.', 'المملكة شاكرة.', 'هنفكر نديك لقب.'],
     cutin: {
-      first: ['انحني. الملك {n} نوّر معسكرك المتواضع.', 'كنا معديين... والبورد بتاعتك سلّتنا.', 'زيارة ملكية. ممكن تصقف.', 'قررنا نلعب معاك. افرح.', 'المعسكر ده بقى جزء من مملكتنا.', 'اركع... أو على الأقل اقعد عدل.'],
+      first: ['انحني. الملك {n} شرّف لوحتك المتواضعة.', 'كنا معديين... والبورد بتاعتك سلّتنا.', 'زيارة ملكية. ممكن تصقف.', 'قررنا نلعب معاك. افرح.', 'من النهارده المكان ده تبع مملكتنا.', 'اركع... أو على الأقل اقعد عدل.', 'وصلنا. تقدر تقف دلوقتي.', 'التاج اختار مستواك. افتخر.', 'شرّفنا اللعبة دي بنفسنا.', 'افرح! الملك جاي يلعب معاك.'],
       revenge: ['غلبتنا مرة. ومنسيناش.', 'التاج عايز حقه.', 'إحنا سمحنا بالخسارة دي. مش هنسمح تاني.', 'ريماتش ملكي. اتشرف.', 'العرش فاكر كل إهانة.', 'رجعنا ناخد هيبتنا.'],
       tease: ['آه، الخسران المخلص رجع.', 'جاي تركع تاني؟', 'خسارتك متعلقة في قصرنا.', 'استمتعنا وإحنا بنغلبك. تاني لو سمحت.', 'البلاط لسه بيضحك عليها.', 'انحني. إنت عارف الحركة.'],
-      long: ['اختفيت من مملكتنا. فسّر.', 'خدنا بالنا إنك غايب... بالعافية.', 'وقت طويل، والتاج استنى... بزهق.', 'كبرت. موافقين... شوية.', 'أهلًا تاني يا رعية.', 'كرسيك فاضي ومستنيك... مش إحنا اللي سخّناه.'],
+      long: ['اختفيت من مملكتنا. فسّر.', 'خدنا بالنا إنك غايب... بالعافية.', 'وقت طويل، والتاج استنى... بزهق.', 'كبرت. موافقين... شوية.', 'أهلًا تاني يا رعية.', 'كرسيك فاضي ومستنيك... مش إحنا اللي سخّناه.', 'رجعت لملكك أخيرًا.', 'غيابك وصلنا... ومكانش عاجبنا.'],
       milestone: ['مناسبة ملكية! جبنا مشكلة ملكية.', 'عشان إنجازك: تحدي من العرش.', 'جامد. ممكن نديك لقب فارس... بعد دي.', 'المملكة بتحتفل بيك... بسرعة.', 'رقم زي ده يستاهل اهتمامنا.', 'بنأمر: شوية فوضى على شرفك.'],
     },
     talks: [

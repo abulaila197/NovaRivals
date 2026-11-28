@@ -61,7 +61,7 @@ export function CutIn({ k, W, side, fromEnd, line, y }: { k: number; W: number; 
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const st = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
   return (
-    <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 60 }}>
+    <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 60, overflow: 'hidden' }}>
       <Animated.View entering={FadeIn.duration(120)} exiting={FadeOut.duration(200)} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(58,30,16,0.28)' }} />
       <Animated.View style={[{ position: 'absolute', top: y, [onRight ? 'right' : 'left']: -10 * k, width: w, height: h }, st]}>
         <Image source={art.src} style={{ width: w, height: h }} contentFit="contain" transition={0} />
@@ -106,7 +106,7 @@ export function OpeningChat({ k, W, H, rival, onDone, y, say, force }: { k: numb
     : [];
   if (!chatOn) return null;
   return (
-    <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(200)} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(58,30,16,0.55)', zIndex: 80 }}>
+    <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(200)} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(58,30,16,0.55)', zIndex: 80, overflow: 'hidden' }}>
       <Animated.View entering={(onRight ? SlideInRight : SlideInLeft).springify().damping(15)} style={{ position: 'absolute', top, [onRight ? 'right' : 'left']: -10 * k, width: w, height: h }}>
         <Image source={art.src} style={{ width: w, height: h }} contentFit="contain" transition={0} />
       </Animated.View>

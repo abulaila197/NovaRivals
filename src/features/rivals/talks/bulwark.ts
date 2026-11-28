@@ -9,10 +9,10 @@ export default voice({
     team: ['I guard. You solve.', 'Together. Unbreakable.', 'Lead. I follow.'],
     teamEnd: ['Good team.', 'Strong. Both of us.', 'Again. Soon.'],
     cutin: {
-      first: ['...{n}. Here.', 'Big. New. Hello.', 'Your camp. My shadow.', 'I walked in. Ground shook. Sorry.', '...I came to play.', 'Hm. Small board. Big me.'],
+      first: ['...{n}. Here.', 'Big. New. Hello.', 'Your board. My shadow.', 'I walked in. Ground shook. Sorry.', '...I came to play.', 'Hm. Small board. Big me.', 'Step aside. Tank coming through.', '{n}. Here. Now.', 'Heavy steps. Heavy game.', 'I don\'t knock. I arrive.'],
       revenge: ['You won. I remember. Heavy.', 'Rematch. Now.', '...Stronger this time.', 'Lost once. Not twice.', 'I trained. Lifted boards.', 'Back. Revenge.'],
       tease: ['...I won. You? No.', 'Small one. Again?', 'Last time: easy.', 'You fell. I didn\'t.', 'Remember? Crunch.', 'Ha. One word: mine.'],
-      long: ['...Long time.', 'You grew. Good.', 'Missed you. ...Don\'t tell.', 'Where were you? Hm.', 'Back. Nice.', 'Quiet without you.'],
+      long: ['...Long time.', 'You grew. Good.', 'Missed you. ...Don\'t tell.', 'Where were you? Hm.', 'Back. Nice.', 'Quiet without you.', 'You left. I waited. Like a wall.', 'Back. Good. Wall missed you.'],
       milestone: ['Big level. Proud. ...A bit.', 'Here. Flower. Then trouble.', 'Milestone. I knock.', 'Strong work. Now: wall.', 'Big number. Big hit.', 'Good. ...Now I play.'],
     },
     talks: [
@@ -55,10 +55,10 @@ export default voice({
     team: ['أنا قدامك.', 'محدش هيعدي.', 'يلا.'],
     teamEnd: ['حلو.', '...فريق كويس.', 'خد وردة.'],
     cutin: {
-      first: ['...{n}. أنا هنا.', 'كبير. جديد. أهلًا.', 'معسكرك... ضلّي.', 'دخلت. الأرض اتهزت. آسف.', '...جاي ألعب.', 'بورد صغيرة. أنا كبير.'],
+      first: ['...{n}. أنا هنا.', 'كبير. جديد. أهلًا.', 'لوحتك دي... تحت ضلّي.', 'دخلت. الأرض اتهزت. آسف.', '...جاي ألعب.', 'بورد صغيرة. أنا كبير.', 'وسّع. الدبابة داخلة.', '{n}. هنا. دلوقتي.', 'خطوة تقيلة... ولعب أتقل.', 'أنا مش بخبط. أنا بوصل.'],
       revenge: ['كسبتني. فاكر. تقيلة.', 'ريماتش. دلوقتي.', '...أقوى المرة دي.', 'مرة بس. مش تاني.', 'اتمرنت. شلت بوردات.', 'راجع. حقي.'],
       tease: ['...أنا كسبت. إنت لأ.', 'يا صغير. تاني؟', 'آخر مرة: سهلة.', 'إنت وقعت. أنا لأ.', 'فاكر؟ طاخ.', 'كلمة واحدة: بتاعتي.'],
-      long: ['...بقالنا كتير.', 'كبرت. حلو.', 'وحشتني... متقولش لحد.', 'كنت فين؟ همم.', 'رجعت. كويس.', 'المكان كان ساكت من غيرك.'],
+      long: ['...بقالنا كتير.', 'كبرت. حلو.', 'وحشتني... متقولش لحد.', 'كنت فين؟ همم.', 'رجعت. كويس.', 'المكان كان ساكت من غيرك.', 'مشيت. وأنا استنيت... زي الحيطة.', 'رجعت. كويس. الحيطة افتقدتك.'],
       milestone: ['مستوى كبير. فخور... شوية.', 'خد. وردة. وبعدين مشكلة.', 'مناسبة. هخبط.', 'شغل جامد. دلوقتي: حيطة.', 'رقم كبير. خبطة كبيرة.', 'كويس... دلوقتي ألعب.'],
     },
     talks: [

@@ -9,10 +9,10 @@ export default voice({
     team: ['Let\'s float through this together.', 'You do the fast part, okay?', 'Calm minds, quick hands.'],
     teamEnd: ['Nice... now we nap.', 'Good team. Very relaxing.', 'Bloop of approval.'],
     cutin: {
-      first: ['Bloop... oh. Is this your camp? Comfy.', 'I floated in by mistake. Staying though.', 'Hi... I\'m {n}... I nap here now.', 'Your board looked like a nice pillow.', 'Shh... I\'m new. Bloop.', 'I followed a snack smell. It was you.'],
+      first: ['Bloop... oh. Is this your spot? Comfy.', 'I floated in by mistake. Staying though.', 'Hi... I\'m {n}... I nap here now.', 'Your board looked like a nice pillow.', 'Shh... I\'m new. Bloop.', 'I followed a snack smell. It was you.', 'Bloop... I rolled in. Can\'t roll out now.', 'Hi... I\'m {n}... five more minutes here.', 'So quiet here. Perfect nap spot. Bloop.', 'I didn\'t plan to come. I just... floated.'],
       revenge: ['You beat me... I dreamed about it. Bloop.', 'I woke up just to win this one.', 'Last time I was half asleep. Now... a third.', 'Revenge... after a tiny nap.', 'I remember you. Slowly, but I do.', 'Bloop. That means rematch.'],
       tease: ['Mmm... you again. You lost to a sleepy blob.', 'I beat you yawning. Remember?', 'Still sad? Have a snack.', 'Back for another slow loss?', 'I won in my sleep. Literally.', 'Bloop... the winner says hi.'],
-      long: ['Mmm... was I asleep that long? You grew.', 'Long nap... nice to see you.', 'You left... I napped... you\'re back.', 'Wow, your level. I slept through it.', 'Bloop... welcome home.', 'It\'s been ages. Or one nap. Same thing.'],
+      long: ['Mmm... was I asleep that long? You grew.', 'Long nap... nice to see you.', 'You left... I napped... you\'re back.', 'Wow, your level. I slept through it.', 'Bloop... welcome home.', 'It\'s been ages. Or one nap. Same thing.', 'Bloop... you\'re back. I slept the whole time.', 'Oh... hi again. Was I dreaming of you?'],
       milestone: ['Big level... that\'s worth waking up for.', 'Bloop! Party... then nap.', 'So many levels. I\'m tired just looking.', 'Congrats... here\'s a little trouble.', 'Big number. Slow clap. Bloop.', 'You worked so hard. Let me mess it up.'],
     },
     talks: [
@@ -55,10 +55,10 @@ export default voice({
     team: ['إحنا فريق؟ تمام... بالراحة.', 'إنت اجري وأنا أطفو.', 'بلوب... جاهز تقريبًا.'],
     teamEnd: ['عملناها... دلوقتي نوم.', 'فريق حلو... وهادي.', 'بلوب بلوب... مبسوط.'],
     cutin: {
-      first: ['بلوب... هو ده معسكرك؟ مريح.', 'طفيت هنا بالغلط... بس هقعد.', 'أنا {n}... وهنام هنا من النهارده.', 'البورد بتاعتك شكلها مخدة حلوة.', 'شششش... أنا جديد.', 'شميت ريحة أكل... طلعت إنت.'],
+      first: ['بلوب... هو ده مكانك؟ طري ومريح.', 'طفيت هنا بالغلط... بس هقعد.', 'أنا {n}... وهنام هنا من النهارده.', 'البورد بتاعتك شكلها مخدة حلوة.', 'شششش... أنا جديد.', 'شميت ريحة أكل... طلعت إنت.', 'بلوب... اتدحرجت لحد هنا ومش قادر أقوم.', 'أهلًا... أنا {n}... هريّح هنا شوية.', 'المكان هادي... ينفع أنام فيه. بلوب.', 'مكنتش ناوي آجي... أنا بس طفيت لحد هنا.'],
       revenge: ['غلبتني... حلمت بيها كمان.', 'صحيت مخصوص عشان دي.', 'المرة اللي فاتت كنت نص نايم.', 'هاخد حقي... بعد غفوة صغيرة.', 'فاكرك... ببطء، بس فاكرك.', 'بلوب... يعني ريماتش.'],
       tease: ['إنت تاني؟ خسرت من واحد نايم.', 'غلبتك وأنا بتاوب، فاكر؟', 'لسه زعلان؟ خد ساندوتش.', 'جاي تخسر بالبطيء تاني؟', 'كسبتك وأنا نايم... حرفيًا.', 'الكسبان بيسلم عليك... بلوب.'],
-      long: ['هو أنا نمت كل ده؟ إنت كبرت.', 'غفوة طويلة... بس وحشتني.', 'إنت مشيت... أنا نمت... إنت رجعت.', 'مستواك طلع وأنا نايم.', 'بلوب... أهلًا بيك تاني.', 'بقالنا كتير... أو غفوة واحدة. نفس الحاجة.'],
+      long: ['هو أنا نمت كل ده؟ إنت كبرت.', 'غفوة طويلة... بس وحشتني.', 'إنت مشيت... أنا نمت... إنت رجعت.', 'مستواك طلع وأنا نايم.', 'بلوب... أهلًا بيك تاني.', 'بقالنا كتير... أو غفوة واحدة. نفس الحاجة.', 'بلوب... رجعت؟ أنا كنت نايم من ساعتها.', 'إيه ده... إنت تاني؟ كنت بحلم بيك ولا إيه؟'],
       milestone: ['مستوى كبير... يستاهل أصحى عشانه.', 'بلوب! حفلة... وبعدين نوم.', 'كل المستويات دي؟ تعبت وأنا ببص.', 'مبروك... خد شوية لخبطة.', 'رقم كبير... تصقيف بطيء.', 'تعبت أوي... سيبني أبوظها شوية.'],
     },
     talks: [

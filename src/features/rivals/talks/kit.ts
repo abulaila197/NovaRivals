@@ -9,10 +9,10 @@ export default voice({
     team: ['Team toolbox, assemble!', 'I\'ll hand you what you need.', 'Let\'s fix this board up.'],
     teamEnd: ['Built that together!', 'Great teamwork, partner!', 'Same team next time?'],
     cutin: {
-      first: ['Ta-da! {n} the toolbox, at your service!', 'Hi! I fix things. And break them. Mostly break.', 'Ooh, a fresh camp! Got anything I can borrow?', 'Surprise visit! I brought gadgets!', 'Click-clack! New friend unlocked!', 'Pardon me, just testing a trick on you.'],
+      first: ['Ta-da! {n} the toolbox, at your service!', 'Hi! I fix things. And break them. Mostly break.', 'Ooh, a fresh level! Got anything I can borrow?', 'Surprise visit! I brought gadgets!', 'Click-clack! New friend unlocked!', 'Pardon me, just testing a trick on you.', 'Ta-da! {n} the handy one is here!', 'Need a hand? I\'ve got four. Watch this.', 'I fix things. Then I break your streak.', 'New level? Let me take it apart!'],
       revenge: ['You beat me. I built a new trick for you!', 'Upgraded claws, upgraded plan!', 'I spent all night in the workshop. For you!', 'Last time was version one. Meet version two!', 'Revenge, with extra gadgets!', 'I kept your win as a blueprint. Now I fix it.'],
       tease: ['Hey, it\'s my favourite loser! Hi!', 'Still stuck since last time? I have a tool!', 'I won so hard my claws clapped.', 'Want me to go easy? Ha, no.', 'Look who came back for another lesson!', 'My best trick? Beating you. Again soon!'],
-      long: ['Whoa! Where have you been? I polished my tools ten times!', 'Long time! You got a new level, I got new gadgets!', 'I missed you! Nobody falls for my tricks like you.', 'Welcome back, buddy!', 'You were gone so long my bolts got bored.', 'Hey stranger! Ready for a surprise?'],
+      long: ['Whoa! Where have you been? I polished my tools ten times!', 'Long time! You got a new level, I got new gadgets!', 'I missed you! Nobody falls for my tricks like you.', 'Welcome back, buddy!', 'You were gone so long my bolts got bored.', 'Hey stranger! Ready for a surprise?', 'You\'re back! I built you a welcome trap.', 'Long time! My tools got rusty waiting.'],
       milestone: ['Big level! I made you a gift! It explodes. Kidding!', 'Milestone! Time for my best trick!', 'Woo! Big number! Big prank!', 'Congrats! Here, hold this. Oops.', 'So many levels! You deserve chaos!', 'Party! I brought the tools and the trouble!'],
     },
     talks: [
@@ -55,10 +55,10 @@ export default voice({
     team: ['فريق العدة جاهز!', 'إنت تحل وأنا أفك الألغاز.', 'عندي أداة لكل مشكلة، يلا!'],
     teamEnd: ['شغل حريفة!', 'إحنا اختراع ناجح!', 'تاني؟ عندي أفكار كتير!'],
     cutin: {
-      first: ['تا دا! {n} صندوق العدة في خدمتك.', 'أهلًا! بصلّح حاجات... وببوظ أكتر.', 'معسكر جديد! عندك حاجة أستلفها؟', 'زيارة مفاجئة! وجبت معايا أدوات.', 'كليك كلاك! صاحب جديد!', 'لا مؤاخذة، بجرب تريكة عليك.'],
+      first: ['تا دا! {n} صندوق العدة في خدمتك.', 'أهلًا! بصلّح حاجات... وببوظ أكتر.', 'مستوى جديد! معاك حاجة أستلفها؟', 'زيارة مفاجئة! وجبت معايا أدوات.', 'كليك كلاك! صاحب جديد!', 'لا مؤاخذة، بجرب تريكة عليك.', 'تا دا! {n} الأسطى وصل!', 'محتاج إيد؟ أنا معايا أربعة. بص.', 'أنا بصلّح الحاجات... وبعدين أكسر سلسلتك.', 'مستوى جديد؟ سيبني أفكّه حتة حتة!'],
       revenge: ['غلبتني؟ عملتلك تريكة جديدة!', 'كماشة جديدة وخطة جديدة!', 'سهرت في الورشة طول الليل عشانك.', 'دي النسخة التانية يا صاحبي.', 'تار بأدوات زيادة!', 'حفظت فوزك كتصميم، وجاي أصلّحه.'],
       tease: ['أهلًا بالخسران المفضل عندي!', 'لسه متزنق من آخر مرة؟ معايا أداة.', 'كسبت لدرجة إن الكماشة صقفت.', 'عايزني أهدى عليك؟ هه، لأ.', 'شوف مين رجع ياخد درس!', 'أحلى تريكة عندي؟ إني أغلبك.'],
-      long: ['إنت فين كل ده؟ لمّعت العدة عشر مرات!', 'بقالنا كتير! إنت ليفل جديد وأنا أدوات جديدة.', 'وحشتني! محدش بيقع في تريكاتي زيك.', 'أهلًا يا صاحبي!', 'غبت لدرجة إن المسامير زهقت.', 'يا غريب! جاهز لمفاجأة؟'],
+      long: ['إنت فين كل ده؟ لمّعت العدة عشر مرات!', 'بقالنا كتير! إنت ليفل جديد وأنا أدوات جديدة.', 'وحشتني! محدش بيقع في تريكاتي زيك.', 'أهلًا يا صاحبي!', 'غبت لدرجة إن المسامير زهقت.', 'يا غريب! جاهز لمفاجأة؟', 'رجعت! عملتلك فخ ترحيب.', 'من زمان! العدة صدّت وأنا مستنيك.'],
       milestone: ['مستوى كبير! عملتلك هدية... بتفرقع. بهزر!', 'مناسبة! يبقى أحلى تريكة عندي.', 'رقم كبير، يبقى مقلب كبير!', 'مبروك! امسك دي... أوبس.', 'مستويات كتير! تستاهل شوية هرجلة.', 'حفلة! جبت العدة وجبت المشاكل.'],
     },
     talks: [

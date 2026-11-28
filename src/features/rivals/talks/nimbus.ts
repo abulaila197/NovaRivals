@@ -9,10 +9,10 @@ export default voice({
     team: ['Let\'s soar together!', 'Clear skies ahead for us.', 'Two clouds, one storm.'],
     teamEnd: ['What a lovely flight!', 'We floated beautifully.', 'Sky high, partner!'],
     cutin: {
-      first: ['Whoosh! Blew into your camp. Hi, I\'m {n}!', 'Weather report: sunny, with a chance of me!', 'I floated over and saw a cosy board!', 'Hello down there! Mind if I drop in?', 'A breeze brought me. A storm might follow!', 'Cloud travel is fast. Want to race?'],
+      first: ['Whoosh! Blew right onto your board. Hi, I\'m {n}!', 'Weather report: sunny, with a chance of me!', 'I floated over and saw a cosy board!', 'Hello down there! Mind if I drop in?', 'A breeze brought me. A storm might follow!', 'Cloud travel is fast. Want to race?', 'Breezy hello! I drifted in for a game.', 'Forecast says: {n}, with heavy competition!', 'Nice view from up here. Mind if I land?', 'A cloud just landed. That\'s me. Hi!'],
       revenge: ['You beat me last time. I\'ve been brewing!', 'Storm\'s back, and it\'s personal!', 'I flew around the world to practise!', 'Last time was a light drizzle. Now: thunder!', 'The wind changed. Rematch!', 'Revenge forecast: 100%!'],
       tease: ['Remember when I rained on your parade?', 'Back for more cloudy days?', 'I still have the sunshine from my win!', 'Need an umbrella? You\'ll lose again!', 'The sky laughed when you lost. Hehe.', 'Hey, puddle! Missed me?'],
-      long: ['So long! I flew past three oceans!', 'You were gone so long my cloud got fluffy!', 'Welcome back! The sky missed you.', 'Long time! Your level grew like a cloud!', 'I looked for you everywhere up here!', 'Hello again, old friend of the wind!'],
+      long: ['So long! I flew past three oceans!', 'You were gone so long my cloud got fluffy!', 'Welcome back! The sky missed you.', 'Long time! Your level grew like a cloud!', 'I looked for you everywhere up here!', 'Hello again, old friend of the wind!', 'You\'re back! The sky felt empty.', 'Long time! I flew around the world twice.'],
       milestone: ['Big level! Rainbows! Then a little storm!', 'A milestone! The sky is celebrating!', 'Woo! Such a big number! Here\'s some wind!', 'Congrats! Let me sprinkle some trouble.', 'High level? I fly higher!', 'Party in the clouds! You\'re invited. And soaked.'],
     },
     talks: [
@@ -55,10 +55,10 @@ export default voice({
     team: ['يلا نطير سوا!', 'أنا الريح اللي في ضهرك!', 'الجو حلو للفوز!'],
     teamEnd: ['فريق في السما!', 'طلعنا فوق السحاب!', 'نطير تاني؟'],
     cutin: {
-      first: ['فوووش! طرت لعندك. أنا {n}!', 'النشرة الجوية: صحو مع فرصة لظهوري!', 'كنت طاير ولقيت بورد حلوة.', 'أهلًا يا اللي تحت! أنزل؟', 'نسمة جابتني... ويمكن عاصفة ورايا.', 'السفر بالسحاب سريع. نتسابق؟'],
+      first: ['فوووش! طرت لعندك. أنا {n}!', 'النشرة الجوية: صحو مع فرصة لظهوري!', 'كنت طاير ولقيت بورد حلوة.', 'أهلًا يا اللي تحت! أنزل؟', 'نسمة جابتني... ويمكن عاصفة ورايا.', 'السفر بالسحاب سريع. نتسابق؟', 'هوا خفيف وسلام! جيت ألعب شوية.', 'النشرة بتقول: {n}، ومنافسة جامدة!', 'المنظر من فوق حلو... ممكن أنزل؟', 'سحابة نزلت عندك... أنا. أهلًا!'],
       revenge: ['غلبتني؟ أنا كنت بجهّز عاصفة!', 'العاصفة رجعت والموضوع شخصي!', 'لفيت الدنيا كلها أتمرن!', 'المرة اللي فاتت كانت رذاذ. دلوقتي رعد!', 'الريح اتغيرت. ريماتش!', 'توقعات التار: ١٠٠٪.'],
       tease: ['فاكر لما مطّرت على حفلتك؟', 'جاي لأيام غيم تانية؟', 'لسه معايا شمس فوزي!', 'عايز شمسية؟ هتخسر تاني!', 'السما ضحكت لما خسرت. هيهي.', 'يا بركة الميه! وحشتك؟'],
-      long: ['بقالنا كتير! عديت تلات محيطات!', 'غبت لدرجة إن سحابتي نفشت!', 'أهلًا! السما كان واحشها وجودك.', 'مستواك كبر زي السحابة!', 'دورت عليك فوق في كل حتة.', 'أهلًا يا صاحب الريح القديم!'],
+      long: ['بقالنا كتير! عديت تلات محيطات!', 'غبت لدرجة إن سحابتي نفشت!', 'أهلًا! السما كان واحشها وجودك.', 'مستواك كبر زي السحابة!', 'دورت عليك فوق في كل حتة.', 'أهلًا يا صاحب الريح القديم!', 'رجعت! السما كانت فاضية من غيرك.', 'من زمان! أنا لفّيت الدنيا مرتين.'],
       milestone: ['مستوى كبير! قوس قزح... وبعدين عاصفة صغيرة!', 'مناسبة! السما بتحتفل!', 'رقم كبير! خد شوية هوا!', 'مبروك! هرش عليك شوية مشاكل.', 'مستوى عالي؟ أنا بطير أعلى!', 'حفلة في السحاب! معزوم... ومبلول.'],
     },
     talks: [

@@ -11,13 +11,13 @@ import { buzz, play } from '@/features/sound';
 import { useI18n } from '@/i18n';
 import type { StringKey } from '@/i18n/strings';
 import { C } from '@/theme/colors';
-import { Board } from './Board';
+import { Board, boardPad } from './Board';
 import { inner, nbrs, type StarLevel } from './levels';
 import { solveSteps, type Rule } from './logic';
 import { compose, empty, endDrag, faceOwner, fixWrong, isCorrect, isLinked, isSolved, moveDrag, owners, placeAnswer, startDrag, type Drag, type Paths } from './model';
 
 /** The reason the Scan helper shows for each rule. */
-const SCAN_TEXT: Record<Rule, StringKey> = { only: 'slScanOnly', full: 'slScanFull', square: 'slScanSquare', reach: 'slScanReach', cut: 'slScanCut' };
+const SCAN_TEXT: Record<Rule, StringKey> = { only: 'slScanOnly', full: 'slScanFull', square: 'slScanSquare', reach: 'slScanReach', cut: 'slScanCut', try: 'slScanTry' };
 
 export type StarPlayProps = GamePlayProps<StarLevel> & {
   hideHelpers?: boolean;
@@ -226,12 +226,13 @@ export function StarPlayArea({ k, W, top, height, level, locked, boardOverlay, o
   const rowH = 52 * k;
   const helpH = hideHelpers ? 0 : 66 * k;
   const gapV = 20 * k;
-  const boardSize = Math.min(W - 28 * k, height - rowH - helpH - gapV * 2, 640);
+  // the board takes nearly the whole width (big boards go up to 15x15)
+  const boardSize = Math.min(W - 12 * k, height - rowH - helpH - gapV * 2, 720);
   const stackH = rowH + helpH + boardSize + gapV * 2;
   const y0 = top + Math.max(0, (height - stackH) / 2.4);
   const rowW = Math.min(boardSize, 360 * k + K * 4 * k);
   const slot = Math.min(36 * k, (rowW - 24 * k) / K - 5 * k);
-  const pad = Math.max(6, 9 * k);
+  const pad = boardPad(k, n);
   const tile = (boardSize - pad * 2) / n;
   const own = owners(level, shown);
   const glowFaces = guide?.k !== undefined ? level.ends[guide.k] : [];

@@ -9,10 +9,10 @@ export default voice({
     team: ['Two brains. Optimal.', 'I\'ll plan, you execute.', 'Our odds just doubled.'],
     teamEnd: ['Efficient work, partner.', 'You think well. Noted.', 'Results: excellent.'],
     cutin: {
-      first: ['Greetings. I am {n}. Statistically, you\'ve heard of me.', 'I calculated this camp would need me. 97% sure.', 'A new subject to study. How exciting.', 'I ran the numbers. You need a challenge.', 'Hello. I\'ve already predicted this level.', 'Pardon the interruption. It\'s for science.'],
+      first: ['Greetings. I am {n}. Statistically, you\'ve heard of me.', 'I calculated this level would need me. 97% sure.', 'A new subject to study. How exciting.', 'I ran the numbers. You need a challenge.', 'Hello. I\'ve already predicted this level.', 'Pardon the interruption. It\'s for science.', 'Greetings. Your win chance just dropped 40%.', 'I ran a simulation. You lose in most of them.', 'A fine level. I\'ll improve it with my presence.', 'Hypothesis: you need a challenge. Testing now.'],
       revenge: ['You won last time. An anomaly. Correcting it.', 'I updated my model with your moves.', 'Your last win had a 3% chance. Enjoy the memory.', 'Recalculated. Optimised. Returned.', 'I reviewed the data for 40 hours.', 'Rematch probability: certain.'],
       tease: ['Ah, my favourite data point. The loss.', 'Shall we repeat the experiment?', 'Last time\'s result is in my thesis.', 'You again. Predictable.', 'Your losing streak is fascinating.', 'Hypothesis: you lose again. Testing now.'],
-      long: ['You\'ve been absent for a statistically large time.', 'Your level increased. My interest did too. Slightly.', 'Welcome back. I kept your file updated.', 'Long gap. New data. Let\'s test.', 'I estimated your return. I was right.', 'Ah, a returning variable.'],
+      long: ['You\'ve been absent for a statistically large time.', 'Your level increased. My interest did too. Slightly.', 'Welcome back. I kept your file updated.', 'Long gap. New data. Let\'s test.', 'I estimated your return. I was right.', 'Ah, a returning variable.', 'Your absence lasted far above average.', 'Welcome back. I updated my data on you.'],
       milestone: ['A significant number. Let me add noise.', 'Milestone detected. Difficulty adjusted. By me.', 'Impressive. I\'ll need a second brain for this.', 'Congratulations. Now, a pop quiz.', 'Your progress graph is beautiful. Let me bend it.', 'Big level. Big brain incoming.'],
     },
     talks: [
@@ -55,10 +55,10 @@ export default voice({
     team: ['مخين... ده مثالي.', 'أنا أخطط وإنت تنفذ.', 'فرصنا اتضاعفت بالحساب.'],
     teamEnd: ['أداء بكفاءة عالية.', 'عقلك مش وحش... اتسجل.', 'نتيجة ممتازة. متوقعة.'],
     cutin: {
-      first: ['تحياتي. أنا {n}. غالبًا سمعت عني.', 'حسبت إن المعسكر ده محتاجني. بنسبة ٩٧٪.', 'حالة جديدة للدراسة. شيء مثير.', 'حسبتها، إنت محتاج تحدي.', 'أهلًا. توقعت المستوى ده من بدري.', 'آسف على المقاطعة... عشان العلم.'],
+      first: ['تحياتي. أنا {n}. غالبًا سمعت عني.', 'عملت الحسبة، المستوى ده ناقصه أنا. ٩٧٪.', 'حالة جديدة للدراسة. شيء مثير.', 'حسبتها، إنت محتاج تحدي.', 'أهلًا. توقعت المستوى ده من بدري.', 'آسف على المقاطعة... عشان العلم.', 'أهلًا. فرصتك في الكسب نزلت ٤٠٪ دلوقتي.', 'عملت محاكاة، وفي أغلبها إنت خسران.', 'مستوى لطيف. وجودي هيحسّنه.', 'فرضيتي: إنت محتاج تحدي. يلا نجرب.'],
       revenge: ['كسبتني؟ دي حالة شاذة. وجاي أصححها.', 'حدّثت النموذج بحركاتك.', 'فوزك كان فرصته ٣٪. استمتع بالذكرى.', 'حسبت وظبطت ورجعت.', 'راجعت البيانات ٤٠ ساعة.', 'احتمال الريماتش: مؤكد.'],
       tease: ['آه، أحلى نقطة في البيانات: خسارتك.', 'نعيد التجربة؟', 'نتيجة المرة اللي فاتت في رسالة الدكتوراه بتاعتي.', 'إنت تاني؟ متوقع.', 'سلسلة خسايرك ظاهرة مثيرة.', 'الفرضية: هتخسر تاني. بنختبر دلوقتي.'],
-      long: ['غبت فترة كبيرة إحصائيًا.', 'مستواك زاد... واهتمامي زاد. شوية.', 'أهلًا تاني. ملفك متحدث.', 'فجوة طويلة وبيانات جديدة. نختبر.', 'توقعت رجوعك. وكنت صح.', 'آه، متغير راجع.'],
+      long: ['غبت فترة كبيرة إحصائيًا.', 'مستواك زاد... واهتمامي زاد. شوية.', 'أهلًا تاني. ملفك متحدث.', 'فجوة طويلة وبيانات جديدة. نختبر.', 'توقعت رجوعك. وكنت صح.', 'آه، متغير راجع.', 'غيابك كان أطول من المتوسط بكتير.', 'حمدلله على السلامة. حدّثت بياناتك عندي.'],
       milestone: ['رقم مهم. هضيفله شوية تشويش.', 'اكتشفت مناسبة. الصعوبة اتظبطت... بإيدي.', 'جامد. محتاج مخي التاني للموضوع ده.', 'مبروك. ودلوقتي امتحان مفاجئ.', 'منحنى تقدمك جميل. هعوجه شوية.', 'مستوى كبير. مخ كبير جاي.'],
     },
     talks: [

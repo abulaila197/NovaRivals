@@ -35,7 +35,7 @@ export default function RootLayout() {
   // Bumping gen remounts the whole app under the providers: a full restart from the splash, in the new language.
   const [gen, setGen] = useState(0);
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: '#000000' }}>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: '#000000', overflow: 'hidden' }}>
       <SafeAreaProvider>
         <I18nProvider>
           <Reload.Provider value={() => setGen((g) => g + 1)}>

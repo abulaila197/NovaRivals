@@ -9,10 +9,10 @@ export default voice({
     team: ['Fine. We work together. Quietly.', 'Calm minds solve faster.', 'Breathe. The answer will find us.'],
     teamEnd: ['Not bad... partner.', 'Clean work. I approve.', 'We move well together.'],
     cutin: {
-      first: ['I knew you\'d come to this level. I\'m {n}.', 'Shh. Don\'t be scared. I only watch. And win.', 'The crystal led me to your camp.', 'We meet at last. I saw this moment.', 'Quiet camp. I like it. For now.', 'You didn\'t hear me arrive. Nobody does.'],
+      first: ['I knew you\'d come to this level. I\'m {n}.', 'Shh. Don\'t be scared. I only watch. And win.', 'The crystal led me to your board.', 'We meet at last. I saw this moment.', 'Quiet level. I like it. For now.', 'You didn\'t hear me arrive. Nobody does.', 'I saw you here in a dream. Now I am here too.', 'Don\'t look behind you. I\'m already in front.', 'The crystal hums. It likes this level.', 'Silence... then me.'],
       revenge: ['You won last time. The crystal remembers.', 'I saw my loss. Now I see yours.', 'Calm. Patient. Back.', 'I let you win once. To learn you.', 'The stars changed. So did I.', 'A small debt. I\'ve come to collect it.'],
       tease: ['I saw you lose before it happened. Again?', 'The crystal still hums your loss.', 'Back so soon? Brave.', 'You fell quietly last time. Good.', 'Same path. Same ending.', 'I won without a word. Remember?'],
-      long: ['Many moons. The crystal missed your fear.', 'You were away. I watched the empty camp.', 'Time passed. You grew. Interesting.', 'I felt you return.', 'Long silence. Now, a little noise.', 'Welcome back. I expected you.'],
+      long: ['Many moons. The crystal missed your fear.', 'You were away. I watched the empty board.', 'Time passed. You grew. Interesting.', 'I felt you return.', 'Long silence. Now, a little noise.', 'Welcome back. I expected you.', 'The crystal told me you would return. It was right.', 'So long away. I felt every minute.'],
       milestone: ['A great number. The stars noticed.', 'This level was written long ago. With me in it.', 'A milestone. Let\'s test how calm you are.', 'Well done. Now breathe. Here I come.', 'Big level. Bigger shadow.', 'The crystal glows for you. And against you.'],
     },
     talks: [
@@ -55,10 +55,10 @@ export default voice({
     team: ['هشوفلك الطريق.', 'امشي ورا الكريستالة.', 'إحنا الاتنين... وهدوء.'],
     teamEnd: ['شفتها كده من الأول.', 'فريق هادي... ومنتصر.', 'الكريستالة مبسوطة.'],
     cutin: {
-      first: ['كنت عارف إنك هتوصل للمستوى ده. أنا {n}.', 'متخافش... أنا بتفرج بس. وبكسب.', 'الكريستالة دلتني على معسكرك.', 'أخيرًا اتقابلنا. شفت اللحظة دي قبل كده.', 'معسكر هادي. عاجبني... مؤقتًا.', 'محستش بيا وأنا داخل. محدش بيحس.'],
+      first: ['كنت عارف إنك هتوصل للمستوى ده. أنا {n}.', 'متخافش... أنا بتفرج بس. وبكسب.', 'الكريستالة جابتني لحد عندك.', 'أخيرًا اتقابلنا. شفت اللحظة دي قبل كده.', 'مستوى هادي. عاجبني... لحد دلوقتي.', 'محستش بيا وأنا داخل. محدش بيحس.', 'شفتك هنا في حلم... ودلوقتي أنا هنا كمان.', 'متبصّش وراك... أنا قدامك أصلًا.', 'الكريستالة بتطن... المستوى ده عاجبها.', 'سكون... وبعدين أنا.'],
       revenge: ['كسبتني المرة اللي فاتت. الكريستالة فاكرة.', 'شفت خسارتي... ودلوقتي شايف خسارتك.', 'هادي... صبور... ورجعت.', 'سيبتك تكسب مرة عشان أفهمك.', 'النجوم اتغيرت، وأنا كمان.', 'دين صغير... وجاي أخده.'],
       tease: ['شفتك بتخسر قبل ما تحصل. تاني؟', 'الكريستالة لسه بتطن بخسارتك.', 'رجعت بسرعة كده؟ شجاع.', 'وقعت بهدوء المرة اللي فاتت. كويس.', 'نفس الطريق... ونفس النهاية.', 'كسبتك من غير ولا كلمة. فاكر؟'],
-      long: ['شهور كتير... الكريستالة وحشها خوفك.', 'كنت غايب، وأنا براقب المعسكر الفاضي.', 'الوقت عدّى وإنت كبرت. مثير.', 'حسيت برجوعك.', 'سكوت طويل... ودلوقتي شوية دوشة.', 'أهلًا تاني. كنت مستنيك.'],
+      long: ['شهور كتير... الكريستالة وحشها خوفك.', 'كنت غايب، وأنا قاعد براقب اللوحة الفاضية.', 'الوقت عدّى وإنت كبرت. مثير.', 'حسيت برجوعك.', 'سكوت طويل... ودلوقتي شوية دوشة.', 'أهلًا تاني. كنت مستنيك.', 'الكريستالة قالتلي إنك راجع. وكان عندها حق.', 'غبت كتير... وأنا حسيت بكل دقيقة.'],
       milestone: ['رقم كبير. النجوم خدت بالها.', 'المستوى ده مكتوب من زمان... وأنا فيه.', 'مناسبة. نشوف هدوءك قد إيه.', 'برافو. خد نفس... أنا جاي.', 'مستوى كبير وضل أكبر.', 'الكريستالة منورة عشانك... وضدك.'],
     },
     talks: [

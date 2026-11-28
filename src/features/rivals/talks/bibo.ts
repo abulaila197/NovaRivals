@@ -9,10 +9,10 @@ export default voice({
     team: ['Team {n}, let\'s go!', 'You solve, I cheer, deal?', 'We\'re gonna be so fast!'],
     teamEnd: ['Best team ever! High five!', 'We did great! Beep!', 'Again? Again? Again?'],
     cutin: {
-      first: ['Hiii! Nobody told you about me? Beep!', 'Surprise! A tiny robot in your camp!', 'Knock knock! It\'s {n}! Can I play?', 'Ooh, a board! Mine now. Hehe.', 'Beep boop, new friend found!', 'I followed the shiny faces here!'],
+      first: ['Hiii! Nobody told you about me? Beep!', 'Surprise! A tiny robot on your board!', 'Knock knock! It\'s {n}! Can I play?', 'Ooh, a board! Mine now. Hehe.', 'Beep boop, new friend found!', 'I followed the shiny faces here!', 'Beep! Is this seat taken? Too late, it\'s mine!', 'Hello hello! I came to play. And to win!', 'Bibo reporting for mischief!', 'I brought snacks. Just kidding. I brought trouble!'],
       revenge: ['You beat me last time. I remember. Beep.', 'Rematch time! My battery is angry!', 'I practised! Like, three times!', 'Last time was a glitch. Watch now!', '{n} is back for revenge! Grr... beep.', 'I told my charger about you. It\'s mad.'],
       tease: ['Hehe, remember when I won? I do!', 'Back for more losing? Yay!', 'I still have your loss saved. Cute.', 'Beep! The champion has arrived!', 'Want a hug before you lose again?', 'I won last time! Did you cry? A little?'],
-      long: ['Wow, where were you? I missed you!', 'You got so big! Look at your level!', 'Beep... is that you? So long!', 'I waited and waited. Now I play!', 'Long time! My battery almost died!', 'Hello again, old friend!'],
+      long: ['Wow, where were you? I missed you!', 'You got so big! Look at your level!', 'Beep... is that you? So long!', 'I waited and waited. Now I play!', 'Long time! My battery almost died!', 'Hello again, old friend!', 'Beep beep! You came back! I missed you!', 'Where were you? My battery waited forever!'],
       milestone: ['Big level! Party time! Beep beep!', 'Wow, so many levels! Let me mess one up!', 'A big number! You deserve a little chaos!', 'Confetti! And then... my effect!', 'Level party! I brought trouble!', 'Look how far you came! Now stop. Hehe.'],
     },
     talks: [
@@ -55,10 +55,10 @@ export default voice({
     team: ['إحنا فريق؟ يا سلام! يلا!', 'إنت تفكر وأنا أزقطط.', '{n} جاهز يا كبير!'],
     teamEnd: ['أحلى فريق في الكون! كف!', 'بيب بيب! عملناها!', 'نلعب تاني؟ بليز؟'],
     cutin: {
-      first: ['بخ! محدش قالك عليّا؟', 'أنا {n}! ممكن ألعب معاك؟', 'لقيت بورد حلوة... بقت بتاعتي!', 'بيب! صاحب جديد يا ناس!', 'هو المعسكر ده فيه مكان لروبوت صغير؟', 'سمعت دوشة قلت أجي أبص.'],
+      first: ['بخ! محدش قالك عليّا؟', 'أنا {n}! ممكن ألعب معاك؟', 'لقيت بورد حلوة... بقت بتاعتي!', 'بيب! صاحب جديد يا ناس!', 'فيه مكان هنا لروبوت صغير؟ أنا داخل خلاص.', 'سمعت دوشة قلت أجي أبص.', 'بيب! الكرسي ده فاضي؟ خلاص بقى بتاعي.', 'هاي هاي! جيت ألعب... وأكسب كمان.', 'بيبو وصل، والشقاوة وصلت معاه!', 'جبتلك حاجة حلوة... مقلب. هيهي.'],
       revenge: ['المرة اللي فاتت غلبتني. أنا فاكر!', 'جيت آخد حقي... بيب!', 'اتمرنت! تلات مرات كاملين!', 'إنت فاكرها خلصت؟ لأ يا حبيبي.', 'شاحني زعلان منك أوي.', 'النهارده دوري أنا.'],
       tease: ['فاكر لما كسبتك؟ أنا فاكر!', 'جاي تخسر تاني؟ هييه!', 'لسه محتفظ بخسارتك عندي.', 'البطل الصغير وصل!', 'تحب حضن قبل ما تخسر؟', 'عيطت المرة اللي فاتت؟ شوية؟'],
-      long: ['يا ساتر! كنت فين كل ده؟', 'كبرت أوي! بص مستواك!', 'إنت؟ ده إحنا زمان أوي!', 'استنيتك لحد ما البطارية قربت تخلص.', 'وحشتني يا صاحبي!', 'ده إنت بقيت محترف ولا إيه؟'],
+      long: ['يا ساتر! كنت فين كل ده؟', 'كبرت أوي! بص مستواك!', 'إنت؟ ده إحنا زمان أوي!', 'استنيتك لحد ما البطارية قربت تخلص.', 'وحشتني يا صاحبي!', 'ده إنت بقيت محترف ولا إيه؟', 'بيب بيب! رجعت! وحشتني أوي!', 'كنت فين؟ البطارية بتاعتي خلصت وأنا مستنيك.'],
       milestone: ['مستوى كبير! حفلة! بيب بيب!', 'كل المستويات دي؟ لازم أبوظ واحد!', 'رقم تقيل! تستاهل شوية لخبطة.', 'جبتلك هدية... مقلب!', 'مبروك! يلا بقى أعكنن عليك.', 'شوف وصلت لفين! بس استنى.'],
     },
     talks: [

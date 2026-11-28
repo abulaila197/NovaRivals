@@ -9,10 +9,10 @@ export default voice({
     team: ['Linked up! We\'re one network now.', 'I\'ll keep us connected, you solve.', 'Two antennas, zero lag!'],
     teamEnd: ['Great connection, partner!', 'We were in perfect sync!', 'Saving this team to favourites.'],
     cutin: {
-      first: ['Connecting... connected! Hi, I\'m {n}!', 'New player detected. Joining your lobby!', 'Ping! Found a fresh camp to farm.', 'Spawned in your level. GG in advance.', 'Your Wi-Fi let me in. Oops.', 'Speedrun of your level starts... now!'],
+      first: ['Connecting... connected! Hi, I\'m {n}!', 'New player detected. Joining your lobby!', 'Ping! Found a fresh level to farm.', 'Spawned in your level. GG in advance.', 'Your Wi-Fi let me in. Oops.', 'Speedrun of your level starts... now!', 'Lobby joined. Let\'s get this match started!', 'Ping 1ms. Your chances: 0.', 'Fresh level, fresh player, fresh win for me.', 'Loading... {n} has entered the game!'],
       revenge: ['Last match was lag. This one is real.', 'Rematch queued. Full bars this time.', 'You beat me once. Patch notes: not again.', 'I reviewed the replay. 47 times.', 'Reconnected for revenge!', 'Back with a better router.'],
       tease: ['Ayo, the guy I beat! What\'s up?', 'Still lagging since last time?', 'I clipped your last loss. Got views.', 'Ready for round two of losing?', 'Your rank called. It misses me.', 'GG last time. Easy GG.'],
-      long: ['Bro went offline for ages! Welcome back.', 'Whoa, your level grew. Did you grind?', 'Long time no ping!', 'I thought you uninstalled!', 'Server says you missed me.', 'Back online? Let\'s go!'],
+      long: ['Bro went offline for ages! Welcome back.', 'Whoa, your level grew. Did you grind?', 'Long time no ping!', 'I thought you uninstalled!', 'Server says you missed me.', 'Back online? Let\'s go!', 'You logged back in! Server was boring.', 'Welcome back! Your ping looks rusty.'],
       milestone: ['Big level! Time for a boss fight: me!', 'Achievement unlocked: getting pranked by {n}!', 'Level milestone! Let me lag it a bit.', 'Big number, big stream, big trouble!', 'Congrats! Now dodge this!', 'Such a grind! Respect. Now suffer.'],
     },
     talks: [
@@ -55,10 +55,10 @@ export default voice({
     team: ['يلا نعمل سبيد ران!', 'إنت على المايك وأنا على الكيبورد.', 'فريق فايبر، يلا!'],
     teamEnd: ['ديو أسطوري يا معلم!', 'ده كليب هيضرب!', 'نعيدها؟ أنا لسه فُل.'],
     cutin: {
-      first: ['دخلت اللوبي بتاعك، معلش.', 'أنا {n}، ولقيت الواي فاي بتاعك مفتوح.', 'لقيت سيرفر جديد، قلت أجربه.', 'ريسباون عندك يا باشا!', 'سلام عليكم، جاي أعمل سبيد ران.', 'البنج عندك حلو، هقعد شوية.'],
+      first: ['دخلت اللوبي بتاعك، معلش.', 'أنا {n}، ولقيت الواي فاي بتاعك مفتوح.', 'لقيت سيرفر جديد، قلت أجربه.', 'ريسباون عندك يا باشا!', 'سلام عليكم، جاي أعمل سبيد ران.', 'البنج عندك حلو، هقعد شوية.', 'اللوبي اتفتح، يلا نبدأ الماتش!', 'البنج عندي ١ مللي... وفرصتك صفر.', 'مستوى جديد ولاعب جديد ومكسب جديد ليّا.', 'لودينج... {n} دخل اللعبة!'],
       revenge: ['المرة اللي فاتت كانت لاج. النهارده لأ.', 'جيت بالراوتر الجديد.', 'شفت الريبلاي بتاعك ٤٧ مرة.', 'كسبتني مرة؟ خلاص حفظتك.', 'رجعت للتار يا معلم.', 'المرة دي على الفايبر.'],
       tease: ['إيه يا اللي خسرت مني!', 'لسه اللاج معاك من المرة اللي فاتت؟', 'خسارتك ضربت مشاهدات عندي.', 'جاهز للجزء التاني من الخسارة؟', 'الرانك بتاعك بيسلم عليّا.', 'جي جي المرة اللي فاتت... سهلة.'],
-      long: ['إنت كنت أوفلاين سنة ولا إيه؟', 'مستواك طلع! كنت بتفرم؟', 'أخيرًا ظهرت يا غايب!', 'افتكرتك مسحت اللعبة.', 'السيرفر قالي إنك وحشتني.', 'أونلاين تاني؟ يلا بينا.'],
+      long: ['إنت كنت أوفلاين سنة ولا إيه؟', 'مستواك طلع! كنت بتفرم؟', 'أخيرًا ظهرت يا غايب!', 'افتكرتك مسحت اللعبة.', 'السيرفر قالي إنك وحشتني.', 'أونلاين تاني؟ يلا بينا.', 'أخيرًا عملت لوج إن! السيرفر كان ممل.', 'حمدلله على السلامة! البنج بتاعك صدّي.'],
       milestone: ['مستوى كبير! يبقى لازم بوس فايت: أنا.', 'إنجاز جديد: {n} عمل فيك مقلب!', 'رقم تقيل، هديهولك بشوية لاج.', 'مبروك يا وحش! خد دي بقى.', 'فرمت كتير، احترامي. بس استحمل.', 'ده رقم يستاهل لايف.'],
     },
     talks: [

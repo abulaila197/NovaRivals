@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { memo, useEffect, useRef } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { View, type GestureResponderEvent } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Line, Polyline, Rect } from 'react-native-svg';
@@ -11,6 +11,9 @@ import type { Paths } from './model';
 const NO_SELECT = { userSelect: 'none' } as object;
 const GRID_BG = '#F6EBD7';
 const GRID_LINE = '#E4D2B4';
+
+/** White frame around the grid: thinner on big boards so the tiles get the room. */
+export const boardPad = (k: number, n: number) => Math.max(4, (n >= 11 ? 5 : 9) * k);
 
 type Props = {
   k: number;
@@ -35,12 +38,15 @@ type Props = {
  */
 export function Board({ k, size, level, paths, head, pulseEmpty, locked, onDown, onMove, onUp }: Props) {
   const { n } = level;
-  const pad = Math.max(6, 9 * k);
+  const pad = boardPad(k, n);
   const inn = size - pad * 2;
   const t = inn / n;
   const ref = useRef<View>(null);
   const origin = useRef({ x: 0, y: 0 });
   const down = useRef(false);
+  // the finger's spot on the grid, for the short line from the trail's end to the finger (only that line redraws)
+  const finger = useRef<((p: { x: number; y: number } | null) => void) | null>(null);
+  const fingerAt = (e: GestureResponderEvent) => finger.current?.({ x: e.nativeEvent.pageX - origin.current.x - pad, y: e.nativeEvent.pageY - origin.current.y - pad });
   const measure = () => ref.current?.measureInWindow((x, y) => { origin.current = { x, y }; });
   const cellAt = (e: GestureResponderEvent): number | null => {
     const x = e.nativeEvent.pageX - origin.current.x - pad;
@@ -71,26 +77,23 @@ export function Board({ k, size, level, paths, head, pulseEmpty, locked, onDown,
         const c = cellAt(e);
         down.current = c !== null;
         if (c !== null) onDown(c);
+        fingerAt(e);
       }}
       onResponderMove={(e) => {
+        fingerAt(e);
         if (!down.current) { const c = cellAt(e); if (c !== null) { down.current = true; onDown(c); } return; }
         const c = cellAt(e);
         if (c !== null) onMove(c);
       }}
-      onResponderRelease={() => { if (down.current) onUp(); down.current = false; }}
-      onResponderTerminate={() => { if (down.current) onUp(); down.current = false; }}
+      onResponderRelease={() => { finger.current?.(null); if (down.current) onUp(); down.current = false; }}
+      onResponderTerminate={() => { finger.current?.(null); if (down.current) onUp(); down.current = false; }}
       style={{ width: size, height: size, borderRadius: 22 * k, backgroundColor: '#FFFFFF', padding: pad, ...NO_SELECT, boxShadow: `0px ${6 * k}px ${18 * k}px rgba(90,52,32,0.16)` }}
     >
       <View pointerEvents="none" style={{ width: inn, height: inn, borderRadius: 12 * k, overflow: 'hidden', backgroundColor: GRID_BG }}>
         <Svg width={inn} height={inn}>
           {/* tiles a trail covers take a faint tint of its colour */}
-          {owner.map((o, i) => (o >= 0 ? <Rect key={`t${i}`} x={(i % n) * t} y={Math.floor(i / n) * t} width={t} height={t} fill={level.colors[o]} opacity={0.16} /> : null))}
-          {Array.from({ length: n - 1 }, (_, i) => (
-            <Line key={`v${i}`} x1={(i + 1) * t} y1={0} x2={(i + 1) * t} y2={inn} stroke={GRID_LINE} strokeWidth={Math.max(1, 1.5 * k)} />
-          ))}
-          {Array.from({ length: n - 1 }, (_, i) => (
-            <Line key={`h${i}`} x1={0} y1={(i + 1) * t} x2={inn} y2={(i + 1) * t} stroke={GRID_LINE} strokeWidth={Math.max(1, 1.5 * k)} />
-          ))}
+          <Tints own={owner.join(',')} n={n} t={t} colors={level.colors} />
+          <Grid n={n} t={t} inn={inn} k={k} />
           {head ? <Circle cx={cx(head.cell)} cy={cy(head.cell)} r={t * 0.62} fill={level.colors[head.k]} opacity={0.25} /> : null}
           {paths.map((p, j) =>
             p.length > 1 ? (
@@ -98,6 +101,7 @@ export function Board({ k, size, level, paths, head, pulseEmpty, locked, onDown,
             ) : null,
           )}
         </Svg>
+        {head ? <FingerTail bind={finger} x={cx(head.cell)} y={cy(head.cell)} t={t} w={w} inn={inn} color={level.colors[head.k]} /> : null}
         {pulseEmpty ? owner.map((o, i) => (o < 0 && !faceAt.has(i) ? <EmptyPulse key={`e${i}`} x={(i % n) * t} y={Math.floor(i / n) * t} t={t} /> : null)) : null}
         {/* the faces: a circle of the character's colour, a light shade inside, the face on top */}
         {[...faceAt.entries()].map(([i, j]) => (
@@ -105,6 +109,42 @@ export function Board({ k, size, level, paths, head, pulseEmpty, locked, onDown,
         ))}
       </View>
     </View>
+  );
+}
+
+const Tints = memo(function Tints({ own, n, t, colors }: { own: string; n: number; t: number; colors: string[] }) {
+  return <>{own.split(',').map((v, i) => (v !== '-1' ? <Rect key={`t${i}`} x={(i % n) * t} y={Math.floor(i / n) * t} width={t} height={t} fill={colors[+v]} opacity={0.16} /> : null))}</>;
+});
+
+const Grid = memo(function Grid({ n, t, inn, k }: { n: number; t: number; inn: number; k: number }) {
+  const sw = Math.max(1, 1.5 * k);
+  return (
+    <>
+      {Array.from({ length: n - 1 }, (_, i) => <Line key={`v${i}`} x1={(i + 1) * t} y1={0} x2={(i + 1) * t} y2={inn} stroke={GRID_LINE} strokeWidth={sw} />)}
+      {Array.from({ length: n - 1 }, (_, i) => <Line key={`h${i}`} x1={0} y1={(i + 1) * t} x2={inn} y2={(i + 1) * t} stroke={GRID_LINE} strokeWidth={sw} />)}
+    </>
+  );
+});
+
+/**
+ * The live end of the trail: a short line from the last tile to the finger, so the trail follows the finger smoothly
+ * between tiles (it is never longer than one tile and stays on the board). Only this redraws while the finger moves.
+ */
+function FingerTail({ bind, x, y, t, w, inn, color }: { bind: { current: ((p: { x: number; y: number } | null) => void) | null }; x: number; y: number; t: number; w: number; inn: number; color: string }) {
+  const [p, setP] = useState<{ x: number; y: number } | null>(null);
+  useEffect(() => { bind.current = setP; return () => { bind.current = null; }; }, [bind]);
+  if (!p) return null;
+  let dx = Math.min(inn, Math.max(0, p.x)) - x;
+  let dy = Math.min(inn, Math.max(0, p.y)) - y;
+  // trails only go up/down/left/right: the line follows the finger's main direction
+  if (Math.abs(dx) >= Math.abs(dy)) dy = 0; else dx = 0;
+  const len = Math.hypot(dx, dy);
+  if (len < 2) return null;
+  const s = Math.min(1, (t * 0.9) / len);
+  return (
+    <Svg pointerEvents="none" width={inn} height={inn} style={{ position: 'absolute', left: 0, top: 0 }}>
+      <Line x1={x} y1={y} x2={x + dx * s} y2={y + dy * s} stroke={color} strokeWidth={w} strokeLinecap="round" />
+    </Svg>
   );
 }
 

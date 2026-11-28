@@ -9,10 +9,10 @@ export default voice({
     team: ['Let\'s build a win together.', 'I\'ll keep the engine running.', 'Two mechanics, zero mistakes.'],
     teamEnd: ['Smooth machine, us two.', 'Good work. Real good work.', 'Partner, you\'ve got skills.'],
     cutin: {
-      first: ['Hm. Who built this camp? Sloppy. I\'m {n}.', 'Your board squeaks. I came to fix it. My way.', 'Inspection time. Don\'t touch my tools.', 'New site. Same rules: I win.', 'I heard rattling. It was your strategy.', 'Clocking in. Your level is my job now.'],
+      first: ['Hm. Who built this board? Sloppy. I\'m {n}.', 'Your board squeaks. I came to fix it. My way.', 'Inspection time. Don\'t touch my tools.', 'New site. Same rules: I win.', 'I heard rattling. It was your strategy.', 'Clocking in. Your level is my job now.', 'Hold on. This needs fixing. Starting with you.', 'Measured twice. Here once. I\'m {n}.', 'Tools out. Let\'s see how this level holds up.', 'Loose bolt here, loose bolt there. Tsk.'],
       revenge: ['You beat me. I took notes. Many notes.', 'I rebuilt myself for this rematch.', 'Last time a bolt was loose. Tightened.', 'Recalibrated. Sharpened. Annoyed.', 'Back to finish the job.', 'I don\'t forget. Gears remember.'],
       tease: ['Ah, the one I took apart last time.', 'Still running on cheap parts?', 'I fixed my win onto the wall. Framed.', 'Need repairs after last time?', 'You again. Bring better tools.', 'I won. You squeaked. Remember?'],
-      long: ['Hm. You\'ve been gone. Rust everywhere.', 'Long time. Your level got bigger. Not better.', 'Back? Your camp needed maintenance.', 'Took you long enough.', 'I almost forgot your squeak.', 'Welcome back. Grumble.'],
+      long: ['Hm. You\'ve been gone. Rust everywhere.', 'Long time. Your level got bigger. Not better.', 'Back? This place needed maintenance.', 'Took you long enough.', 'I almost forgot your squeak.', 'Welcome back. Grumble.', 'Back? Good. Things fall apart without me.', 'You were gone. I fixed everything twice.'],
       milestone: ['Big level. Fine. Impressive. A little.', 'Milestone? I brought a wrench.', 'That many levels deserves inspection.', 'Hm. Good work. Now let me break it.', 'Big number. Don\'t get comfortable.', 'Congrats. Grudgingly.'],
     },
     talks: [
@@ -55,10 +55,10 @@ export default voice({
     team: ['هنشتغل صح. فاهم؟', 'إنت شيل وأنا أركّب.', 'مفيش لعب عيال، يلا.'],
     teamEnd: ['شغل نضيف. أنا مبسوط... شوية.', 'ده فريق يعرف يشتغل.', 'كويس. متتعودش.'],
     cutin: {
-      first: ['مين اللي بنى المعسكر ده؟ مهمل. أنا {n}.', 'البورد بتزيّق، جيت أصلحها على طريقتي.', 'تفتيش. متلمسش العدة.', 'موقع جديد، ونفس القاعدة: أنا أكسب.', 'سمعت صوت خبط... طلعت خطتك.', 'وقّعت حضور. مستواك بقى شغلي.'],
+      first: ['مين اللي ركّب اللوحة دي؟ شغل مكلفت. أنا {n}.', 'البورد بتزيّق، جيت أصلحها على طريقتي.', 'تفتيش. متلمسش العدة.', 'موقع جديد، ونفس القاعدة: أنا أكسب.', 'سمعت صوت خبط... طلعت خطتك.', 'وقّعت حضور. مستواك بقى شغلي.', 'استنى. ده محتاج تصليح... وهبدأ بيك.', 'قست مرتين وجيت مرة. أنا {n}.', 'طلّعت العدة. نشوف المستوى ده هيستحمل.', 'صامولة سايبة هنا وصامولة هناك. لا لا.'],
       revenge: ['غلبتني؟ كتبت ملاحظات. كتير.', 'ركّبت نفسي من جديد عشان دي.', 'المرة اللي فاتت كان في مسمار سايب.', 'ظبطت وسنّيت وزهقت.', 'جيت أكمل الشغلانة.', 'التروس مبتنساش.'],
       tease: ['أهلًا باللي فكّكته المرة اللي فاتت.', 'لسه شغال بقطع غيار صيني؟', 'علّقت فوزي على الحيطة.', 'محتاج صيانة بعد آخر مرة؟', 'إنت تاني؟ هات عدة أحسن.', 'أنا كسبت وإنت زيّقت. فاكر؟'],
-      long: ['غبت كتير. الصدا ملى المكان.', 'مستواك كبر... بس مش أحسن.', 'رجعت؟ المعسكر كان محتاج صيانة.', 'أخيرًا.', 'كنت قربت أنسى صوتك.', 'أهلًا... على مضض.'],
+      long: ['غبت كتير. الصدا ملى المكان.', 'مستواك كبر... بس مش أحسن.', 'رجعت؟ المكان كان عايز صيانة من بدري.', 'أخيرًا.', 'كنت قربت أنسى صوتك.', 'أهلًا... على مضض.', 'رجعت؟ كويس. الحاجات بتبوظ من غيري.', 'كنت غايب... وأنا صلّحت كل حاجة مرتين.'],
       milestone: ['مستوى كبير. ماشي. جامد... شوية.', 'مناسبة؟ جبتلك مفتاح إنجليزي.', 'كل المستويات دي محتاجة تفتيش.', 'شغل حلو. سيبني أبوظه بقى.', 'رقم كبير. متتعودش على الراحة.', 'مبروك... غصب عني.'],
     },
     talks: [

@@ -9,10 +9,10 @@ export default voice({
     team: ['Let\'s set this board on fire!', 'Stay close. I run hot.', 'Fast and fierce, let\'s go!'],
     teamEnd: ['We were on fire!', 'Hot team, hot score.', 'Not bad, partner. Not bad.'],
     cutin: {
-      first: ['Out of my way! {n} is here!', 'This camp is too cold. I\'ll fix that.', 'You\'re the one everyone\'s talking about? Hmph.', 'I smelled a challenge. Found you.', 'Claws out. Let\'s see what you\'ve got.', 'New prey. Nice.'],
+      first: ['Out of my way! {n} is here!', 'This place is too cold. I\'ll fix that.', 'You\'re the one everyone\'s talking about? Hmph.', 'I smelled a challenge. Found you.', 'Claws out. Let\'s see what you\'ve got.', 'New prey. Nice.', 'Grrr! Who\'s playing without me?', 'Move! {n} is here and I\'m fired up!', 'I smell an easy win. Smells like you.', 'Hot claws, short temper. Let\'s go!'],
       revenge: ['You burned me last time. My turn!', 'I\'ve been fuming since you won!', 'Rematch! I\'m hotter than ever!', 'You got lucky. Luck burns out.', 'I never forget a loss. NEVER.', 'Back with sharper claws!'],
       tease: ['Ha! The one I scorched last time!', 'Still smoking from your loss?', 'Bring water. You\'ll need it again.', 'Same cub, same burn.', 'You lost so fast. Do it again!', 'I still feel the heat of that win!'],
-      long: ['Where were you hiding? Scared?', 'So long! I thought you ran away.', 'You\'re back! My claws were bored.', 'Took you long enough!', 'Your level grew. My fire grew more.', 'Finally! I\'ve been pacing for ages!'],
+      long: ['Where were you hiding? Scared?', 'So long! I thought you ran away.', 'You\'re back! My claws were bored.', 'Took you long enough!', 'Your level grew. My fire grew more.', 'Finally! I\'ve been pacing for ages!', 'Where were you?! I was burning with boredom!', 'Finally! My flames were going out!'],
       milestone: ['Big level? Big fire!', 'A milestone! Let me light it up!', 'Impressive. Now feel the heat!', 'You made it this far? Burn!', 'Big number. Bigger flames.', 'Celebrate? I\'ll bring fireworks. Hot ones.'],
     },
     talks: [
@@ -55,10 +55,10 @@ export default voice({
     team: ['يلا نولّعها!', 'خليك جنبي ومتتأخرش.', 'هنكسّر الدنيا!'],
     teamEnd: ['كنا نار!', 'ماشي... إنت مش وحش.', 'فريق سخن!'],
     cutin: {
-      first: ['اوعى من طريقي! {n} وصل!', 'المعسكر ده ساقع أوي. هسخنه.', 'إنت اللي كلهم بيتكلموا عنه؟ همف.', 'شميت ريحة تحدي... لقيتك.', 'الضوافر برّه. وريني عندك إيه.', 'فريسة جديدة. حلو.'],
+      first: ['اوعى من طريقي! {n} وصل!', 'الدنيا هنا ساقعة. سيبهالي أولّعها.', 'إنت اللي كلهم بيتكلموا عنه؟ همف.', 'شميت ريحة تحدي... لقيتك.', 'الضوافر برّه. وريني عندك إيه.', 'فريسة جديدة. حلو.', 'مين اللي بيلعب من غيري؟!', 'وسّع! {n} وصل وهو ولعان!', 'شامم ريحة مكسب سهل... ريحتك إنت.', 'ضوافر سخنة وأعصاب قصيرة. يلا!'],
       revenge: ['حرقتني المرة اللي فاتت؟ دوري أنا!', 'أنا بغلي من ساعة ما كسبت!', 'ريماتش! أنا أسخن من الأول!', 'كنت محظوظ. والحظ بيخلص.', 'عمري ما بنسى خسارة. أبدًا.', 'رجعت بضوافر أحدّ!'],
       tease: ['ها! اللي شويته المرة اللي فاتت!', 'لسه الدخان طالع من خسارتك؟', 'هات ميه، هتحتاجها تاني.', 'نفس الشبل ونفس الحرقة.', 'خسرت بسرعة أوي. تعيدها؟', 'لسه حاسس بسخونية الفوز ده!'],
-      long: ['كنت مستخبي فين؟ خايف؟', 'كل ده؟ افتكرتك هربت.', 'رجعت! ضوافري كانت زهقانة.', 'أخيرًا!', 'مستواك كبر... ونارى كبرت أكتر.', 'أخيرًا! كنت رايح جاي من زمان!'],
+      long: ['كنت مستخبي فين؟ خايف؟', 'كل ده؟ افتكرتك هربت.', 'رجعت! ضوافري كانت زهقانة.', 'أخيرًا!', 'مستواك كبر... ونارى كبرت أكتر.', 'أخيرًا! كنت رايح جاي من زمان!', 'كنت فين؟! الملل كان هيولّعني!', 'أخيرًا! ناري كانت هتطفي.'],
       milestone: ['مستوى كبير؟ يبقى نار كبيرة!', 'مناسبة! هولّعها.', 'جامد. دلوقتي حس بالحرارة!', 'وصلت لحد هنا؟ اتحرق!', 'رقم كبير، ولهب أكبر.', 'نحتفل؟ هجيب صواريخ... سخنة.'],
     },
     talks: [
