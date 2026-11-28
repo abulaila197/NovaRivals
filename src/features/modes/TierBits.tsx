@@ -1,31 +1,24 @@
-import { LinearGradient } from 'expo-linear-gradient';
+import { Image } from 'expo-image';
 import { Text, View } from 'react-native';
 import Animated, { ZoomIn } from 'react-native-reanimated';
-import Svg, { Path } from 'react-native-svg';
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
-import { TIER_INFO, TIERS, tierTitle, type ModeId, type Tier } from './tiers';
+import { tierTitle, type ModeId, type Tier } from './tiers';
 
-/** A tier medal: a round badge in the tier's colours, 1 to 5 stars on it, a crown for the Crown tier. */
+/** Tier medals drawn in Flow (Yazan 2026-11-28), cut from newapp/art/tier-medals.jpg. */
+const MEDALS: Record<Tier, number> = {
+  bronze: require('../../../assets/images/medals/bronze.webp'),
+  silver: require('../../../assets/images/medals/silver.webp'),
+  gold: require('../../../assets/images/medals/gold.webp'),
+  platinum: require('../../../assets/images/medals/platinum.webp'),
+  diamond: require('../../../assets/images/medals/diamond.webp'),
+  crown: require('../../../assets/images/medals/crown.webp'),
+};
+
+/** A tier medal (Bronze to Crown); dim = still locked. */
 export function Medal({ k, tier, size = 52, dim }: { k: number; tier: Tier; size?: number; dim?: boolean }) {
-  const [light, dark] = TIER_INFO[tier].col;
   const s = size * k;
-  const stars = TIERS.indexOf(tier) + 1;
-  return (
-    <View style={{ width: s, height: s, opacity: dim ? 0.45 : 1 }}>
-      <LinearGradient colors={[light, dark]} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={{ width: s, height: s, borderRadius: s / 2, borderWidth: 3 * k, borderColor: '#FFF8EC', alignItems: 'center', justifyContent: 'center', boxShadow: `0px ${3 * k}px 0px ${dark}` }}>
-        {tier === 'crown' ? (
-          <Svg width={s * 0.56} height={s * 0.42} viewBox="0 0 44 32"><Path d="M3 28 L6 8 L15 17 L22 3 L29 17 L38 8 L41 28 Z" fill="#FFD23F" stroke="#FFF8EC" strokeWidth={2.5} strokeLinejoin="round" /></Svg>
-        ) : (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', width: s * 0.62, justifyContent: 'center', gap: 1 * k }}>
-            {Array.from({ length: stars }, (_, i) => (
-              <Svg key={i} width={s * 0.2} height={s * 0.2} viewBox="0 0 24 24"><Path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 20.9l1.6-7L2 9.2l7.1-.6z" fill="#FFF8EC" /></Svg>
-            ))}
-          </View>
-        )}
-      </LinearGradient>
-    </View>
-  );
+  return <Image source={MEDALS[tier]} style={{ width: s, height: s, opacity: dim ? 0.45 : 1 }} contentFit="contain" transition={0} />;
 }
 
 /** "Silver League unlocked!" after winning a tier. */

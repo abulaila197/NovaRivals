@@ -8,6 +8,8 @@ import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
 import { useFrame } from '@/theme/scale';
 
+const CARD_BG = require('../../../assets/images/moon-camp-card.webp');
+
 /** A tiny Moon Camp board drawn as the game's card art. */
 const ART: { reg: number[][]; faces: [number, number, CharId][]; x: [number, number][] } = {
   reg: [
@@ -34,12 +36,9 @@ export function GameCard({ title, side, onPress }: { title: string; side?: React
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.97 : 1 }] })}>
       <View style={{ width: cardW, borderRadius: 26 * k, backgroundColor: C.cream, padding: 14 * k, gap: 10 * k, boxShadow: `0px ${4 * k}px 0px #D9C3A0, 0px ${10 * k}px ${20 * k}px rgba(90,52,32,0.14)` }}>
-        <View style={{ height: 210 * k, borderRadius: 18 * k, backgroundColor: '#2E3B6B', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-          {/* moon + stars behind the little board */}
-          <View style={{ position: 'absolute', top: 18 * k, right: 26 * k, width: 46 * k, height: 46 * k, borderRadius: 23 * k, backgroundColor: '#F6E7B8', boxShadow: `0px 0px ${24 * k}px rgba(246,231,184,0.7)` }} />
-          {[[30, 26], [70, 60], [250, 150], [40, 170], [300, 40], [200, 22]].map(([x, y], i) => (
-            <View key={i} style={{ position: 'absolute', left: x * k, top: y * k, width: 4 * k, height: 4 * k, borderRadius: 2 * k, backgroundColor: '#FFF6D8', opacity: 0.8 }} />
-          ))}
+        <View style={{ height: 210 * k, borderRadius: 18 * k, backgroundColor: '#1B2447', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+          {/* Moon Camp scene drawn in Flow (Yazan 2026-11-28); the little board sits on top */}
+          <Image source={CARD_BG} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} contentFit="cover" contentPosition="bottom" transition={0} />
           <View style={{ backgroundColor: '#FFFFFF', borderRadius: 14 * k, padding: 6 * k, gap: 4 * k, transform: [{ rotate: '-4deg' }], boxShadow: `0px ${6 * k}px ${16 * k}px rgba(0,0,0,0.3)` }}>
             {ART.reg.map((row, r) => (
               <View key={r} style={{ flexDirection: 'row', gap: 4 * k }}>
