@@ -12,7 +12,7 @@ import { useI18n } from '@/i18n';
 import { useFrame } from '@/theme/scale';
 import { CHATS, fill, pick } from '@/features/rivals/chats';
 import { EffectOverlay } from '@/features/rivals/effects';
-import { barSeconds, effectMs, effectOf, makeRivals, type Rival } from '@/features/rivals/rival';
+import { barSeconds, effectMs, effectOf, makeRivals, roundScore, type Rival } from '@/features/rivals/rival';
 import { Bubble, CutIn, OpeningChat } from '@/features/versus/Chat';
 import { useYou } from '@/features/versus/you';
 import { getLevel } from './levels';
@@ -35,12 +35,12 @@ type Overlay = null | { kind: 'rankDrop' } | { kind: 'hearts' } | { kind: 'ad' }
 
 /** Moon Camp free play: one board after another, forever (500 boards, then they come back turned and recoloured). No rivals. */
 export function MoonCampScreen() {
-  const { level, advance, rank, setRank } = useMoonProgress();
+  const { level, advance, rank, setRank, addScore } = useMoonProgress();
   if (level === null) return <View style={{ flex: 1, backgroundColor: '#F3E5CC' }} />;
-  return <MoonCampGame level={level} advance={advance} rank={rank} setRank={setRank} />;
+  return <MoonCampGame level={level} advance={advance} rank={rank} setRank={setRank} addScore={addScore} />;
 }
 
-function MoonCampGame({ level, advance, rank, setRank }: { level: number; advance: () => void; rank: number; setRank: (r: number) => void }) {
+function MoonCampGame({ level, advance, rank, setRank, addScore }: { level: number; advance: () => void; rank: number; setRank: (r: number) => void; addScore: (pts: number) => void }) {
   const { k, W, H } = useFrame();
   const insets = useSafeAreaInsets();
   const { t } = useI18n();
@@ -109,14 +109,16 @@ function MoonCampGame({ level, advance, rank, setRank }: { level: number; advanc
         locked={!!overlay || !!cast || !!fx || (!!ambush && !chatDone)}
         boardOverlay={ambush && fx ? <EffectOverlay key={fx.at} id={effectOf(ambush)} size={Math.min(W - 28 * k, H - areaTop - bottomPad - 158 * k, 640)} ms={fx.ms} /> : null}
         onSolved={({ mistakes }) => {
-          const to = rankAfterWin(rank, lv.n, (Date.now() - startedAt.current) / 1000, mistakes);
+          const secs = (Date.now() - startedAt.current) / 1000;
+          const to = rankAfterWin(rank, lv.n, secs, mistakes);
+          addScore(roundScore(secs, lv.n, mistakes, true));
           setRankMove({ from: rank, to });
           setRank(to);
           solvedRef.current = true; setCast(null); setFx(null); boxDue.current = countGame(); setTimeout(() => setOverlay({ kind: 'win' }), 650); }}
         onOutOfHearts={() => setOverlay({ kind: 'hearts' })}
       />
       {cast && ambush ? <CutIn key={cast.at} k={k} W={W} side={ambush} fromEnd line={cast.line} y={areaTop + 110 * k} /> : null}
-      {ambush && !chatDone ? <OpeningChat k={k} W={W} H={H} rival={ambush} onDone={() => setChatDone(true)} /> : null}
+      {ambush && !chatDone ? <OpeningChat k={k} W={W} H={H} rival={ambush} y={areaTop + 110 * k} onDone={() => setChatDone(true)} /> : null}
       {overlay?.kind === 'hearts' ? (
         <Sheet k={k}>
           <SheetTitle k={k}>{t('outOfHearts')}</SheetTitle>

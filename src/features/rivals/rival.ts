@@ -28,9 +28,12 @@ const shuffle = <T,>(a: T[]) => { const b = [...a]; for (let i = b.length - 1; i
  * Picks `count` rivals: all different characters (never the player's), all different names, a random look each
  * (no two the same skin). `first` forces a character to be included (the game's first character).
  */
-export function makeRivals(count: number, opts: { not?: CharId[]; first?: CharId; usedNames?: string[] } = {}): Rival[] {
+export function makeRivals(count: number, opts: { not?: CharId[]; first?: CharId; usedNames?: string[]; stars?: number } = {}): Rival[] {
   const not = new Set(opts.not ?? []);
   let chars = shuffle(CHARACTERS.map((c) => c.id).filter((id) => !not.has(id) && id !== opts.first));
+  // League/Tournament tiers: characters closest to the tier's star rank first (random among equals)
+  const target = opts.stars;
+  if (target !== undefined) chars = [...chars].sort((a, b) => Math.abs(CHAR_BY_ID[a].stars - target) - Math.abs(CHAR_BY_ID[b].stars - target));
   if (opts.first) chars = [opts.first, ...chars];
   // never reuse a taken name (e.g. the player's own character's name), in either language
   const used = new Set((opts.usedNames ?? []).map((x) => x.trim().toLowerCase()));

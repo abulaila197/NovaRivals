@@ -17,19 +17,19 @@ import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
 import { useFrame } from '@/theme/scale';
 import { FaceOff } from './FaceOff';
+import { TierCaption, Unlocked } from './TierBits';
 import { matchBoards } from './pool';
-import { newLeague, playLeagueDay, setModes, sortTable, useModes, type LeagueState } from './store';
+import { newLeague, playLeagueDay, setModes, sortTable, useModes, winTier, type LeagueState } from './store';
+import { TIER_INFO, TIERS, tierTitle, type Tier } from './tiers';
 
 const BACKDROP = require('../../../assets/images/backdrop.webp');
-/** Sparks for the final place (League wins pay Sparks, Yazan 2026-11-27). */
-const PRIZE = [30, 20, 10];
 
 /**
  * League (Yazan 2026-11-27): 8 players. An 8-way face-off, then one game against each of the 7 rivals; after each
  * game the leaderboard shows the rank change as a motion (none if nothing changed). The game's first character
  * finishes 2nd in the player's first League.
  */
-export function LeagueScreen() {
+export function LeagueScreen({ tier }: { tier: Tier }) {
   const { k, W, H } = useFrame();
   const insets = useSafeAreaInsets();
   const { t, lang, titleFont, isRTL } = useI18n();
@@ -37,7 +37,12 @@ export function LeagueScreen() {
   const { addSparks } = useWallet();
   const [modes, ok] = useModes();
   const [view, setView] = useState<'hub' | 'faceoff' | 'hello' | 'match' | 'end'>('hub');
-  const L = modes.league;
+  const L = modes.leagues[tier];
+  const info = TIER_INFO[tier];
+  const PRIZE = info.league;
+  const title = tierTitle('league', tier, lang);
+  const nextTier = TIERS[TIERS.indexOf(tier) + 1];
+  const put = (f: (l: LeagueState | undefined) => LeagueState | undefined) => setModes((m) => ({ ...m, leagues: { ...m.leagues, [tier]: f(m.leagues[tier]) } }));
 
   // first visit / finished league -> a new one
   useEffect(() => {
@@ -45,8 +50,9 @@ export function LeagueScreen() {
     if (!L) start();
   }, [ok]); // eslint-disable-line react-hooks/exhaustive-deps
   const start = () => {
-    const first = !modes.firsts.league;
-    setModes((m) => ({ ...m, league: newLeague(you, first) }));
+    // the game's first character is in the player's very first League only
+    const first = !modes.firsts.league && tier === 'bronze';
+    put(() => newLeague(you, tier, first));
     setView('faceoff');
   };
 
@@ -57,7 +63,7 @@ export function LeagueScreen() {
     if (!pair) return null;
     return L.rivals[pair[0] === -1 ? pair[1] : pair[0]];
   }, [L]);
-  const boards = useMemo(() => (L ? matchBoards(L.day) : []), [L?.day, view === 'match']); // eslint-disable-line react-hooks/exhaustive-deps
+  const boards = useMemo(() => (L ? matchBoards(info.sizes, L.day) : []), [L?.day, view === 'match']); // eslint-disable-line react-hooks/exhaustive-deps
   const helloRival = useMemo(() => (L ? (L.first ? L.rivals.find((r) => r.char === FIRST_CHAR) ?? L.rivals[0] : pick(L.rivals)) : null), [L?.rivals]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // once the rank change has played, it is not played again
@@ -65,7 +71,7 @@ export function LeagueScreen() {
     if (!L || view !== 'hub') return;
     const now = sortTable(L.table).map((r) => r.who);
     if (now.join() === L.prevOrder.join()) return;
-    const id = setTimeout(() => setModes((m) => (m.league ? { ...m, league: { ...m.league, prevOrder: now } } : m)), 2200);
+    const id = setTimeout(() => put((l) => (l ? { ...l, prevOrder: now } : l)), 2200);
     return () => clearTimeout(id);
   }, [L?.day, view]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -80,10 +86,11 @@ export function LeagueScreen() {
         rival={todayRival}
         levels={boards}
         skill={1 + L.day * 0.5}
+        pace={info.pace}
         onQuit={() => setView('hub')}
         onDone={(r) => {
           const next = playLeagueDay(L, r.youWin, r.youTotal, r.rivalTotal);
-          setModes((m) => ({ ...m, league: next, firsts: next.done ? { ...m.firsts, league: true } : m.firsts }));
+          setModes((m) => ({ ...m, leagues: { ...m.leagues, [tier]: next }, firsts: next.done ? { ...m.firsts, league: true } : m.firsts }));
           setView(next.done ? 'end' : 'hub');
         }}
       />
@@ -97,7 +104,8 @@ export function LeagueScreen() {
     <View style={s.root}>
       <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
       <TopBar k={k} title={t('league')} />
-      <View style={{ position: 'absolute', top, left: (W - listW) / 2, width: listW }}>
+      <View style={{ position: 'absolute', top: top - 6 * k, left: (W - listW) / 2, width: listW }}>
+        <TierCaption k={k} mode="league" tier={tier} />
         <Text numberOfLines={1} style={{ fontFamily: titleFont, fontSize: 22 * k, lineHeight: (lang === 'ar' ? 36 : 28) * k, color: C.brownDark, textAlign: 'center', marginBottom: 8 * k }}>
           {L.done ? t('leaderboard') : `${t('game')} ${L.day + 1}/7`}
         </Text>
@@ -109,15 +117,33 @@ export function LeagueScreen() {
       </View>
       <View style={{ position: 'absolute', left: 24 * k, right: 24 * k, bottom: Math.max(26 * k, insets.bottom + 16 * k), gap: 10 * k }}>
         {L.done ? (
-          <BigButton k={k} tone="yellow" label={t('newLeague')} onPress={start} />
+          <BigButton k={k} tone="yellow" label={t('playAgain')} onPress={start} />
         ) : todayRival ? (
           <BigButton k={k} label={`${t('play')}: ${todayRival.name[lang]}`} icon={<Image source={FACES[todayRival.char]} style={{ width: 34 * k, height: 34 * k }} contentFit="contain" />} onPress={() => setView('match')} />
         ) : null}
       </View>
 
-      {view === 'faceoff' ? <FaceOff k={k} W={W} H={H} sides={sides} youIndex={0} title={t('league')} onDone={() => setView('hello')} /> : null}
+      {view === 'faceoff' ? <FaceOff k={k} W={W} H={H} sides={sides} youIndex={0} title={title} onDone={() => setView('hello')} /> : null}
       {view === 'hello' && helloRival ? <OpeningChat k={k} W={W} H={H} rival={helloRival} onDone={() => setView('hub')} /> : null}
-      {view === 'end' ? <LeagueEnd k={k} W={W} H={H} L={L} place={place} onClose={() => { if (!L.rewarded && place < PRIZE.length) { addSparks(PRIZE[place]); play('box'); } setModes((m) => ({ ...m, league: m.league ? { ...m.league, rewarded: true } : m.league })); setView('hub'); }} /> : null}
+      {view === 'end' ? (
+        <LeagueEnd
+          k={k}
+          W={W}
+          H={H}
+          L={L}
+          place={place}
+          unlocked={place === 0 && !L.rewarded && nextTier ? tierTitle('league', nextTier, lang) : undefined}
+          onClose={() => {
+            if (!L.rewarded) {
+              if (place < PRIZE.length) { addSparks(PRIZE[place]); play('box'); }
+              // 1st place opens the next tier (Yazan 2026-11-28)
+              if (place === 0) winTier('league', tier);
+            }
+            put((l) => (l ? { ...l, rewarded: true } : l));
+            setView('hub');
+          }}
+        />
+      ) : null}
     </View>
   );
 }
@@ -151,7 +177,7 @@ function TableRowView({ k, w, h, gap, from, to, side, isYou, pts, wl, isRTL, you
   );
 }
 
-function LeagueEnd({ k, W, H, L, place, onClose }: { k: number; W: number; H: number; L: LeagueState; place: number; onClose: () => void }) {
+function LeagueEnd({ k, W, H, L, place, unlocked, onClose }: { k: number; W: number; H: number; L: LeagueState; place: number; unlocked?: string; onClose: () => void }) {
   const { t, lang, titleFont } = useI18n();
   // closing chat: the runner-up (or the winner, if you were not 1st) has the last word
   const order = sortTable(L.table);
@@ -168,6 +194,7 @@ function LeagueEnd({ k, W, H, L, place, onClose }: { k: number; W: number; H: nu
         <Image source={FACES[speaker.char]} style={{ width: 72 * k, height: 72 * k }} contentFit="contain" />
         <Bubble k={k} text={line} name={speaker.name[lang]} tail="none" maxW={W - 48 * k} />
       </Animated.View>
+      {unlocked ? <Unlocked k={k} text={`${unlocked} ${t('unlocked')}`} /> : null}
       <Animated.View entering={FadeIn.delay(900)} style={{ alignSelf: 'stretch' }}>
         <BigButton k={k} tone="yellow" label={t('continue')} onPress={onClose} />
       </Animated.View>

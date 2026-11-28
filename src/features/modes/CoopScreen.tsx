@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Animated, { Easing, FadeIn, FadeInDown, FadeOut, SlideInRight, useAnimatedStyle, useSharedValue, withDelay, withTiming, ZoomIn } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, FadeInDown, FadeOut, useAnimatedStyle, useSharedValue, withDelay, withTiming, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CHAR_BY_ID } from '@/features/characters/data';
 import { FACES } from '@/features/characters/faces';
@@ -13,8 +13,8 @@ import { PlayArea } from '@/features/moon/PlayArea';
 import { CHATS, fill, pick } from '@/features/rivals/chats';
 import { FIRST_CHAR, makeRivals, type Rival } from '@/features/rivals/rival';
 import { buzz, play } from '@/features/sound';
-import { artOf, fmtTime } from '@/features/versus/art';
-import { Bubble } from '@/features/versus/Chat';
+import { fmtTime } from '@/features/versus/art';
+import { Bubble, OpeningChat } from '@/features/versus/Chat';
 import { useYou } from '@/features/versus/you';
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
@@ -165,7 +165,7 @@ function CoopRunView({ you, mate, board }: { you: Rival; mate: Rival; board: Coo
         </Sheet>
       ) : null}
       {sheet === 'ad' ? <AdStub k={k} onDone={() => { play('heart'); setHearts(1); setSheet(null); }} /> : null}
-      {phase === 'hello' ? <TeamChat k={k} W={W} H={H} mate={mate} line={hello} onGo={() => { phaseRef.current = 'play'; setPhase('play'); }} /> : null}
+      {phase === 'hello' ? <OpeningChat k={k} W={W} H={H} rival={mate} say={hello} y={H * 0.3} onDone={() => { phaseRef.current = 'play'; setPhase('play'); }} /> : null}
       {phase === 'over' && savedBoard ? <CoopEnd k={k} W={W} H={H} mate={mate} line={bye} score={score} cleared={cleared} board={savedBoard} /> : null}
     </View>
   );
@@ -189,27 +189,6 @@ function MateChip({ k, side, end, label, progress }: { k: number; side: Rival; e
         )}
       </View>
     </View>
-  );
-}
-
-/** Co-op opening chat: the teammate jumps in with its team line. */
-function TeamChat({ k, W, H, mate, line, onGo }: { k: number; W: number; H: number; mate: Rival; line: string; onGo: () => void }) {
-  const { t, lang, isRTL } = useI18n();
-  const art = artOf(mate);
-  const h = Math.min(H * 0.32, 250 * k);
-  const w = (art.w / art.h) * h;
-  return (
-    <Animated.View entering={FadeIn} exiting={FadeOut} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(58,30,16,0.55)', zIndex: 80 }}>
-      <Animated.View entering={SlideInRight.springify().damping(15)} style={{ position: 'absolute', bottom: H * 0.2, [isRTL ? 'left' : 'right']: -w * 0.05, width: w, height: h }}>
-        <Image source={art.src} style={{ width: w, height: h }} contentFit="contain" transition={0} />
-      </Animated.View>
-      <Animated.View entering={FadeInDown.delay(300)} style={{ position: 'absolute', top: H * 0.16, left: 20 * k, right: 20 * k, alignItems: isRTL ? 'flex-end' : 'flex-start' }}>
-        <Bubble k={k} text={line} name={mate.name[lang]} tail="end" maxW={W * 0.72} />
-      </Animated.View>
-      <Animated.View entering={FadeIn.delay(700)} style={{ position: 'absolute', bottom: Math.max(28 * k, H * 0.06), left: 24 * k, right: 24 * k }}>
-        <BigButton k={k} label={t('go')} onPress={onGo} />
-      </Animated.View>
-    </Animated.View>
   );
 }
 

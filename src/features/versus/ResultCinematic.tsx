@@ -2,14 +2,15 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
-import Animated, { Easing, FadeIn, FadeInDown, ZoomIn, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, FadeInDown, ZoomIn, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import Svg, { Defs, Path, Polygon, RadialGradient, Stop } from 'react-native-svg';
 import { BigButton } from '@/features/game/ui';
 import type { Rival } from '@/features/rivals/rival';
 import { play } from '@/features/sound';
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
-import { artOf, fmtTime } from './art';
+import { fitArts, fmtTime } from './art';
+import { VsLine } from './VsLine';
 import { Bubble } from './Chat';
 
 export type RoundResult = { you: { sec: number | null; score: number }; rival: { sec: number | null; score: number } };
@@ -27,7 +28,9 @@ export function ResultCinematic({ k, W, H, you, rival, rounds, endLine, onContin
   const { t, isRTL, lang } = useI18n();
   const youTotal = rounds.reduce((a, r) => a + r.you.score, 0);
   const rivTotal = rounds.reduce((a, r) => a + r.rival.score, 0);
-  const youWin = youTotal >= rivTotal;
+  // the match goes to whoever won more rounds (a round = first to finish the board)
+  const won = roundWins(rounds);
+  const youWin = won.you > won.rival;
   const [stage, setStage] = useState<'rows' | 'count' | 'winner'>('rows');
   useEffect(() => {
     const a = setTimeout(() => setStage('count'), 500 + rounds.length * ROW_MS);
@@ -37,16 +40,18 @@ export function ResultCinematic({ k, W, H, you, rival, rounds, endLine, onContin
   // the player's side is the reading start (left in English, right in Arabic)
   const half = W / 2;
   const sides = [
-    { who: you, total: youTotal, win: youWin, col: ['#F7B26D', '#E9844A'] as const, times: rounds.map((r) => r.you.sec), wins: rounds.map((r) => r.you.score >= r.rival.score && r.you.sec !== null) },
-    { who: rival, total: rivTotal, win: !youWin, col: ['#7FC6E8', '#4E95CC'] as const, times: rounds.map((r) => r.rival.sec), wins: rounds.map((r) => r.rival.score > r.you.score || r.you.sec === null) },
+    { who: you, total: youTotal, win: youWin, col: ['#F7B26D', '#E9844A'] as const, times: rounds.map((r) => r.you.sec), wins: rounds.map((r) => r.you.sec !== null) },
+    { who: rival, total: rivTotal, win: !youWin, col: ['#7FC6E8', '#4E95CC'] as const, times: rounds.map((r) => r.rival.sec), wins: rounds.map((r) => r.you.sec === null) },
   ];
   const ordered = isRTL ? [sides[1], sides[0]] : sides;
+  // both characters at the same height (times their own size), each centred in its half
+  const arts = fitArts(ordered.map((sd) => sd.who), H * 0.4, half * 0.98);
   return (
     <Animated.View entering={FadeIn.duration(250)} style={{ position: 'absolute', top: 0, left: 0, width: W, height: H, zIndex: 90, overflow: 'hidden', backgroundColor: '#3A1E10' }}>
       {ordered.map((sd, i) => (
-        <SidePanel key={i} k={k} x={i === 0 ? 0 : half} w={half} H={H} side={sd} stage={stage} label={label} isPlayer={sd.who === you} youLabel={t('you')} rounds={rounds.length} lang={lang} />
+        <SidePanel key={i} art={arts[i]} k={k} x={i === 0 ? 0 : half} w={half} H={H} side={sd} stage={stage} label={label} isPlayer={sd.who === you} youLabel={t('you')} rounds={rounds.length} lang={lang} />
       ))}
-      <Zigzag k={k} W={W} H={H} />
+      <VsLine k={k} x={half} y={0} len={H} sparks={12} />
       <Animated.View entering={ZoomIn.delay(200).springify().damping(9)} style={{ position: 'absolute', left: half - 40 * k, top: H * 0.3, width: 80 * k, height: 80 * k, borderRadius: 40 * k, backgroundColor: C.cream, alignItems: 'center', justifyContent: 'center', boxShadow: `0px ${6 * k}px 0px #B88B26, 0px ${10 * k}px ${20 * k}px rgba(0,0,0,0.35)`, borderWidth: 4 * k, borderColor: '#F6D470' }}>
         <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 34 * k, lineHeight: 40 * k, color: '#C0573F' }}>VS</Text>
       </Animated.View>
@@ -66,13 +71,17 @@ export function ResultCinematic({ k, W, H, you, rival, rounds, endLine, onContin
   );
 }
 
+/** Rounds won by each side: a round goes to whoever finished the board first. */
+export function roundWins(rs: RoundResult[]) {
+  const you = rs.filter((r) => r.you.sec !== null).length;
+  return { you, rival: rs.length - you };
+}
+
 type SideData = { who: Rival; total: number; win: boolean; col: readonly [string, string]; times: (number | null)[]; wins: boolean[] };
 
-function SidePanel({ k, x, w, H, side, stage, isPlayer, youLabel, rounds, lang, label }: { k: number; x: number; w: number; H: number; side: SideData; stage: 'rows' | 'count' | 'winner'; isPlayer: boolean; youLabel: string; rounds: number; lang: 'en' | 'ar'; label?: string }) {
-  const art = artOf(side.who);
-  const ah = H * 0.4;
-  const aw = Math.min(w * 1.05, (art.w / art.h) * ah);
-  const ahh = (art.h / art.w) * aw;
+function SidePanel({ art, k, x, w, H, side, stage, isPlayer, youLabel, rounds, lang, label }: { art: ReturnType<typeof fitArts>[number]; k: number; x: number; w: number; H: number; side: SideData; stage: 'rows' | 'count' | 'winner'; isPlayer: boolean; youLabel: string; rounds: number; lang: 'en' | 'ar'; label?: string }) {
+  const aw = art.w;
+  const ahh = art.h;
   const [shown, setShown] = useState(0);
   // big score counts up (ease-out), with a soft tick
   useEffect(() => {
@@ -157,23 +166,3 @@ function SidePanel({ k, x, w, H, side, stage, isPlayer, youLabel, rounds, lang, 
   );
 }
 
-/** The zigzag VS line down the middle (cream with a darker edge). */
-function Zigzag({ k, W, H }: { k: number; W: number; H: number }) {
-  const steps = 14;
-  const amp = 16 * k;
-  const cx = W / 2;
-  let d = `M${cx} 0`;
-  for (let i = 1; i <= steps; i++) d += ` L${cx + (i % 2 ? amp : -amp)} ${(H * i) / steps}`;
-  const draw = useSharedValue(0);
-  useEffect(() => { draw.value = withDelay(80, withTiming(1, { duration: 450, easing: Easing.out(Easing.quad) })); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const st = useAnimatedStyle(() => ({ transform: [{ scaleY: draw.value }], opacity: draw.value }));
-  return (
-    <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, width: W, height: H, transformOrigin: 'top' }, st]}>
-      <Svg width={W} height={H}>
-        <Path d={d} stroke="#3A1E10" strokeWidth={14 * k} fill="none" strokeLinejoin="miter" opacity={0.35} />
-        <Path d={d} stroke="#FFF8EC" strokeWidth={8 * k} fill="none" strokeLinejoin="miter" />
-        <Path d={d} stroke="#F6D470" strokeWidth={3 * k} fill="none" strokeLinejoin="miter" />
-      </Svg>
-    </Animated.View>
-  );
-}

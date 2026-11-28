@@ -15,8 +15,7 @@ export function boardOfSize(n: number, salt: number): Level {
   return lv;
 }
 
-/** 3 boards for one match, sized for how far into the mode the player is (0 = first game). */
-export function matchBoards(stage: number): Level[] {
-  const sizes = stage <= 1 ? [5, 6, 7] : stage <= 3 ? [6, 7, 8] : stage <= 5 ? [7, 8, 9] : [8, 9, 10];
-  return sizes.map((n, i) => boardOfSize(n, stage * 10 + i + Math.random() * 1000));
+/** The boards of one match: one per round, at the tier's sizes. */
+export function matchBoards(sizes: readonly number[], salt: number): Level[] {
+  return sizes.map((n, i) => boardOfSize(n, salt * 10 + i + Math.random() * 1000));
 }

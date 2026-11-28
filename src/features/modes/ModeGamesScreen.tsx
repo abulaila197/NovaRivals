@@ -1,0 +1,36 @@
+import { Image } from 'expo-image';
+import { router } from 'expo-router';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { TopBar } from '@/components/TopBar';
+import { useI18n } from '@/i18n';
+import { useFrame } from '@/theme/scale';
+import { GameCard } from './GameCard';
+import { useModes } from './store';
+import { Medal } from './TierBits';
+import { MODE_GAMES, TIERS, type ModeId } from './tiers';
+
+const BACKDROP = require('../../../assets/images/backdrop.webp');
+
+/** League / Tournament: pick a game, laid out like Free play (Yazan 2026-11-28). Each game shows the highest tier open. */
+export function ModeGamesScreen({ mode }: { mode: ModeId }) {
+  const { k } = useFrame();
+  const { t } = useI18n();
+  const insets = useSafeAreaInsets();
+  const [modes] = useModes();
+  const top = Math.max(34 * k, insets.top + 6 * k) + 64 * k;
+  const at = TIERS[Math.min(TIERS.length, modes.open[mode]) - 1];
+  return (
+    <View style={s.root}>
+      <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
+      <TopBar k={k} title={t(mode)} />
+      <ScrollView contentContainerStyle={{ paddingTop: top, paddingBottom: 40 * k, alignItems: 'center', gap: 18 * k }}>
+        {MODE_GAMES.map((g) => (
+          <GameCard key={g.id} title={t(g.label)} side={<Medal k={k} tier={at} size={40} />} onPress={() => router.push(`/${mode}/${g.id}`)} />
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
+const s = StyleSheet.create({ root: { flex: 1, backgroundColor: '#F3E5CC' } });

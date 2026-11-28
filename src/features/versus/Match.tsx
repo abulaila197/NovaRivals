@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeIn, FadeOut, ZoomIn, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import Animated, { FadeOut, ZoomIn, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FACES } from '@/features/characters/faces';
 import { GameHeader, HEARTS, useTopY } from '@/features/game/GameHeader';
@@ -17,7 +17,7 @@ import { C } from '@/theme/colors';
 import { useFrame } from '@/theme/scale';
 import { fmtTime } from './art';
 import { CutIn, OpeningChat } from './Chat';
-import { ResultCinematic, type RoundResult } from './ResultCinematic';
+import { ResultCinematic, roundWins, type RoundResult } from './ResultCinematic';
 
 const BACKDROP = require('../../../assets/images/backdrop.webp');
 const CUT_MS = 1500;
@@ -35,7 +35,11 @@ type Props = {
   noOpening?: boolean;
   /** rival skill grows with this (League round, Tournament stage) */
   skill?: number;
+  /** tier: rival solve time multiplier (lower = quicker rivals) */
+  pace?: number;
   title?: string;
+  /** Tournament: after losing a round, the player may replay it once by watching an ad (Yazan 2026-11-28) */
+  replayWithAd?: boolean;
   onDone: (r: MatchResult) => void;
   onQuit?: () => void;
 };
@@ -48,7 +52,7 @@ type Fx = { id: ReturnType<typeof effectOf>; ms: number; until: number } | null;
  * hidden. Both sides fill a special-effect bar. The rival casts by itself; you cast by tapping your face when it glows.
  * Every effect starts with a 1.5 s cut-in of the caster with a taunt, and locks the board while it plays.
  */
-export function Match({ you, rival, levels, rigged, noOpening, skill = 1, title, onDone, onQuit }: Props) {
+export function Match({ you, rival, levels, rigged, noOpening, skill = 1, pace = 1, title, replayWithAd, onDone, onQuit }: Props) {
   const { k, W, H } = useFrame();
   const insets = useSafeAreaInsets();
   const { t, lang, isRTL } = useI18n();
@@ -58,7 +62,9 @@ export function Match({ you, rival, levels, rigged, noOpening, skill = 1, title,
   const [results, setResults] = useState<RoundResult[]>([]);
   const [hearts, setHearts] = useState(HEARTS);
   const [paused, setPaused] = useState(false);
-  const [sheet, setSheet] = useState<null | 'hearts' | 'ad'>(null);
+  const [sheet, setSheet] = useState<null | 'hearts' | 'ad' | 'lost' | 'replayAd'>(null);
+  const replayed = useRef(new Set<number>());
+  const resultsRef = useRef<RoundResult[]>([]);
   const [, setFrame] = useState(0);
   const [cast, setCast] = useState<Cast>(null);
   const [fx, setFx] = useState<Fx>(null);
@@ -70,7 +76,9 @@ export function Match({ you, rival, levels, rigged, noOpening, skill = 1, title,
   const startRound = () => {
     const c = clock.current;
     c.you = 0; c.rival = 0; c.mistakes = 0; c.frozenUntil = 0; c.lockUntil = 0;
-    c.target = rigged ? Number.POSITIVE_INFINITY : rivalSolveSeconds(lv.n, rival.char, skill);
+    c.target = rigged ? Number.POSITIVE_INFINITY : rivalSolveSeconds(lv.n, rival.char, skill) * pace;
+    // screenshot builds only: a fast rival, so a lost round can be captured
+    if (process.env.EXPO_PUBLIC_SHOTS === '1' && (globalThis as { __nrFastRival?: boolean }).__nrFastRival) c.target = 4;
     c.castWait = 3 + Math.random() * 4;
     // first game: the rival strikes early, so the player sees an effect on the ambush board
     if (rigged) { c.rivalBar = 0.6; c.castWait = 1; }
@@ -156,17 +164,37 @@ export function Match({ you, rival, levels, rigged, noOpening, skill = 1, title,
     setFx(null);
     setCast(null);
     setSheet(null);
-    setResults((r) => [...r, res]);
+    const all = [...resultsRef.current, res];
+    resultsRef.current = all;
+    setResults(all);
     setPhase('end');
     setTimeout(() => {
       finished.current = false;
-      if (round + 1 < levels.length) { setRound((x) => x + 1); setPhase('intro'); } else setPhase('result');
+      // Tournament: a lost round can be replayed once with an ad
+      if (youSec === null && replayWithAd && !replayed.current.has(round)) { setSheet('lost'); return; }
+      nextRound(all);
     }, 1500);
+  };
+  /** Best of N: the match ends as soon as one side has won more than half the rounds (2-0 ends a best of 3). */
+  const nextRound = (all: RoundResult[]) => {
+    const need = Math.floor(levels.length / 2) + 1;
+    const won = roundWins(all);
+    if (won.you >= need || won.rival >= need || all.length >= levels.length) setPhase('result');
+    else { setRound(all.length); setPhase('intro'); }
+  };
+  const replayRound = () => {
+    replayed.current.add(round);
+    const all = resultsRef.current.slice(0, -1);
+    resultsRef.current = all;
+    setResults(all);
+    setSheet(null);
+    setPhase('intro');
   };
 
   const youTotal = results.reduce((a, r) => a + r.you.score, 0);
   const rivalTotal = results.reduce((a, r) => a + r.rival.score, 0);
-  const youWin = youTotal >= rivalTotal;
+  const wins = roundWins(results);
+  const youWin = wins.you > wins.rival;
   const endLine = useMemo(() => fill(pick(CHATS[rival.char][youWin ? 'lose' : 'win']), lang, rival), [phase === 'result']); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------- layout ----------
@@ -196,7 +224,7 @@ export function Match({ you, rival, levels, rigged, noOpening, skill = 1, title,
 
       {lv ? (
         <PlayArea
-          key={`${round}`}
+          key={`${round}-${replayed.current.has(round) ? 'r' : ''}`}
           k={k}
           W={W}
           top={areaTop}
@@ -236,9 +264,17 @@ export function Match({ you, rival, levels, rigged, noOpening, skill = 1, title,
           <BigButton k={k} tone="cream" label={t('giveUp')} onPress={() => finishRound(false, true)} />
         </Sheet>
       ) : null}
+      {sheet === 'lost' ? (
+        <Sheet k={k}>
+          <SheetTitle k={k}>{`${t('roundLost')} ${round + 1}`}</SheetTitle>
+          <BigButton k={k} tone="yellow" label={t('replayRound')} icon={<AdBadge k={k} />} onPress={() => setSheet('replayAd')} />
+          <BigButton k={k} tone="cream" label={t('continue')} onPress={() => { setSheet(null); nextRound(resultsRef.current); }} />
+        </Sheet>
+      ) : null}
+      {sheet === 'replayAd' ? <AdStub k={k} onDone={replayRound} /> : null}
       {sheet === 'ad' ? <AdStub k={k} onDone={() => { play('heart'); setHearts(1); setSheet(null); }} /> : null}
 
-      {phase === 'chat' ? <OpeningChat k={k} W={W} H={H} rival={rival} onDone={() => setPhase('intro')} /> : null}
+      {phase === 'chat' ? <OpeningChat k={k} W={W} H={H} rival={rival} y={boardTop + 30 * k} onDone={() => setPhase('intro')} /> : null}
       {phase === 'result' ? (
         <ResultCinematic k={k} W={W} H={H} you={you} rival={rival} rounds={results} endLine={endLine} onContinue={() => onDone({ rounds: results, youWin, youTotal, rivalTotal })} />
       ) : null}

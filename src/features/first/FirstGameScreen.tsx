@@ -10,7 +10,9 @@ import { NameSheet } from '@/features/characters/NameSheet';
 import { usePlayer } from '@/features/characters/store';
 import { GameHeader, HEARTS, useTopY } from '@/features/game/GameHeader';
 import { BigButton, RoundButton } from '@/features/game/ui';
+import type { HelperId } from '@/features/game/wallet';
 import { parseLevel, type Level } from '@/features/moon/levels';
+import type { Cell, Mark } from '@/features/moon/logic';
 import { PlayArea } from '@/features/moon/PlayArea';
 import { FIRST_CHAR, makeRivals, type Rival } from '@/features/rivals/rival';
 import { buzz, play } from '@/features/sound';
@@ -23,15 +25,25 @@ import { useFrame } from '@/theme/scale';
 const BACKDROP = require('../../../assets/images/backdrop.webp');
 const BOARDS: Record<string, string> = require('../../../assets/levels/first.json');
 
-/** Tutorial steps, taught while playing the 5x5 board (Yazan 2026-11-27). */
-type Step = { text: StringKey; hint?: [number, number]; wait: 'tap' | 'x' | 'place' | 'slide' | 'solved' };
+/**
+ * How to play, Zoodoku style (Yazan 2026-11-28): a made-for-teaching 5x5 where each rule shows up in order. Each step
+ * glows the exact tiles and only takes the right move; anything else gets "Not that one".
+ * Board: the pink one-tile colour is at (1,3); after its row, column and corners are X, the yellow colour has one free
+ * tile left at (3,2). (Checked with tools/moon-camp/human.py: the rest solves with the simple rules.)
+ */
+type Step = { text: StringKey; wait: 'tap' | 'place' | 'xs' | 'helper' | 'solved'; place?: Cell; xs?: Cell[]; helper?: HelperId };
+const T1: Cell = [1, 3];
 const STEPS: Step[] = [
   { text: 'tut1', wait: 'tap' },
-  { text: 'tut2', hint: [0, 0], wait: 'x' },
-  { text: 'tut3', hint: [1, 0], wait: 'place' },
-  { text: 'tut4', wait: 'slide' },
-  { text: 'tut5', wait: 'solved' },
+  { text: 'tut2', wait: 'place', place: T1 },
+  { text: 'tut3', wait: 'xs', xs: [[1, 0], [1, 1], [1, 2], [1, 4]] },
+  { text: 'tut4', wait: 'xs', xs: [[0, 3], [2, 3], [3, 3], [4, 3]] },
+  { text: 'tut5', wait: 'xs', xs: [[0, 2], [0, 4], [2, 2], [2, 4]] },
+  { text: 'tut6', wait: 'place', place: [3, 2] },
+  { text: 'tut7', wait: 'helper', helper: 'scan' },
+  { text: 'tut8', wait: 'solved' },
 ];
+const FINISH = STEPS.length - 1;
 
 /**
  * First open (Yazan 2026-11-27, point 2): a hands-on 5x5 board that teaches the rules while you play (can be skipped),
@@ -58,10 +70,22 @@ function Tutorial({ onDone }: { onDone: () => void }) {
   const [step, setStep] = useState(0);
   const [hearts, setHearts] = useState(HEARTS);
   const [attempt, setAttempt] = useState(0);
-  const cur = STEPS[Math.min(step, STEPS.length - 1)];
-  const next = () => { play('tap'); setStep((s) => s + 1); };
+  const [nudge, setNudge] = useState(0);
+  const cur = STEPS[Math.min(step, FINISH)];
+  const next = () => { play('tap'); setStep((x) => Math.min(x + 1, FINISH)); };
+  const blocked = () => { play('wrong'); buzz('light'); setNudge(Date.now()); };
+  useEffect(() => {
+    if (!nudge) return;
+    const id = setTimeout(() => setNudge(0), 1600);
+    return () => clearTimeout(id);
+  }, [nudge]);
+  // an X step is done when every glowing tile is X
+  const onMarks = (m: Mark[][]) => {
+    if (cur.wait === 'xs' && cur.xs?.every(([r, c]) => m[r][c] === 1)) setTimeout(next, 250);
+  };
+  const guide = cur.wait === 'tap' || cur.wait === 'solved' ? null : { xs: cur.xs, place: cur.place, helper: cur.helper };
   const coachTop = topY + 86 * k;
-  const areaTop = coachTop + 92 * k;
+  const areaTop = coachTop + 104 * k;
   const bottomPad = Math.max(24 * k, insets.bottom + 14 * k);
   return (
     <View style={s.root}>
@@ -78,9 +102,9 @@ function Tutorial({ onDone }: { onDone: () => void }) {
         }
       />
       {/* coach card: what to do now */}
-      <Animated.View key={step} entering={FadeInDown.springify().damping(14)} style={{ position: 'absolute', top: coachTop, left: 18 * k, right: 18 * k, minHeight: 78 * k, backgroundColor: '#FFFFFF', borderRadius: 18 * k, padding: 12 * k, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 * k, boxShadow: `0px ${4 * k}px ${12 * k}px rgba(58,30,16,0.16)` }}>
+      <Animated.View key={step} entering={FadeInDown.springify().damping(14)} style={{ position: 'absolute', top: coachTop, left: 18 * k, right: 18 * k, minHeight: 90 * k, backgroundColor: '#FFFFFF', borderRadius: 18 * k, padding: 12 * k, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 * k, boxShadow: `0px ${4 * k}px ${12 * k}px rgba(58,30,16,0.16)` }}>
         <Bulb k={k} />
-        <Text style={{ flex: 1, fontFamily: heavyFont, fontSize: 16 * k, lineHeight: (lang === 'ar' ? 27 : 22) * k, color: C.brownDark, textAlign: isRTL ? 'right' : 'left' }}>{t(cur.text)}</Text>
+        <Text style={{ flex: 1, fontFamily: heavyFont, fontSize: 15.5 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: nudge ? '#C0573F' : C.brownDark, textAlign: isRTL ? 'right' : 'left' }}>{t(nudge ? 'tutNo' : cur.text)}</Text>
         {cur.wait === 'tap' ? (
           <Pressable accessibilityRole="button" onPress={next} style={{ backgroundColor: '#76B761', borderRadius: 12 * k, paddingHorizontal: 12 * k, paddingVertical: 6 * k }}>
             <Text style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 24 : 20) * k, color: '#FFFFFF' }}>{t('gotIt')}</Text>
@@ -97,17 +121,14 @@ function Tutorial({ onDone }: { onDone: () => void }) {
         hearts={hearts}
         setHearts={setHearts}
         locked={cur.wait === 'tap'}
-        hint={cur.hint ? { r: cur.hint[0], c: cur.hint[1] } : null}
-        hideHelpers
+        guide={guide}
+        onBlocked={blocked}
+        onMarks={onMarks}
         onSolved={() => setTimeout(onDone, 900)}
-        onOutOfHearts={() => { setHearts(HEARTS); setAttempt((a) => a + 1); setStep(4); }}
+        onOutOfHearts={() => { setHearts(HEARTS); setAttempt((x) => x + 1); setStep(FINISH); }}
         onAction={(a) => {
-          const w = cur.wait;
-          if (w === 'x' && a.kind === 'x') next();
-          else if (w === 'place' && a.kind === 'place') next();
-          else if (w === 'slide' && a.kind === 'slide') next();
-          // a player who runs ahead simply skips the steps they already did
-          else if (a.kind === 'place' && step < 3) setStep(3);
+          if (cur.wait === 'place' && a.kind === 'place') next();
+          else if (cur.wait === 'helper' && a.kind === 'helper') next();
         }}
       />
     </View>

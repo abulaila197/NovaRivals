@@ -2,10 +2,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
 import { CHAR_BY_ID } from '@/features/characters/data';
 import { FIRST_CHAR, makeRivals, type Rival } from '@/features/rivals/rival';
+import { TIER_INFO, TIERS, type ModeId, type Tier } from './tiers';
 
 /** Saved state of the rival modes (League, Tournament, Co-op), on the phone only. */
 export type TableRow = { who: number; pts: number; w: number; l: number; score: number };
 export type LeagueState = {
+  tier: Tier;
   rivals: Rival[];
   /** day d: list of pairs [a, b] (-1 = the player, 0..6 = rivals) */
   days: [number, number][][];
@@ -18,7 +20,10 @@ export type LeagueState = {
   rewarded?: boolean;
 };
 export type TourState = {
+  tier: Tier;
   rivals: Rival[];
+  /** match results on the bracket: key "stage-pair" -> [rounds won by the upper slot, by the lower slot] */
+  scores: Record<string, [number, number]>;
   /** bracket slots: -1 = player, 0..6 = rivals; stage 0 = 8 slots, 1 = 4, 2 = 2, 3 = champion */
   stages: number[][];
   stage: number;
@@ -29,13 +34,16 @@ export type TourState = {
 export type CoopRun = { team: string; teamAr?: string; char: string; score: number; mine?: boolean };
 export type ModesState = {
   firsts: { league?: boolean; tournament?: boolean; coop?: boolean };
-  league?: LeagueState;
-  tour?: TourState;
+  /** tiers open per mode: 1 = only Bronze; 6 = all; 7 = Crown won too */
+  open: Record<ModeId, number>;
+  leagues: Partial<Record<Tier, LeagueState>>;
+  tours: Partial<Record<Tier, TourState>>;
   coopBoard: CoopRun[];
 };
 
-const KEY = 'nr.modes.v1';
-let state: ModesState = { firsts: {}, coopBoard: [] };
+// v2 (2026-11-28): tiers. Old v1 saves (one League, one Tournament) are not carried over; the app is not out yet.
+const KEY = 'nr.modes.v2';
+let state: ModesState = { firsts: {}, open: { league: 1, tournament: 1 }, leagues: {}, tours: {}, coopBoard: [] };
 let loaded = false;
 const subs = new Set<(s: ModesState) => void>();
 const ready = AsyncStorage.getItem(KEY)
@@ -82,10 +90,16 @@ function roundRobin(): [number, number][][] {
   return days;
 }
 
-export function newLeague(you: Rival, first: boolean): LeagueState {
-  const rivals = makeRivals(7, { not: [you.char], usedNames: [you.name.en, you.name.ar], first: first ? FIRST_CHAR : undefined });
+export function newLeague(you: Rival, tier: Tier, first: boolean): LeagueState {
+  const rivals = makeRivals(7, { not: [you.char], usedNames: [you.name.en, you.name.ar], first: first ? FIRST_CHAR : undefined, stars: TIER_INFO[tier].stars });
   const table = [-1, 0, 1, 2, 3, 4, 5, 6].map((who) => ({ who, pts: 0, w: 0, l: 0, score: 0 }));
-  return { rivals, days: roundRobin(), day: 0, table, prevOrder: table.map((r) => r.who), first };
+  return { tier, rivals, days: roundRobin(), day: 0, table, prevOrder: table.map((r) => r.who), first };
+}
+
+/** Winning a tier (1st in the League, champion of the Tournament) opens the next one. */
+export function winTier(mode: ModeId, tier: Tier) {
+  const next = TIERS.indexOf(tier) + 2;
+  setModes((m) => ({ ...m, open: { ...m.open, [mode]: Math.max(m.open[mode], next) } }));
 }
 
 export function sortTable(t: TableRow[]) {
@@ -116,30 +130,42 @@ export function playLeagueDay(L: LeagueState, youWin: boolean, youScore: number,
   return { ...L, table, prevOrder, day: L.day + 1, done: L.day + 1 >= L.days.length };
 }
 
-export function newTournament(you: Rival, first: boolean): TourState {
-  const rivals = makeRivals(7, { not: [you.char], usedNames: [you.name.en, you.name.ar], first: first ? FIRST_CHAR : undefined });
+export function newTournament(you: Rival, tier: Tier, first: boolean): TourState {
+  const rivals = makeRivals(7, { not: [you.char], usedNames: [you.name.en, you.name.ar], first: first ? FIRST_CHAR : undefined, stars: TIER_INFO[tier].stars });
   // the first character starts in the other half, so it can only meet you in the final
   const slots = [-1, 1, 2, 3, 4, 5, 6, 0];
-  return { rivals, stages: [slots], stage: 0, first };
+  return { tier, rivals, stages: [slots], stage: 0, first, scores: {} };
 }
 
-/** Plays a tournament stage: the player's match result plus every AI match. */
-export function playTourStage(T: TourState, youWin: boolean | null): TourState {
+/** A best-of-3 score for an AI match: the winner has 2, the loser 0 or 1. */
+const aiScore = (upperWins: boolean): [number, number] => { const l = Math.random() < 0.55 ? 1 : 0; return upperWins ? [2, l] : [l, 2]; };
+
+/**
+ * Plays a tournament stage: the player's match (you = rounds won by you and by the rival; null when already out)
+ * plus every AI match. Scores go on the bracket.
+ */
+export function playTourStage(T: TourState, you: { you: number; rival: number } | null): TourState {
   const cur = T.stages[T.stage];
   const firstIdx = T.first ? T.rivals.findIndex((r) => r.char === FIRST_CHAR) : -1;
   const next: number[] = [];
+  const scores = { ...T.scores };
   let out = T.out ?? false;
   for (let i = 0; i < cur.length; i += 2) {
     const a = cur[i];
     const b = cur[i + 1];
-    if (a === -1 || b === -1) {
+    const key = `${T.stage}-${i / 2}`;
+    if (you && (a === -1 || b === -1)) {
       const other = a === -1 ? b : a;
+      const youWin = you.you > you.rival;
+      scores[key] = a === -1 ? [you.you, you.rival] : [you.rival, you.you];
       if (youWin) next.push(-1); else { next.push(other); out = true; }
       continue;
     }
-    next.push(aiBeats(T.rivals[a], T.rivals[b], a === firstIdx, b === firstIdx) ? a : b);
+    const aWin = aiBeats(T.rivals[a], T.rivals[b], a === firstIdx, b === firstIdx);
+    scores[key] = aiScore(aWin);
+    next.push(aWin ? a : b);
   }
-  return { ...T, stages: [...T.stages, next], stage: T.stage + 1, out };
+  return { ...T, stages: [...T.stages, next], stage: T.stage + 1, out, scores };
 }
 
 /** The player's opponent in the current stage (null when out or finished). */

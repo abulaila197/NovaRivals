@@ -1,15 +1,15 @@
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import Animated, { Easing, FadeIn, FadeInDown, FadeOut, SlideInLeft, SlideInRight, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, FadeInDown, FadeOut, LinearTransition, SlideInLeft, SlideInRight, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { BigButton } from '@/features/game/ui';
-import { CHATS, REPLIES, fill, pick, type Line, type ReplyKind } from '@/features/rivals/chats';
+import { CHATS, fill, pick, type Line, type Talk, type TalkReply } from '@/features/rivals/chats';
 import type { Rival } from '@/features/rivals/rival';
 import { play } from '@/features/sound';
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
-import { artOf } from './art';
+import { artOf, sizeOf } from './art';
 
 /** Speech bubble with a tail toward the speaker. */
 export function Bubble({ k, text, name, tail = 'start', maxW }: { k: number; text: string; name?: string; tail?: 'start' | 'end' | 'none'; maxW?: number }) {
@@ -30,16 +30,25 @@ export function Bubble({ k, text, name, tail = 'start', maxW }: { k: number; tex
   );
 }
 
+/** Height of a character beside the board, in a cut-in and in a chat (Yazan 2026-11-28: same size, same spot). */
+export const SIDE_ART_H = 160;
+
+/** Where a character stands beside the board: same size and spot for cut-ins and chats. */
+function useSideArt(k: number, side: Rival, fromEnd: boolean) {
+  const { isRTL } = useI18n();
+  const art = artOf(side);
+  const h = SIDE_ART_H * k * sizeOf(side);
+  const w = (art.w / art.h) * h;
+  return { art, w, h, onRight: fromEnd !== isRTL };
+}
+
 /**
  * 1.5 s cut-in before a special effect (Yazan 2026-11-27): the caster jumps in at the side of the board, outside it,
  * with a taunt. The board is locked meanwhile.
  */
 export function CutIn({ k, W, side, fromEnd, line, y }: { k: number; W: number; side: Rival; fromEnd: boolean; line: string; y: number }) {
   const { isRTL, lang } = useI18n();
-  const art = artOf(side);
-  const h = 160 * k;
-  const w = (art.w / art.h) * h;
-  const onRight = fromEnd !== isRTL;
+  const { art, w, h, onRight } = useSideArt(k, side, fromEnd);
   const x = useSharedValue(onRight ? w : -w);
   useEffect(() => {
     play('tap');
@@ -59,48 +68,55 @@ export function CutIn({ k, W, side, fromEnd, line, y }: { k: number; W: number; 
   );
 }
 
+type Said = { who: 'them' | 'you'; text: string };
+
 /**
- * Opening chat (League / Tournament / match / ambush): the character says one of its 3 openers, the player picks one of
- * 3 replies, and gets that character's own answer. Then the game starts.
+ * Chat before a game (Yazan 2026-11-28): the character stands beside the board at the cut-in's size and spot.
+ * talk: it opens with one of its openers, you pick one of 3 replies made for that opener, it answers that reply, you
+ * pick one of 2 follow-ups, it closes, then "Let's go!". say: a single line (Co-op teammate), then "Let's go!".
+ * Only the last 3 bubbles stay on screen.
  */
-export function OpeningChat({ k, W, H, rival, onDone, line: forced }: { k: number; W: number; H: number; rival: Rival; onDone: () => void; line?: Line }) {
+export function OpeningChat({ k, W, H, rival, onDone, y, say }: { k: number; W: number; H: number; rival: Rival; onDone: () => void; y?: number; say?: string }) {
   const { t, lang, isRTL } = useI18n();
-  const chat = CHATS[rival.char];
-  const [hello] = useState<Line>(() => forced ?? pick(chat.hello));
-  const [reply, setReply] = useState<ReplyKind | null>(null);
-  const art = artOf(rival);
-  const h = Math.min(H * 0.32, 250 * k);
-  const w = (art.w / art.h) * h;
-  const choose = (r: ReplyKind) => { play('tap'); setReply(r); };
+  const [talk] = useState<Talk>(() => pick(CHATS[rival.char].talks));
+  const [said, setSaid] = useState<Said[]>(() => [{ who: 'them', text: say ?? fill(talk.hello, lang, rival) }]);
+  const [reply, setReply] = useState<TalkReply | null>(null);
+  const [stage, setStage] = useState<'r1' | 'r2' | 'wait' | 'go'>(say ? 'go' : 'r1');
+  const top = y ?? H * 0.3;
+  const { art, w, h, onRight } = useSideArt(k, rival, true);
+  const add = (you: Line, them: Line, next: 'r2' | 'go') => {
+    play('tap');
+    setSaid((x) => [...x, { who: 'you', text: you[lang] }]);
+    setStage('wait');
+    setTimeout(() => { setSaid((x) => [...x, { who: 'them', text: fill(them, lang, rival) }]); setStage(next); }, 550);
+  };
+  const shown = said.slice(-3);
+  const first = said.length - shown.length;
+  const options: { label: string; go: () => void }[] =
+    stage === 'r1' ? talk.replies.map((r) => ({ label: r.you[lang], go: () => { setReply(r); add(r.you, r.them, 'r2'); } }))
+    : stage === 'r2' && reply ? reply.more.map((m) => ({ label: m.you[lang], go: () => add(m.you, m.them, 'go') }))
+    : [];
   return (
     <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(200)} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(58,30,16,0.55)', zIndex: 80 }}>
-      <Animated.View entering={(isRTL ? SlideInLeft : SlideInRight).springify().damping(15)} style={{ position: 'absolute', bottom: H * 0.36, [isRTL ? 'left' : 'right']: -w * 0.08, width: w, height: h }}>
+      <Animated.View entering={(onRight ? SlideInRight : SlideInLeft).springify().damping(15)} style={{ position: 'absolute', top, [onRight ? 'right' : 'left']: -10 * k, width: w, height: h }}>
         <Image source={art.src} style={{ width: w, height: h }} contentFit="contain" transition={0} />
       </Animated.View>
-      <View style={{ position: 'absolute', top: H * 0.12, left: 20 * k, right: 20 * k, alignItems: isRTL ? 'flex-end' : 'flex-start' }}>
-        <Animated.View entering={FadeInDown.delay(250)}>
-          <Bubble k={k} text={fill(hello, lang, rival)} name={rival.name[lang]} tail="end" maxW={W * 0.72} />
-        </Animated.View>
-        {reply ? (
-          <>
-            <Animated.View entering={FadeInDown} style={{ alignSelf: isRTL ? 'flex-start' : 'flex-end', marginTop: 16 * k }}>
-              <Bubble k={k} text={REPLIES[reply][lang]} tail="none" maxW={W * 0.6} />
-            </Animated.View>
-            <Animated.View entering={FadeInDown.delay(350)} style={{ marginTop: 16 * k }}>
-              <Bubble k={k} text={fill(chat.reply[reply], lang, rival)} name={rival.name[lang]} tail="end" maxW={W * 0.72} />
-            </Animated.View>
-          </>
-        ) : null}
+      <View style={{ position: 'absolute', top: top - 10 * k, left: 16 * k, right: 16 * k, gap: 12 * k }}>
+        {shown.map((b, i) => (
+          <Animated.View key={first + i} entering={FadeInDown.delay(first + i === 0 ? 250 : 0)} layout={LinearTransition.duration(220)} style={b.who === 'them' ? { alignSelf: onRight ? 'flex-end' : 'flex-start', [onRight ? 'marginRight' : 'marginLeft']: w * 0.55 - 16 * k } : { alignSelf: onRight ? 'flex-start' : 'flex-end' }}>
+            <Bubble k={k} text={b.text} name={b.who === 'them' ? rival.name[lang] : undefined} tail={b.who === 'them' ? (onRight !== isRTL ? 'end' : 'start') : 'none'} maxW={b.who === 'them' ? Math.min(W * 0.62, W - w * 0.55 - 20 * k) : W * 0.6} />
+          </Animated.View>
+        ))}
       </View>
       <View style={{ position: 'absolute', bottom: Math.max(28 * k, H * 0.06), left: 24 * k, right: 24 * k, gap: 10 * k }}>
-        {reply ? (
-          <Animated.View entering={FadeIn.delay(700)}>
+        {stage === 'go' ? (
+          <Animated.View entering={FadeIn.delay(400)}>
             <BigButton k={k} label={t('go')} onPress={onDone} />
           </Animated.View>
         ) : (
-          (['bold', 'humble', 'who'] as ReplyKind[]).map((r, i) => (
-            <Animated.View key={r} entering={FadeInDown.delay(450 + i * 90)}>
-              <ReplyButton k={k} text={REPLIES[r][lang]} onPress={() => choose(r)} />
+          options.map((o, i) => (
+            <Animated.View key={`${stage}-${i}`} entering={FadeInDown.delay(250 + i * 90)}>
+              <ReplyButton k={k} text={o.label} onPress={o.go} />
             </Animated.View>
           ))
         )}

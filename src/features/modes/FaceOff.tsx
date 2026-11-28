@@ -3,11 +3,11 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect } from 'react';
 import { Text, View } from 'react-native';
 import Animated, { FadeIn, SlideInLeft, SlideInRight, ZoomIn } from 'react-native-reanimated';
-import Svg, { Path } from 'react-native-svg';
 import { BigButton } from '@/features/game/ui';
 import type { Rival } from '@/features/rivals/rival';
 import { play } from '@/features/sound';
-import { artOf } from '@/features/versus/art';
+import { fitArts } from '@/features/versus/art';
+import { VsLine } from '@/features/versus/VsLine';
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
 
@@ -25,6 +25,8 @@ export function FaceOff({ k, W, H, sides, youIndex, title, onDone }: { k: number
   const bottom = H * 0.13;
   const pw = W / cols;
   const ph = (H - top - bottom) / rows;
+  // every character at the same height (times its own size), centred in its box
+  const arts = fitArts(sides, ph * 1.35);
   useEffect(() => {
     const ids = sides.map((_, i) => setTimeout(() => play('tap'), 120 + i * 110));
     const v = setTimeout(() => play('place'), 120 + sides.length * 110 + 100);
@@ -38,25 +40,21 @@ export function FaceOff({ k, W, H, sides, youIndex, title, onDone }: { k: number
       {sides.map((sd, i) => {
         const col = i % cols;
         const row = Math.floor(i / cols);
-        const art = artOf(sd);
-        const ah = ph * 1.35;
-        const aw = (art.w / art.h) * ah;
+        const art = arts[i];
         const Enter = col === 0 ? SlideInLeft : SlideInRight;
         return (
           <Animated.View key={i} entering={Enter.delay(100 + i * 110).springify().damping(16)} style={{ position: 'absolute', left: col * pw, top: top + row * ph, width: pw, height: ph, overflow: 'hidden', borderWidth: 2, borderColor: '#3A1E10' }}>
             <LinearGradient colors={PANEL_COLORS[i % PANEL_COLORS.length]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
-            <Image source={art.src} style={{ position: 'absolute', width: aw, height: ah, top: ph * 0.08, [col === 0 ? 'right' : 'left']: -aw * 0.12 }} contentFit="contain" transition={0} />
+            <Image source={art.src} style={{ position: 'absolute', width: art.w, height: art.h, top: ph * 0.08, left: (pw - art.w) / 2 }} contentFit="contain" transition={0} />
             <View style={{ position: 'absolute', bottom: 6 * k, [col === 0 ? 'left' : 'right']: 8 * k, backgroundColor: i === youIndex ? '#FFD23F' : C.cream, borderRadius: 10 * k, paddingHorizontal: 8 * k, paddingVertical: 1 * k }}>
               <Text numberOfLines={1} style={{ fontFamily: lang === 'ar' ? 'BalooBhaijaan2_800ExtraBold' : 'Baloo2_800ExtraBold', fontSize: 14 * k, lineHeight: (lang === 'ar' ? 24 : 20) * k, color: C.brownDark, maxWidth: pw * 0.6 }}>{i === youIndex ? t('you') : sd.name[lang]}</Text>
             </View>
           </Animated.View>
         );
       })}
-      {/* zigzag seams */}
-      <Svg width={W} height={H} style={{ position: 'absolute', top: 0, left: 0 }} pointerEvents="none">
-        <Path d={zig(W / 2, top, H - bottom, 12 * k, true)} stroke="#FFF8EC" strokeWidth={5 * k} fill="none" />
-        {[1, 2, 3].map((r) => <Path key={r} d={zig(top + r * ph, 0, W, 9 * k, false)} stroke="#FFF8EC" strokeWidth={4 * k} fill="none" />)}
-      </Svg>
+      {/* straight glowing seams */}
+      {[1, 2, 3].map((r) => <VsLine key={r} k={k} x={0} y={top + r * ph} len={W} vertical={false} delay={60 + r * 60} sparks={4} />)}
+      <VsLine k={k} x={W / 2} y={top} len={H - top - bottom} sparks={10} />
       <Animated.View entering={ZoomIn.delay(150 + sides.length * 110).springify().damping(8)} style={{ position: 'absolute', left: W / 2 - 44 * k, top: top + 2 * ph - 44 * k, width: 88 * k, height: 88 * k, borderRadius: 44 * k, backgroundColor: C.cream, borderWidth: 4 * k, borderColor: '#F6D470', alignItems: 'center', justifyContent: 'center', boxShadow: `0px ${6 * k}px 0px #B88B26` }}>
         <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 38 * k, lineHeight: 44 * k, color: '#C0573F' }}>VS</Text>
       </Animated.View>
@@ -67,13 +65,3 @@ export function FaceOff({ k, W, H, sides, youIndex, title, onDone }: { k: number
   );
 }
 
-function zig(at: number, from: number, to: number, amp: number, vertical: boolean) {
-  const steps = 16;
-  let d = vertical ? `M${at} ${from}` : `M${from} ${at}`;
-  for (let i = 1; i <= steps; i++) {
-    const p = from + ((to - from) * i) / steps;
-    const o = i % 2 ? amp : -amp;
-    d += vertical ? ` L${at + o} ${p}` : ` L${p} ${at + o}`;
-  }
-  return d;
-}
