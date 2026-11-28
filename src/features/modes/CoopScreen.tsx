@@ -14,7 +14,7 @@ import { CHATS, fill, pick } from '@/features/rivals/chats';
 import { FIRST_CHAR, makeRivals, type Rival } from '@/features/rivals/rival';
 import { buzz, play } from '@/features/sound';
 import { fmtTime } from '@/features/versus/art';
-import { Bubble, OpeningChat } from '@/features/versus/Chat';
+import { Bubble, OpeningChat, useChatOn } from '@/features/versus/Chat';
 import { useYou } from '@/features/versus/you';
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
@@ -194,6 +194,7 @@ function MateChip({ k, side, end, label, progress }: { k: number; side: Rival; e
 
 function CoopEnd({ k, W, H, mate, line, score, cleared, board }: { k: number; W: number; H: number; mate: Rival; line: string; score: number; cleared: number; board: CoopRun[] }) {
   const { t, lang, titleFont, heavyFont, isRTL } = useI18n();
+  const chatOn = useChatOn();
   const insets = useSafeAreaInsets();
   const rowH = 40 * k;
   const mineAt = board.findIndex((r) => r.mine);
@@ -202,10 +203,12 @@ function CoopEnd({ k, W, H, mate, line, score, cleared, board }: { k: number; W:
     <Animated.View entering={FadeIn} style={{ position: 'absolute', top: 0, left: 0, width: W, height: H, backgroundColor: 'rgba(58,30,16,0.72)', alignItems: 'center', paddingTop: Math.max(40 * k, insets.top + 20 * k), paddingHorizontal: 20 * k, gap: 12 * k, zIndex: 90 }}>
       <Animated.Text entering={ZoomIn.springify().damping(8)} style={{ fontFamily: titleFont, fontSize: 34 * k, lineHeight: (lang === 'ar' ? 52 : 42) * k, color: '#FFD23F' }}>{cleared >= SIZES.length ? t('cleared') : t('timeUp')}</Animated.Text>
       <Text style={{ fontFamily: heavyFont, fontSize: 18 * k, color: '#FFF8EC' }}>{`${t('teamScore')}: ${score}`}</Text>
-      <Animated.View entering={FadeInDown.delay(300)} style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 * k, alignSelf: 'stretch' }}>
-        <Image source={FACES[mate.char]} style={{ width: 56 * k, height: 56 * k }} contentFit="contain" />
-        <View style={{ flex: 1 }}><Bubble k={k} text={line} name={mate.name[lang]} tail="none" maxW={W - 110 * k} /></View>
-      </Animated.View>
+      {chatOn ? (
+        <Animated.View entering={FadeInDown.delay(300)} style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 * k, alignSelf: 'stretch' }}>
+          <Image source={FACES[mate.char]} style={{ width: 56 * k, height: 56 * k }} contentFit="contain" />
+          <View style={{ flex: 1 }}><Bubble k={k} text={line} name={mate.name[lang]} tail="none" maxW={W - 110 * k} /></View>
+        </Animated.View>
+      ) : null}
       <Text style={{ fontFamily: titleFont, fontSize: 20 * k, lineHeight: (lang === 'ar' ? 34 : 26) * k, color: '#FFF8EC', marginTop: 4 * k }}>{t('leaderboard')}</Text>
       <View style={{ alignSelf: 'stretch', height: shown.length * (rowH + 5 * k) }}>
         {shown.map((r, i) => <CoopRow key={`${r.team}-${i}`} k={k} i={i} h={rowH} r={r} fromBottom={!!r.mine && mineAt < 8} isRTL={isRTL} />)}

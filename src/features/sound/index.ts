@@ -5,7 +5,7 @@ import { Platform } from 'react-native';
 
 /**
  * The game's small sound system: short effects only, no music.
- * Sound and vibration can each be switched off in the game settings; the choice is saved on the phone.
+ * Sound, vibration and character chats can each be switched off in the settings; the choice is saved on the phone.
  */
 const SOURCES = {
   tap: require('../../../assets/sounds/tap.wav'),
@@ -20,8 +20,9 @@ const SOURCES = {
 export type SoundName = keyof typeof SOURCES;
 
 const KEY = 'nr.prefs.v1';
-export type Prefs = { sound: boolean; vibrate: boolean };
-let prefs: Prefs = { sound: true, vibrate: true };
+/** chat: character chats (opening talks, cut-in lines, end lines); players who find them annoying can switch them off. */
+export type Prefs = { sound: boolean; vibrate: boolean; chat: boolean };
+let prefs: Prefs = { sound: true, vibrate: true, chat: true };
 const listeners = new Set<(p: Prefs) => void>();
 AsyncStorage.getItem(KEY)
   .then((v) => { if (v) { prefs = { ...prefs, ...(JSON.parse(v) as Partial<Prefs>) }; listeners.forEach((l) => l(prefs)); } })

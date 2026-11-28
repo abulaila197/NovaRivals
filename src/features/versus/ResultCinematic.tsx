@@ -130,6 +130,12 @@ function SidePanel({ art, k, x, w, H, side, stage, isPlayer, youLabel, rounds, l
           </Svg>
         </Animated.View>
       ) : null}
+      {/* character */}
+      <Animated.View style={[{ position: 'absolute', bottom: H * 0.18, left: (w - aw) / 2, width: aw, height: ahh }, artSt]}>
+        <Image source={art.src} style={{ width: aw, height: ahh }} contentFit="contain" transition={0} />
+      </Animated.View>
+      {/* the losing side dims, but its name, score and round times stay on top, clear to read (Yazan 2026-11-28) */}
+      <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#2A160B' }, dimSt]} />
       {/* name + label */}
       <View style={{ position: 'absolute', top: H * 0.075, left: 10 * k, right: 10 * k, alignItems: 'center' }}>
         <Text numberOfLines={1} style={{ fontFamily: lang === 'ar' ? 'BalooBhaijaan2_800ExtraBold' : numFont, fontSize: 22 * k, lineHeight: (lang === 'ar' ? 34 : 28) * k, color: '#FFFFFF', textShadowColor: 'rgba(0,0,0,0.3)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0 }}>{isPlayer ? youLabel : side.who.name[lang]}</Text>
@@ -150,18 +156,13 @@ function SidePanel({ art, k, x, w, H, side, stage, isPlayer, youLabel, rounds, l
       {/* round times */}
       <View style={{ position: 'absolute', top: H * 0.23, left: 0, right: 0, alignItems: 'center', gap: 4 * k }}>
         {side.times.map((s, i) => (
-          <Animated.View key={i} entering={FadeInDown.delay(300 + i * ROW_MS)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 * k, backgroundColor: side.wins[i] ? 'rgba(255,255,255,0.32)' : 'rgba(0,0,0,0.12)', borderRadius: 12 * k, paddingHorizontal: 10 * k, paddingVertical: 2 * k }}>
-            <Text style={{ fontFamily: numFont, fontSize: 14 * k, lineHeight: 20 * k, color: 'rgba(255,255,255,0.85)' }}>{`R${i + 1}`}</Text>
+          <Animated.View key={i} entering={FadeInDown.delay(300 + i * ROW_MS)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 * k, backgroundColor: 'rgba(42,22,11,0.62)', borderWidth: 2 * k, borderColor: side.wins[i] ? '#FFD23F' : 'transparent', borderRadius: 12 * k, paddingHorizontal: 10 * k, paddingVertical: 1 * k }}>
+            <Text style={{ fontFamily: numFont, fontSize: 14 * k, lineHeight: 20 * k, color: '#FFD98A' }}>{`R${i + 1}`}</Text>
             <Text style={{ fontFamily: numFont, fontSize: 18 * k, lineHeight: 24 * k, color: '#FFFFFF' }}>{s === null ? '—' : fmtTime(s)}</Text>
           </Animated.View>
         ))}
         {rounds === 0 ? null : null}
       </View>
-      {/* character */}
-      <Animated.View style={[{ position: 'absolute', bottom: H * 0.18, left: (w - aw) / 2, width: aw, height: ahh }, artSt]}>
-        <Image source={art.src} style={{ width: aw, height: ahh }} contentFit="contain" transition={0} />
-      </Animated.View>
-      <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#2A160B' }, dimSt]} />
     </View>
   );
 }

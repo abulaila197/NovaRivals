@@ -161,7 +161,7 @@ export function usePrefs() {
   return p;
 }
 
-/** Game settings: sound and vibration on/off. */
+/** Settings: sound, vibration and character chats on/off. */
 export function SettingsSheet({ k, onClose }: { k: number; onClose: () => void }) {
   const { t } = useI18n();
   const p = usePrefs();
@@ -170,6 +170,7 @@ export function SettingsSheet({ k, onClose }: { k: number; onClose: () => void }
       <SheetTitle k={k}>{t('settings')}</SheetTitle>
       <Toggle k={k} label={t('sound')} on={p.sound} onPress={() => { setPrefs({ sound: !p.sound }); if (!p.sound) setTimeout(() => play('tap'), 30); }} />
       <Toggle k={k} label={t('vibration')} on={p.vibrate} onPress={() => setPrefs({ vibrate: !p.vibrate })} />
+      <Toggle k={k} label={t('chats')} on={p.chat} onPress={() => setPrefs({ chat: !p.chat })} />
       <BigButton k={k} tone="cream" label={t('close')} onPress={onClose} />
     </Sheet>
   );

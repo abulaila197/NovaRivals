@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Animated, { Easing, FadeIn, FadeInDown, FadeOut, LinearTransition, SlideInLeft, SlideInRight, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
-import { BigButton } from '@/features/game/ui';
+import { BigButton, usePrefs } from '@/features/game/ui';
 import { CHATS, fill, pick, type Line, type Talk, type TalkReply } from '@/features/rivals/chats';
 import type { Rival } from '@/features/rivals/rival';
 import { play } from '@/features/sound';
@@ -14,6 +14,7 @@ import { artOf, sizeOf } from './art';
 /** Speech bubble with a tail toward the speaker. */
 export function Bubble({ k, text, name, tail = 'start', maxW }: { k: number; text: string; name?: string; tail?: 'start' | 'end' | 'none'; maxW?: number }) {
   const { heavyFont, bodyFont, lang, isRTL } = useI18n();
+  if (!useChatOn()) return null;
   const left = (tail === 'start') !== isRTL;
   return (
     <View style={{ maxWidth: maxW ?? 260 * k }}>
@@ -41,6 +42,9 @@ function useSideArt(k: number, side: Rival, fromEnd: boolean) {
   const w = (art.w / art.h) * h;
   return { art, w, h, onRight: fromEnd !== isRTL };
 }
+
+/** Character chats on? (Settings: Chats) When off, no chat bubbles show and opening chats are skipped. */
+export const useChatOn = () => usePrefs().chat;
 
 /**
  * 1.5 s cut-in before a special effect (Yazan 2026-11-27): the caster jumps in at the side of the board, outside it,
@@ -82,6 +86,9 @@ export function OpeningChat({ k, W, H, rival, onDone, y, say }: { k: number; W: 
   const [said, setSaid] = useState<Said[]>(() => [{ who: 'them', text: say ?? fill(talk.hello, lang, rival) }]);
   const [reply, setReply] = useState<TalkReply | null>(null);
   const [stage, setStage] = useState<'r1' | 'r2' | 'wait' | 'go'>(say ? 'go' : 'r1');
+  const chatOn = useChatOn();
+  // chats switched off in Settings: go straight on
+  useEffect(() => { if (!chatOn) onDone(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const top = y ?? H * 0.3;
   const { art, w, h, onRight } = useSideArt(k, rival, true);
   const add = (you: Line, them: Line, next: 'r2' | 'go') => {
@@ -96,6 +103,7 @@ export function OpeningChat({ k, W, H, rival, onDone, y, say }: { k: number; W: 
     stage === 'r1' ? talk.replies.map((r) => ({ label: r.you[lang], go: () => { setReply(r); add(r.you, r.them, 'r2'); } }))
     : stage === 'r2' && reply ? reply.more.map((m) => ({ label: m.you[lang], go: () => add(m.you, m.them, 'go') }))
     : [];
+  if (!chatOn) return null;
   return (
     <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(200)} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(58,30,16,0.55)', zIndex: 80 }}>
       <Animated.View entering={(onRight ? SlideInRight : SlideInLeft).springify().damping(15)} style={{ position: 'absolute', top, [onRight ? 'right' : 'left']: -10 * k, width: w, height: h }}>

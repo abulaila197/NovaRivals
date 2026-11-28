@@ -12,6 +12,7 @@ import { LangButton } from '@/components/LangButton';
 import { STAMP_W, StampButton } from '@/components/StampButton';
 import { CHAR_BY_ID } from '@/features/characters/data';
 import { usePlayer } from '@/features/characters/store';
+import { SettingsSheet } from '@/features/game/ui';
 import { useBootDone } from '@/features/start/boot';
 import { useI18n } from '@/i18n';
 import type { StringKey } from '@/i18n/strings';
@@ -89,6 +90,7 @@ export function HomeScreen() {
   const uiM3 = useProgress(run, T.ui + 450, 460, EASE.back, skip);
   const uiModes = [uiM0, uiM1, uiM2, uiM3];
   const [done, setDone] = useState(false);
+  const [settings, setSettings] = useState(false);
   useEffect(() => {
     if (skip) setDone(true);
     if (!run) return;
@@ -197,7 +199,7 @@ export function HomeScreen() {
           <SparksPill value={85} max={100} k={k} />
           <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', gap: 10 * k }}>
             <LangButton k={k} />
-            <SettingsButton k={k} />
+            <SettingsButton k={k} onPress={() => setSettings(true)} />
           </View>
         </Animated.View>
 
@@ -223,6 +225,7 @@ export function HomeScreen() {
         </View>
       </View>
       {run && !done ? <IntroFx k={k} cx={colX + colW / 2} cy={crossY} run={run} /> : null}
+      {settings ? <SettingsSheet k={k} onClose={() => setSettings(false)} /> : null}
     </View>
   );
 }

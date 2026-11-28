@@ -11,7 +11,7 @@ import { useWallet } from '@/features/game/wallet';
 import { CHATS, fill, pick } from '@/features/rivals/chats';
 import { FIRST_CHAR, type Rival } from '@/features/rivals/rival';
 import { play } from '@/features/sound';
-import { Bubble, OpeningChat } from '@/features/versus/Chat';
+import { Bubble, OpeningChat, useChatOn } from '@/features/versus/Chat';
 import { Match } from '@/features/versus/Match';
 import { roundWins } from '@/features/versus/ResultCinematic';
 import { useYou } from '@/features/versus/you';
@@ -237,6 +237,7 @@ function Slot({ k, x, y, fx, fy, face, side, isYou, lost, champion, delay, anima
 
 function TourEnd({ k, W, H, T, unlocked, onClose }: { k: number; W: number; H: number; T: TourState; unlocked?: string; onClose: () => void }) {
   const { t, lang, titleFont } = useI18n();
+  const chatOn = useChatOn();
   const champ = T.stages[T.stage][0];
   const youWon = champ === -1;
   const speaker = youWon ? T.rivals[(T.stages[2] ?? []).find((x) => x !== -1) ?? 0] : T.rivals[champ];
@@ -247,10 +248,12 @@ function TourEnd({ k, W, H, T, unlocked, onClose }: { k: number; W: number; H: n
       <Animated.Text entering={ZoomIn.springify().damping(8)} style={{ fontFamily: titleFont, fontSize: 40 * k, lineHeight: (lang === 'ar' ? 60 : 48) * k, color: '#FFD23F', textShadowColor: '#3A1E10', textShadowOffset: { width: 0, height: 3 }, textShadowRadius: 0 }}>
         {youWon ? t('champion') : t('knockedOut')}
       </Animated.Text>
-      <Animated.View entering={FadeInDown.delay(400)} style={{ alignItems: 'center', gap: 10 * k }}>
-        <Image source={FACES[speaker.char]} style={{ width: 72 * k, height: 72 * k }} contentFit="contain" />
-        <Bubble k={k} text={line} name={speaker.name[lang]} tail="none" maxW={W - 48 * k} />
-      </Animated.View>
+      {chatOn ? (
+        <Animated.View entering={FadeInDown.delay(400)} style={{ alignItems: 'center', gap: 10 * k }}>
+          <Image source={FACES[speaker.char]} style={{ width: 72 * k, height: 72 * k }} contentFit="contain" />
+          <Bubble k={k} text={line} name={speaker.name[lang]} tail="none" maxW={W - 48 * k} />
+        </Animated.View>
+      ) : null}
       {unlocked ? <Unlocked k={k} text={`${unlocked} ${t('unlocked')}`} /> : null}
       <Animated.View entering={FadeIn.delay(900)} style={{ alignSelf: 'stretch' }}>
         <BigButton k={k} tone="yellow" label={t('playAgain')} onPress={onClose} />
