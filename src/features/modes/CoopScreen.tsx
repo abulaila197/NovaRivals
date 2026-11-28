@@ -11,6 +11,8 @@ import { AdBadge, AdStub, BigButton, HeartIcon, Sheet, SheetTitle } from '@/feat
 import type { Level } from '@/features/moon/levels';
 import { PlayArea } from '@/features/moon/PlayArea';
 import { CHATS, fill, pick } from '@/features/rivals/chats';
+import { COOP_CLEAR, coopLimit } from '@/features/rivals/brain';
+import { boardProfile } from '@/features/moon/profile';
 import { FIRST_CHAR, makeRivals, type Rival } from '@/features/rivals/rival';
 import { buzz, play } from '@/features/sound';
 import { fmtTime } from '@/features/versus/art';
@@ -23,10 +25,8 @@ import { boardOfSize } from './pool';
 import { setModes, useModes, type CoopRun } from './store';
 
 const BACKDROP = require('../../../assets/images/backdrop.webp');
-/** 5 games, boards growing and the clock shrinking (Yazan 2026-11-27). */
+/** 5 games, boards growing and the clock getting tighter (Yazan 2026-11-27). */
 const SIZES = [5, 6, 7, 8, 9];
-const SHRINK = [1, 0.9, 0.8, 0.72, 0.65];
-const limitFor = (n: number, i: number) => Math.round((n * n * 2.2 + 20) * SHRINK[i]);
 
 /**
  * Co-op (was Race): you and a teammate against the clock, 5 games in a row. The teammate places a correct face every
@@ -51,14 +51,16 @@ function CoopRunView({ you, mate, board }: { you: Rival; mate: Rival; board: Coo
   const phaseRef = useRef<string>('hello');
   const [hearts, setHearts] = useState(HEARTS);
   const [score, setScore] = useState(0);
-  const [left, setLeft] = useState(limitFor(SIZES[0], 0));
+  const levels: Level[] = useMemo(() => SIZES.map((n, i) => boardOfSize(n, i * 31 + Math.random() * 999)), []);
+  const helpEvery = 16 - CHAR_BY_ID[mate.char].stars * 1.5;
+  // rival system: each countdown is set from your speed so a normal team clears the run about 60% of the time
+  const limitFor = (i: number) => coopLimit(boardProfile(levels[i]).T0, levels[i].n, helpEvery, COOP_CLEAR[i]);
+  const [left, setLeft] = useState(() => limitFor(0));
   const leftRef = useRef(left);
   const [assist, setAssist] = useState(0);
   const [sheet, setSheet] = useState<null | 'hearts' | 'ad'>(null);
   const [paused, setPaused] = useState(false);
   const [cleared, setCleared] = useState(0);
-  const levels: Level[] = useMemo(() => SIZES.map((n, i) => boardOfSize(n, i * 31 + Math.random() * 999)), []);
-  const helpEvery = 16 - CHAR_BY_ID[mate.char].stars * 1.5;
   const helpClock = useRef(0);
   const [hello] = useState(() => fill(pick(CHATS[mate.char].team), lang, mate));
   const [bye] = useState(() => fill(pick(CHATS[mate.char].teamEnd), lang, mate));
@@ -94,7 +96,7 @@ function CoopRunView({ you, mate, board }: { you: Rival; mate: Rival; board: Coo
     setPhase('between');
     setTimeout(() => {
       setGame((g) => g + 1);
-      leftRef.current = limitFor(SIZES[game + 1], game + 1);
+      leftRef.current = limitFor(game + 1);
       setLeft(leftRef.current);
       setHearts(HEARTS);
       helpClock.current = 0;

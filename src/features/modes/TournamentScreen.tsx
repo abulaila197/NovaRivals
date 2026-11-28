@@ -22,7 +22,7 @@ import { FaceOff } from './FaceOff';
 import { matchBoards } from './pool';
 import { newTournament, playTourStage, setModes, tourOpponent, useModes, winTier, type TourState } from './store';
 import { TierCaption, Unlocked } from './TierBits';
-import { TIER_INFO, TIERS, tierTitle, type Tier } from './tiers';
+import { TIER_INFO, TIERS, TOUR_TARGET, tierIndex, tierTitle, type Tier } from './tiers';
 
 const BACKDROP = require('../../../assets/images/backdrop.webp');
 
@@ -69,8 +69,7 @@ export function TournamentScreen({ tier }: { tier: Tier }) {
         rival={opp}
         levels={boards}
         talk={opp.char === helloRival?.char}
-        skill={1 + T.stage}
-        pace={info.pace}
+        ctx={{ target: TOUR_TARGET[Math.min(2, T.stage)], tierIdx: tierIndex(tier), stars: info.stars, newMode: !modes.firsts.tournament && T.stage === 0 }}
         replayWithAd
         onQuit={() => setView('hub')}
         onDone={(r) => {

@@ -19,6 +19,8 @@ import { Bubble, CutIn, OpeningChat } from '@/features/versus/Chat';
 import { useYou } from '@/features/versus/you';
 import { getLevel } from './levels';
 import { PlayArea } from './PlayArea';
+import { boardProfile } from './profile';
+import { recordSolve } from '@/features/rivals/brain';
 import { rankAfterLoss, rankAfterWin, useMoonProgress } from './progress';
 import { RankPill } from './RankPill';
 import { MoonTutorial } from './Tutorial';
@@ -133,6 +135,8 @@ function MoonCampGame({ level, advance, rank, setRank, addScore }: { level: numb
         onSolved={({ mistakes }) => {
           const secs = (Date.now() - startedAt.current) / 1000;
           const to = rankAfterWin(rank, lv.n, secs, mistakes);
+          // the rival system learns your speed from free play too (not on boards a rival broke into)
+          if (!caster) recordSolve(secs, boardProfile(lv).T0);
           addScore(roundScore(secs, lv.n, mistakes, true));
           setRankMove({ from: rank, to });
           setRank(to);

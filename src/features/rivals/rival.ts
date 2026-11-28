@@ -63,17 +63,6 @@ export function barSeconds(side: Rival) {
 
 export function effectOf(side: Rival): EffectId { return EFFECT_OF[side.char]; }
 
-/**
- * How long a rival takes to solve a board (seconds of play, not counting time frozen by your effect).
- * Grows with the board size; stronger characters (more stars) are quicker. A little random each time.
- */
-export function rivalSolveSeconds(n: number, char: CharId, level = 1) {
-  const stars = CHAR_BY_ID[char].stars;
-  const base = n * n * 1.25 + 8;
-  const skill = 1.28 - stars * 0.07 - Math.min(0.15, level * 0.03);
-  return base * skill * (0.85 + Math.random() * 0.35);
-}
-
 /** Round score: quicker is better, a wrong placement costs points. */
 export function roundScore(seconds: number, n: number, mistakes: number, finished: boolean) {
   if (!finished) return 0;

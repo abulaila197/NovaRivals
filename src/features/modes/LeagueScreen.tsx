@@ -20,7 +20,7 @@ import { FaceOff } from './FaceOff';
 import { TierCaption, Unlocked } from './TierBits';
 import { matchBoards } from './pool';
 import { newLeague, playLeagueDay, setModes, sortTable, useModes, winTier, type LeagueState } from './store';
-import { TIER_INFO, TIERS, tierTitle, type Tier } from './tiers';
+import { TIER_INFO, TIERS, tierIndex, tierTitle, type Tier } from './tiers';
 
 const BACKDROP = require('../../../assets/images/backdrop.webp');
 
@@ -86,8 +86,7 @@ export function LeagueScreen({ tier }: { tier: Tier }) {
         rival={todayRival}
         levels={boards}
         talk={todayRival.char === helloRival?.char}
-        skill={1 + L.day * 0.5}
-        pace={info.pace}
+        ctx={{ target: info.target, tierIdx: tierIndex(tier), stars: info.stars, newMode: !modes.firsts.league && L.day === 0 }}
         onQuit={() => setView('hub')}
         onDone={(r) => {
           const next = playLeagueDay(L, r.youWin, r.youTotal, r.rivalTotal);

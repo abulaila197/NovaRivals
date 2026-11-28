@@ -204,9 +204,9 @@ export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, 
     play('helper');
     return true;
   };
-  // teammate help (Co-op): one correct face, free
+  // teammate help (Co-op): one correct face, free. It never finishes the board for you: no help on the last 2 faces.
   useEffect(() => {
-    if (!assistTick || orderRef.current.length >= n) return;
+    if (!assistTick || orderRef.current.length >= n - 2) return;
     const m = marksRef.current;
     const rows = sol.map((_, r) => r).filter((r) => m[r][sol[r]] !== 2);
     if (!rows.length) return;

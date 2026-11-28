@@ -10,7 +10,11 @@ import type { Level } from '@/features/moon/levels';
 import { PlayArea } from '@/features/moon/PlayArea';
 import { CHATS, fill, pick } from '@/features/rivals/chats';
 import { EffectOverlay } from '@/features/rivals/effects';
-import { barSeconds, effectMs, effectOf, rivalSolveSeconds, roundScore, type Rival } from '@/features/rivals/rival';
+import { boardProfile } from '@/features/moon/profile';
+import { AD_BOOST, matchChance, recordMatch, recordSolve, rivalTime, roundChance, type Ctx } from '@/features/rivals/brain';
+import { chaseSpeed, makePlan, planAt, type Mood, type Plan } from '@/features/rivals/chase';
+import { barSeconds, effectMs, effectOf, roundScore, type Rival } from '@/features/rivals/rival';
+import { CHAR_BY_ID } from '@/features/characters/data';
 import { buzz, play } from '@/features/sound';
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
@@ -29,15 +33,10 @@ type Props = {
   you: Rival;
   rival: Rival;
   levels: Level[];
-  /** first game: the player always beats the rival */
-  rigged?: boolean;
-  /** skip the opening chat (it was already shown) */
   /** false = no opening chat and no end line (League/Tournament: only the featured character talks, Yazan 2026-11-28) */
   talk?: boolean;
-  /** rival skill grows with this (League round, Tournament stage) */
-  skill?: number;
-  /** tier: rival solve time multiplier (lower = quicker rivals) */
-  pace?: number;
+  /** the mode's target win chance and tier (rival system: League tier, Tournament stage) */
+  ctx: Ctx;
   title?: string;
   /** Tournament: after losing a round, the player may replay it once by watching an ad (Yazan 2026-11-28) */
   replayWithAd?: boolean;
@@ -53,7 +52,7 @@ type Fx = { id: ReturnType<typeof effectOf>; ms: number; until: number } | null;
  * hidden. Both sides fill a special-effect bar. The rival casts by itself; you cast by tapping your face when it glows.
  * Every effect starts with a 1.5 s cut-in of the caster with a taunt, and locks the board while it plays.
  */
-export function Match({ you, rival, levels, rigged, talk = true, skill = 1, pace = 1, title, replayWithAd, onDone, onQuit }: Props) {
+export function Match({ you, rival, levels, talk = true, ctx, title, replayWithAd, onDone, onQuit }: Props) {
   const { k, W, H } = useFrame();
   const insets = useSafeAreaInsets();
   const { t, lang, isRTL } = useI18n();
@@ -72,17 +71,26 @@ export function Match({ you, rival, levels, rigged, talk = true, skill = 1, pace
   const [endText, setEndText] = useState('');
 
   const lv = levels[round];
-  // hidden rival clock for this round
-  const clock = useRef({ you: 0, rival: 0, target: 0, youBar: 0, rivalBar: 0, frozenUntil: 0, lockUntil: 0, castWait: 0, mistakes: 0 });
+  // rival system: your chance to win this match, and the round chance that gives it in a best of 3 (so 2-1 happens)
+  const P = useMemo(() => matchChance(rival, ctx), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const pRound = useMemo(() => roundChance(P), [P]);
+  const stars = CHAR_BY_ID[rival.char].stars;
+  // hidden rival clock for this round: it follows its plan step by step
+  const clock = useRef({ you: 0, rival: 0, youBar: 0, rivalBar: 0, frozenUntil: 0, lockUntil: 0, lockT: 0, fullFor: 0, lastCast: -99, mistakes: 0, placed: 0, delay: 0, step: 0, mood: null as Mood });
+  const plan = useRef<Plan>({ steps: [], total: 1 });
   const startRound = () => {
     const c = clock.current;
-    c.you = 0; c.rival = 0; c.mistakes = 0; c.frozenUntil = 0; c.lockUntil = 0;
-    c.target = rigged ? Number.POSITIVE_INFINITY : rivalSolveSeconds(lv.n, rival.char, skill) * pace;
+    const again = replayed.current.has(round);
+    c.you = 0; c.rival = 0; c.mistakes = 0; c.placed = 0; c.frozenUntil = 0; c.lockUntil = 0; c.lockT = 0; c.fullFor = 0; c.lastCast = -99; c.step = 0; c.mood = null;
+    const prof = boardProfile(lv);
+    // ad replay (Yazan 2026-11-28): a real second chance, +15% on this round, and the rival starts tired
+    const p = again ? Math.max(pRound, Math.min(0.88, pRound + AD_BOOST)) : pRound;
+    let total = rivalTime(rival, prof.T0, p, round);
     // screenshot builds only: a fast rival, so a lost round can be captured
-    if (process.env.EXPO_PUBLIC_SHOTS === '1' && (globalThis as { __nrFastRival?: boolean }).__nrFastRival) c.target = 4;
-    c.castWait = 3 + Math.random() * 4;
-    // first game: the rival strikes early, so the player sees an effect on the ambush board
-    if (rigged) { c.rivalBar = 0.6; c.castWait = 1; }
+    if (process.env.EXPO_PUBLIC_SHOTS === '1' && (globalThis as { __nrFastRival?: boolean }).__nrFastRival) total = 4;
+    plan.current = makePlan(rival, prof.steps, total);
+    c.delay = again ? 2 : 0;
+    if (again) c.rivalBar = 0;
     setHearts(HEARTS);
     setFx(null);
     setCast(null);
@@ -106,29 +114,43 @@ export function Match({ you, rival, levels, rigged, talk = true, skill = 1, pace
       const c = clock.current;
       const now = Date.now();
       const dt = TICK / 1000;
+      const pl = plan.current;
       c.you += dt;
+      if (now < c.lockUntil) c.lockT += dt;
       c.youBar = Math.min(1, c.youBar + dt / barSeconds(you));
       const frozen = now < c.frozenUntil;
+      const youProg = c.placed / lv.n;
+      let at = planAt(pl, c.rival);
       if (!frozen) {
-        c.rival += dt;
+        if (c.delay > 0) c.delay -= dt;
+        else c.rival += dt * chaseSpeed(youProg, at.faces, at.prog);
         c.rivalBar = Math.min(1, c.rivalBar + dt / barSeconds(rival));
-      }
-      // rival casts when its bar is full, after a short random wait, if nothing else is playing
-      if (c.rivalBar >= 1 && !frozen && now > c.lockUntil) {
-        c.castWait -= dt;
-        if (c.castWait <= 0) {
-          c.rivalBar = 0;
-          c.castWait = 1 + Math.random() * 3;
-          const ms = effectMs(rival, you);
-          c.lockUntil = now + CUT_MS + ms;
-          setCast({ who: 'rival', line: fill(pick(CHATS[rival.char].taunt), lang, rival), at: now });
-          buzz('medium');
-          setTimeout(() => { setCast(null); setFx({ id: effectOf(rival), ms, until: Date.now() + ms }); }, CUT_MS);
-          setTimeout(() => setFx(null), CUT_MS + ms);
+        // each step it finishes: a face placed fills its bar, a mistake drains it
+        at = planAt(pl, c.rival);
+        for (; c.step < at.i; c.step++) {
+          const st = pl.steps[c.step];
+          if (st.mistake) c.rivalBar = Math.max(0, c.rivalBar - 0.04);
+          if (st.place) c.rivalBar = Math.min(1, c.rivalBar + 0.06);
         }
+        c.mood = at.mood;
+      }
+      // rival casts when its bar is full and the moment is good: you are ahead, the board is in its last 30%, or it
+      // has waited 6 s (1-star rivals cast at once). One effect every 12 s at most, never in its last 3 s.
+      if (c.rivalBar >= 1 && !frozen) c.fullFor += dt;
+      const goodMoment = stars <= 1 || youProg > at.faces || at.prog > 0.7 || c.fullFor >= 6;
+      if (c.rivalBar >= 1 && !frozen && now > c.lockUntil && goodMoment && c.you - c.lastCast >= 12 && pl.total - c.rival > 3) {
+        c.rivalBar = 0;
+        c.fullFor = 0;
+        c.lastCast = c.you;
+        const ms = Math.max(1500, effectMs(rival, you));
+        c.lockUntil = now + CUT_MS + ms;
+        setCast({ who: 'rival', line: fill(pick(CHATS[rival.char].taunt), lang, rival), at: now });
+        buzz('medium');
+        setTimeout(() => { setCast(null); setFx({ id: effectOf(rival), ms, until: Date.now() + ms }); }, CUT_MS);
+        setTimeout(() => setFx(null), CUT_MS + ms);
       }
       // the rival finishes first: round over
-      if (c.rival >= c.target) finishRound(false);
+      if (c.rival >= pl.total) finishRound(false);
       setFrame((f) => f + 1);
     }, TICK);
     return () => clearInterval(id);
@@ -153,8 +175,10 @@ export function Match({ you, rival, levels, rigged, talk = true, skill = 1, pace
     finished.current = true;
     const c = clock.current;
     const youSec = gaveUp || !youFirst ? null : c.you;
+    // your speed teaches the brain (time lost to effects does not count)
+    if (youSec !== null) recordSolve(c.you - c.lockT, boardProfile(lv).T0);
     // when you finish first, the rival still crosses the line a little later (shown on the result screen)
-    const rivalSec = youFirst ? Math.max(c.rival + 2 + Math.random() * 8, rigged ? c.you + 6 + Math.random() * 10 : c.target) : c.rival;
+    const rivalSec = youFirst ? Math.max(c.you + 0.4 + Math.random() * 1.5, plan.current.total) : c.rival;
     const res: RoundResult = {
       you: { sec: youSec, score: roundScore(c.you, lv.n, c.mistakes, youSec !== null) },
       rival: { sec: rivalSec, score: roundScore(rivalSec, lv.n, 0, true) },
@@ -220,7 +244,7 @@ export function Match({ you, rival, levels, rigged, talk = true, skill = 1, pace
         <View style={{ alignItems: 'center' }}>
           <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 22 * k, lineHeight: 28 * k, color: C.brownDark }}>{fmtTime(c.you)}</Text>
         </View>
-        <SideChip k={k} side={rival} bar={c.rivalBar} end frozen={frozen} frozenMs={frozen ? c.frozenUntil - now : 0} effect={effectOf(you)} />
+        <SideChip k={k} side={rival} bar={c.rivalBar} end frozen={frozen} frozenMs={frozen ? c.frozenUntil - now : 0} effect={effectOf(you)} mood={phase === 'play' ? c.mood : null} />
       </View>
 
       {lv ? (
@@ -238,7 +262,11 @@ export function Match({ you, rival, levels, rigged, talk = true, skill = 1, pace
           onSolved={() => finishRound(true)}
           onOutOfHearts={() => setSheet('hearts')}
           onBusy={setPaused}
-          onAction={(a) => { if (a.kind === 'wrong') clock.current.mistakes += 1; }}
+          onAction={(a) => {
+            const cc = clock.current;
+            if (a.kind === 'wrong') { cc.mistakes += 1; cc.youBar = Math.max(0, cc.youBar - 0.04); }
+            if (a.kind === 'place') { cc.placed += 1; cc.youBar = Math.min(1, cc.youBar + 0.06); }
+          }}
         />
       ) : null}
 
@@ -277,7 +305,7 @@ export function Match({ you, rival, levels, rigged, talk = true, skill = 1, pace
 
       {phase === 'chat' ? <OpeningChat k={k} W={W} H={H} rival={rival} y={boardTop + 30 * k} onDone={() => setPhase('intro')} /> : null}
       {phase === 'result' ? (
-        <ResultCinematic k={k} W={W} H={H} you={you} rival={rival} rounds={results} endLine={talk ? endLine : undefined} onContinue={() => onDone({ rounds: results, youWin, youTotal, rivalTotal })} />
+        <ResultCinematic k={k} W={W} H={H} you={you} rival={rival} rounds={results} endLine={talk ? endLine : undefined} onContinue={() => { recordMatch(rival, youWin, P); onDone({ rounds: results, youWin, youTotal, rivalTotal }); }} />
       ) : null}
     </View>
   );
@@ -292,21 +320,31 @@ function Banner({ k, text }: { k: number; text: string }) {
   );
 }
 
-/** A side's face with its name and special-effect bar. Your chip glows and can be tapped when the bar is full. */
-function SideChip({ k, side, bar, end, ready, onPress, label, frozen, frozenMs, effect }: { k: number; side: Rival; bar: number; end?: boolean; ready?: boolean; onPress?: () => void; label?: string; frozen?: boolean; frozenMs?: number; effect?: ReturnType<typeof effectOf> }) {
+/** A side's face with its name and special-effect bar. Your chip glows and can be tapped when the bar is full. The
+ * rival's face burns orange when it is hot and wobbles when it tilts (rival system: hot / tilt). */
+function SideChip({ k, side, bar, end, ready, onPress, label, frozen, frozenMs, effect, mood }: { k: number; side: Rival; bar: number; end?: boolean; ready?: boolean; onPress?: () => void; label?: string; frozen?: boolean; frozenMs?: number; effect?: ReturnType<typeof effectOf>; mood?: Mood }) {
   const { lang, heavyFont, isRTL } = useI18n();
   const glow = useSharedValue(0);
+  const heat = useSharedValue(0);
+  const tilt = useSharedValue(0);
   useEffect(() => { glow.value = ready ? withRepeat(withTiming(1, { duration: 520 }), -1, true) : withTiming(0); }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    heat.value = mood === 'hot' ? withRepeat(withTiming(1, { duration: 380 }), -1, true) : withTiming(0, { duration: 300 });
+    tilt.value = mood === 'tilt' ? withRepeat(withTiming(1, { duration: 260 }), -1, true) : withTiming(0.5, { duration: 200 });
+  }, [mood]); // eslint-disable-line react-hooks/exhaustive-deps
   const glowSt = useAnimatedStyle(() => ({ opacity: glow.value, transform: [{ scale: 1 + glow.value * 0.12 }] }));
+  const heatSt = useAnimatedStyle(() => ({ opacity: heat.value * 0.9, transform: [{ scale: 1.02 + heat.value * 0.1 }] }));
+  const tiltSt = useAnimatedStyle(() => ({ transform: [{ rotate: `${mood === 'tilt' ? (tilt.value - 0.5) * 18 : 0}deg` }] }));
   const face = 50 * k;
   const rowDir = (end ? !isRTL : isRTL) ? 'row-reverse' : 'row';
   return (
     <Pressable disabled={!onPress} onPress={onPress} accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={label ?? side.name[lang]} style={{ flexDirection: rowDir, alignItems: 'center', gap: 8 * k }}>
       <View style={{ width: face, height: face }}>
         <Animated.View style={[{ position: 'absolute', top: -5 * k, left: -5 * k, width: face + 10 * k, height: face + 10 * k, borderRadius: face, backgroundColor: '#FFD23F', boxShadow: `0px 0px ${14 * k}px #FFD23F` }, glowSt]} />
-        <View style={{ width: face, height: face, borderRadius: face / 2, backgroundColor: C.cream, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', boxShadow: `0px ${2 * k}px ${8 * k}px ${C.shadow}` }}>
+        <Animated.View style={[{ position: 'absolute', top: -5 * k, left: -5 * k, width: face + 10 * k, height: face + 10 * k, borderRadius: face, backgroundColor: '#FF7A2F', boxShadow: `0px 0px ${16 * k}px #FF5A1F` }, heatSt]} />
+        <Animated.View style={[{ width: face, height: face, borderRadius: face / 2, backgroundColor: C.cream, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', boxShadow: `0px ${2 * k}px ${8 * k}px ${C.shadow}` }, tiltSt]}>
           <Image source={FACES[side.char]} style={{ width: face * 0.92, height: face * 0.92 }} contentFit="contain" transition={0} />
-        </View>
+        </Animated.View>
       </View>
       <View style={{ gap: 3 * k, alignItems: (end ? !isRTL : isRTL) ? 'flex-end' : 'flex-start' }}>
         <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 24 : 19) * k, color: C.brown, maxWidth: 100 * k }}>{label ?? side.name[lang]}</Text>

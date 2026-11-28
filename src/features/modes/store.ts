@@ -1,8 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
-import { CHAR_BY_ID } from '@/features/characters/data';
+import { aiMatch } from '@/features/rivals/brain';
 import { FIRST_CHAR, makeRivals, type Rival } from '@/features/rivals/rival';
-import { TIER_INFO, TIERS, type ModeId, type Tier } from './tiers';
+import { TIER_INFO, TIERS, tierIndex, type ModeId, type Tier } from './tiers';
 
 /** Saved state of the rival modes (League, Tournament, Co-op), on the phone only. */
 export type TableRow = { who: number; pts: number; w: number; l: number; score: number };
@@ -68,11 +68,10 @@ export function useModes(): [ModesState, boolean] {
   return [s, ok];
 }
 
-const strength = (r: Rival, boost: boolean) => CHAR_BY_ID[r.char].stars + (boost ? 3 : 0);
-/** AI-vs-AI result: stronger characters win more often; the game's first character is boosted in its first mode. */
-export function aiBeats(a: Rival, b: Rival, boostA: boolean, boostB: boolean) {
-  const p = 0.5 + (strength(a, boostA) - strength(b, boostB)) * 0.08;
-  return Math.random() < Math.max(0.1, Math.min(0.9, p));
+/** Rival vs rival: decided by their hidden ratings (rival system); the game's first character is boosted in its first mode. */
+const FIRST_BOOST = 250;
+function aiPlay(a: Rival, b: Rival, tier: Tier, boostA: boolean, boostB: boolean) {
+  return aiMatch(a, b, tierIndex(tier), boostA ? FIRST_BOOST : 0, boostB ? FIRST_BOOST : 0);
 }
 
 /** Round robin for 8 (circle method): 7 days, the player (-1) meets each rival once. */
@@ -122,8 +121,8 @@ export function playLeagueDay(L: LeagueState, youWin: boolean, youScore: number,
       if (youWin) { me.pts += 3; me.w += 1; them.l += 1; } else { them.pts += 3; them.w += 1; me.l += 1; }
       continue;
     }
-    const aWin = aiBeats(L.rivals[a], L.rivals[b], a === firstIdx, b === firstIdx);
-    const [win, lose] = aWin ? [a, b] : [b, a];
+    const [ra, rb] = aiPlay(L.rivals[a], L.rivals[b], L.tier, a === firstIdx, b === firstIdx);
+    const [win, lose] = ra > rb ? [a, b] : [b, a];
     row(win).pts += 3; row(win).w += 1; row(win).score += 1400 + Math.round(Math.random() * 900);
     row(lose).l += 1; row(lose).score += 900 + Math.round(Math.random() * 700);
   }
@@ -136,9 +135,6 @@ export function newTournament(you: Rival, tier: Tier, first: boolean): TourState
   const slots = [-1, 1, 2, 3, 4, 5, 6, 0];
   return { tier, rivals, stages: [slots], stage: 0, first, scores: {} };
 }
-
-/** A best-of-3 score for an AI match: the winner has 2, the loser 0 or 1. */
-const aiScore = (upperWins: boolean): [number, number] => { const l = Math.random() < 0.55 ? 1 : 0; return upperWins ? [2, l] : [l, 2]; };
 
 /**
  * Plays a tournament stage: the player's match (you = rounds won by you and by the rival; null when already out)
@@ -161,9 +157,8 @@ export function playTourStage(T: TourState, you: { you: number; rival: number } 
       if (youWin) next.push(-1); else { next.push(other); out = true; }
       continue;
     }
-    const aWin = aiBeats(T.rivals[a], T.rivals[b], a === firstIdx, b === firstIdx);
-    scores[key] = aiScore(aWin);
-    next.push(aWin ? a : b);
+    scores[key] = aiPlay(T.rivals[a], T.rivals[b], T.tier, a === firstIdx, b === firstIdx);
+    next.push(scores[key][0] > scores[key][1] ? a : b);
   }
   return { ...T, stages: [...T.stages, next], stage: T.stage + 1, out, scores };
 }
