@@ -1,0 +1,77 @@
+import type { CharId } from '@/features/characters/data';
+
+/**
+ * 500 Moon Camp boards made offline (tools/moon-camp/): sizes 5x5 to 10x10 in a mixed order, each checked by two
+ * different solvers to have exactly one solution, every cell in a sector, and no board repeated even when turned or
+ * flipped. Each entry is "<n*n sector digits>|<solution column per row>".
+ */
+const RAW: string[] = require('../../../assets/levels/moon-camp.json');
+export const LEVEL_COUNT = RAW.length;
+
+/** Sector colours (vivid tiles on the white board card). */
+export const SECTOR_COLORS = ['#3FBFB8', '#9A72D0', '#6FAE4F', '#F0A030', '#5FA3E0', '#E66E4A', '#A9713D', '#E38CC6', '#D4B52E', '#7F8EA8'];
+
+const CAST: CharId[] = ['bibo', 'linky', 'bloop', 'pixel', 'sprocket', 'kit', 'bulwark', 'vex', 'nimbus', 'ember', 'cortex', 'zenith', 'argo', 'sovereign', 'halo'];
+
+export type Level = {
+  /** 1-based level number the player sees (never resets) */
+  number: number;
+  n: number;
+  /** sector of each cell, row by row */
+  reg: number[][];
+  /** solution column for each row */
+  sol: number[];
+  /** colour of each sector */
+  colors: string[];
+  /** character face for each sector */
+  faces: CharId[];
+};
+
+function rng(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function shuffle<T>(arr: T[], r: () => number) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
+/** Turns/flips a board: 8 ways (0 = as made). */
+function transform(n: number, reg: number[][], sol: number[], t: number) {
+  const map = (r: number, c: number): [number, number] => {
+    let [y, x] = [r, c];
+    for (let i = 0; i < t % 4; i++) [y, x] = [x, n - 1 - y];
+    if (t >= 4) x = n - 1 - x;
+    return [y, x];
+  };
+  const out = Array.from({ length: n }, () => new Array<number>(n).fill(0));
+  const outSol = new Array<number>(n).fill(0);
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) { const [y, x] = map(r, c); out[y][x] = reg[r][c]; }
+  for (let r = 0; r < n; r++) { const [y, x] = map(r, sol[r]); outSol[y] = x; }
+  return { reg: out, sol: outSol };
+}
+
+/**
+ * Level by its 0-based index. Free play never ends: after the 500 boards the list starts again, each round turned or
+ * flipped a different way and with new colours and faces, so it never looks the same (Yazan 2026-11-28).
+ */
+export function getLevel(index: number): Level {
+  const i = ((index % LEVEL_COUNT) + LEVEL_COUNT) % LEVEL_COUNT;
+  const round = Math.floor(index / LEVEL_COUNT);
+  const [cells, solStr] = RAW[i].split('|');
+  const n = solStr.length;
+  let reg = Array.from({ length: n }, (_, r) => Array.from({ length: n }, (_, c) => Number(cells[r * n + c])));
+  let sol = solStr.split('').map(Number);
+  if (round > 0) ({ reg, sol } = transform(n, reg, sol, round % 8));
+  const r = rng(index * 7919 + 17);
+  const colors = shuffle(SECTOR_COLORS, r).slice(0, n);
+  const faces = shuffle(CAST, r).slice(0, n);
+  return { number: index + 1, n, reg, sol, colors, faces };
+}

@@ -14,6 +14,7 @@ import { BootSplash } from '@/features/start/BootSplash';
 import { BootDone } from '@/features/start/boot';
 import { Reload } from '@/features/start/reload';
 import { PlayerProvider } from '@/features/characters/store';
+import { WalletProvider } from '@/features/game/wallet';
 import { I18nProvider } from '@/i18n';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -56,15 +57,17 @@ function AppShell({ loaded }: { loaded: boolean }) {
   return (
     <View style={{ flex: 1, backgroundColor: go ? '#F3E5CC' : '#000000' }}>
       <PlayerProvider>
-        <StatusBar style="dark" />
-        {loaded ? (
-          <BootDone.Provider value={go}>
-            <View style={{ flex: 1 }}>
-              <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: '#F3E5CC' } }} />
-            </View>
-          </BootDone.Provider>
-        ) : null}
-        <BootSplash hide={go} />
+        <WalletProvider>
+          <StatusBar style="dark" />
+          {loaded ? (
+            <BootDone.Provider value={go}>
+              <View style={{ flex: 1 }}>
+                <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: '#F3E5CC' } }} />
+              </View>
+            </BootDone.Provider>
+          ) : null}
+          <BootSplash hide={go} />
+        </WalletProvider>
       </PlayerProvider>
     </View>
   );

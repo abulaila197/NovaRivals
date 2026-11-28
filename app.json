@@ -15,13 +15,26 @@
       "package": "com.novagames.novarivals",
       "edgeToEdgeEnabled": true
     },
-    "web": { "bundler": "metro", "output": "single" },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
     "plugins": [
       "expo-router",
       "expo-font",
       "expo-localization",
-      ["expo-splash-screen", { "image": "./assets/images/splash-blank.png", "backgroundColor": "#000000", "imageWidth": 1 }]
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/splash-blank.png",
+          "backgroundColor": "#000000",
+          "imageWidth": 1
+        }
+      ],
+      "expo-audio"
     ],
-    "experiments": { "typedRoutes": false }
+    "experiments": {
+      "typedRoutes": false
+    }
   }
 }

@@ -35,6 +35,11 @@ const OPEN: Partial<Record<keyof typeof STAMPS, () => void>> = {
   characters: () => router.push('/characters'),
 };
 
+/** Where each mode button leads. */
+const MODE_OPEN: Partial<Record<ModeKey, () => void>> = {
+  free: () => router.push('/free'),
+};
+
 // Picture ratios
 const LOGO_AR = 806 / 837; // logo with its baked shadow (16 dp padding around a 148 dp logo)
 /** The logo is this much bigger in the middle of the screen during the intro than at its home spot. */
@@ -200,7 +205,7 @@ export function HomeScreen() {
         <View style={[s.modes, { bottom: bottomY, left: (colW - btnW) / 2, width: btnW, gap: 10 * k }]}>
           {MODES.map((m, i) => (
             <ModeRise key={m.key} p={uiModes[i]} k={k}>
-              <ModeButton k={k} h={52} mode={m.key} label={t(m.label)} />
+              <ModeButton k={k} h={52} mode={m.key} label={t(m.label)} onPress={MODE_OPEN[m.key]} />
             </ModeRise>
           ))}
         </View>

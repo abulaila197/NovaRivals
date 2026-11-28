@@ -1,0 +1,105 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+
+/** Helpers you carry into every puzzle game (Yazan 2026-11-27): Reveal places one correct stamp, Fix erases one wrong X, Scan uses the rules to X a few tiles. */
+export type HelperId = 'reveal' | 'fix' | 'scan';
+export const HELPERS: HelperId[] = ['reveal', 'fix', 'scan'];
+
+/**
+ * Sparks + helper counts + the box counter, saved on the phone.
+ * Sparks max shown on the pill is 100; boxes and wins may go over it.
+ */
+export type Wallet = { sparks: number; helpers: Record<HelperId, number>; gamesSinceBox: number };
+const KEY = 'nr.wallet.v1';
+export const SPARKS_MAX = 100;
+const START: Wallet = { sparks: 85, helpers: { reveal: 1, fix: 1, scan: 1 }, gamesSinceBox: 0 };
+
+/** A box comes every this many finished games (Yazan 2026-11-28). */
+export const BOX_EVERY = 10;
+/** Each helper on its own: 0 / 1 / 2 / 3 at 20 / 40 / 25 / 15 % (same odds for all 3), at most 4 helpers per box. */
+const HELPER_ODDS = [20, 40, 25, 15];
+const BOX_HELPER_CAP = 4;
+/** Sparks 10 / 15 / 20 / 25 at 40 / 30 / 20 / 10 %. */
+const SPARK_ODDS: [number, number][] = [[10, 40], [15, 30], [20, 20], [25, 10]];
+
+export type BoxPrize = { helpers: Record<HelperId, number>; sparks: number };
+
+function pick(weights: number[], r = Math.random()) {
+  const total = weights.reduce((a, b) => a + b, 0);
+  let x = r * total;
+  for (let i = 0; i < weights.length; i++) { x -= weights[i]; if (x < 0) return i; }
+  return weights.length - 1;
+}
+
+/** Rolls one box. Helpers are rolled in a random order, and each roll is cut to the room left under the cap of 4. */
+export function rollBox(): BoxPrize {
+  const order = [...HELPERS].sort(() => Math.random() - 0.5);
+  const helpers: Record<HelperId, number> = { reveal: 0, fix: 0, scan: 0 };
+  let room = BOX_HELPER_CAP;
+  for (const h of order) {
+    const n = Math.min(pick(HELPER_ODDS), room);
+    helpers[h] = n;
+    room -= n;
+  }
+  const sparks = SPARK_ODDS[pick(SPARK_ODDS.map((o) => o[1]))][0];
+  return { helpers, sparks };
+}
+
+type Ctx = {
+  wallet: Wallet;
+  spendHelper: (h: HelperId) => boolean;
+  addHelper: (h: HelperId, n?: number) => void;
+  addSparks: (n: number) => void;
+  /** call when a game is finished; returns true when this game earns a box */
+  countGame: () => boolean;
+  claimBox: (p: BoxPrize) => void;
+};
+const C = createContext<Ctx | null>(null);
+
+export function WalletProvider({ children }: { children: ReactNode }) {
+  const [wallet, setWallet] = useState<Wallet>(START);
+  useEffect(() => {
+    AsyncStorage.getItem(KEY)
+      .then((v) => { if (v) { const w = JSON.parse(v) as Partial<Wallet>; setWallet({ ...START, ...w, helpers: { ...START.helpers, ...w.helpers } }); } })
+      .catch(() => {});
+  }, []);
+  const change = useCallback((f: (w: Wallet) => Wallet) => {
+    setWallet((w) => {
+      const n = f(w);
+      AsyncStorage.setItem(KEY, JSON.stringify(n)).catch(() => {});
+      return n;
+    });
+  }, []);
+  const spendHelper = useCallback(
+    (h: HelperId) => {
+      if (wallet.helpers[h] <= 0) return false;
+      change((w) => ({ ...w, helpers: { ...w.helpers, [h]: Math.max(0, w.helpers[h] - 1) } }));
+      return true;
+    },
+    [wallet, change],
+  );
+  const addHelper = useCallback((h: HelperId, n = 1) => change((w) => ({ ...w, helpers: { ...w.helpers, [h]: w.helpers[h] + n } })), [change]);
+  const addSparks = useCallback((n: number) => change((w) => ({ ...w, sparks: w.sparks + n })), [change]);
+  const countGame = useCallback(() => {
+    const earned = wallet.gamesSinceBox + 1 >= BOX_EVERY;
+    change((w) => ({ ...w, gamesSinceBox: earned ? 0 : w.gamesSinceBox + 1 }));
+    return earned;
+  }, [wallet, change]);
+  const claimBox = useCallback(
+    (p: BoxPrize) =>
+      change((w) => ({
+        ...w,
+        sparks: w.sparks + p.sparks,
+        helpers: { reveal: w.helpers.reveal + p.helpers.reveal, fix: w.helpers.fix + p.helpers.fix, scan: w.helpers.scan + p.helpers.scan },
+      })),
+    [change],
+  );
+  const value = useMemo(() => ({ wallet, spendHelper, addHelper, addSparks, countGame, claimBox }), [wallet, spendHelper, addHelper, addSparks, countGame, claimBox]);
+  return <C.Provider value={value}>{children}</C.Provider>;
+}
+
+export function useWallet() {
+  const v = useContext(C);
+  if (!v) throw new Error('useWallet outside WalletProvider');
+  return v;
+}
