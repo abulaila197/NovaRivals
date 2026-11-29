@@ -41,7 +41,7 @@ export function starProfile(lv: StarLevel): BoardProfile {
   const sum = steps.reduce((a, s) => a + s.w, 0);
   // bigger boards also take longer to look over
   const T0 = STEP_S * sum * (1 + SIZE_K * (lv.n - 5)) + 4;
-  const out = { T0, steps, hardest };
+  const out = { T0, size: lv.n, steps, hardest };
   cache.set(id, out);
   return out;
 }

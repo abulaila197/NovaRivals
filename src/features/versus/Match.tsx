@@ -11,6 +11,8 @@ import type { BaseLevel, GameDef } from '@/features/games/types';
 import { say } from '@/features/rivals/chats';
 import { EffectOverlay } from '@/features/rivals/effects';
 import { matchChance, recordMatch, recordSolve, replayChance, rivalTime, roundChance, type Ctx } from '@/features/rivals/brain';
+import { SolveTimer } from '@/features/rivals/solveTime';
+import { useAppActive } from '@/features/games/playClock';
 import { chaseSpeed, makePlan, planAt, type Mood, type Plan } from '@/features/rivals/chase';
 import { barSeconds, effectMs, effectOf, type Rival } from '@/features/rivals/rival';
 import { CHAR_BY_ID } from '@/features/characters/data';
@@ -84,14 +86,18 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
   // hidden rival clock for this round: it follows its plan step by step
   const clock = useRef({ you: 0, rival: 0, youBar: 0, rivalBar: 0, frozenUntil: 0, lockUntil: 0, lockT: 0, fullFor: 0, lastCast: -99, mistakes: 0, placed: 0, best: 0, delay: 0, step: 0, mood: null as Mood });
   const plan = useRef<Plan>({ steps: [], total: 1 });
+  // your clean time for the brain: play time minus time lost to effects, long pauses capped
+  const timer = useRef(new SolveTimer(f.speed));
+  const playT = () => clock.current.you - clock.current.lockT;
   const startRound = () => {
     const c = clock.current;
     const again = replayed.current.has(round);
     c.you = 0; c.rival = 0; c.mistakes = 0; c.placed = 0; c.best = 0; c.frozenUntil = 0; c.lockUntil = 0; c.lockT = 0; c.fullFor = 0; c.lastCast = -99; c.step = 0; c.mood = null;
+    timer.current.reset();
     const prof = game.profile(lv);
     // ad replay (Yazan 2026-11-28): a real second chance, + the game's boost on this round, and the rival starts tired
     const p = again ? replayChance(game, pRound) : pRound;
-    let total = rivalTime(game, rival, prof.T0, p, round);
+    let total = rivalTime(game, rival, prof, p, round);
     // screenshot builds only: a fast rival, so a lost round can be captured
     if (process.env.EXPO_PUBLIC_SHOTS === '1' && (globalThis as { __nrFastRival?: boolean }).__nrFastRival) total = 4;
     plan.current = makePlan(f, rival, prof.steps, total);
@@ -110,13 +116,15 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
 
   const busy = paused || !!sheet;
   const busyRef = useRef(busy);
+  const appActive = useAppActive();
   busyRef.current = busy;
 
   // the game clock: 10 ticks a second
   useEffect(() => {
     if (phase !== 'play') return;
     const id = setInterval(() => {
-      if (busyRef.current) return;
+      // both clocks stop while the app is in the background, so the rival never wins while you are away
+      if (busyRef.current || !appActive.current) return;
       const c = clock.current;
       const now = Date.now();
       const dt = TICK / 1000;
@@ -182,7 +190,8 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
     const c = clock.current;
     const youSec = gaveUp || !youFirst ? null : c.you;
     // your speed teaches the brain (time lost to effects does not count)
-    if (youSec !== null) recordSolve(game, c.you - c.lockT, game.profile(lv).T0);
+    const learn = youSec !== null ? timer.current.learnable(playT()) : null;
+    if (learn !== null) recordSolve(game, learn, game.profile(lv));
     // when you finish first, the rival still crosses the line a little later (shown on the result screen)
     const rivalSec = youFirst ? Math.max(c.you + 0.4 + Math.random() * 1.5, plan.current.total) : c.rival;
     const res: RoundResult = {
@@ -270,6 +279,7 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
           onBusy={setPaused}
           onAction={(a) => {
             const cc = clock.current;
+            timer.current.act(playT(), a.helper);
             if (a.kind === 'wrong') { cc.mistakes += 1; cc.youBar = Math.max(0, cc.youBar - f.bar.onMistake); }
             // the bar fills only for new progress, so cutting a correct trail and drawing it again earns nothing
             if (a.kind === 'place') { cc.placed += 1; if (cc.placed > cc.best) { cc.best = cc.placed; cc.youBar = Math.min(1, cc.youBar + f.bar.onPlace); } }

@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CHAR_BY_ID, type CharId } from '@/features/characters/data';
 import { LOOKS } from '@/features/characters/looks';
 import type { GameId } from '@/features/games/ids';
+import type { BoardProfile } from '@/features/games/types';
 import type { RivalFormula } from './formula';
 import type { Rival } from './rival';
 
@@ -47,6 +48,8 @@ export type GameBrain = {
   /** your speed: log of (your time / T0), averaged over recent boards, and its spread */
   lrho: number;
   lvar: number;
+  /** games that learn by size: how much slower (+) or quicker (-) you get on bigger boards (log per size step) */
+  lb?: number;
   boards: number;
   /** rival matches played, and wins (+) or losses (-) in a row */
   matches: number;
@@ -100,24 +103,40 @@ function setGame(g: BrainGame, f: (x: GameBrain) => GameBrain) {
   setBrain((s) => ({ ...s, games: { ...s.games, [g.id]: f(gameBrain(g)) } }));
 }
 
-/** A solved board teaches the brain how fast you are in this game (free play and rival games). */
-export function recordSolve(g: BrainGame, seconds: number, T0: number) {
-  if (!(seconds > 1) || !(T0 > 0)) return;
-  const x = Math.log(seconds / T0);
+/** Where a board sits on this game's size line (0 when the game does not learn by size). */
+const sizeX = (g: BrainGame, size: number) => {
+  const z = g.formula.speed.sizeSlope;
+  return z ? (size - z.mid) / z.span : 0;
+};
+/**
+ * A solved board teaches the brain how fast you are in this game (free play and rival games). `seconds` is your
+ * clean time on it (no time in the background, long pauses capped: see SolveTimer).
+ */
+export function recordSolve(g: BrainGame, seconds: number, prof: Pick<BoardProfile, 'T0' | 'size'>) {
+  if (!(seconds > 1) || !(prof.T0 > 0)) return;
   const sp = g.formula.speed;
+  const lim = sp.clampLog ?? Infinity;
+  const x = clamp(Math.log(seconds / prof.T0), -lim, lim);
+  const xs = sizeX(g, prof.size);
   setGame(g, (s) => {
     // quicker learning for the first boards, then a steady average of about the last 10
     const a = s.boards < sp.fastBoards ? sp.fastRate : sp.rate;
-    const d = x - s.lrho;
+    const lb = s.lb ?? 0;
+    // how far this board was from what the brain expected for its size
+    const d = x - (s.lrho + lb * xs);
     const lrho = s.lrho + a * d;
     const lvar = (1 - a) * (s.lvar + a * d * d);
-    return { ...s, lrho, lvar, boards: s.boards + 1 };
+    const z = sp.sizeSlope;
+    // the size slope learns slowly, and only from boards away from the middle size
+    const nb = z ? clamp(lb + z.rate * d * xs, -z.max, z.max) : lb;
+    return { ...s, lrho, lvar, lb: nb, boards: s.boards + 1 };
   });
 }
-/** Your expected time on a board of this game, and how steady you are. */
-export function youModel(g: BrainGame, T0: number) {
+/** Your expected time on this board of this game, and how steady you are. */
+export function youModel(g: BrainGame, prof: Pick<BoardProfile, 'T0' | 'size'>) {
   const s = gameBrain(g);
-  return { T: T0 * Math.exp(s.lrho), sigma: clamp(Math.sqrt(s.lvar), g.formula.speed.sigmaMin, g.formula.speed.sigmaMax) };
+  const lb = g.formula.speed.sizeSlope ? (s.lb ?? 0) : 0;
+  return { T: prof.T0 * Math.exp(s.lrho + lb * sizeX(g, prof.size)), sigma: clamp(Math.sqrt(s.lvar), g.formula.speed.sigmaMin, g.formula.speed.sigmaMax) };
 }
 
 // ---------- ratings and win chance (Formula 1) ----------
@@ -193,9 +212,10 @@ export const rivalSpread = (g: BrainGame, r: Rival) => g.formula.rivalTime.sprea
  * Places the rival's finish time around yours: slower than you with chance p, a little faster otherwise, and close
  * either way. Never quicker than a perfect player nor slower than a stuck one. Round 3 is tighter.
  */
-export function rivalTime(g: BrainGame, r: Rival, T0: number, p: number, round: number, rand = Math.random) {
+export function rivalTime(g: BrainGame, r: Rival, prof: Pick<BoardProfile, 'T0' | 'size'>, p: number, round: number, rand = Math.random) {
   const RT = g.formula.rivalTime;
-  const you = youModel(g, T0);
+  const T0 = prof.T0;
+  const you = youModel(g, prof);
   const tight = round >= 2 ? RT.round3 : 1;
   const sr = rivalSpread(g, r) * tight;
   const sp = you.sigma * tight;
@@ -221,8 +241,8 @@ export const coopHelpEvery = (g: BrainGame, mate: Rival) => g.formula.coop.helpB
  * seconds, never the last ones), stretched by how steady you are so the game is cleared with chance `clear`.
  * `pieces` = faces in Moon Camp, trails in Star Links.
  */
-export function coopLimit(g: BrainGame, T0: number, pieces: number, helpEvery: number, clear: number) {
-  const you = youModel(g, T0);
+export function coopLimit(g: BrainGame, prof: Pick<BoardProfile, 'T0' | 'size'>, pieces: number, helpEvery: number, clear: number) {
+  const you = youModel(g, prof);
   // each piece the teammate does saves you about 1/pieces of the board; it never does the last ones
   const helps = Math.max(0, Math.min(pieces - g.formula.coop.keepLast, Math.floor(you.T / (helpEvery + you.T / pieces))));
   const team = you.T * (1 - helps / pieces);

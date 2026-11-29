@@ -56,7 +56,7 @@ export function boardProfile(lv: Level): BoardProfile {
   const sum = steps.reduce((a, s) => a + s.w, 0);
   // bigger boards also take longer to look over
   const T0 = STEP_S * sum * (1 + 0.12 * (n - 5)) + 6;
-  const out = { T0, steps, hardest };
+  const out = { T0, size: n, steps, hardest };
   cache.set(id, out);
   return out;
 }

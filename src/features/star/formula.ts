@@ -25,7 +25,16 @@ export const STAR_FORMULA: RivalFormula = {
   adBoost: 0.15,
   adCap: 0.88,
   firstBoost: 250,
-  speed: { fastRate: 0.35, fastBoards: 5, rate: 0.15, startSigma: 0.25, sigmaMin: 0.12, sigmaMax: 0.45 },
+  speed: {
+    fastRate: 0.35, fastBoards: 5, rate: 0.15, startSigma: 0.25, sigmaMin: 0.12, sigmaMax: 0.45,
+    // 7x7 to 15x15 is a wide spread: learn your own slow-down on big boards (x = -1 at 7x7, +1 at 15x15)
+    sizeSlope: { mid: 11, span: 4, rate: 0.05, max: 0.6 },
+    // one odd board (a phone call, a long think) moves your speed by at most x3 either way
+    clampLog: Math.log(3),
+    idleCapS: 45,
+    // a revealed trail is not your own speed
+    skipHelpers: ['reveal'],
+  },
   rivalTime: { spread1: 0.22, spreadPerStar: 0.03, round3: 2 / 3, min: 0.45, max: 2.5 },
   chase: {
     // a wrong turn here means backing out and redrawing a few tiles, so it costs more time than a wrong tap

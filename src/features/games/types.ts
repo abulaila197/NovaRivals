@@ -1,6 +1,7 @@
 import type { ComponentType, ReactNode } from 'react';
 import type { CharId } from '@/features/characters/data';
 import type { RivalFormula } from '@/features/rivals/formula';
+import type { HelperId } from '@/features/game/wallet';
 import type { StringKey } from '@/i18n/strings';
 import type { GameId } from './ids';
 
@@ -10,10 +11,11 @@ export type BaseLevel = { number: number; n: number; faces: CharId[] };
 /** A board as the rival system sees it (rival system doc section 8): how hard (T0, an average player's seconds) and the
  * steps a person takes to solve it, each with a weight; `place` steps are the pieces counted in the chase. */
 export type Step = { w: number; place: boolean };
-export type BoardProfile = { T0: number; steps: Step[]; hardest: number };
+/** size = board side (n), so a game can learn your speed per board size */
+export type BoardProfile = { T0: number; size: number; steps: Step[]; hardest: number };
 
 /** Moves a board reports. place / unplace = a piece done or undone (faces in Moon Camp, correct trails in Star Links). */
-export type PlayAction = { kind: 'place' | 'unplace' | 'wrong' | 'helper' | 'x' | 'clear' | 'slide' | 'draw' };
+export type PlayAction = { kind: 'place' | 'unplace' | 'wrong' | 'helper' | 'x' | 'clear' | 'slide' | 'draw'; helper?: HelperId };
 
 /** The board block (piece row, board, helpers) every mode puts on screen. Games without hearts ignore the heart props. */
 export type GamePlayProps<L extends BaseLevel> = {

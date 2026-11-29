@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FACES } from '@/features/characters/faces';
 import { GameHeader, HEARTS, useTopY } from '@/features/game/GameHeader';
 import { AdBadge, AdStub, BigButton, HeartIcon, Sheet, SheetTitle } from '@/features/game/ui';
+import { useAppActive } from '@/features/games/playClock';
 import type { BaseLevel, GameDef } from '@/features/games/types';
 import { say } from '@/features/rivals/chats';
 import { coopHelpEvery, coopLimit } from '@/features/rivals/brain';
@@ -53,7 +54,7 @@ function CoopRunView({ game: def, you, mate, board }: { game: GameDef<any>; you:
   const levels: BaseLevel[] = useMemo(() => SIZES.map((n, i) => def.boardOfSize(n, i * 31 + Math.random() * 999)), []); // eslint-disable-line react-hooks/exhaustive-deps
   const helpEvery = coopHelpEvery(def, mate);
   // rival system: each countdown is set from your speed so a normal team clears the run about 60% of the time
-  const limitFor = (i: number) => coopLimit(def, def.profile(levels[i]).T0, def.pieces(levels[i]), helpEvery, def.formula.coop.clear[i]);
+  const limitFor = (i: number) => coopLimit(def, def.profile(levels[i]), def.pieces(levels[i]), helpEvery, def.formula.coop.clear[i]);
   const [left, setLeft] = useState(() => limitFor(0));
   const leftRef = useRef(left);
   const [assist, setAssist] = useState(0);
@@ -66,11 +67,13 @@ function CoopRunView({ game: def, you, mate, board }: { game: GameDef<any>; you:
   const busy = paused || !!sheet;
   const busyRef = useRef(busy);
   busyRef.current = busy;
+  const appActive = useAppActive();
 
   useEffect(() => {
     if (phase !== 'play') return;
     const id = setInterval(() => {
-      if (busyRef.current) return;
+      // the countdown stops while the app is in the background
+      if (busyRef.current || !appActive.current) return;
       leftRef.current -= 1;
       setLeft(leftRef.current);
       if (leftRef.current <= 0) { endRun(false); return; }

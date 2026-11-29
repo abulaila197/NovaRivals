@@ -217,11 +217,11 @@ export function StarPlayArea({ k, W, top, height, level, locked, boardOverlay, o
     buzz('light');
     if (guide) {
       if (guide.helper !== h) { onBlocked?.(); return; }
-      if (runHelper(h)) onAction?.({ kind: 'helper' });
+      if (runHelper(h)) onAction?.({ kind: 'helper', helper: h });
       return;
     }
     if (wallet.helpers[h] <= 0) { setSheet({ kind: 'helperAd', h }); return; }
-    if (runHelper(h)) { spendHelper(h); onAction?.({ kind: 'helper' }); }
+    if (runHelper(h)) { spendHelper(h); onAction?.({ kind: 'helper', helper: h }); }
   };
 
   // ---------- layout (same frame as Moon Camp: face row, board, helpers) ----------
@@ -302,7 +302,7 @@ export function StarPlayArea({ k, W, top, height, level, locked, boardOverlay, o
             icon={<AdBadge k={k} />}
             onPress={() => {
               const h = sheet.h;
-              setSheet({ kind: 'ad', then: () => { setSheet(null); if (!runHelper(h)) addHelper(h, 1); } });
+              setSheet({ kind: 'ad', then: () => { setSheet(null); if (runHelper(h)) onAction?.({ kind: 'helper', helper: h }); else addHelper(h, 1); } });
             }}
           />
           <BigButton k={k} tone="cream" label={t('close')} onPress={() => setSheet(null)} />

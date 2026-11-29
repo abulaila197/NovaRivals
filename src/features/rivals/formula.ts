@@ -1,3 +1,4 @@
+import type { HelperId } from '@/features/game/wallet';
 import type { Tier } from '@/features/modes/tiers';
 
 /**
@@ -53,6 +54,15 @@ export type RivalFormula = {
     startSigma: number;
     sigmaMin: number;
     sigmaMax: number;
+    /** optional: also learn how much slower (or quicker) you get on bigger boards. x = (n - mid) / span; the slope
+     * moves by `rate` and stays within +-`max` (log). Off = one speed for every size. */
+    sizeSlope?: { mid: number; span: number; rate: number; max: number };
+    /** optional: one board never moves your speed by more than this (log of time / expected) */
+    clampLog?: number;
+    /** optional: a pause longer than this many seconds with no move counts as this long */
+    idleCapS?: number;
+    /** optional: boards where one of these helpers was used do not teach your speed */
+    skipHelpers?: HelperId[];
   };
 
   // ----- the rival's finish time (Formula 2) -----

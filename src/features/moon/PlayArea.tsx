@@ -36,7 +36,7 @@ export type PlayProps = {
   /** a helper sheet / ad is open: versus pauses the rival clock */
   onBusy?: (busy: boolean) => void;
   /** tutorial listens to every move */
-  onAction?: (a: { kind: 'x' | 'clear' | 'place' | 'wrong' | 'slide' | 'helper'; cell?: Cell }) => void;
+  onAction?: (a: { kind: 'x' | 'clear' | 'place' | 'wrong' | 'slide' | 'helper'; cell?: Cell; helper?: HelperId }) => void;
   hideHelpers?: boolean;
   /**
    * Tutorial guide: only these moves are taken; anything else calls onBlocked and changes nothing.
@@ -221,11 +221,11 @@ export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, 
     if (guide) {
       // tutorial: only the taught helper works, and it is free
       if (guide.helper !== h) { onBlocked?.(); return; }
-      if (runHelper(h)) onAction?.({ kind: 'helper' });
+      if (runHelper(h)) onAction?.({ kind: 'helper', helper: h });
       return;
     }
     if (wallet.helpers[h] <= 0) { setSheet({ kind: 'helperAd', h }); return; }
-    if (runHelper(h)) { spendHelper(h); onAction?.({ kind: 'helper' }); }
+    if (runHelper(h)) { spendHelper(h); onAction?.({ kind: 'helper', helper: h }); }
   };
 
   // ---------- layout ----------
@@ -296,7 +296,7 @@ export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, 
             icon={<AdBadge k={k} />}
             onPress={() => {
               const h = sheet.h;
-              setSheet({ kind: 'ad', then: () => { setSheet(null); if (!runHelper(h)) addHelper(h, 1); } });
+              setSheet({ kind: 'ad', then: () => { setSheet(null); if (runHelper(h)) onAction?.({ kind: 'helper', helper: h }); else addHelper(h, 1); } });
             }}
           />
           <BigButton k={k} tone="cream" label={t('close')} onPress={() => setSheet(null)} />

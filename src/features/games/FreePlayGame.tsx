@@ -19,6 +19,8 @@ import { effectMs, effectOf, makeRivals, type Rival } from '@/features/rivals/ri
 import { CutIn, OpeningChat } from '@/features/versus/Chat';
 import { useYou } from '@/features/versus/you';
 import { recordSolve } from '@/features/rivals/brain';
+import { SolveTimer } from '@/features/rivals/solveTime';
+import { usePlayClock } from './playClock';
 import { rankAfterLoss, rankAfterWin, roundScore, useGameProgress } from './progress';
 import { RankPill } from './RankPill';
 import type { BaseLevel, GameDef } from './types';
@@ -62,7 +64,9 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
   const [attempt, setAttempt] = useState(0);
   const [overlay, setOverlay] = useState<Overlay>(null);
   const boxDue = useRef(false);
-  const startedAt = useRef(Date.now());
+  // play time stops while the app is in the background; the brain learns from the clean time (SolveTimer)
+  const clock = usePlayClock();
+  const timer = useRef(new SolveTimer(game.formula.speed));
   const [rankMove, setRankMove] = useState<{ from: number; to: number } | null>(null);
   const topY = useTopY(k);
   const you = useYou();
@@ -102,7 +106,7 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
   const [cast, setCast] = useState<{ at: number; line: string } | null>(null);
   const [fx, setFx] = useState<{ at: number; ms: number } | null>(null);
   const solvedRef = useRef(false);
-  useEffect(() => { solvedRef.current = false; placed.current = 0; introFired.current = false; startedAt.current = Date.now(); }, [level]);
+  useEffect(() => { solvedRef.current = false; placed.current = 0; introFired.current = false; clock.reset(); timer.current.reset(); }, [level]);
   const areaTop = topY + 96 * k;
   const bottomPad = Math.max(24 * k, insets.bottom + 14 * k);
 
@@ -113,7 +117,8 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
     setRank(to);
     setHearts(HEARTS);
     setAttempt((a) => a + 1);
-    startedAt.current = Date.now();
+    clock.reset();
+    timer.current.reset();
     setOverlay({ kind: 'rankDrop' });
   };
   const next = () => { setHearts(HEARTS); setOverlay(null); advance(); };
@@ -138,11 +143,12 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
         locked={!!overlay || !!cast || !!fx || introTalk}
         boardOverlay={caster && fx ? <EffectOverlay key={fx.at} id={effectOf(caster)} size={Math.min(W - 28 * k, H - areaTop - bottomPad - 158 * k, 640)} ms={fx.ms} /> : null}
         onSolved={({ mistakes }) => {
-          const secs = (Date.now() - startedAt.current) / 1000;
+          const secs = clock.now();
           const par = game.par(lv);
           const to = rankAfterWin(rank, lv.n, secs, mistakes, par);
           // the rival system learns your speed in this game from free play too (not on boards a rival broke into)
-          if (!caster) recordSolve(game, secs, game.profile(lv).T0);
+          const learn = timer.current.learnable(secs);
+          if (!caster && learn !== null) recordSolve(game, learn, game.profile(lv));
           addScore(roundScore(secs, par, mistakes, true));
           setRankMove({ from: rank, to });
           setRank(to);
@@ -151,6 +157,7 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
           if (intro) { setTimeout(() => { advance(); router.replace('/first'); }, 900); return; }
           boxDue.current = countGame(game.id); setTimeout(() => setOverlay({ kind: 'win' }), 650); }}
         onAction={(a) => {
+          timer.current.act(clock.now(), a.helper);
           if (a.kind === 'unplace') placed.current = Math.max(0, placed.current - 1);
           if (a.kind !== 'place') return;
           placed.current += 1;
