@@ -262,14 +262,27 @@ const POWERS: Record<PowerId, Fn> = {
     res.end = t0 + 0.55 + cells.length * 0.12 + 0.3;
     res.made += cells.length;
   },
-  // Argo Freeze Blast: every crystal of one colour freezes, then shatters
+  // Argo Freeze Blast (5 stars, as strong as Sovereign's): every crystal of the colour you need most freezes, then
+  // shatters, and its ice shards break the 8 cells around it too
   freeze(b, res, t0) {
     const col = b.neededColour();
     const cells = b.cellsOfColour(col);
     res.events.push({ t: t0, type: 'fx', name: 'freeze', cells, c: col, d: 0.8 });
     const go = t0 + 0.75;
     res.events.push({ t: go, type: 'sound', name: 'boom' });
-    b.run(res, go, (w) => cells.forEach((i, j) => w.hit(i, go + j * 0.015, false)));
+    const around = new Set<number>();
+    for (const i of cells) {
+      const [r, c] = b.rc(i);
+      for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+        if (!b.inside(r + dr, c + dc)) continue;
+        const n = b.idx(r + dr, c + dc);
+        if (!cells.includes(n) && !b.cells[n].hole && b.cells[n].p?.kind !== 'pod') around.add(n);
+      }
+    }
+    b.run(res, go, (w) => {
+      cells.forEach((i, j) => w.hit(i, go + j * 0.015, false));
+      [...around].forEach((i, j) => w.hit(i, go + 0.12 + j * 0.01, false));
+    });
   },
   // Sovereign Royal Decree: every crystal of the colour you need most turns into a Rocket and fires
   decree(b, res, t0) {
@@ -284,13 +297,17 @@ const POWERS: Record<PowerId, Fn> = {
     const go = t0 + 0.6 + cells.length * 0.03;
     b.run(res, go, (w) => cells.forEach((i, j) => w.hit(i, go + j * 0.07, false)));
   },
-  // Halo Feather Storm: 10 feathers each hit a goal piece or a blocker
+  // Halo Feather Storm (5 stars, as strong as Sovereign's): 16 feathers, each pierces a goal piece or a blocker and
+  // the cell under it
   feathers(b, res, t0) {
-    const cells = bestCells(b, 10);
+    const cells = bestCells(b, 16);
     b.run(res, t0, (w) => cells.forEach((i, j) => {
       const fly = 0.55 + b.rc(i)[0] * 0.03;
-      res.events.push({ t: t0 + j * 0.06, type: 'fx', name: 'feather', cell: i, d: fly, dir: j % 2 ? 1 : -1 });
-      w.hit(i, t0 + j * 0.06 + fly, false);
+      const at = t0 + j * 0.05 + fly;
+      res.events.push({ t: t0 + j * 0.05, type: 'fx', name: 'feather', cell: i, d: fly, dir: j % 2 ? 1 : -1 });
+      w.hit(i, at, false);
+      const [r, c] = b.rc(i);
+      if (b.inside(r + 1, c)) { const n = b.idx(r + 1, c); if (!b.cells[n].hole && b.cells[n].p?.kind !== 'pod') w.hit(n, at + 0.04, false); }
     }));
   },
 };
