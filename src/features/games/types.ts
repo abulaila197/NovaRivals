@@ -41,13 +41,16 @@ export type GamePlayProps<L extends BaseLevel> = {
   locked?: boolean;
   /** a rival effect playing on the board (the board draws it, some effects change the board itself) */
   boardFx?: BoardEffect | null;
-  onSolved: (info: { mistakes: number }) => void;
+  /** bonus = extra points for the round's score (Crystal Rush's Free play finale) */
+  onSolved: (info: { mistakes: number; bonus?: number }) => void;
   onBusy?: (busy: boolean) => void;
   onAction?: (a: PlayAction) => void;
   /** Co-op: each time this goes up, the teammate does one correct piece */
   assistTick?: number;
   /** the game is paused (a live game stops its world; turn-based games only need `locked`) */
   paused?: boolean;
+  /** Co-op: the teammate's character (Crystal Rush: every 3rd help is its power) */
+  mate?: CharId;
 };
 
 /**

@@ -166,14 +166,14 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
         setHearts={setHearts}
         locked={paused || !!overlay || !!cast || !!fx || introTalk}
         boardFx={caster && fx ? { id: effectOf(caster), ms: fx.ms, at: fx.at } : null}
-        onSolved={({ mistakes }) => {
+        onSolved={({ mistakes, bonus }) => {
           const secs = clock.now();
           const par = game.par(lv);
           const to = rankAfterWin(rank, lv.n, secs, mistakes, par);
           // the rival system learns your speed in this game from free play too (not on boards a rival broke into)
           const learn = timer.current.learnable(secs);
           if (!caster && learn !== null) recordSolve(game, learn, game.profile(lv));
-          addScore(roundScore(secs, par, mistakes, true));
+          addScore(roundScore(secs, par, mistakes, true) + (bonus ?? 0));
           setRankMove({ from: rank, to });
           setRank(to);
           solvedRef.current = true; setCast(null); setFx(null); setIntroTalk(false);

@@ -144,6 +144,7 @@ function CoopRunView({ game: def, you, mate, board }: { game: GameDef<any>; you:
           locked={phase !== 'play' || paused}
           paused={busy}
           assistTick={assist}
+          mate={mate.char}
           onSolved={onSolved}
           onOutOfHearts={() => setSheet('hearts')}
           onBusy={setBoardBusy}
