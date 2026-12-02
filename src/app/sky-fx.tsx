@@ -85,7 +85,9 @@ const Q = typeof location !== 'undefined' ? new URLSearchParams(location.search)
 const ONLY = Q.get('only')?.split(',').map(Number);
 /** ?freeze=2 stops the scene on the first landing after 2 s (a still of the feet on the wood) */
 const FREEZE = Number(Q.get('freeze')) || 0;
-const LIST = ONLY ? SCENES.filter((_, j) => ONLY.includes(j)) : SCENES;
+/** ?char=bibo plays the scenes with that character */
+const CHAR = Q.get('char') as CharId | null;
+const LIST = (ONLY ? SCENES.filter((_, j) => ONLY.includes(j)) : SCENES).map((x) => (CHAR ? { ...x, char: CHAR } : x));
 
 function Preview() {
   const { k, W, H } = useFrame();
