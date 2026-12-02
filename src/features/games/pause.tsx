@@ -86,7 +86,12 @@ export function PauseSheet({ k, onContinue, onRestart, onQuit, quitWarn, askQuit
       {view === 'quit' ? (
         <Sheet k={k}>
           <SheetTitle k={k}>{t('quit')}</SheetTitle>
-          {quitWarn ? <Text style={{ fontFamily: heavyFont, fontSize: 16 * k, lineHeight: (lang === 'ar' ? 28 : 22) * k, color: C.brown, textAlign: 'center' }}>{t('quitLoss')}</Text> : null}
+          {quitWarn ? (
+            // Yazan 2026-12-02: the loss warning is red and clear
+            <View style={{ backgroundColor: '#FCE3E1', borderRadius: 14 * k, paddingVertical: 8 * k, paddingHorizontal: 12 * k, borderWidth: 1.5 * k, borderColor: '#E8A39C' }}>
+              <Text style={{ fontFamily: heavyFont, fontSize: 18 * k, lineHeight: (lang === 'ar' ? 30 : 24) * k, color: '#C62828', textAlign: 'center' }}>{t('quitLoss')}</Text>
+            </View>
+          ) : null}
           <BigButton k={k} tone="yellow" label={t('back')} onPress={() => (askQuit ? onContinue() : setView('menu'))} />
           <BigButton k={k} tone="cream" label={t('quit')} onPress={onQuit} />
         </Sheet>
