@@ -384,7 +384,7 @@ export class Engine {
       return;
     }
     // a dull blade: the first swipe only knocks the meteor, a second swipe cuts it
-    if (this.hex === 'dull' && by === 'you' && b.kind !== 'heart' && b.kind !== 'mine') {
+    if (this.hex === 'dull' && by === 'you' && b.kind !== 'heart') {
       if (b.dulled === undefined) {
         b.dulled = this.stroke;
         b.vy = Math.min(b.vy, 0) - this.H * 0.12;
