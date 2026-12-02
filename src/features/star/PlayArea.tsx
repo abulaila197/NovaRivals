@@ -11,11 +11,17 @@ import { buzz, play } from '@/features/sound';
 import { useI18n } from '@/i18n';
 import type { StringKey } from '@/i18n/strings';
 import { C } from '@/theme/colors';
+import { BoardFx } from '@/features/rivals/effects';
 import { Board, boardPad } from './Board';
 import { inner, nbrs, type StarLevel } from './levels';
 import type { Rule } from './logic';
 import { solveOrder } from './order';
 import { compose, empty, endDrag, faceOwner, fixWrong, isCorrect, isLinked, isSolved, moveDrag, owners, placeAnswer, startDrag, type Drag, type Paths } from './model';
+
+const mixHex = (a: string, b: string, t: number) => {
+  const p = (h: string, i: number) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16);
+  return `rgb(${[0, 1, 2].map((i) => Math.round(p(a, i) + (p(b, i) - p(a, i)) * t)).join(',')})`;
+};
 
 /** The reason the Scan helper shows for each rule. */
 const SCAN_TEXT: Record<Rule, StringKey> = { only: 'slScanOnly', full: 'slScanFull', square: 'slScanSquare', reach: 'slScanReach', cut: 'slScanCut', try: 'slScanTry' };
@@ -45,7 +51,7 @@ type HelperSheet = null | { kind: 'helperAd'; h: HelperId } | { kind: 'ad'; then
  * after changing a trail of another colour than your last move (going on with the same colour is the same move).
  * Every move after the first K costs a heart; with no hearts left and the board not done, you are out of hearts.
  */
-export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOutOfHearts, locked, boardOverlay, onSolved, onBusy, onAction, assistTick, hideHelpers, guide, onBlocked, onPaths, initial, freeMoves }: StarPlayProps) {
+export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOutOfHearts, locked, boardFx, onSolved, onBusy, onAction, assistTick, hideHelpers, guide, onBlocked, onPaths, initial, freeMoves }: StarPlayProps) {
   const { t, heavyFont, isRTL, lang } = useI18n();
   const { wallet, spendHelper, addHelper } = useWallet();
   const { n } = level;
@@ -265,6 +271,18 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
   const pad = boardPad(k, n);
   const tile = (boardSize - pad * 2) / n;
   const own = owners(level, shown);
+  // Pixel effect: the colour under a point of the board (white frame, face circles, trail lines, light tint, empty)
+  const faces = faceOwner(level);
+  const colorAt = (x: number, y: number) => {
+    const c = Math.floor((x - pad) / tile), r = Math.floor((y - pad) / tile);
+    if (c < 0 || r < 0 || c >= n || r >= n) return '#FFFFFF';
+    const dx = (x - pad) / tile - c - 0.5, dy = (y - pad) / tile - r - 0.5;
+    const f = faces.get(r * n + c);
+    if (f !== undefined) { const d = Math.hypot(dx, dy); if (d < 0.34) return inner(level.colors[f]); if (d < 0.46) return level.colors[f]; }
+    const o = own[r * n + c];
+    if (o < 0) return '#F6EBD7';
+    return Math.min(Math.abs(dx), Math.abs(dy)) < 0.2 ? level.colors[o] : mixHex(level.colors[o], '#F6EBD7', 0.82);
+  };
   const glowFaces = guide?.k !== undefined ? level.ends[guide.k] : [];
 
   return (
@@ -284,6 +302,7 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
 
       {/* board */}
       <View style={{ position: 'absolute', top: y0 + rowH + gapV, left: (W - boardSize) / 2 }}>
+        <BoardFx fx={boardFx ?? null} S={boardSize} radius={22 * k} grid={{ n, pad, tile, gap: 0 }} colorAt={colorAt}>
         <Board
           k={k}
           size={boardSize}
@@ -296,13 +315,13 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
           onMove={onMove}
           onUp={onUp}
         />
+        </BoardFx>
         {glowFaces.map((c) => (
           <GlowRing key={`g${c}`} k={k} x={pad + (c % n) * tile} y={pad + Math.floor(c / n) * tile} size={tile} />
         ))}
         {scanFx ? scanFx.cells.map((c) => (
           <Animated.View key={`s${scanFx.id}-${c}`} entering={FadeIn.duration(160)} exiting={FadeOut.duration(250)} pointerEvents="none" style={{ position: 'absolute', zIndex: 4, left: pad + (c % n) * tile, top: pad + Math.floor(c / n) * tile, width: tile, height: tile, borderRadius: tile * 0.22, borderWidth: 2.5 * k, borderColor: '#FFFFFF', backgroundColor: 'rgba(255,255,255,0.3)', boxShadow: `0px 0px ${8 * k}px rgba(255,255,255,0.9)` }} />
         )) : null}
-        {boardOverlay ? <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, width: boardSize, height: boardSize, borderRadius: 22 * k, overflow: 'hidden' }}>{boardOverlay}</View> : null}
         {toast ? (
           <Animated.View key={toast.id} entering={FadeIn.duration(150)} exiting={FadeOut.duration(200)} pointerEvents="none" style={{ position: 'absolute', zIndex: 8, bottom: boardSize - 10 * k, alignSelf: 'center', maxWidth: boardSize - 16 * k, backgroundColor: C.brownMid, borderRadius: 14 * k, paddingHorizontal: 14 * k, paddingVertical: 5 * k }}>
             <Text numberOfLines={2} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: C.cream, textAlign: 'center' }}>{toast.text}</Text>

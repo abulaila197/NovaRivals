@@ -14,7 +14,6 @@ import { play } from '@/features/sound';
 import { useI18n } from '@/i18n';
 import { useFrame } from '@/theme/scale';
 import { cutInLine, say } from '@/features/rivals/chats';
-import { EffectOverlay } from '@/features/rivals/effects';
 import { effectMs, effectOf, makeRivals, type Rival } from '@/features/rivals/rival';
 import { CutIn, OpeningChat } from '@/features/versus/Chat';
 import { useYou } from '@/features/versus/you';
@@ -141,7 +140,7 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
         hearts={hearts}
         setHearts={setHearts}
         locked={!!overlay || !!cast || !!fx || introTalk}
-        boardOverlay={caster && fx ? <EffectOverlay key={fx.at} id={effectOf(caster)} size={Math.min(W - 28 * k, H - areaTop - bottomPad - 158 * k, 640)} ms={fx.ms} /> : null}
+        boardFx={caster && fx ? { id: effectOf(caster), ms: fx.ms, at: fx.at } : null}
         onSolved={({ mistakes }) => {
           const secs = clock.now();
           const par = game.par(lv);

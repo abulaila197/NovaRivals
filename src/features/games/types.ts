@@ -1,5 +1,6 @@
 import type { ComponentType, ReactNode } from 'react';
 import type { CharId } from '@/features/characters/data';
+import type { BoardEffect } from '@/features/rivals/effects';
 import type { RivalFormula } from '@/features/rivals/formula';
 import type { HelperId } from '@/features/game/wallet';
 import type { StringKey } from '@/i18n/strings';
@@ -28,7 +29,8 @@ export type GamePlayProps<L extends BaseLevel> = {
   setHearts: (h: number) => void;
   onOutOfHearts: () => void;
   locked?: boolean;
-  boardOverlay?: ReactNode;
+  /** a rival effect playing on the board (the board draws it, some effects change the board itself) */
+  boardFx?: BoardEffect | null;
   onSolved: (info: { mistakes: number }) => void;
   onBusy?: (busy: boolean) => void;
   onAction?: (a: PlayAction) => void;

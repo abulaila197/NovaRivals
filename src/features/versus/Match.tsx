@@ -9,7 +9,6 @@ import { AdBadge, AdStub, BigButton, HeartIcon, Sheet, SheetTitle } from '@/feat
 import { roundScore } from '@/features/games/progress';
 import type { BaseLevel, GameDef } from '@/features/games/types';
 import { say } from '@/features/rivals/chats';
-import { EffectOverlay } from '@/features/rivals/effects';
 import { matchChance, recordMatch, recordSolve, replayChance, rivalTime, roundChance, type Ctx } from '@/features/rivals/brain';
 import { SolveTimer } from '@/features/rivals/solveTime';
 import { useAppActive } from '@/features/games/playClock';
@@ -273,7 +272,7 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
           hearts={hearts}
           setHearts={setHearts}
           locked={locked}
-          boardOverlay={fx ? <EffectOverlay key={fx.until} id={fx.id} size={Math.min(W - 28 * k, H - areaTop - bottomPad - 52 * k - 66 * k - 40 * k, 640)} ms={fx.ms} /> : null}
+          boardFx={fx ? { id: fx.id, ms: fx.ms, at: fx.until } : null}
           onSolved={() => finishRound(true)}
           onOutOfHearts={() => setSheet('hearts')}
           onBusy={setPaused}

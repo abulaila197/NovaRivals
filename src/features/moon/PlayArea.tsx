@@ -1,5 +1,6 @@
 import { Image } from 'expo-image';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { BoardFx, type BoardEffect } from '@/features/rivals/effects';
 import { Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, ZoomIn } from 'react-native-reanimated';
 import { FACES } from '@/features/characters/faces';
@@ -28,7 +29,7 @@ export type PlayProps = {
   /** board ignores input (effect, transition, round over) */
   locked?: boolean;
   /** drawn over the board (rival effects) */
-  boardOverlay?: ReactNode;
+  boardFx?: BoardEffect | null;
   /** a highlight drawn over one tile (tutorial) */
   hint?: { r: number; c: number } | null;
   onSolved: (info: { mistakes: number }) => void;
@@ -64,7 +65,7 @@ const SCAN_TEXT: Record<ScanKind, StringKey> = {
   touchSector: 'scanTouchSector', touchRow: 'scanTouchRow', touchCol: 'scanTouchCol', group: 'scanGroup',
 };
 
-export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, boardOverlay, hint, onSolved, onOutOfHearts, onBusy, onAction, hideHelpers, assistTick, guide, onBlocked, onMarks }: PlayProps) {
+export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, boardFx, hint, onSolved, onOutOfHearts, onBusy, onAction, hideHelpers, assistTick, guide, onBlocked, onMarks }: PlayProps) {
   const { t, heavyFont, isRTL, lang } = useI18n();
   const { wallet, spendHelper, addHelper } = useWallet();
   const { n, reg, sol } = level;
@@ -240,6 +241,13 @@ export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, 
   const pad = Math.max(6, 9 * k);
   const gap = Math.max(2, (n <= 6 ? 6 : n <= 8 ? 5 : 4) * k);
   const tile = (boardSize - pad * 2 - gap * (n - 1)) / n;
+  // Pixel effect: the colour under a point of the board (white frame, region colour, dark for a placed face)
+  const colorAt = (x: number, y: number) => {
+    // a point in a thin gap takes its tile's colour (blocks are bigger than the gaps)
+    const c = Math.floor((x - pad) / (tile + gap)), r = Math.floor((y - pad) / (tile + gap));
+    if (c < 0 || r < 0 || c >= n || r >= n) return '#FFFFFF';
+    return marks[r][c] === 2 ? '#5A3420' : level.colors[reg[r][c]];
+  };
 
   return (
     <>
@@ -258,7 +266,9 @@ export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, 
 
       {/* board */}
       <View style={{ position: 'absolute', top: y0 + rowH + gapV, left: (W - boardSize) / 2 }}>
-        <Board k={k} size={boardSize} n={n} reg={reg} colors={level.colors} faces={level.faces} marks={marks} mistake={mistake} locked={locked || !!sheet || solved || hearts <= 0} onToggle={onToggle} onPlace={onPlace} onPaint={onPaint} />
+        <BoardFx fx={boardFx ?? null} S={boardSize} radius={22 * k} grid={{ n, pad, tile, gap }} colorAt={colorAt}>
+          <Board k={k} size={boardSize} n={n} reg={reg} colors={level.colors} faces={level.faces} marks={marks} mistake={mistake} locked={locked || !!sheet || solved || hearts <= 0} onToggle={onToggle} onPlace={onPlace} onPaint={onPaint} />
+        </BoardFx>
         {guide?.xs ? guide.xs.filter(([r, c]) => marks[r][c] === 0).map(([r, c]) => (
           <GuideGlow key={`t${r}-${c}`} k={k} x={pad + c * (tile + gap)} y={pad + r * (tile + gap)} size={tile} />
         )) : null}
@@ -268,7 +278,6 @@ export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, 
         )) : null}
         {scanFx?.place ? <HintRing key={`p${scanFx.id}`} k={k} x={pad + scanFx.place[1] * (tile + gap)} y={pad + scanFx.place[0] * (tile + gap)} size={tile} /> : null}
         {hint ? <HintRing k={k} x={pad + hint.c * (tile + gap)} y={pad + hint.r * (tile + gap)} size={tile} /> : null}
-        {boardOverlay ? <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, width: boardSize, height: boardSize, borderRadius: 22 * k, overflow: 'hidden' }}>{boardOverlay}</View> : null}
         {toast ? (
           <Animated.View key={toast.id} entering={FadeIn.duration(150)} exiting={FadeOut.duration(200)} pointerEvents="none" style={{ position: 'absolute', zIndex: 8, bottom: boardSize - 10 * k, alignSelf: 'center', maxWidth: boardSize - 16 * k, backgroundColor: C.brownMid, borderRadius: 14 * k, paddingHorizontal: 14 * k, paddingVertical: 5 * k }}>
             <Text numberOfLines={2} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: C.cream, textAlign: 'center' }}>{toast.text}</Text>
