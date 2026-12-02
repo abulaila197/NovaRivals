@@ -64,11 +64,13 @@ export function useAutoPause(onLeave: () => void, enabled: boolean) {
 
 /**
  * The pause sheet (Yazan 2026-12-02): one button in the game header opens it. The board is covered while paused so it
- * cannot be planned on. Quit asks first when it costs something (`quitWarn`: a match or Co-op counts it as a loss).
+ * cannot be planned on. Quit (and the back arrow, `askQuit`) always asks first (Yazan 2026-12-02); outside free play
+ * (`quitWarn`) a line says it counts as a loss.
  */
-export function PauseSheet({ k, onContinue, onRestart, onQuit, quitWarn }: { k: number; onContinue: () => void; onRestart?: () => void; onQuit: () => void; quitWarn?: boolean }) {
+export function PauseSheet({ k, onContinue, onRestart, onQuit, quitWarn, askQuit }: { k: number; onContinue: () => void; onRestart?: () => void; onQuit: () => void; quitWarn?: boolean; askQuit?: boolean }) {
   const { t, heavyFont, lang } = useI18n();
-  const [view, setView] = useState<'menu' | 'settings' | 'quit'>('menu');
+  // askQuit: opened by the back arrow, straight to the quit question (Yazan 2026-12-02: back asks like Quit)
+  const [view, setView] = useState<'menu' | 'settings' | 'quit'>(askQuit ? 'quit' : 'menu');
   return (
     <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#F3E5CC', zIndex: 120 }}>
       {view === 'settings' ? <SettingsSheet k={k} onClose={() => setView('menu')} /> : null}
@@ -78,14 +80,14 @@ export function PauseSheet({ k, onContinue, onRestart, onQuit, quitWarn }: { k: 
           <BigButton k={k} tone="yellow" label={t('continue')} onPress={onContinue} />
           {onRestart ? <BigButton k={k} tone="cream" label={t('restart')} onPress={onRestart} /> : null}
           <BigButton k={k} tone="cream" label={t('settings')} onPress={() => setView('settings')} />
-          <BigButton k={k} tone="cream" label={t('quit')} onPress={() => (quitWarn ? setView('quit') : onQuit())} />
+          <BigButton k={k} tone="cream" label={t('quit')} onPress={() => setView('quit')} />
         </Sheet>
       ) : null}
       {view === 'quit' ? (
         <Sheet k={k}>
           <SheetTitle k={k}>{t('quit')}</SheetTitle>
-          <Text style={{ fontFamily: heavyFont, fontSize: 16 * k, lineHeight: (lang === 'ar' ? 28 : 22) * k, color: C.brown, textAlign: 'center' }}>{t('quitLoss')}</Text>
-          <BigButton k={k} tone="yellow" label={t('back')} onPress={() => setView('menu')} />
+          {quitWarn ? <Text style={{ fontFamily: heavyFont, fontSize: 16 * k, lineHeight: (lang === 'ar' ? 28 : 22) * k, color: C.brown, textAlign: 'center' }}>{t('quitLoss')}</Text> : null}
+          <BigButton k={k} tone="yellow" label={t('back')} onPress={() => (askQuit ? onContinue() : setView('menu'))} />
           <BigButton k={k} tone="cream" label={t('quit')} onPress={onQuit} />
         </Sheet>
       ) : null}

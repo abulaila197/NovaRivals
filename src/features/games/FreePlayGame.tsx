@@ -65,6 +65,7 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
   const boxDue = useRef(false);
   // play time stops while paused or in the background (game clock); the brain learns from the clean time (SolveTimer)
   const [paused, setPaused] = useState(false);
+  const [askQuit, setAskQuit] = useState(false);
   const gc = useGameClock(paused);
   const playStart = useRef(0);
   const clock = useRef({ now: () => (gc.now() - playStart.current) / 1000, reset: () => { playStart.current = gc.now(); } }).current;
@@ -153,7 +154,7 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
   return (
     <View style={s.root}>
       <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
-      <GameHeader k={k} title={`${t('level')} ${lv.number}`} hearts={game.hearts ? hearts : undefined} onPause={() => { if (!solvedRef.current) setPaused(true); }} />
+      <GameHeader k={k} title={`${t('level')} ${lv.number}`} hearts={game.hearts ? hearts : undefined} onBack={() => { setAskQuit(true); setPaused(true); }} onPause={() => { if (!solvedRef.current) setPaused(true); }} />
       <PlayArea
         key={`${level}-${attempt}`}
         k={k}
@@ -223,7 +224,7 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
           <BigButton k={k} label={t('next')} onPress={goNext} />
         </Sheet>
       ) : null}
-      {paused ? <PauseSheet k={k} onContinue={() => setPaused(false)} onRestart={restartFromPause} onQuit={() => (router.canGoBack() ? router.back() : router.replace('/'))} /> : null}
+      {paused ? <PauseSheet k={k} askQuit={askQuit} onContinue={() => { setPaused(false); setAskQuit(false); }} onRestart={restartFromPause} onQuit={() => (router.canGoBack() ? router.back() : router.replace('/'))} /> : null}
       {overlay?.kind === 'box' ? <BoxSheet k={k} prize={overlay.prize} onCollect={() => { claimBox(overlay.prize); next(); }} /> : null}
     </View>
   );

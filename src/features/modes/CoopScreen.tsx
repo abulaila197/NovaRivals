@@ -62,6 +62,7 @@ function CoopRunView({ game: def, you, mate, board }: { game: GameDef<any>; you:
   const [sheet, setSheet] = useState<null | 'hearts' | 'ad'>(null);
   // paused = the pause sheet (Yazan 2026-12-02); boardBusy = a sheet of the board itself (helper ad, stuck)
   const [paused, setPaused] = useState(false);
+  const [askQuit, setAskQuit] = useState(false);
   const [boardBusy, setBoardBusy] = useState(false);
   const [restarts, setRestarts] = useState(0);
   const [cleared, setCleared] = useState(0);
@@ -131,7 +132,7 @@ function CoopRunView({ game: def, you, mate, board }: { game: GameDef<any>; you:
   return (
     <View style={s.root}>
       <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
-      <GameHeader k={k} title={`${t('game')} ${game + 1}/${SIZES.length}`} hearts={def.hearts ? hearts : undefined} onPause={() => { if (phase === 'play') setPaused(true); }} />
+      <GameHeader k={k} title={`${t('game')} ${game + 1}/${SIZES.length}`} hearts={def.hearts ? hearts : undefined} onBack={() => { if (phase === 'play') { setAskQuit(true); setPaused(true); } else router.canGoBack() ? router.back() : router.replace('/'); }} onPause={() => { if (phase === 'play') setPaused(true); }} />
       <View style={{ position: 'absolute', top: stripTop, left: 16 * k, right: 16 * k, height: 64 * k, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <MateChip k={k} side={you} label={t('you')} />
         <View style={{ alignItems: 'center', backgroundColor: urgent ? '#E8454F' : C.cream, borderRadius: 18 * k, paddingHorizontal: 16 * k, paddingVertical: 2 * k, boxShadow: `0px ${2 * k}px ${8 * k}px ${C.shadow}` }}>
@@ -178,9 +179,11 @@ function CoopRunView({ game: def, you, mate, board }: { game: GameDef<any>; you:
         <PauseSheet
           k={k}
           quitWarn
-          onContinue={() => setPaused(false)}
+          askQuit={askQuit}
+          onContinue={() => { setPaused(false); setAskQuit(false); }}
           // the board starts over, the countdown keeps running from where it is
           onRestart={() => { setRestarts((r) => r + 1); setPaused(false); }}
+          // Quit or back outside free play is a loss (Yazan 2026-12-02): the run ends here
           onQuit={() => { setPaused(false); setSheet(null); endRun(false); }}
         />
       ) : null}

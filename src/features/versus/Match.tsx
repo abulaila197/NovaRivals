@@ -70,6 +70,7 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
   const [hearts, setHearts] = useState(HEARTS);
   // paused = the pause sheet (Yazan 2026-12-02); boardBusy = a sheet of the board itself (helper ad, stuck)
   const [paused, setPaused] = useState(false);
+  const [askQuit, setAskQuit] = useState(false);
   const [boardBusy, setBoardBusy] = useState(false);
   const [restarts, setRestarts] = useState(0);
   const [sheet, setSheet] = useState<null | 'hearts' | 'ad' | 'lost' | 'replayAd'>(null);
@@ -249,7 +250,7 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
     setRestarts((r) => r + 1);
     setPaused(false);
   };
-  /** Pause > Quit (confirmed): the match is given up and counts as a loss; the rounds left go to the rival. */
+  /** Pause > Quit or the back arrow (confirmed; Yazan 2026-12-02: a loss outside free play): the match is given up and counts as a loss; the rounds left go to the rival. */
   const forfeit = () => {
     setPaused(false);
     const need = Math.floor(levels.length / 2) + 1;
@@ -292,7 +293,7 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
   return (
     <View style={s.root}>
       <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
-      <GameHeader k={k} title={title ?? `${t('round')} ${round + 1}/${levels.length}`} hearts={game.hearts ? hearts : undefined} onBack={onQuit} onPause={() => { if (phase === 'play' || phase === 'intro') setPaused(true); }} />
+      <GameHeader k={k} title={title ?? `${t('round')} ${round + 1}/${levels.length}`} hearts={game.hearts ? hearts : undefined} onBack={() => { if (phase === 'play' || phase === 'intro') { setAskQuit(true); setPaused(true); } else onQuit?.(); }} onPause={() => { if (phase === 'play' || phase === 'intro') setPaused(true); }} />
 
       {/* you vs rival strip: faces, effect bars, your play time in the middle */}
       <View style={{ position: 'absolute', top: stripTop, left: 16 * k, right: 16 * k, height: stripH, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -368,7 +369,8 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
         <PauseSheet
           k={k}
           quitWarn
-          onContinue={() => setPaused(false)}
+          askQuit={askQuit}
+          onContinue={() => { setPaused(false); setAskQuit(false); }}
           onRestart={phase === 'play' ? restartBoard : undefined}
           onQuit={forfeit}
         />
