@@ -240,17 +240,6 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
     return true;
   };
 
-  /** Stuck: one pour back, free (the pour still counts, so it is no free refund). */
-  const stuckUndo = () => {
-    const h = history.current;
-    const last = h[h.length - 1];
-    setSheet(null);
-    if (!last) return;
-    history.current = h.slice(0, -1);
-    onPath.current = last.path;
-    play('helper');
-    commit(last.before);
-  };
   /** Stuck: start the board over (pours already made still count; an extra capsule stays). */
   const stuckRestart = () => {
     setSheet(null);
@@ -276,6 +265,8 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
   const pressHelper = (h: HelperId) => {
     if (solved || locked || animRef.current) return;
     buzz('light');
+    // Yazan 2026-12-02: out of moves and hearts, nothing but an ad heart helps (no Undo, no helpers)
+    if (!freeMoves && heartsRef.current <= 0) { onOutOfHearts(); return; }
     if (guide) {
       if (guide.helper !== h) { onBlocked?.(); return; }
       if (runHelper(h)) onAction?.({ kind: 'helper', helper: h });
@@ -382,7 +373,7 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
       {sheet?.kind === 'stuck' ? (
         <Sheet k={k}>
           <SheetTitle k={k}>{t('fuStuck')}</SheetTitle>
-          <BigButton k={k} tone="yellow" label={t('undo')} onPress={stuckUndo} />
+          <BigButton k={k} tone="yellow" label={t('undo')} onPress={() => { setSheet(null); pressHelper('undo'); }} />
           <BigButton k={k} tone="cream" label={t('restart')} onPress={stuckRestart} />
         </Sheet>
       ) : null}
