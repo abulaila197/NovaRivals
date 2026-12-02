@@ -136,7 +136,10 @@ export function recordSolve(g: BrainGame, seconds: number, prof: Pick<BoardProfi
 export function youModel(g: BrainGame, prof: Pick<BoardProfile, 'T0' | 'size'>) {
   const s = gameBrain(g);
   const lb = g.formula.speed.sizeSlope ? (s.lb ?? 0) : 0;
-  return { T: prof.T0 * Math.exp(s.lrho + lb * sizeX(g, prof.size)), sigma: clamp(Math.sqrt(s.lvar), g.formula.speed.sigmaMin, g.formula.speed.sigmaMax) };
+  const sp = g.formula.speed;
+  // the running average keeps (1 - rate) of the true spread; games that ask read it back at full size
+  const v = sp.fullSpread ? s.lvar / (1 - sp.rate) : s.lvar;
+  return { T: prof.T0 * Math.exp(s.lrho + lb * sizeX(g, prof.size)), sigma: clamp(Math.sqrt(v), sp.sigmaMin, sp.sigmaMax) };
 }
 
 // ---------- ratings and win chance (Formula 1) ----------
@@ -212,7 +215,7 @@ export const rivalSpread = (g: BrainGame, r: Rival) => g.formula.rivalTime.sprea
  * Places the rival's finish time around yours: slower than you with chance p, a little faster otherwise, and close
  * either way. Never quicker than a perfect player nor slower than a stuck one. Round 3 is tighter.
  */
-export function rivalTime(g: BrainGame, r: Rival, prof: Pick<BoardProfile, 'T0' | 'size'>, p: number, round: number, rand = Math.random) {
+export function rivalTime(g: BrainGame, r: Rival, prof: Pick<BoardProfile, 'T0' | 'size' | 'minS'>, p: number, round: number, rand = Math.random) {
   const RT = g.formula.rivalTime;
   const T0 = prof.T0;
   const you = youModel(g, prof);
@@ -220,7 +223,9 @@ export function rivalTime(g: BrainGame, r: Rival, prof: Pick<BoardProfile, 'T0' 
   const sr = rivalSpread(g, r) * tight;
   const sp = you.sigma * tight;
   const lnm = probit(p) * Math.sqrt(sp * sp + sr * sr) + sr * gauss(rand);
-  return clamp(you.T * Math.exp(lnm), RT.min * T0, RT.max * T0);
+  // never quicker than a person can physically play the board (games that give minS and a floor)
+  const lo = Math.max(RT.min * T0, (RT.floor ?? 0) * (prof.minS ?? 0));
+  return clamp(you.T * Math.exp(lnm), lo, Math.max(lo, RT.max * T0));
 }
 
 // ---------- rival vs rival (League table, Tournament bracket) ----------

@@ -140,6 +140,8 @@ export const STRINGS = {
     fuNoUndo: 'No pour of yours to undo',
     fuExtraUsed: 'One extra capsule per board',
     fuNoWay: 'No good pour from here. Try Undo.',
+    fuRewind: 'Back to a point that still has a way',
+    fuStuck: 'No pours left',
   },
   ar: {
     modeFree: 'لعب حر',
@@ -281,6 +283,8 @@ export const STRINGS = {
     fuNoUndo: 'لا توجد صبة لك للتراجع عنها',
     fuExtraUsed: 'كبسولة إضافية واحدة لكل لوحة',
     fuNoWay: 'لا توجد صبة مفيدة من هنا. جرّب التراجع.',
+    fuRewind: 'رجعناك لحتة لسه ليها حل',
+    fuStuck: 'مفيش ولا صبّة متاحة',
   },
 } as const;
 

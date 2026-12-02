@@ -13,10 +13,18 @@ export type BaseLevel = { number: number; n: number; faces: CharId[] };
  * steps a person takes to solve it, each with a weight; `place` steps are the pieces counted in the chase. */
 export type Step = { w: number; place: boolean };
 /** size = board side (n), so a game can learn your speed per board size */
-export type BoardProfile = { T0: number; size: number; steps: Step[]; hardest: number };
+export type BoardProfile = {
+  T0: number;
+  size: number;
+  steps: Step[];
+  hardest: number;
+  /** optional: the board's made solution at full hand speed (seconds); no rival finishes quicker than the game's
+   * rivalTime.floor times this */
+  minS?: number;
+};
 
 /** Moves a board reports. place / unplace = a piece done or undone (faces in Moon Camp, correct trails in Star Links). */
-export type PlayAction = { kind: 'place' | 'unplace' | 'wrong' | 'helper' | 'x' | 'clear' | 'slide' | 'draw'; helper?: HelperId };
+export type PlayAction = { kind: 'place' | 'unplace' | 'wrong' | 'helper' | 'x' | 'clear' | 'slide' | 'draw' | 'restart'; helper?: HelperId };
 
 /** The board block (piece row, board, helpers) every mode puts on screen. Games without hearts ignore the heart props. */
 export type GamePlayProps<L extends BaseLevel> = {

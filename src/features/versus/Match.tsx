@@ -191,6 +191,14 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
     // your speed teaches the brain (time lost to effects does not count)
     const learn = youSec !== null ? timer.current.learnable(playT()) : null;
     if (learn !== null) recordSolve(game, learn, game.profile(lv));
+    // games that learn from lost rounds too: the rival finished first, and how far you got by then tells how long you
+    // would have taken. Without this only your quicker rounds teach, and rivals drift too fast.
+    const lost = f.speed.learnLost;
+    if (lost && !youFirst && !gaveUp) {
+      const t = timer.current.learnable(playT());
+      const prog = Math.min(1, c.placed / game.pieces(lv));
+      if (t !== null && prog >= lost.minProg) recordSolve(game, t / prog, game.profile(lv));
+    }
     // when you finish first, the rival still crosses the line a little later (shown on the result screen)
     const rivalSec = youFirst ? Math.max(c.you + 0.4 + Math.random() * 1.5, plan.current.total) : c.rival;
     const res: RoundResult = {
@@ -279,6 +287,7 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
           onAction={(a) => {
             const cc = clock.current;
             timer.current.act(playT(), a.helper);
+            if (a.kind === 'restart') timer.current.restarted();
             if (a.kind === 'wrong') { cc.mistakes += 1; cc.youBar = Math.max(0, cc.youBar - f.bar.onMistake); }
             // the bar fills only for new progress, so cutting a correct trail and drawing it again earns nothing
             if (a.kind === 'place') { cc.placed += 1; if (cc.placed > cc.best) { cc.best = cc.placed; cc.youBar = Math.min(1, cc.youBar + f.bar.onPlace); } }

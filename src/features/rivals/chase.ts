@@ -60,6 +60,18 @@ export function makePlan(f: RivalFormula, r: Rival, steps: { w: number; place: b
   }
   const sum = out.reduce((a, s) => a + s.dur, 0) || 1;
   for (const s of out) s.dur *= total / sum;
+  // games with a step minimum: short steps are raised to it and the others share the rest, total unchanged
+  const lo = ch.stepMinS;
+  if (lo && lo * N < total) {
+    for (let pass = 0; pass < 6; pass++) {
+      const short = out.filter((s) => s.dur < lo);
+      if (!short.length) break;
+      const need = short.reduce((a, s) => a + (lo - s.dur), 0);
+      for (const s of short) s.dur = lo;
+      const longSum = out.filter((s) => s.dur > lo).reduce((a, s) => a + s.dur - lo, 0) || 1;
+      for (const s of out) if (s.dur > lo) s.dur -= (need * (s.dur - lo)) / longSum;
+    }
+  }
   return { steps: out, total };
 }
 

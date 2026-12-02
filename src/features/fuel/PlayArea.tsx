@@ -13,7 +13,7 @@ import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
 import { Board, boardPad, layoutTubes, WINDOW, type PourAnim } from './Board';
 import { CAP, mix, type FuelLevel, type Pour } from './levels';
-import { freePours, fullColours, isFull, isSolved, pour, pourAmount, solveFrom, type Tubes } from './model';
+import { canPour, freePours, fullColours, isFull, isSolved, pour, pourAmount, runCount, solveFrom, type Tubes } from './model';
 
 /** Fuel Up's helpers (Yazan 2026-12-02). */
 export const FUEL_HELPERS: HelperId[] = ['reveal', 'undo', 'extra'];
@@ -31,9 +31,10 @@ export type FuelPlayProps = GamePlayProps<FuelLevel> & {
   freeMoves?: boolean;
 };
 
-type HelperSheet = null | { kind: 'helperAd'; h: HelperId } | { kind: 'ad'; then: () => void };
+type HelperSheet = null | { kind: 'helperAd'; h: HelperId } | { kind: 'ad'; then: () => void } | { kind: 'stuck' };
 /** one pour in the undo list; `mine` = the player's own pour (Reveal and the teammate's pours are not undone) */
-type Done = { before: Tubes; mine: boolean; charged: boolean };
+/** a pour done: the board before it, whose it was, whether it cost a heart, and where on the made solution it was (-1 = off it) */
+type Done = { before: Tubes; mine: boolean; charged: boolean; path: number };
 
 /**
  * One Fuel Up board in play: the face row (a face lights up when its colour fills a capsule), the capsules and the
@@ -70,7 +71,7 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
 
   useEffect(() => { onBusy?.(!!sheet); }, [sheet]); // eslint-disable-line react-hooks/exhaustive-deps
   // screenshot builds only: lets the shot script play the board
-  if (process.env.EXPO_PUBLIC_SHOTS === '1') (globalThis as { __nrFuel?: unknown }).__nrFuel = { level, tubes: () => tubesRef.current, tap: (i: number) => tap(i), pour: (a: number, b: number) => startPour(a, b, { mine: true }) };
+  if (process.env.EXPO_PUBLIC_SHOTS === '1') (globalThis as { __nrFuel?: unknown }).__nrFuel = { level, tubes: () => tubesRef.current, tap: (i: number) => tap(i), pour: (a: number, b: number) => startPour(a, b, { mine: true }), stuck: () => setSheet({ kind: 'stuck' }) };
 
   const showToast = (text: string, ms = 1600) => {
     const id = Date.now();
@@ -78,15 +79,18 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
     setTimeout(() => setToast((tt) => (tt && tt.id === id ? null : tt)), ms);
   };
 
-  /** Every finished pour goes through here: full capsules are counted (place / unplace), the win is checked. */
+  /**
+   * Every finished pour goes through here: colours joined are counted (place = a colour joined onto the same colour,
+   * unplace = a colour split), the win is checked.
+   */
   const commit = (next: Tubes) => {
-    const was = fullColours(tubesRef.current).length;
+    const was = runCount(tubesRef.current);
     tubesRef.current = next;
     setTubes(next);
     onTubes?.(next);
-    const now = fullColours(next).length;
-    for (let i = was; i < now; i++) onAction?.({ kind: 'place' });
-    for (let i = now; i < was; i++) onAction?.({ kind: 'unplace' });
+    const now = runCount(next);
+    for (let i = now; i < was; i++) onAction?.({ kind: 'place' });
+    for (let i = was; i < now; i++) onAction?.({ kind: 'unplace' });
     if (isSolved(next) && !solvedRef.current) {
       solvedRef.current = true;
       play('win');
@@ -103,7 +107,9 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
     if (!m || animRef.current || solvedRef.current) return false;
     // the made solution: still on it?
     const step = level.sol[onPath.current];
-    if (onPath.current >= 0 && !extraUsed.current && step && step[0] === a && step[1] === b) onPath.current += 1;
+    const path = onPath.current;
+    // the extra capsule sits after the others, so the made solution still works with it there
+    if (onPath.current >= 0 && step && step[0] === a && step[1] === b) onPath.current += 1;
     else onPath.current = -1;
     let charged = false;
     if (who.mine && !freeMoves) {
@@ -111,7 +117,7 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
       mv.n += 1;
       if (mv.n > free) { charged = true; mv.extra += 1; heartsRef.current -= 1; setHearts(heartsRef.current); }
     }
-    history.current.push({ before: ts, mine: who.mine, charged });
+    history.current.push({ before: ts, mine: who.mine, charged, path });
     const after = pour(ts, a, b);
     const c = ts[a][ts[a].length - 1];
     const an: PourAnim = { a, b, m, c, before: ts, after, at: Date.now(), ms: POUR_MS };
@@ -137,9 +143,16 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
       play('wrong');
       buzz('error');
       onAction?.({ kind: 'wrong' });
-      if (heartsRef.current <= 0) onOutOfHearts();
+      if (heartsRef.current <= 0) { onOutOfHearts(); return; }
     }
+    // no pour left and not solved: never leave the player frozen (Undo one pour or start over)
+    if (!solvedRef.current && !canPour(tubesRef.current) && !guide) setSheet({ kind: 'stuck' });
   };
+
+  // a heart back (ad) on a board with no pour left: offer Undo / Restart then
+  useEffect(() => {
+    if (hearts > 0 && !sheet && !animRef.current && !solvedRef.current && !guide && !canPour(tubesRef.current)) setSheet({ kind: 'stuck' });
+  }, [hearts]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------- tapping ----------
   const tap = (i: number) => {
@@ -172,7 +185,7 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
   /** The next good pour from here: the made solution while you follow it, else a quick search. */
   const nextPour = (): Pour | null => {
     const ts = tubesRef.current;
-    if (onPath.current >= 0 && !extraUsed.current) {
+    if (onPath.current >= 0) {
       const st = level.sol[onPath.current];
       if (st && pourAmount(ts, st[0], st[1])) return st;
     }
@@ -183,7 +196,21 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
   const runHelper = (h: HelperId): boolean => {
     if (h === 'reveal') {
       const pr = nextPour();
-      if (!pr) { showToast(t('fuNoWay'), 2200); return false; }
+      if (!pr) {
+        // no way found from here: back to the last board on the made solution (a way is known there), free
+        const h = history.current;
+        let i = h.length - 1;
+        while (i >= 0 && h[i].path < 0) i--;
+        if (i < 0) { showToast(t('fuNoWay'), 2200); return false; }
+        const back = h[i];
+        history.current = h.slice(0, i);
+        onPath.current = back.path;
+        play('helper');
+        setSelected(null);
+        showToast(t('fuRewind'), 2200);
+        commit(back.before);
+        return true;
+      }
       play('helper');
       startPour(pr[0], pr[1], { mine: false });
       return true;
@@ -196,7 +223,7 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
       const mv = moves.current;
       mv.n = Math.max(0, mv.n - 1);
       if (last.charged) { mv.extra = Math.max(0, mv.extra - 1); heartsRef.current += 1; setHearts(heartsRef.current); }
-      onPath.current = -1;
+      onPath.current = last.path;
       play('helper');
       setSelected(null);
       commit(last.before);
@@ -205,13 +232,35 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
     // Extra capsule: one more empty capsule, once per board
     if (extraUsed.current) { showToast(t('fuExtraUsed')); return false; }
     extraUsed.current = true;
-    onPath.current = -1;
     play('helper');
     const next = [...tubesRef.current, []];
     history.current = history.current.map((d) => ({ ...d, before: [...d.before, []] }));
     tubesRef.current = next;
     setTubes(next);
     return true;
+  };
+
+  /** Stuck: one pour back, free (the pour still counts, so it is no free refund). */
+  const stuckUndo = () => {
+    const h = history.current;
+    const last = h[h.length - 1];
+    setSheet(null);
+    if (!last) return;
+    history.current = h.slice(0, -1);
+    onPath.current = last.path;
+    play('helper');
+    commit(last.before);
+  };
+  /** Stuck: start the board over (pours already made still count; an extra capsule stays). */
+  const stuckRestart = () => {
+    setSheet(null);
+    const start = extraUsed.current ? [...level.tubes, []] : level.tubes;
+    history.current = [];
+    onPath.current = 0;
+    play('helper');
+    setSelected(null);
+    commit(start);
+    onAction?.({ kind: 'restart' });
   };
 
   // teammate help (Co-op): one good pour, free. It never fills the last two capsules for you.
@@ -328,6 +377,13 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
             }}
           />
           <BigButton k={k} tone="cream" label={t('close')} onPress={() => setSheet(null)} />
+        </Sheet>
+      ) : null}
+      {sheet?.kind === 'stuck' ? (
+        <Sheet k={k}>
+          <SheetTitle k={k}>{t('fuStuck')}</SheetTitle>
+          <BigButton k={k} tone="yellow" label={t('undo')} onPress={stuckUndo} />
+          <BigButton k={k} tone="cream" label={t('restart')} onPress={stuckRestart} />
         </Sheet>
       ) : null}
       {sheet?.kind === 'ad' ? <AdStub k={k} onDone={() => sheet.then()} /> : null}

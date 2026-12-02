@@ -3,7 +3,7 @@ import { FuelCardArt } from './CardArt';
 import { FUEL_FORMULA } from './formula';
 import { boardOfSize, getLevel, LEVEL_COUNT, type FuelLevel } from './levels';
 import { FUEL_HELPERS, FuelPlayArea } from './PlayArea';
-import { fuelProfile } from './profile';
+import { fuelProfile, joinsOf } from './profile';
 import { FuelTutorial } from './Tutorial';
 
 /** Fuel Up as the shell sees it (game 3, Yazan 2026-12-02: colour pour, Bloop opens it). */
@@ -20,8 +20,8 @@ export const FUEL_UP: GameDef<FuelLevel> = {
   getLevel,
   boardOfSize,
   profile: fuelProfile,
-  // a piece = one capsule filled with one colour
-  pieces: (l) => l.n,
+  // a piece = one colour joined onto the same colour (the chase and Co-op count joins, Yazan 2026-12-02)
+  pieces: joinsOf,
   // an average player's time: the rival profile's base time
   par: (l) => fuelProfile(l).T0,
   PlayArea: FuelPlayArea,

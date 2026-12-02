@@ -118,6 +118,7 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
     setAttempt((a) => a + 1);
     clock.reset();
     timer.current.reset();
+    timer.current.restarted();
     setOverlay({ kind: 'rankDrop' });
   };
   const next = () => { setHearts(HEARTS); setOverlay(null); advance(); };
@@ -157,6 +158,7 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
           boxDue.current = countGame(game.id); setTimeout(() => setOverlay({ kind: 'win' }), 650); }}
         onAction={(a) => {
           timer.current.act(clock.now(), a.helper);
+          if (a.kind === 'restart') timer.current.restarted();
           if (a.kind === 'unplace') placed.current = Math.max(0, placed.current - 1);
           if (a.kind !== 'place') return;
           placed.current += 1;

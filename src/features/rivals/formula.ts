@@ -63,6 +63,12 @@ export type RivalFormula = {
     idleCapS?: number;
     /** optional: boards where one of these helpers was used do not teach your speed */
     skipHelpers?: HelperId[];
+    /** optional: a lost round teaches too: your time so far / your progress, when you got at least minProg of the way */
+    learnLost?: { minProg: number };
+    /** optional: the spread is read without the small-sample shrink of the running average (it reads about 8% low) */
+    fullSpread?: boolean;
+    /** optional: a board started over (the player already knows it) does not teach your speed */
+    skipRestart?: boolean;
   };
 
   // ----- the rival's finish time (Formula 2) -----
@@ -75,6 +81,8 @@ export type RivalFormula = {
     /** never quicker than min * T0 nor slower than max * T0 */
     min: number;
     max: number;
+    /** optional: never quicker than this times the board's minS (its made solution at full hand speed) */
+    floor?: number;
   };
 
   // ----- the live chase (Formula 3) -----
@@ -104,6 +112,8 @@ export type RivalFormula = {
     bandMin: number;
     bandMax: number;
     bandOff: number;
+    /** optional: no single step of the rival is quicker than this many seconds (a move takes real time) */
+    stepMinS?: number;
   };
 
   // ----- special-effect bars and casting -----

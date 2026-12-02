@@ -40,11 +40,18 @@ export function pour(ts: Tubes, a: number, b: number): Tubes {
 /** colours with a full capsule */
 export const fullColours = (ts: Tubes) => ts.filter(isFull).map((t) => t[0]);
 
-/** lower bound of pours left: every colour ends as one run */
-function runsLeft(ts: Tubes, n: number) {
+/** colour runs on the board (layers of one colour in a row); a solved board has one per colour */
+export function runCount(ts: Tubes) {
   let r = 0;
   for (const t of ts) for (let i = 0; i < t.length; i++) if (i === 0 || t[i - 1] !== t[i]) r++;
-  return r - n;
+  return r;
+}
+/** lower bound of pours left: every colour ends as one run */
+const runsLeft = (ts: Tubes, n: number) => runCount(ts) - n;
+/** any pour possible at all (a board with none and not solved is stuck) */
+export function canPour(ts: Tubes) {
+  for (let a = 0; a < ts.length; a++) for (let b = 0; b < ts.length; b++) if (pourAmount(ts, a, b)) return true;
+  return false;
 }
 const keyOf = (ts: Tubes) => ts.map((t) => t.join('')).join('|');
 

@@ -20,6 +20,8 @@ export class SolveTimer {
     this.last = Math.max(this.last, t);
     if (helper && this.speed.skipHelpers?.includes(helper)) this.skip = true;
   }
+  /** the board was started over: in games that ask for it, it teaches nothing */
+  restarted() { if (this.speed.skipRestart) this.skip = true; }
   /** the time to learn from when the board is solved at t, or null when this board should not teach */
   learnable(t: number): number | null {
     this.act(t);
