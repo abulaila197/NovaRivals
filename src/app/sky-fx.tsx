@@ -1,12 +1,13 @@
 import { Redirect } from 'expo-router';
 import { Image } from 'expo-image';
 import { useEffect, useMemo, useState } from 'react';
+import Animated, { makeMutable, useAnimatedStyle } from 'react-native-reanimated';
+import { Field, towerScale } from '@/features/sky/Field';
 import { StyleSheet, Text, View } from 'react-native';
 import { CHAR_BY_ID, type CharId } from '@/features/characters/data';
 import { FACES } from '@/features/characters/faces';
 import { EFFECT_OF, type BoardEffect, type EffectId } from '@/features/rivals/effects';
 import { Engine, POWER_OF, type EngineEvent } from '@/features/sky/engine';
-import { Field } from '@/features/sky/Field';
 import { FloorPill, PowerButton, POWER_KEY } from '@/features/sky/PlayArea';
 import { METER_FULL } from '@/features/sky/tune';
 import { STRINGS } from '@/i18n/strings';
@@ -23,14 +24,46 @@ const EN = STRINGS.en as Record<string, string>;
 const ORDER: CharId[] = ['bibo', 'linky', 'bloop', 'pixel', 'sprocket', 'kit', 'bulwark', 'vex', 'nimbus', 'ember', 'cortex', 'zenith', 'argo', 'sovereign', 'halo'];
 /** steering by a timeline: [until s, dir] */
 const steer = (plan: [number, number][]) => (e: Engine, t: number) => { e.autopilot = false; e.input = (plan.find(([u]) => t < u) ?? [0, 0])[1]; };
+/** the demo finger (world units across the tower), drawn as a touch dot */
+const FINGER = makeMutable(-1);
+/** relative drag by a timeline of finger positions: [s, x in world units] (the real drag path, Field's engine.dragDx) */
+const drag = (keys: [number, number][]) => {
+  let last = -1;
+  return (e: Engine, t: number) => {
+    e.autopilot = false;
+    const j = keys.findIndex(([u]) => t < u);
+    const x = j < 0 ? keys[keys.length - 1][1] : j === 0 ? keys[0][1] : keys[j - 1][1] + ((keys[j][1] - keys[j - 1][1]) * (t - keys[j - 1][0])) / (keys[j][0] - keys[j - 1][0]);
+    if (last >= 0) e.dragDx += x - last;
+    e.dragging = true;
+    last = x;
+    FINGER.value = x;
+  };
+};
 
 const SCENES: Scene[] = [
   { title: 'Bounce by itself: squash on landing, stretch going up', char: 'nimbus', ms: 5000, auto: true },
-  { title: 'Hold left / right to steer', char: 'nimbus', ms: 4500, run: steer([[0.9, 1], [1.8, -1], [2.7, 1], [3.6, -1], [9, 0]]) },
-  { title: 'Run into a wall: bounce off, jump higher, combos', char: 'nimbus', from: 1, ms: 7000, run: steer([[1.2, 1], [2.4, -1], [3.6, 1], [4.8, -1], [6, 1], [9, -1]]) },
+  { title: 'Drag: put a finger anywhere, the character follows it', char: 'nimbus', ms: 5500, run: drag([[0, 195], [0.4, 195], [1.1, 290], [1.6, 290], [2.6, 110], [3.1, 110], [3.9, 240], [9, 240]]) },
+  { title: 'Swipe fast into a wall: bounce off, jump higher, combos', char: 'nimbus', from: 1, ms: 7500, run: drag([[0, 150], [0.25, 330], [1.3, 330], [1.55, 110], [2.6, 110], [2.85, 330], [3.9, 330], [4.15, 110], [5.2, 110], [5.45, 330], [9, 330]]) },
   { title: 'Number floor every 10 floors', char: 'nimbus', from: 6, ms: 4000, auto: true },
   { title: 'Springs', char: 'nimbus', seed: 31, from: 10, ms: 5000, auto: true },
   { title: 'Breaking planks (fall through) + one-use planks', char: 'nimbus', from: 30, ms: 6000, auto: true },
+  { title: 'Breaking plank: land on it and it snaps in two', char: 'nimbus', from: 30, ms: 7000, start: (e) => { e.noRise = true; }, run: (() => {
+    let n = -1;
+    return (e: Engine, t: number) => {
+      e.autopilot = false;
+      const k = Math.floor(t / 1.75);
+      if (k === n) return;
+      n = k;
+      // drop onto the next breaking plank above (a close look at the crack, the snap and the falling halves)
+      for (let f = Math.floor(e.y / 74) + 2; f < Math.floor(e.y / 74) + 40; f++) {
+        const p = e.tower.floor(f).find((q) => q.kind === 'break' && q.gone < 0);
+        if (!p) continue;
+        const [x, w] = e.geo(p);
+        e.x = x + w / 2; e.y = p.y + 150; e.vy = 0; e.vx = 0; e.cam = p.y - e.vh * 0.45;
+        return;
+      }
+    };
+  })() },
   { title: 'Moving planks', char: 'nimbus', from: 42, ms: 6000, auto: true },
   { title: 'Drones: stomp from above, a side hit knocks you down', char: 'nimbus', from: 63, ms: 7000, auto: true },
   { title: 'Fall: lose a heart, back 5 floors (rescue pad)', char: 'nimbus', from: 20, ms: 6000, run: (e, t) => { e.autopilot = t > 2.6; e.input = 0; e.riseX = t > 0.8 && t < 2.6 ? 8 : 1; } },
@@ -47,6 +80,11 @@ export default function SkyFx() {
   return <Preview />;
 }
 
+/** ?only=0,1,5 plays only those scenes; ?plank=worn and ?card=wall pick the looks under review */
+const Q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
+const ONLY = Q.get('only')?.split(',').map(Number);
+const LIST = ONLY ? SCENES.filter((_, j) => ONLY.includes(j)) : SCENES;
+
 function Preview() {
   const { k, W, H } = useFrame();
   const [i, setI] = useState(-1);
@@ -54,16 +92,16 @@ function Preview() {
     let gone = false;
     (async () => {
       await new Promise((r) => setTimeout(r, 1500));
-      for (let j = 0; j < SCENES.length && !gone; j++) {
+      for (let j = 0; j < LIST.length && !gone; j++) {
         setI(j);
-        await new Promise((r) => setTimeout(r, SCENES[j].ms));
+        await new Promise((r) => setTimeout(r, LIST[j].ms));
       }
       setI(-2);
       (globalThis as { __fxDone?: boolean }).__fxDone = true;
     })();
     return () => { gone = true; };
   }, []);
-  const sc = i >= 0 ? SCENES[i] : null;
+  const sc = i >= 0 ? LIST[i] : null;
   return (
     <View style={s.root}>
       {sc ? <SceneView key={i} sc={sc} k={k} W={W} H={H} /> : null}
@@ -99,12 +137,17 @@ function SceneView({ sc, k, W, H }: { sc: Scene; k: number; W: number; H: number
     return () => { clearTimeout(first); cancelAnimationFrame(raf); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!fx) return; const id = setTimeout(() => setFx(null), fx.ms); return () => clearTimeout(id); }, [fx]);
+  const ts = towerScale(W, H, k);
+  const offX = (W - 390 * ts) / 2;
+  useEffect(() => { FINGER.value = -1; }, []);
+  const dot = useAnimatedStyle(() => ({ opacity: FINGER.value < 0 ? 0 : 1, transform: [{ translateX: offX + FINGER.value * ts - 26 * k }] }));
   const onEvents = (ev: EngineEvent[]) => { for (const e of ev) { if (e.type === 'floor') setFloor(e.best); if (e.type === 'meter') setMeter(e.v); } };
   return (
     <Field engine={engine} W={W} H={H} oy={80 * k} k={k} char={sc.char} running canSteer fx={fx} onEvents={onEvents}>
       <View style={{ position: 'absolute', top: 70 * k, left: 0, right: 0, height: 40 * k }}>
         <FloorPill k={k} W={W} mid={20 * k} floor={floor} goal={Math.max(100, floor)} />
       </View>
+      <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: H * 0.72, width: 52 * k, height: 52 * k, borderRadius: 26 * k, backgroundColor: 'rgba(255,255,255,0.55)', borderWidth: 3 * k, borderColor: 'rgba(74,42,24,0.45)' }, dot]} />
       <View style={{ position: 'absolute', bottom: 24 * k, right: 24 * k }}>
         <PowerButton k={k} char={sc.char} meter={meter} live={false} onPress={() => {}} />
       </View>

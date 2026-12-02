@@ -21,11 +21,11 @@ export function FreePlayScreen() {
   const { k } = useFrame();
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
-  const top = Math.max(34 * k, insets.top + 6 * k) + 64 * k;
+  const top = Math.max(34 * k, insets.top + 6 * k) + 72 * k;
   return (
     <View style={s.root}>
       <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
-      <TopBar k={k} title={t('modeFree')} />
+      <TopBar k={k} title={t('modeFree')} band />
       <ScrollView contentContainerStyle={{ paddingTop: top, paddingBottom: 40 * k, alignItems: 'center', gap: 18 * k }}>
         <GameGrid>{GAME_LIST.map((g) => <FreeCard key={g.id} k={k} game={g} label={t(g.freeLabel ?? 'score')} />)}</GameGrid>
       </ScrollView>

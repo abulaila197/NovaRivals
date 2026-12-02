@@ -4,10 +4,12 @@ import { Text, View, type GestureResponderEvent } from 'react-native';
 import Animated, { FadeOut, useAnimatedStyle, useSharedValue, ZoomIn, type SharedValue } from 'react-native-reanimated';
 import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
 import type { CharId } from '@/features/characters/data';
+import { FEET } from './feet';
 import { BoardFx, type BoardEffect } from '@/features/rivals/effects';
 import { useI18n } from '@/i18n';
 import { NBO, ND, NPA, NPL, POWER_IDS, type Engine, type EngineEvent, type Snap, type Tone } from './engine';
 import { PowerFx } from './powerFx';
+import { BreakPlank } from './BreakPlank';
 import { WALL, WORLD_W } from './tune';
 
 /**
@@ -89,7 +91,7 @@ export function Field({ engine, W, H, oy, k, char, running, canSteer, fx, onEven
       const dt = last ? Math.min(0.05, (ts - last) / 1000) : 0;
       last = ts;
       const L = live.current;
-      if (!L.canSteer) engine.input = 0;
+      if (!L.canSteer) { engine.input = 0; engine.dragging = false; }
       if (L.running) engine.step(dt);
       sv.value = engine.snap();
       if (engine.dirty) { engine.dirty = false; setVer((v) => v + 1); }
@@ -110,6 +112,8 @@ export function Field({ engine, W, H, oy, k, char, running, canSteer, fx, onEven
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
   }, [engine, sc, offX, H]); // eslint-disable-line react-hooks/exhaustive-deps
+  // bounces count by this character's feet (feet.ts)
+  useEffect(() => { engine.feet = FEET[char]; }, [engine, char]);
   // a rival's effect changes the physics too (engine.hexOn): it starts with the picture and ends with it
   useEffect(() => {
     if (fx) engine.hexOn(fx.id, fx.ms / 1000);
@@ -121,12 +125,20 @@ export function Field({ engine, W, H, oy, k, char, running, canSteer, fx, onEven
     return () => clearTimeout(id);
   }, [pops]);
 
-  // steering: hold the left or right half of the screen (the last finger down wins)
+  // steering: relative drag (Yazan 2026-12-02). Put a finger anywhere and slide: the character moves as far as the
+  // finger does (x DRAG_GAIN), so the thumb never covers it. The newest finger steers.
+  const lastX = useRef<number | null>(null);
+  const lastId = useRef<string | number | null>(null);
   const steer = (e: GestureResponderEvent | null) => {
-    if (!e || !live.current.canSteer) { engine.input = 0; return; }
+    if (!e || !live.current.canSteer) { engine.dragging = false; engine.input = 0; lastX.current = null; return; }
     const touches = e.nativeEvent.touches;
-    const x = touches && touches.length ? touches[touches.length - 1].pageX : e.nativeEvent.pageX;
-    engine.input = x < W / 2 ? -1 : 1;
+    const tc = touches && touches.length ? touches[touches.length - 1] : e.nativeEvent;
+    const x = tc.pageX;
+    // a new finger takes over from where it lands (no jump)
+    if (lastX.current != null && engine.dragging && lastId.current === tc.identifier) engine.dragDx += (x - lastX.current) / sc;
+    lastX.current = x;
+    lastId.current = tc.identifier;
+    engine.dragging = true;
   };
 
   const S = Math.max(W, H);
@@ -259,6 +271,7 @@ const PLANK: Record<string, { body: string; top: string; h: number; dash?: boole
 const PlatSlot = memo(function PlatSlot({ i, look, sv, sc, offX, H, lite }: { i: number; look: string | null; sv: SharedValue<Snap>; sc: number; offX: number; H: number; lite: boolean }) {
   const kind = look?.split(':')[0] ?? 'plain';
   const num = look?.startsWith('number:') ? look.slice(7) : null;
+  const brk = look?.startsWith('break:') ? look.slice(6).split(':').map(Number) : null;
   const L = PLANK[kind] ?? PLANK.plain;
   const h = L.h * sc;
   const st = useAnimatedStyle(() => {
@@ -269,7 +282,7 @@ const PlatSlot = memo(function PlatSlot({ i, look, sv, sc, offX, H, lite }: { i:
       opacity: a * (L.alpha ?? 1),
       left: offX + p[j] * sc,
       width: Math.max(1, p[j + 2] * sc),
-      transform: [{ translateY: H - (p[j + 1] - sv.value.cam) * sc + p[j + 4] * sc }, { rotate: `${p[j + 4] * 0.002}rad` }],
+      transform: [{ translateY: H - (p[j + 1] - sv.value.cam) * sc + p[j + 4] * sc }],
     };
   });
   const tape = useAnimatedStyle(() => ({ opacity: sv.value.pl[i * 6 + 5] % 2 }));
@@ -279,17 +292,13 @@ const PlatSlot = memo(function PlatSlot({ i, look, sv, sc, offX, H, lite }: { i:
   const r = Math.min(8 * sc, h / 2);
   return (
     <Animated.View style={[{ position: 'absolute', top: 0, height: h + (num ? 34 * sc : 0) }, st]}>
-      {lite ? null : <View style={{ position: 'absolute', left: 3 * sc, right: -3 * sc, top: 4 * sc, height: h, borderRadius: r, backgroundColor: 'rgba(74,42,24,0.16)' }} />}
-      <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: h, borderRadius: r, backgroundColor: L.body, borderWidth: 2.5 * sc, borderColor: BROWN, borderStyle: L.dash ? 'dashed' : 'solid', overflow: 'hidden' }}>
+      {lite ? null : <View style={{ position: 'absolute', left: 3 * sc, right: -3 * sc, top: 4 * sc, height: h, borderRadius: r, backgroundColor: 'rgba(74,42,24,0.16)', opacity: brk ? 0 : 1 }} />}
+      {brk ? <BreakPlank i={i} w={brk[0] * sc} h={h} seed={brk[1]} sv={sv} sc={sc} /> : null}
+      <View style={{ display: brk ? 'none' : 'flex', position: 'absolute', left: 0, right: 0, top: 0, height: h, borderRadius: r, backgroundColor: L.body, borderWidth: 2.5 * sc, borderColor: BROWN, borderStyle: L.dash ? 'dashed' : 'solid', overflow: 'hidden' }}>
         <View style={{ position: 'absolute', left: 2 * sc, right: 2 * sc, top: 1.5 * sc, height: Math.min(5 * sc, h * 0.3), borderRadius: 3 * sc, backgroundColor: L.top }} />
         {kind === 'bridge' ? <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: h * 0.45, flexDirection: 'row' }}>{Array.from({ length: 12 }, (_, c) => <View key={c} style={{ flex: 1, backgroundColor: c % 2 ? '#6B3FB8' : '#9BE15D' }} />)}</View> : null}
         {kind === 'ground' ? <View style={{ position: 'absolute', left: 0, right: 0, top: h * 0.45, height: 2 * sc, backgroundColor: 'rgba(74,42,24,0.35)' }} /> : null}
       </View>
-      {kind === 'break' && !lite ? (
-        <Svg width={40 * sc} height={h} viewBox="0 0 40 16" style={{ position: 'absolute', left: '50%', marginLeft: -20 * sc, top: 0 }}>
-          <Path d="M8 1 L14 8 L9 15 M26 1 L23 7 L29 15" stroke={BROWN} strokeWidth={2} fill="none" strokeLinecap="round" />
-        </Svg>
-      ) : null}
       {kind === 'spring' || kind === 'mate' ? (
         <Svg width={26 * sc} height={22 * sc} viewBox="0 0 26 22" style={{ position: 'absolute', left: '50%', marginLeft: -13 * sc, top: -20 * sc }}>
           <Path d="M6 20 L20 16 L6 12 L20 8 L6 4" stroke={BROWN} strokeWidth={3} fill="none" strokeLinecap="round" strokeLinejoin="round" />

@@ -86,7 +86,7 @@ export function CharactersGrid() {
   const cols = Math.max(3, ...tiers.map((r) => r.length));
   const side = 18 * k;
   const cellW = (W - 2 * side) / cols;
-  const top = Math.max(34 * k, insets.top + 6 * k) + 44 * k + 20 * k;
+  const top = Math.max(34 * k, insets.top + 6 * k) + 72 * k;
   // Shrink the stamps so all ranks fit on one screen without scrolling.
   const ROW = 146; // design height of one row incl. gap
   const avail = H - top - insets.bottom - 16 * k;
@@ -106,7 +106,7 @@ export function CharactersGrid() {
           ))}
         </View>
       </ScrollView>
-      <TopBar k={k} title={t('characters')} />
+      <TopBar k={k} title={t('characters')} band />
     </View>
   );
 }

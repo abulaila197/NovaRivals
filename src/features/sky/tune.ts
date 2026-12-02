@@ -26,6 +26,12 @@ export const JUMP_RUN = 0.62;
 export const ACCEL = 1750;
 export const DECEL = 2100;
 export const MAX_VX = 480;
+/** relative drag: finger distance x this = character distance; the fastest a swipe can run you; how tightly you follow */
+/** the feet stay on the plank this long on each bounce, so every landing visibly touches the wood */
+export const LAND_HOLD = 0.05;
+export const DRAG_GAIN = 1.3;
+export const DRAG_MAX = 560;
+export const DRAG_FOLLOW = 22;
 /** a wall keeps this share of your speed (Icy-style wall bounce) */
 export const WALL_KEEP = 0.94;
 
@@ -43,7 +49,8 @@ export const METER_FULL = 30;
 
 /** the rising screen: starts after RISE_AT s, speed grows with difficulty and time (units/s) */
 export const RISE_AT = 3;
-export const rise = (D: number, t: number) => (t < RISE_AT ? 0 : lerp(34, 150, D) + Math.min(40, (t - RISE_AT) * 0.6));
+// x0.95: each bounce holds the feet on the plank for LAND_HOLD, so the climb is about 5 % slower than before
+export const rise = (D: number, t: number) => (t < RISE_AT ? 0 : 0.95 * (lerp(34, 150, D) + Math.min(40, (t - RISE_AT) * 0.6)));
 /** where the camera keeps you: share of the view height above the bottom */
 export const FOLLOW = 0.5;
 /** a fall: hearts, floors back, safe time after the respawn */

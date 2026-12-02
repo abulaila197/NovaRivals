@@ -26,7 +26,7 @@ export function TiersScreen({ mode, game }: { mode: ModeId; game: GameDef<any> }
   const { t, lang, isRTL, heavyFont } = useI18n();
   const insets = useSafeAreaInsets();
   const [modes, ok] = useModes(game.id);
-  const top = Math.max(34 * k, insets.top + 6 * k) + 64 * k;
+  const top = Math.max(34 * k, insets.top + 6 * k) + 72 * k;
   const rowW = listWidth(k, W);
   const open = modes.open[mode];
   const progress = (tier: Tier) => {
@@ -41,7 +41,7 @@ export function TiersScreen({ mode, game }: { mode: ModeId; game: GameDef<any> }
   return (
     <View style={s.root}>
       <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
-      <TopBar k={k} title={t(mode)} />
+      <TopBar k={k} title={t(mode)} band />
       <ScrollView contentContainerStyle={{ paddingTop: top, paddingBottom: 40 * k, alignItems: 'center', gap: 12 * k }}>
         <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 18 * k, lineHeight: (lang === 'ar' ? 30 : 24) * k, color: C.brownSoft, marginBottom: 2 * k }}>{t(game.label)}</Text>
         {TIERS.map((tier, i) => {

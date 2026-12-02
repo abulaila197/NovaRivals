@@ -3,7 +3,7 @@ import type { EffectId } from '@/features/rivals/effects';
 import { droneX, hash, platX, rng, Tower, type Drone, type Plat, type PlatKind } from './tower';
 import {
   ACCEL, BOOTS_BOUNCES, BOOTS_X, clamp, COMBO_MIN, COMBO_S, DECEL, DRONE_R, FALL_BACK, FL, FOLLOW, G, HALF, INNER_L, INNER_R, JETPACK_FLOORS, JETPACK_S,
-  JUMP, JUMP_RUN, MAX_VX, METER_FULL, rise, SAFE_S, SPRING_JUMP, STOMP_JUMP, WALL_KEEP,
+  JUMP, JUMP_RUN, MAX_VX, LAND_HOLD, DRAG_GAIN, DRAG_MAX, DRAG_FOLLOW, METER_FULL, rise, SAFE_S, SPRING_JUMP, STOMP_JUMP, WALL_KEEP,
 } from './tune';
 
 /**
@@ -79,6 +79,18 @@ export class Engine {
   vy = JUMP;
   face = 1;
   input = 0;
+  /** relative drag (Yazan 2026-12-02): finger movement since the last frame, world units, and whether a finger is down */
+  dragDx = 0;
+  dragging = false;
+  private dragV = 0;
+  private wallT = -9;
+  /** feet span from the middle, facing right (FEET in feet.ts) */
+  feet: [number, number] = [-HALF + 4, HALF - 4];
+  private holdUntil = -1;
+  private holdV = 0;
+  /** the up speed you have, or are about to launch with while your feet are still on the plank */
+  get upV() { return this.holdUntil > 0 && this.vy === 0 ? this.holdV : this.vy; }
+  private holdY = 0;
   best = 0;
   lastFloor = 0;
   combo = 0;
@@ -261,6 +273,9 @@ export class Engine {
 
   // ---------- the step ----------
   step(dt: number) {
+    // the finger's speed over this frame is the speed the character wants (a fast swipe = a fast run)
+    if (dt > 0) this.dragV = this.dragging ? this.dragV * 0.45 + 0.55 * clamp((this.dragDx * DRAG_GAIN) / dt, -DRAG_MAX, DRAG_MAX) : 0; // smoothed: touch events and frames don't line up
+    this.dragDx = 0;
     const n = Math.min(12, Math.max(1, Math.round((dt * this.slow) / (1 / 120))));
     for (let i = 0; i < n; i++) this.tick(1 / 120);
   }
@@ -289,13 +304,33 @@ export class Engine {
     if (this.powerIs('zerog')) g *= 0.45;
 
     const dir = this.steerDir();
-    if (dir) { this.vx += dir * acc * dt; this.face = dir; } else {
+    const drag = this.dragging && !this.autopilot && !this.powerIs('auto') && this.t >= this.stunUntil && this.t >= this.knockUntil;
+    if (drag) {
+      // the character follows the finger, a little behind it (slower in fog and on ice); a still finger stops it
+      let want = this.dragV;
+      if (this.hexIs('mindBlur')) want = -want;
+      if (this.hexIs('static') && Math.floor((this.t - this.hex!.start) / 0.8) % 2 === 0) want = -want;
+      const bounced = this.t - this.wallT < 0.3 && Math.sign(want) !== Math.sign(this.vx);
+      if (bounced) {
+        // just off a wall: the bounce keeps its speed for a moment unless you drag the same way
+      } else if (Math.abs(want) < 25) {
+        // a still finger: brake hard (so you can stop over a plank), not a dead stop
+        const sg = Math.sign(this.vx);
+        this.vx -= sg * dec * 1.6 * dt;
+        if (Math.sign(this.vx) !== sg) this.vx = 0;
+      } else {
+        const k = 1 - Math.exp(-DRAG_FOLLOW * (acc / ACCEL) * dt);
+        this.vx += (want - this.vx) * k;
+        this.face = Math.sign(want);
+      }
+    } else if (dir) { this.vx += dir * acc * dt; this.face = dir; } else {
       const s = Math.sign(this.vx);
       this.vx -= s * dec * dt;
       if (Math.sign(this.vx) !== s) this.vx = 0;
     }
     if (this.hexIs('snowDrift')) this.vx += this.hex!.dir * (Math.floor((this.t - this.hex!.start) / 1.5) % 2 ? -1 : 1) * 950 * dt;
-    this.vx = clamp(this.vx, -MAX_VX, MAX_VX);
+    const cap = this.dragging ? DRAG_MAX : MAX_VX;
+    this.vx = clamp(this.vx, -cap, cap);
     this.x += this.vx * dt;
     if (this.x < INNER_L + HALF) { this.x = INNER_L + HALF; this.wallHit(1); }
     if (this.x > INNER_R - HALF) { this.x = INNER_R - HALF; this.wallHit(-1); }
@@ -304,11 +339,16 @@ export class Engine {
     if (this.lift) {
       const L = this.lift;
       this.vy = L.vy;
+      this.holdUntil = -1;
       this.y += this.vy * dt;
       if (!this.headless && this.rand() < 0.6) this.trail(L.kind);
       this.reachFloor(Math.floor(this.y / FL));
       if (this.t >= L.until) { this.lift = null; this.vy = JUMP * 0.75; }
+    } else if (this.t < this.holdUntil && this.vy === 0) {
+      this.y = this.holdY;
     } else {
+      // the hold ends with the bounce (unless something else launched you meanwhile: a power, a stomp, a respawn)
+      if (this.holdUntil > 0) { if (this.vy === 0) this.vy = this.holdV; this.holdUntil = -1; }
       this.vy -= g * dt;
       this.y += this.vy * dt;
       if (this.vy < 0 && this.t >= this.knockUntil) this.landCheck(py, jumpX);
@@ -386,6 +426,7 @@ export class Engine {
   private wallHit(away: number) {
     const sp = Math.abs(this.vx);
     this.vx = away * sp * WALL_KEEP;
+    this.wallT = this.t;
     this.face = away;
     if (sp > 220) {
       this.events.push({ type: 'wall' });
@@ -397,9 +438,11 @@ export class Engine {
     for (const p of this.near(this.y - 10, py + 10)) {
       if (!(py >= p.y - 0.01 && this.y <= p.y)) continue;
       const [x, w] = this.geo(p);
-      if (this.x < x - HALF + 4 || this.x > x + w + HALF - 4) continue;
+      // the feet must be over the wood (not the middle of the picture): at least 2 units of foot on the plank
+      const [fl, fr] = this.face >= 0 ? [this.x + this.feet[0], this.x + this.feet[1]] : [this.x - this.feet[1], this.x - this.feet[0]];
+      if (Math.min(fr, x + w) - Math.max(fl, x) < 2) continue;
       if (p.kind === 'break' && !this.powerIs('visor')) {
-        if (p.gone < 0) { p.gone = this.t; this.events.push({ type: 'break' }); this.burst(x + w / 2, p.y, '#A77CF0', 10); }
+        if (p.gone < 0) { p.gone = this.t; this.events.push({ type: 'break' }); this.burst(x + w / 2, p.y, '#C98E57', 14); }
         continue;
       }
       if (!this.landable(p)) continue;
@@ -408,7 +451,11 @@ export class Engine {
       if (p.kind === 'spring' || p.kind === 'mate') { v = SPRING_JUMP * jumpX; this.events.push({ type: 'spring' }); this.pop('skySpring', this.x, p.y + 90, 'gold'); }
       else if (this.springLeft > 0) { this.springLeft -= 1; v = Math.max(v * BOOTS_X, SPRING_JUMP * 0.9 * jumpX); this.events.push({ type: 'spring' }); }
       if (p.kind === 'once' && !this.powerIs('visor')) { p.gone = this.t; this.burst(x + w / 2, p.y, '#FFFFFF', 8); }
-      this.vy = v;
+      // the feet stay on the plank for a moment (the squash), then launch
+      this.vy = 0;
+      this.holdV = v;
+      this.holdY = p.y;
+      this.holdUntil = this.t + LAND_HOLD;
       this.landedAt = this.t;
       this.burst(this.x, p.y, '#FFFFFF', 4);
       this.events.push({ type: 'land', floor: p.floor, kind: p.kind });
@@ -498,7 +545,7 @@ export class Engine {
       if (s < 0) break;
       this.slotOf.set(p.id, s);
       this.slotPlat[s] = p;
-      const look = p.kind === 'number' ? `number:${p.floor}` : p.kind;
+      const look = p.kind === 'number' ? `number:${p.floor}` : p.kind === 'break' ? `break:${Math.round(p.w)}:${p.id % 97}` : p.kind;
       if (this.looks[s] !== look) { this.looks[s] = look; this.dirty = true; }
     }
     const pl = new Array(NPL * 6).fill(0);
@@ -562,13 +609,14 @@ const TRAIL: Partial<Record<PowerId | 'jetpack', string>> = {
  */
 export function autoDir(e: Engine): number {
   const g = G * (e.powerIs('zerog') ? 0.45 : 1);
-  const apex = e.vy > 0 ? e.y + (e.vy * e.vy) / (2 * g) : e.y;
-  const tUp = e.vy > 0 ? e.vy / g : 0;
+  const vy = e.upV;
+  const apex = vy > 0 ? e.y + (vy * vy) / (2 * g) : e.y;
+  const tUp = vy > 0 ? vy / g : 0;
   let best: { cx: number; y: number; t: number } | null = null;
   for (const p of e.near(e.y - 2 * FL, apex)) {
     if (!e.landable(p) || p.y > apex - 12) continue;
-    if (e.vy <= 0 && p.y > e.y) continue;
-    if (p.y < e.y - 1 && e.vy > 0 && p.y < e.y - FL * 2) continue;
+    if (vy <= 0 && p.y > e.y) continue;
+    if (p.y < e.y - 1 && vy > 0 && p.y < e.y - FL * 2) continue;
     const tFall = Math.sqrt((2 * Math.max(0, apex - p.y)) / g);
     const tt = tUp + tFall;
     // a moving platform: where it will be when you come down
@@ -582,7 +630,7 @@ export function autoDir(e: Engine): number {
   // a drone in the way: get out from under it or out of its path (stomping is for people)
   for (const d of e.visibleDrones()) {
     const dx = droneX(d, e.pt) - e.x;
-    const top = e.vy > 0 ? apex + 40 : e.y + 100;
+    const top = vy > 0 ? apex + 40 : e.y + 100;
     if (d.dead < 0 && d.y > e.y - 30 && d.y < top && Math.abs(dx) < DRONE_R + HALF + 50) return dx > 0 ? -1 : 1;
   }
   if (!best) return 0;

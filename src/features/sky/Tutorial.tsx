@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+import Animated, { Easing, FadeInDown, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bulb } from '@/features/fuel/Tutorial';
 import { GameHeader, useTopY } from '@/features/game/GameHeader';
@@ -18,7 +19,7 @@ import { soundOf } from './PlayArea';
 
 const LESSONS: StringKey[] = ['skyTut1', 'skyTut2', 'skyTut3', 'skyTut4'];
 
-/** Sky Tower's How to play: hands-on, on a calm tower. Steer right, steer left, bounce off a wall, then climb to
+/** Sky Tower's How to play: hands-on, on a calm tower. Drag right, drag left, swipe into a wall, then climb to
  * floor 15 with the screen rising (no hearts: a fall just puts you back). */
 export function SkyTutorial({ onDone }: { onDone: () => void }) {
   const { k, W, H } = useFrame();
@@ -34,11 +35,19 @@ export function SkyTutorial({ onDone }: { onDone: () => void }) {
   const finished = step >= LESSONS.length;
   const next = () => { play('place'); held.current = 0; setStep((x) => { const n = x + 1; if (n === 3) engine.noRise = false; return n; }); };
 
+  // lessons 1 and 2 pass after about half a second of dragging the right way (checked on a timer, not on game events)
+  useEffect(() => {
+    const id = setInterval(() => {
+      const s0 = stepRef.current;
+      const want = s0 === 0 ? 1 : s0 === 1 ? -1 : 0;
+      if (want && engine.dragging && engine.vx * want > 120) { held.current += 1; if (held.current >= 8) next(); }
+    }, 60);
+    return () => clearInterval(id);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const onEvents = (ev: EngineEvent[]) => {
     soundOf(ev);
     const s = stepRef.current;
-    if (s === 0 && engine.input > 0) { held.current += 1; if (held.current > 25) next(); }
-    else if (s === 1 && engine.input < 0) { held.current += 1; if (held.current > 25) next(); }
     for (const e of ev) {
       if (s === 2 && e.type === 'wall') next();
       if (s === 3 && e.type === 'goal') next();
@@ -51,7 +60,7 @@ export function SkyTutorial({ onDone }: { onDone: () => void }) {
   return (
     <View style={s.root}>
       <Field engine={engine} W={W} H={H} oy={coachTop + 100 * k} k={k} char={you.char} running={!finished} canSteer={!finished} onEvents={onEvents}>
-        {step < 2 ? <HoldHints k={k} W={W} H={H} side={step === 0 ? 1 : -1} /> : null}
+        {step < 3 ? <DragHint k={k} W={W} H={H} dir={step === 0 ? 1 : step === 1 ? -1 : 0} fast={step === 2} /> : null}
         <Animated.View key={step} entering={FadeInDown.springify().damping(14)} style={{ position: 'absolute', top: coachTop, left: 18 * k, right: 18 * k, minHeight: 84 * k, backgroundColor: '#FFFFFF', borderRadius: 18 * k, padding: 12 * k, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 * k, boxShadow: `0px ${4 * k}px ${12 * k}px rgba(58,30,16,0.16)` }}>
           <Bulb k={k} />
           <Text style={{ flex: 1, fontFamily: heavyFont, fontSize: 15.5 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: C.brownDark, textAlign: isRTL ? 'right' : 'left' }}>{t(text)}</Text>
@@ -77,19 +86,45 @@ export function SkyTutorial({ onDone }: { onDone: () => void }) {
   );
 }
 
-/** the two halves of the screen, the one to hold lit up with "HOLD" and an arrow */
-export function HoldHints({ k, W, H, side }: { k: number; W: number; H: number; side: -1 | 0 | 1 }) {
-  const { t, titleFont } = useI18n();
-  const half = (s: -1 | 1) => (
-    <View pointerEvents="none" style={{ position: 'absolute', top: H * 0.3, height: H * 0.45, width: W / 2 - 10 * k, [s < 0 ? 'left' : 'right']: 4 * k, borderRadius: 22 * k, backgroundColor: side === s || side === 0 ? 'rgba(74,42,24,0.12)' : 'rgba(74,42,24,0.03)', borderWidth: 2 * k, borderColor: side === s || side === 0 ? 'rgba(74,42,24,0.35)' : 'transparent', borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={{ fontFamily: titleFont, fontSize: 28 * k, lineHeight: 40 * k, color: C.brownMid, opacity: side === s || side === 0 ? 1 : 0.3 }}>{s < 0 ? `◀ ${t('skyHold')}` : `${t('skyHold')} ▶`}</Text>
-    </View>
+/** a finger that slides along a track: "drag this way" (dir 0 = both ways, fast = a quick swipe into the wall) */
+export function DragHint({ k, W, H, dir, fast }: { k: number; W: number; H: number; dir: -1 | 0 | 1; fast?: boolean }) {
+  const { t, titleFont, isRTL } = useI18n();
+  const span = W * 0.32;
+  const ph = useSharedValue(0);
+  useEffect(() => {
+    ph.value = 0;
+    ph.value = withRepeat(withTiming(1, { duration: fast ? 900 : 1600, easing: Easing.inOut(Easing.quad) }), -1, dir === 0);
+  }, [dir, fast]); // eslint-disable-line react-hooks/exhaustive-deps
+  const finger = useAnimatedStyle(() => {
+    const p = ph.value;
+    // one way: slide, then lift and come back; both ways: back and forth
+    const from = dir === 0 ? -span : -span * dir;
+    const x = dir === 0 ? from + 2 * span * p : from + 2 * span * dir * Math.min(1, p / (fast ? 0.45 : 0.75));
+    const lift = dir !== 0 && p > (fast ? 0.45 : 0.75) ? 1 : 0;
+    return { opacity: lift ? 0 : 1, transform: [{ translateX: x }, { scale: lift ? 0.9 : 1 }] };
+  });
+  const trail = useAnimatedStyle(() => ({ opacity: 0.25 + 0.5 * Math.sin(ph.value * Math.PI) }));
+  const arrow = (d: -1 | 1) => (
+    <Svg width={30 * k} height={30 * k} viewBox="0 0 30 30" style={{ transform: [{ scaleX: d }] }}>
+      <Path d="M8 5 L22 15 L8 25" stroke={C.brownMid} strokeWidth={5} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
   );
   return (
-    <>
-      {half(-1)}
-      {half(1)}
-    </>
+    <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: H * 0.62, alignItems: 'center' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 * k }}>
+        {dir <= 0 ? arrow(-1) : null}
+        <Text style={{ fontFamily: titleFont, fontSize: 30 * k, lineHeight: 42 * k, color: C.brownMid }}>{t(fast ? 'skySwipe' : 'skyDrag')}</Text>
+        {dir >= 0 ? arrow(1) : null}
+      </View>
+      <Animated.View style={[{ marginTop: 18 * k, width: span * 2 + 40 * k, height: 10 * k, borderRadius: 5 * k, backgroundColor: 'rgba(74,42,24,0.22)' }, trail]} />
+      <Animated.View style={[{ position: 'absolute', top: 48 * k, alignItems: 'center' }, finger]}>
+        <View style={{ width: 34 * k, height: 34 * k, borderRadius: 17 * k, backgroundColor: 'rgba(255,255,255,0.55)', borderWidth: 2 * k, borderColor: 'rgba(74,42,24,0.35)' }} />
+        <Svg width={46 * k} height={58 * k} viewBox="0 0 46 58" style={{ marginTop: -22 * k, marginLeft: 14 * k, transform: [{ scaleX: isRTL ? -1 : 1 }] }}>
+          <Path d="M14 6 a5 5 0 0 1 10 0 V26 a5 5 0 0 1 9 -1 a5 5 0 0 1 8 2 V44 c0 8 -6 13 -14 13 h-6 c-7 0 -11 -4 -14 -10 L1 36 a5 5 0 0 1 8 -5 L14 37 Z" fill="#FFFFFF" stroke={C.brownDark} strokeWidth={2.6} strokeLinejoin="round" />
+          <Path d="M24 24 V34 M33 26 V35" stroke={C.brownDark} strokeWidth={2} strokeLinecap="round" />
+        </Svg>
+      </Animated.View>
+    </View>
   );
 }
 

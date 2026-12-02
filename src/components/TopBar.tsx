@@ -6,13 +6,23 @@ import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
 import { SparksPill } from './SparksPill';
 
-/** Back button, centred title, Sparks pill. Mirrors in Arabic. */
-export function TopBar({ k, title }: { k: number; title: string }) {
+/**
+ * Back button, centred title, Sparks pill. Mirrors in Arabic. With `band`, the bar sits on its own solid cream band
+ * and the page's list scrolls under it, so cards never run into the title (Yazan 2026-12-02).
+ */
+export function TopBar({ k, title, band }: { k: number; title: string; band?: boolean }) {
   const { isRTL, t, titleFont } = useI18n();
   const insets = useSafeAreaInsets();
   const top = Math.max(34 * k, insets.top + 6 * k);
   return (
-    <View style={{ position: 'absolute', top, left: 18 * k, right: 18 * k, height: 44 * k, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between', zIndex: 20 }}>
+    <>
+      {band ? (
+        <View
+          pointerEvents="none"
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, height: top + 56 * k, zIndex: 19, backgroundColor: C.cream, borderBottomLeftRadius: 26 * k, borderBottomRightRadius: 26 * k, borderBottomWidth: 1.5 * k, borderColor: 'rgba(74,42,24,0.10)', boxShadow: `0px ${4 * k}px ${14 * k}px rgba(58,30,16,0.14)` }}
+        />
+      ) : null}
+      <View style={{ position: 'absolute', top, left: 18 * k, right: 18 * k, height: 44 * k, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between', zIndex: 20 }}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t('back')}
@@ -30,6 +40,7 @@ export function TopBar({ k, title }: { k: number; title: string }) {
         <Text numberOfLines={1} style={{ fontFamily: titleFont, fontSize: 24 * k, lineHeight: 32 * k, color: C.brownDark, letterSpacing: 0.3 * k, includeFontPadding: false }}>{title}</Text>
       </View>
       <SparksPill value={85} max={100} k={k * 0.88} />
-    </View>
+      </View>
+    </>
   );
 }
