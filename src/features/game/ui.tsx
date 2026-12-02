@@ -77,7 +77,8 @@ export function BigButton({ k, label, onPress, tone = 'green', icon }: { k: numb
         <View style={{ height: 50 * k, borderRadius: r, boxShadow: pressed ? `0px ${1 * k}px 0px ${c.ledge}` : `0px ${4 * k}px 0px ${c.ledge}, 0px ${8 * k}px ${14 * k}px rgba(90,52,32,0.14)`, transform: [{ translateY: pressed ? 3 * k : 0 }] }}>
           <View style={{ flex: 1, borderRadius: r, borderWidth: 2.5 * k, borderColor: C.cream, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', flexDirection: isRTL ? 'row-reverse' : 'row', gap: 8 * k, paddingHorizontal: 14 * k }}>
             <LinearGradient colors={[c.top, c.bottom]} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
-            {icon}
+            {/* the icon sits in its own View so it paints above the gradient (on web an absolute layer covers a bare svg) */}
+            {icon ? <View>{icon}</View> : null}
             <Text numberOfLines={1} style={{ fontFamily: titleFont, fontSize: (lang === 'ar' ? 19 : 20) * k, lineHeight: (lang === 'ar' ? 30 : 26) * k, color: C.brownDark, includeFontPadding: false, marginTop: lang === 'ar' ? 4 * k : 0 }}>{label}</Text>
           </View>
         </View>
