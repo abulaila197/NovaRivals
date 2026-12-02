@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import Animated, { Easing, FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming, ZoomIn } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming, ZoomIn } from 'react-native-reanimated';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { getPrefs, onPrefs, play, setPrefs, type Prefs } from '@/features/sound';
 import { useI18n } from '@/i18n';
@@ -183,17 +183,22 @@ export function SettingsSheet({ k, onClose }: { k: number; onClose: () => void }
 export function BoxSheet({ k, prize, onCollect }: { k: number; prize: BoxPrize; onCollect: () => void }) {
   const { t, heavyFont, isRTL } = useI18n();
   const [open, setOpen] = useState(false);
-  const bob = useSharedValue(0);
+  // the chest wiggles until it is tapped, then pops with a glow behind it
+  const wig = useSharedValue(0);
+  const pop = useSharedValue(0);
+  const glow = useSharedValue(0);
   useEffect(() => {
-    bob.value = withSequence(withTiming(-8, { duration: 260 }), withSpring(0, { damping: 5 }));
+    wig.value = withRepeat(withSequence(withTiming(-6, { duration: 90 }), withTiming(6, { duration: 90 }), withTiming(-4, { duration: 80 }), withTiming(0, { duration: 80 }), withDelay(900, withTiming(0, { duration: 1 }))), -1);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const lid = useSharedValue(0);
-  const st = useAnimatedStyle(() => ({ transform: [{ translateY: bob.value * k }] }));
-  const lidSt = useAnimatedStyle(() => ({ transform: [{ translateY: -lid.value * 30 * k }, { rotate: `${-lid.value * 18}deg` }], opacity: 1 - lid.value * 0.15 }));
+  const st = useAnimatedStyle(() => ({ transform: [{ rotate: `${wig.value}deg` }, { scale: 1 + pop.value * 0.12 }] }));
+  const glowSt = useAnimatedStyle(() => ({ opacity: glow.value * 0.8, transform: [{ scale: 0.6 + glow.value * 0.45 }] }));
   const doOpen = () => {
     if (open) return;
     play('box');
-    lid.value = withTiming(1, { duration: 380, easing: Easing.out(Easing.back(2)) });
+    cancelAnimation(wig);
+    wig.value = withTiming(0, { duration: 80 });
+    pop.value = withSequence(withTiming(1, { duration: 160, easing: Easing.out(Easing.quad) }), withSpring(0, { damping: 6 }));
+    glow.value = withTiming(1, { duration: 420 });
     setTimeout(() => setOpen(true), 260);
   };
   const items: { key: string; art?: number; n: number }[] = [
@@ -203,22 +208,10 @@ export function BoxSheet({ k, prize, onCollect }: { k: number; prize: BoxPrize; 
   return (
     <Sheet k={k}>
       <SheetTitle k={k}>{t('rewardBox')}</SheetTitle>
-      <Pressable onPress={doOpen} accessibilityRole="button" accessibilityLabel={t('open')} style={{ alignItems: 'center', height: 130 * k, justifyContent: 'flex-end' }}>
-        <Animated.View style={[{ width: 150 * k, height: 120 * k }, st]}>
-          {/* chest body */}
-          <Svg width={150 * k} height={120 * k} viewBox="0 0 150 120" style={{ position: 'absolute' }}>
-            <Rect x={18} y={52} width={114} height={62} rx={12} fill="#B9773D" stroke="#5A3420" strokeWidth={4} />
-            <Rect x={18} y={74} width={114} height={10} fill="#8E5527" />
-            <Rect x={64} y={52} width={22} height={62} fill="#F0C14A" stroke="#5A3420" strokeWidth={3} />
-          </Svg>
-          {/* lid */}
-          <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: 150 * k, height: 70 * k }, lidSt]}>
-            <Svg width={150 * k} height={70 * k} viewBox="0 0 150 70">
-              <Path d="M14 58V40c0-14 10-24 24-24h74c14 0 24 10 24 24v18z" fill="#D08A47" stroke="#5A3420" strokeWidth={4} strokeLinejoin="round" />
-              <Rect x={64} y={16} width={22} height={42} fill="#F0C14A" stroke="#5A3420" strokeWidth={3} />
-              <Rect x={68} y={46} width={14} height={16} rx={3} fill="#5A3420" />
-            </Svg>
-          </Animated.View>
+      <Pressable onPress={doOpen} accessibilityRole="button" accessibilityLabel={t('open')} style={{ alignItems: 'center', height: 160 * k, justifyContent: 'center' }}>
+        <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 18 * k, width: 136 * k, height: 136 * k, borderRadius: 68 * k, backgroundColor: '#FFE7A0', boxShadow: `0px 0px ${22 * k}px ${8 * k}px #FFE7A0` }, glowSt]} />
+        <Animated.View style={[{ width: 150 * k, height: 150 * k }, st]}>
+          <Image source={require('../../../assets/images/reward-chest.webp')} style={{ width: 150 * k, height: 150 * k }} contentFit="contain" />
         </Animated.View>
       </Pressable>
       {open ? (
