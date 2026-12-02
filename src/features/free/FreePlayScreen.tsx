@@ -27,7 +27,7 @@ export function FreePlayScreen() {
       <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
       <TopBar k={k} title={t('modeFree')} />
       <ScrollView contentContainerStyle={{ paddingTop: top, paddingBottom: 40 * k, alignItems: 'center', gap: 18 * k }}>
-        <GameGrid>{GAME_LIST.map((g) => <FreeCard key={g.id} k={k} game={g} label={t('score')} />)}</GameGrid>
+        <GameGrid>{GAME_LIST.map((g) => <FreeCard key={g.id} k={k} game={g} label={t(g.freeLabel ?? 'score')} />)}</GameGrid>
       </ScrollView>
     </View>
   );

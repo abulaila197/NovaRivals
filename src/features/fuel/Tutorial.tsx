@@ -97,7 +97,7 @@ export function FuelTutorial({ onDone }: { onDone: () => void }) {
   );
 }
 
-function Bulb({ k }: { k: number }) {
+export function Bulb({ k }: { k: number }) {
   const g = useSharedValue(0);
   useEffect(() => { g.value = withRepeat(withTiming(1, { duration: 900, easing: Easing.inOut(Easing.sin) }), -1, true); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const st = useAnimatedStyle(() => ({ opacity: 0.4 + g.value * 0.6 }));

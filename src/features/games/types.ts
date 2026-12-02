@@ -44,6 +44,8 @@ export type GamePlayProps<L extends BaseLevel> = {
   onAction?: (a: PlayAction) => void;
   /** Co-op: each time this goes up, the teammate does one correct piece */
   assistTick?: number;
+  /** the game is paused (a live game stops its world; turn-based games only need `locked`) */
+  paused?: boolean;
 };
 
 /**
@@ -79,4 +81,8 @@ export type GameDef<L extends BaseLevel = BaseLevel> = {
   /** the little board drawn on the game's card, and the card's background art */
   CardArt: ComponentType<{ k: number; size: number }>;
   cardBg: number;
+  /** optional: the play area fills the whole screen behind the header and strip (Meteor Slash); modes draw it first */
+  fullScreen?: boolean;
+  /** optional: the Free play card shows this label beside the saved score (Meteor Slash: best score) */
+  freeLabel?: StringKey;
 };

@@ -289,22 +289,7 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
   const frozen = now < c.frozenUntil;
   const locked = phase !== 'play' || now < c.lockUntil || !!cast || !!fx;
   const boardTop = areaTop + 52 * k + 20 * k;
-
-  return (
-    <View style={s.root}>
-      <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
-      <GameHeader k={k} title={title ?? `${t('round')} ${round + 1}/${levels.length}`} hearts={game.hearts ? hearts : undefined} onBack={() => { if (phase === 'play' || phase === 'intro') { setAskQuit(true); setPaused(true); } else onQuit?.(); }} onPause={() => { if (phase === 'play' || phase === 'intro') setPaused(true); }} />
-
-      {/* you vs rival strip: faces, effect bars, your play time in the middle */}
-      <View style={{ position: 'absolute', top: stripTop, left: 16 * k, right: 16 * k, height: stripH, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <SideChip k={k} side={you} bar={c.youBar} ready={c.youBar >= 1 && !locked} onPress={youCast} label={t('you')} />
-        <View style={{ alignItems: 'center' }}>
-          <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 22 * k, lineHeight: 28 * k, color: C.brownDark }}>{fmtTime(c.you)}</Text>
-        </View>
-        <SideChip k={k} side={rival} bar={c.rivalBar} end frozen={frozen} frozenMs={frozen ? c.frozenUntil - now : 0} effect={effectOf(you)} mood={phase === 'play' ? (SHOT_MOOD ?? c.mood) : null} />
-      </View>
-
-      {lv ? (
+  const area = lv ? (
         <PlayArea
           key={`${round}-${replayed.current.has(round) ? 'r' : ''}-${restarts}`}
           k={k}
@@ -315,6 +300,7 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
           hearts={hearts}
           setHearts={setHearts}
           locked={locked || paused}
+          paused={busy}
           boardFx={fx ? { id: fx.id, ms: fx.ms, at: fx.key } : null}
           onSolved={() => finishRound(true)}
           onOutOfHearts={() => setSheet('hearts')}
@@ -330,7 +316,25 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
             if (a.kind === 'unplace') cc.placed = Math.max(0, cc.placed - 1);
           }}
         />
-      ) : null}
+  ) : null;
+
+  return (
+    <View style={s.root}>
+      <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
+      {/* a full-screen game (Meteor Slash) plays behind the header and strip */}
+      {game.fullScreen ? area : null}
+      <GameHeader k={k} title={title ?? `${t('round')} ${round + 1}/${levels.length}`} hearts={game.hearts ? hearts : undefined} onBack={() => { if (phase === 'play' || phase === 'intro') { setAskQuit(true); setPaused(true); } else onQuit?.(); }} onPause={() => { if (phase === 'play' || phase === 'intro') setPaused(true); }} />
+
+      {/* you vs rival strip: faces, effect bars, your play time in the middle */}
+      <View style={{ position: 'absolute', top: stripTop, left: 16 * k, right: 16 * k, height: stripH, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <SideChip k={k} side={you} bar={c.youBar} ready={c.youBar >= 1 && !locked} onPress={youCast} label={t('you')} />
+        <View style={{ alignItems: 'center' }}>
+          <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 22 * k, lineHeight: 28 * k, color: C.brownDark }}>{fmtTime(c.you)}</Text>
+        </View>
+        <SideChip k={k} side={rival} bar={c.rivalBar} end frozen={frozen} frozenMs={frozen ? c.frozenUntil - now : 0} effect={effectOf(you)} mood={phase === 'play' ? (SHOT_MOOD ?? c.mood) : null} />
+      </View>
+
+      {lv && !game.fullScreen ? area : null}
 
       {phase === 'intro' ? (
         <Animated.View entering={ZoomIn.springify().damping(10)} exiting={FadeOut} pointerEvents="none" style={{ position: 'absolute', top: boardTop + 60 * k, left: 0, right: 0, alignItems: 'center', zIndex: 40 }}>

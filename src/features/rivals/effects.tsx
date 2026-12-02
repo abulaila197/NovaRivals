@@ -39,15 +39,21 @@ const fill = { position: 'absolute' as const, top: 0, left: 0, right: 0, bottom:
  * A board with its effect. `children` is the board; effects that change the board itself draw copies of it (never
  * touchable). `colorAt` gives the colour under a point of the board (for Pixel).
  */
-export function BoardFx({ fx, S, radius, grid, colorAt, children }: { fx: BoardEffect | null; S: number; radius: number; grid: BoardGrid; colorAt: (x: number, y: number) => string; children: ReactNode }) {
+export function BoardFx({ fx, S, radius, grid, colorAt, children, copy, unit }: {
+  fx: BoardEffect | null; S: number; radius: number; grid: BoardGrid; colorAt: (x: number, y: number) => string; children: ReactNode;
+  /** optional: what the board's copies draw instead of the board itself (Meteor Slash: a light copy of its field) */
+  copy?: ReactNode;
+  /** optional: the effects' size unit (default S / 340); a full-screen game keeps the pieces at a phone board's size */
+  unit?: number;
+}) {
   // Sovereign: the light follows your finger when you move it on the board
   const fx_ = useSharedValue(-1);
   const fy_ = useSharedValue(-1);
   const onTouch = (e: GestureResponderEvent) => { fx_.value = e.nativeEvent.locationX; fy_.value = e.nativeEvent.locationY; };
   useEffect(() => { fx_.value = -1; fy_.value = -1; }, [fx?.at]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!fx) return <View style={{ width: S, height: S }}>{children}</View>;
-  const u = S / 340;
-  const p = { S, u, ms: fx.ms, radius, grid, board: children };
+  const u = unit ?? S / 340;
+  const p = { S, u, ms: fx.ms, radius, grid, board: copy ?? children };
   const onBoard = fx.id === 'groundPound' || fx.id === 'underwater' || fx.id === 'mindBlur';
   return (
     <View style={{ width: S, height: S }} onTouchStart={fx.id === 'blackout' ? onTouch : undefined} onTouchMove={fx.id === 'blackout' ? onTouch : undefined}>
@@ -56,7 +62,7 @@ export function BoardFx({ fx, S, radius, grid, colorAt, children }: { fx: BoardE
         {fx.id === 'visorFog' ? <VisorFog {...p} /> : null}
         {fx.id === 'static' ? <Static {...p} /> : null}
         {fx.id === 'underwater' ? <Underwater {...p} /> : null}
-        {fx.id === 'pixelate' ? <Pixelate {...p} colorAt={colorAt} /> : null}
+        {fx.id === 'pixelate' ? <Pixelate {...p} colorAt={colorAt} live={!!copy} /> : null}
         {fx.id === 'boltRain' ? <BoltRain {...p} /> : null}
         {fx.id === 'cautionTape' ? <CautionTape {...p} /> : null}
         {fx.id === 'groundPound' ? <GroundPound {...p} /> : null}
@@ -199,14 +205,22 @@ function Strip({ i, h, S, u, t, board }: { i: number; h: number; S: number; u: n
   );
 }
 
-/** Pixel: the board itself turns into big pixels. */
-function Pixelate({ S, u, colorAt }: FX & { colorAt: (x: number, y: number) => string }) {
-  const b = 11 * u;
+/** Pixel: the board itself turns into big pixels. A live board (Meteor Slash) is sampled again 6 times a second, so
+ * the meteors move on as blocks. */
+function Pixelate({ S, u, colorAt, live }: FX & { colorAt: (x: number, y: number) => string; live?: boolean }) {
+  // at most about 34 pixels across (26 on a live board), so a big (full-screen) field stays light
+  const b = Math.max(11 * u, S / (live ? 26 : 34));
   const N = Math.ceil(S / b);
-  const rects = useMemo(() => {
+  const sample = () => {
     const out: { x: number; y: number; c: string }[] = [];
     for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) out.push({ x: c * b, y: r * b, c: colorAt(Math.min(S - 1, c * b + b / 2), Math.min(S - 1, r * b + b / 2)) });
     return out;
+  };
+  const [rects, setRects] = useState(sample);
+  useEffect(() => {
+    if (!live) return;
+    const id = setInterval(() => setRects(sample()), 160);
+    return () => clearInterval(id);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Svg width={S} height={S}>

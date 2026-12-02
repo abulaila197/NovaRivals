@@ -129,18 +129,7 @@ function CoopRunView({ game: def, you, mate, board }: { game: GameDef<any>; you:
   const areaTop = stripTop + 70 * k;
   const bottomPad = Math.max(20 * k, insets.bottom + 10 * k);
   const urgent = left <= 10;
-  return (
-    <View style={s.root}>
-      <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
-      <GameHeader k={k} title={`${t('game')} ${game + 1}/${SIZES.length}`} hearts={def.hearts ? hearts : undefined} onBack={() => { if (phase === 'play') { setAskQuit(true); setPaused(true); } else router.canGoBack() ? router.back() : router.replace('/'); }} onPause={() => { if (phase === 'play') setPaused(true); }} />
-      <View style={{ position: 'absolute', top: stripTop, left: 16 * k, right: 16 * k, height: 64 * k, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <MateChip k={k} side={you} label={t('you')} />
-        <View style={{ alignItems: 'center', backgroundColor: urgent ? '#E8454F' : C.cream, borderRadius: 18 * k, paddingHorizontal: 16 * k, paddingVertical: 2 * k, boxShadow: `0px ${2 * k}px ${8 * k}px ${C.shadow}` }}>
-          <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 28 * k, lineHeight: 36 * k, color: urgent ? '#FFFFFF' : C.brownDark }}>{fmtTime(left)}</Text>
-        </View>
-        <MateChip k={k} side={mate} end label={mate.name[lang]} progress={helpClock.current / helpEvery} />
-      </View>
-      {lv && phase !== 'hello' ? (
+  const area = lv && phase !== 'hello' ? (
         <PlayArea
           key={`${game}-${restarts}`}
           k={k}
@@ -151,12 +140,27 @@ function CoopRunView({ game: def, you, mate, board }: { game: GameDef<any>; you:
           hearts={hearts}
           setHearts={setHearts}
           locked={phase !== 'play' || paused}
+          paused={busy}
           assistTick={assist}
           onSolved={onSolved}
           onOutOfHearts={() => setSheet('hearts')}
           onBusy={setBoardBusy}
         />
-      ) : null}
+  ) : null;
+  return (
+    <View style={s.root}>
+      <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
+      {/* a full-screen game (Meteor Slash) plays behind the header and strip */}
+      {def.fullScreen ? area : null}
+      <GameHeader k={k} title={`${t('game')} ${game + 1}/${SIZES.length}`} hearts={def.hearts ? hearts : undefined} onBack={() => { if (phase === 'play') { setAskQuit(true); setPaused(true); } else router.canGoBack() ? router.back() : router.replace('/'); }} onPause={() => { if (phase === 'play') setPaused(true); }} />
+      <View style={{ position: 'absolute', top: stripTop, left: 16 * k, right: 16 * k, height: 64 * k, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <MateChip k={k} side={you} label={t('you')} />
+        <View style={{ alignItems: 'center', backgroundColor: urgent ? '#E8454F' : C.cream, borderRadius: 18 * k, paddingHorizontal: 16 * k, paddingVertical: 2 * k, boxShadow: `0px ${2 * k}px ${8 * k}px ${C.shadow}` }}>
+          <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 28 * k, lineHeight: 36 * k, color: urgent ? '#FFFFFF' : C.brownDark }}>{fmtTime(left)}</Text>
+        </View>
+        <MateChip k={k} side={mate} end label={mate.name[lang]} progress={helpClock.current / helpEvery} />
+      </View>
+      {!def.fullScreen ? area : null}
       {phase === 'between' ? (
         <Animated.View entering={ZoomIn.springify().damping(10)} exiting={FadeOut} pointerEvents="none" style={{ position: 'absolute', top: H * 0.42, left: 0, right: 0, alignItems: 'center', zIndex: 40 }}>
           <View style={{ backgroundColor: C.cream, borderRadius: 22 * k, paddingHorizontal: 26 * k, paddingVertical: 8 * k, boxShadow: `0px ${5 * k}px 0px #D9C3A0` }}>

@@ -16,6 +16,9 @@ const SOURCES = {
   helper: require('../../../assets/sounds/helper.wav'),
   win: require('../../../assets/sounds/win.wav'),
   box: require('../../../assets/sounds/box.wav'),
+  // Meteor Slash: a blade swish on a cut, a mine going off
+  slice: require('../../../assets/sounds/slice.wav'),
+  boom: require('../../../assets/sounds/boom.wav'),
 };
 export type SoundName = keyof typeof SOURCES;
 

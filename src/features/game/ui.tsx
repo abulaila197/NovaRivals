@@ -15,6 +15,9 @@ export const HELPER_ART: Record<HelperId, number> = {
   scan: require('../../../assets/helpers/scan.webp'),
   undo: require('../../../assets/helpers/undo.webp'),
   extra: require('../../../assets/helpers/extra.webp'),
+  slow: require('../../../assets/helpers/slow.webp'),
+  blast: require('../../../assets/helpers/blast.webp'),
+  shield: require('../../../assets/helpers/shield.webp'),
 };
 
 export const HEART = 'M12 21C5 15.5 1 12 1 7.2 1 3.8 3.6 1.3 6.8 1.3c2.2 0 4 1.2 5.2 3 1.2-1.8 3-3 5.2-3 3.2 0 5.8 2.5 5.8 5.9C23 12 19 15.5 12 21z';

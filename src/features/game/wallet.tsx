@@ -6,12 +6,12 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
  * Helpers you carry between games. Moon Camp and Star Links use Reveal / Fix / Scan (Yazan 2026-11-27); Fuel Up uses
  * Reveal / Undo / Extra capsule (Yazan 2026-12-02). Reveal is the same helper (and the same count) in every game.
  */
-export type HelperId = 'reveal' | 'fix' | 'scan' | 'undo' | 'extra';
+export type HelperId = 'reveal' | 'fix' | 'scan' | 'undo' | 'extra' | 'slow' | 'blast' | 'shield';
 /** every helper, in the order a box shows them */
-export const ALL_HELPERS: HelperId[] = ['reveal', 'fix', 'scan', 'undo', 'extra'];
+export const ALL_HELPERS: HelperId[] = ['reveal', 'fix', 'scan', 'undo', 'extra', 'slow', 'blast', 'shield'];
 /** Moon Camp and Star Links' three */
 export const HELPERS: HelperId[] = ['reveal', 'fix', 'scan'];
-const none = (): Record<HelperId, number> => ({ reveal: 0, fix: 0, scan: 0, undo: 0, extra: 0 });
+const none = (): Record<HelperId, number> => ({ reveal: 0, fix: 0, scan: 0, undo: 0, extra: 0, slow: 0, blast: 0, shield: 0 });
 
 /**
  * Sparks + helper counts + the box counter, saved on the phone.
@@ -21,7 +21,7 @@ const none = (): Record<HelperId, number> => ({ reveal: 0, fix: 0, scan: 0, undo
 export type Wallet = { sparks: number; helpers: Record<HelperId, number>; gamesSinceBox: Partial<Record<GameId, number>> };
 const KEY = 'nr.wallet.v1';
 export const SPARKS_MAX = 100;
-const START: Wallet = { sparks: 85, helpers: { reveal: 1, fix: 1, scan: 1, undo: 1, extra: 1 }, gamesSinceBox: {} };
+const START: Wallet = { sparks: 85, helpers: { reveal: 1, fix: 1, scan: 1, undo: 1, extra: 1, slow: 1, blast: 1, shield: 1 }, gamesSinceBox: {} };
 
 /** A box comes every this many finished games (Yazan 2026-11-28). */
 export const BOX_EVERY = 10;
