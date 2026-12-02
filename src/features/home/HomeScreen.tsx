@@ -39,13 +39,6 @@ const OPEN: Partial<Record<keyof typeof STAMPS, () => void>> = {
   characters: () => router.push('/characters'),
 };
 
-/** Where each mode button leads. */
-const MODE_ROUTE: Record<ModeKey, '/free' | '/league' | '/tournament' | '/coop'> = {
-  free: '/free',
-  league: '/league',
-  tournament: '/tournament',
-  race: '/coop',
-};
 
 // Picture ratios
 const LOGO_AR = 806 / 837; // logo with its baked shadow (16 dp padding around a 148 dp logo)
@@ -234,7 +227,7 @@ export function HomeScreen() {
             const locked = m.key !== 'free' && !modesOpen;
             return (
               <ModeRise key={m.key} p={uiModes[i]} k={k}>
-                <ModeButton k={k} h={52} mode={m.key} label={t(m.label)} locked={locked} onPress={() => { if (locked) { play('wrong'); setLockNote(Date.now()); } else router.push(MODE_ROUTE[m.key]); }} />
+                <ModeButton k={k} h={52} mode={m.key} label={t(m.label)} locked={locked} onPress={() => { if (locked) { play('wrong'); setLockNote(Date.now()); } else router.push(`/loading/${m.key}`); }} />
               </ModeRise>
             );
           })}
