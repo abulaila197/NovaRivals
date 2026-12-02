@@ -44,8 +44,8 @@ export const CRYSTAL_FORMULA: RivalFormula = {
     learnLost: { minProg: 0.3 },
     fullSpread: true,
   },
-  // a rival is never quicker than 1.1 x a perfect player on the same falling pieces
-  rivalTime: { spread1: 0.2, spreadPerStar: 0.028, round3: 2 / 3, min: 0.5, max: 2.3, floor: 1.1 },
+  // a rival is never quicker than 1.25 x a perfect player on the same falling pieces
+  rivalTime: { spread1: 0.2, spreadPerStar: 0.028, round3: 2 / 3, min: 0.5, max: 2.3, floor: 1.25 },
   chase: {
     // a mistake = a swap that slides back and a second look (1.2 to 2.2 s); 1 star about 6%, 5 stars about 1.5%
     err1: 0.06, errPerStar: 0.011, errFrom: 1.2, errExtra: 1.0, jitter: 0.25,
