@@ -21,9 +21,9 @@ export const POWER_OF: Record<CharId, PowerId> = {
   argo: 'timefreeze', sovereign: 'stairs', halo: 'wings',
 };
 export const POWER_IDS: PowerId[] = ['visor', 'zap', 'bubble', 'bridge', 'gear', 'claw', 'wall', 'zerog', 'tailwind', 'rocket', 'auto', 'warp', 'timefreeze', 'stairs', 'wings'];
-/** how long each power lasts (s); 0 = a single hit */
+/** how long each power lasts (s); the single hits (zap, bridge, gear, warp, stairs) play their picture this long */
 export const POWER_S: Record<PowerId, number> = {
-  visor: 8, zap: 0, bubble: 2.2, bridge: 0, gear: 0, claw: 1.7, wall: 6, zerog: 5, tailwind: 2.2, rocket: 1.4, auto: 6, warp: 0.6, timefreeze: 8, stairs: 0, wings: 6,
+  visor: 8, zap: 0.9, bubble: 2.2, bridge: 1, gear: 4, claw: 1.7, wall: 6, zerog: 5, tailwind: 2.2, rocket: 1.4, auto: 6, warp: 0.8, timefreeze: 8, stairs: 1.2, wings: 6,
 };
 
 export type Tone = 'plain' | 'combo' | 'gold' | 'bad' | 'power' | 'heart' | 'shield';
@@ -109,11 +109,16 @@ export class Engine {
   /** the renderer's slots: which platform each holds, and its look */
   slotOf = new Map<number, number>();
   slotPlat: (Plat | null)[] = new Array(NPL).fill(null);
-  looks: (PlatKind | null)[] = new Array(NPL).fill(null);
+  /** each slot's look: the kind, and the floor number of a number floor ("number:40") */
+  looks: (string | null)[] = new Array(NPL).fill(null);
   droneSlot: (Drone | null)[] = new Array(ND).fill(null);
   dirty = true;
   rand: () => number;
   autopilot = false;
+  /** How to play: the screen does not rise yet */
+  noRise = false;
+  /** the demo: the screen rises this many times faster */
+  riseX = 1;
   /** a test run (the bot timing a tower) skips the pictures' particles */
   headless = false;
   readonly goal: number;
@@ -185,6 +190,17 @@ export class Engine {
     for (let f = f0; f <= f1; f++) for (const p of this.tower.floor(f)) out.push(p);
     for (const p of this.extras) if (p.y >= lo - FL && p.y <= hi + FL && (p.until === undefined || this.t <= p.until)) out.push(p);
     return out;
+  }
+
+  /** put the character on floor f's standable platform (the demo and tests start mid-tower) */
+  placeAt(f: number) {
+    const p = this.tower.floor(f).find((q) => this.solid(q)) ?? this.tower.floor(f + 1).find((q) => this.solid(q));
+    if (p) { const [x, w] = this.geo(p); this.x = x + w / 2; this.y = p.y; } else this.y = f * FL;
+    this.vy = JUMP;
+    this.vx = 0;
+    this.best = Math.max(this.best, f);
+    this.lastFloor = f;
+    this.cam = this.y - this.vh * 0.3;
   }
 
   // ---------- helpers and power ----------
@@ -340,9 +356,10 @@ export class Engine {
     if (this.combo && this.t - this.comboT > COMBO_S) this.endCombo();
 
     // the camera: follows you up, and rises by itself
-    let r = this.t < this.safeUntil ? 0 : rise(this.D(this.best), this.t);
+    let r = this.t < this.safeUntil || this.noRise ? 0 : rise(this.D(this.best), this.t);
     if (this.powerIs('timefreeze')) r = 0;
     if (this.hexIs('blackout')) r *= 1.6;
+    r *= this.riseX;
     this.cam = Math.max(this.cam + r * dt, this.y - this.vh * FOLLOW);
 
     // falling off the bottom
@@ -474,14 +491,15 @@ export class Engine {
     const list = this.near(lo, hi).filter((p) => p.y >= lo && p.y <= hi && !(p.gone >= 0 && this.t - p.gone > 0.8));
     // keep slots stable: free the ones that left
     const ids = new Set(list.map((p) => p.id));
-    for (const [id, s] of this.slotOf) if (!ids.has(id)) { this.slotOf.delete(id); this.slotPlat[s] = null; if (this.looks[s] !== null) { this.looks[s] = null; } }
+    for (const [id, s] of this.slotOf) if (!ids.has(id)) { this.slotOf.delete(id); this.slotPlat[s] = null; }
     for (const p of list) {
       if (this.slotOf.has(p.id)) continue;
       const s = this.slotPlat.indexOf(null);
       if (s < 0) break;
       this.slotOf.set(p.id, s);
       this.slotPlat[s] = p;
-      if (this.looks[s] !== p.kind) { this.looks[s] = p.kind; this.dirty = true; }
+      const look = p.kind === 'number' ? `number:${p.floor}` : p.kind;
+      if (this.looks[s] !== look) { this.looks[s] = look; this.dirty = true; }
     }
     const pl = new Array(NPL * 6).fill(0);
     for (let s = 0; s < NPL; s++) {

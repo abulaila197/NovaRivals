@@ -59,11 +59,11 @@ export const dMatch = (n: number) => 0.06 + 0.1 * (clamp(n, 1, 9) - 1);
 export const D_MATCH_CLIMB = 0.002; // per floor
 
 /** match goals: floors to reach for tower levels 1..9 */
-export const GOALS = [25, 35, 45, 55, 70, 85, 100, 120, 150];
+export const GOALS = [40, 55, 70, 90, 110, 130, 150, 175, 200];
 export const goalOf = (n: number) => GOALS[clamp(Math.round(n), 1, 9) - 1];
 
 /** platforms: width by D (units), the floor each kind opens at, and its share */
-export const platW = (D: number) => lerp(132, 70, D);
+export const platW = (D: number) => lerp(104, 64, D);
 export const KINDS = {
   /** breaks when you land: you fall through (a decoy, never the only way up) */
   break: { from: 20, p: (D: number) => lerp(0.1, 0.26, D) },

@@ -91,7 +91,16 @@ export class Tower {
       // within 230 units of the last standable platform (always reachable in one bounce)
       const lo = Math.max(INNER_L + 4, prevMid - 230 - w / 2);
       const hi = Math.min(INNER_R - 4 - w, prevMid + 230 - w / 2);
-      const x0 = lo + r() * Math.max(0, hi - lo);
+      // pick the spot farthest from the last 3 standable platforms (of a few tries), so every bounce needs steering
+      const recent = [1, 2, 3].map((d) => this.mid.get(i - d)).filter((m): m is number => m !== undefined);
+      let x0 = lo + r() * Math.max(0, hi - lo);
+      let score = -1;
+      for (let k = 0; k < 6; k++) {
+        const x = lo + r() * Math.max(0, hi - lo);
+        const m = x + w / 2;
+        const d = Math.min(...recent.map((q) => Math.abs(q - m)), 999);
+        if (d > score) { score = d; x0 = x; }
+      }
       if (isGap) {
         // no platform to stand on: sometimes a decoy that breaks
         if (i >= KINDS.break.from && r() < 0.6) out.push(mk(x0, w, 'break'));

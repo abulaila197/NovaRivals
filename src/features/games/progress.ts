@@ -7,7 +7,7 @@ import type { GameId } from './ids';
  * that goes up and down, like Zoodoku; lower is better), the score shown next to the game on the Free play page, and
  * whether How to play was shown (the first time the game is opened from Free play). Each game keeps its own.
  */
-const KEYS: Record<GameId, string> = { 'moon-camp': 'nr.moon.v1', 'star-links': 'nr.star.v1', 'fuel-up': 'nr.fuel.v1', 'meteor-slash': 'nr.slash.v1', 'crystal-rush': 'nr.crystal.v1' };
+const KEYS: Record<GameId, string> = { 'moon-camp': 'nr.moon.v1', 'star-links': 'nr.star.v1', 'fuel-up': 'nr.fuel.v1', 'meteor-slash': 'nr.slash.v1', 'crystal-rush': 'nr.crystal.v1', 'sky-tower': 'nr.sky.v1' };
 export const START_RANK = 48210;
 type Saved = { level: number; rank: number; score: number; taught: boolean };
 
