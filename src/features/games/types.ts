@@ -31,6 +31,8 @@ export type GamePlayProps<L extends BaseLevel> = {
   k: number;
   W: number;
   top: number;
+  /** a full-screen game: the middle of the header's hearts line, where its score pill goes */
+  hudY?: number;
   height: number;
   level: L;
   hearts: number;

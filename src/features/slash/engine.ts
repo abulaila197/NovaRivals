@@ -27,7 +27,7 @@ export const SPRITE_K = 2.56;
 
 type Body = {
   id: number; kind: Kind; col: string; shape: number; x: number; y: number; vx: number; vy: number; g: number; rot: number; spin: number;
-  r: number; view: number; slot: number; born: number; entered: boolean; stage: number; lastStroke: number;
+  r: number; view: number; slot: number; born: number; entered: boolean; stage: number; lastStroke: number; dulled?: number;
   core?: { until: number; hits: number; lastHit: number };
 };
 type Half = { x: number; y: number; vx: number; vy: number; g: number; rot: number; spin: number; born: number; slot: number; view: number };
@@ -62,6 +62,26 @@ export const NBIT = 30;
 export const NCUT = 3;
 /** how long the swipe ribbon stays (s) */
 const TRAIL_S = 0.16;
+
+/**
+ * A rival's effect is never only a picture (Yazan 2026-12-02): while it plays, it stops good slicing in its own way.
+ * dull: a meteor takes 2 separate swipes; lag: the blade follows the finger LAG_S late; mirror: the swipe lands
+ * mirrored left and right; fast: meteors fly FAST_X faster; wall: the tape / crack lines stop the blade; disguise:
+ * mines look like rocks. (Argo's freeze: no cutting at all, the field's canCut.)
+ */
+export type Hex = 'dull' | 'lag' | 'mirror' | 'fast' | 'wall' | 'disguise';
+export const HEX_OF: Partial<Record<string, Hex>> = {
+  visorFog: 'dull', snowDrift: 'dull', featherStorm: 'dull',
+  static: 'lag', underwater: 'lag',
+  mindBlur: 'mirror', boltRain: 'mirror',
+  disco: 'fast', clawSlash: 'fast',
+  cautionTape: 'wall', groundPound: 'wall',
+  pixelate: 'disguise', starryNight: 'disguise', blackout: 'disguise',
+};
+const LAG_S = 0.28;
+const FAST_X = 1.5;
+/** a wall line: a point and an angle (radians) */
+type Wall = { x: number; y: number; a: number };
 
 /** Everything the field draws this frame (numbers only, so it moves to the UI thread cheaply). */
 export type Snap = {
@@ -137,6 +157,12 @@ export class Engine {
   private chain = { n: 0, last: -9 };
   private r: () => number;
   private uid = 1;
+  /** the rival effect that is hindering you now, until rt `hexUntil` */
+  hex: Hex | null = null;
+  hexUntil = 0;
+  private walls: Wall[] = [];
+  private lagQ: { x: number; y: number; t: number; phase: 'start' | 'move' | 'end' }[] = [];
+  private wallStroke = -1;
   /** tutorial / screenshot hooks: meteors that must not be launched yet */
   hold = false;
 
@@ -163,7 +189,10 @@ export class Engine {
     const dt = Math.min(0.05, Math.max(0, dtReal));
     this.rt += dt;
     const sf = this.slowFactor;
-    const dm = dt * sf;
+    if (this.hex && this.rt >= this.hexUntil) this.hexOff();
+    const dm = dt * sf * (this.hex === 'fast' ? FAST_X : 1);
+    // the lagging blade: finger points land LAG_S late
+    while (this.lagQ.length && this.lagQ[0].t <= this.rt - LAG_S) { const q = this.lagQ.shift() as (typeof this.lagQ)[number]; this.applyTouch(q.x, q.y, q.phase, true); }
     this.mt += dm;
     // launch what is due (the script grows as time goes on: endless runs)
     if (!this.hold) {
@@ -236,13 +265,54 @@ export class Engine {
     };
     this.bodies.push(b);
     const tint = t.kind === 'mine' ? undefined : (COL_HEX[col]?.[0] ?? '#FFFFFF');
-    this.looksB[slot] = { sprite: this.spriteOf(t.kind, col, t.shape), tint };
+    this.looksB[slot] = this.hex === 'disguise' && t.kind === 'mine' ? this.mask(b) : { sprite: this.spriteOf(t.kind, col, t.shape), tint };
     this.dirty = true;
+  }
+  /** a mine dressed as a rock */
+  private mask(b: Body): SlotLook {
+    const col = ROCK_COLS[b.id % 6];
+    return { sprite: `rock-${col}-${b.id % 3}`, tint: COL_HEX[col][0] };
+  }
+
+  // ---------- a rival's effect ----------
+  /** a rival's effect starts (its id from rivals/effects), `secs` long; `cx`, `cy` = the field point under the middle
+   * of the effect, where its walls cross (Kit's tape is an X, Bulwark's cracks split the field in 4) */
+  hexOn(fx: string, secs: number, cx: number, cy: number) {
+    const h = HEX_OF[fx];
+    if (this.hex) this.hexOff();
+    if (!h) return;
+    this.hex = h;
+    this.hexUntil = this.rt + secs;
+    this.lagQ = [];
+    const deg = (d: number) => (d * Math.PI) / 180;
+    this.walls = fx === 'groundPound' ? [{ x: cx, y: cy, a: 0 }, { x: cx, y: cy, a: deg(90) }] : fx === 'cautionTape' ? [{ x: cx, y: cy, a: deg(-38) }, { x: cx, y: cy, a: deg(38) }] : [];
+    if (h === 'disguise') for (const b of this.bodies) if (b.kind === 'mine') { this.looksB[b.slot] = this.mask(b); this.dirty = true; }
+  }
+  hexOff() {
+    if (this.hex === 'disguise') for (const b of this.bodies) if (b.kind === 'mine') { this.looksB[b.slot] = { sprite: 'mine' }; this.dirty = true; }
+    if (this.hex === 'lag') { for (const q of this.lagQ) this.applyTouch(q.x, q.y, q.phase, true); this.lagQ = []; }
+    this.hex = null;
+    this.walls = [];
+  }
+  private crossesWall(x1: number, y1: number, x2: number, y2: number) {
+    for (const w of this.walls) {
+      const nx = -Math.sin(w.a);
+      const ny = Math.cos(w.a);
+      const d1 = (x1 - w.x) * nx + (y1 - w.y) * ny;
+      const d2 = (x2 - w.x) * nx + (y2 - w.y) * ny;
+      if ((d1 < 0) !== (d2 < 0)) return true;
+    }
+    return false;
   }
 
   // ---------- input ----------
   /** finger down / move / up, in field px. `allowed` = false while the board is locked (Argo's freeze etc). */
   touchAt(x: number, y: number, phase: 'start' | 'move' | 'end', allowed = true) {
+    if (this.hex === 'mirror') x = this.W - x;
+    if (this.hex === 'lag' && allowed) { this.lagQ.push({ x, y, t: this.rt, phase }); return; }
+    this.applyTouch(x, y, phase, allowed);
+  }
+  private applyTouch(x: number, y: number, phase: 'start' | 'move' | 'end', allowed: boolean) {
     const now = this.rt;
     if (phase === 'start') {
       this.stroke += 1;
@@ -254,6 +324,9 @@ export class Engine {
     const last = this.touch;
     this.touch = { x, y, at: now };
     if (!allowed) return;
+    // a wall stops the blade until the finger lifts
+    if (this.wallStroke === this.stroke) return;
+    if (last && this.walls.length && this.crossesWall(last.x, last.y, x, y)) { this.wallStroke = this.stroke; this.sparks(x, y, 6, ['#F6C33B', '#2B2118', '#FFFFFF'], 0.4); return; }
     this.trail.push({ x, y, t: now });
     if (!last) return;
     const d = Math.hypot(x - last.x, y - last.y);
@@ -309,6 +382,17 @@ export class Engine {
       this.events.push({ type: 'mine' });
       this.breakChain();
       return;
+    }
+    // a dull blade: the first swipe only knocks the meteor, a second swipe cuts it
+    if (this.hex === 'dull' && by === 'you' && b.kind !== 'heart' && b.kind !== 'mine') {
+      if (b.dulled === undefined) {
+        b.dulled = this.stroke;
+        b.vy = Math.min(b.vy, 0) - this.H * 0.12;
+        b.vx += Math.cos(ang) * this.W * 0.05;
+        this.sparks(b.x, b.y, 5, ['#FFFFFF', '#DDE3EA'], 0.35);
+        return;
+      }
+      if (b.dulled === this.stroke) return;
     }
     if (b.kind === 'iron' && b.stage < IRON_HITS - 1) {
       if (b.lastStroke === this.stroke && by === 'you') return;
@@ -541,7 +625,7 @@ export class Engine {
       const sp = Math.hypot(o.vx, o.vy);
       b[i] = o.x; b[i + 1] = o.y; b[i + 2] = o.rot; b[i + 3] = o.view;
       b[i + 4] = Math.atan2(-o.vy, -o.vx);
-      b[i + 5] = o.core || o.kind === 'mine' ? 0 : Math.min(this.R * 4, sp * 0.16);
+      b[i + 5] = o.core || (o.kind === 'mine' && this.hex !== 'disguise') ? 0 : Math.min(this.R * 4, sp * 0.16);
       b[i + 6] = o.core ? 0 : Math.min(0.85, sp / (this.H * 0.9));
       b[i + 7] = o.kind === 'mine' ? (Math.sin(this.rt * 11 + o.id) + 1) / 2 : o.core ? 0.6 + 0.4 * Math.sin(this.rt * 20) : 0;
     }

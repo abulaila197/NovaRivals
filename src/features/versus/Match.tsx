@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeOut, ZoomIn, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FACES } from '@/features/characters/faces';
-import { GameHeader, HEARTS, useTopY } from '@/features/game/GameHeader';
+import { GameHeader, hudMidY, HEARTS, useTopY } from '@/features/game/GameHeader';
 import { AdBadge, AdStub, BigButton, HeartIcon, Sheet, SheetTitle } from '@/features/game/ui';
 import { roundScore } from '@/features/games/progress';
 import type { BaseLevel, GameDef } from '@/features/games/types';
@@ -282,7 +282,8 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
   // ---------- layout ----------
   const c = clock.current;
   const now = gc.now();
-  const stripTop = topY + 92 * k;
+  // a full-screen game's score pill shares the hearts' line, so the strip moves up under it
+  const stripTop = topY + (game.fullScreen ? 68 : 92) * k;
   const stripH = 64 * k;
   const areaTop = stripTop + stripH + 6 * k;
   const bottomPad = Math.max(20 * k, insets.bottom + 10 * k);
@@ -295,6 +296,7 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
           k={k}
           W={W}
           top={areaTop}
+          hudY={hudMidY(topY, k)}
           height={H - areaTop - bottomPad}
           level={lv}
           hearts={hearts}
@@ -323,7 +325,7 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
       <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
       {/* a full-screen game (Meteor Slash) plays behind the header and strip */}
       {game.fullScreen ? area : null}
-      <GameHeader k={k} title={title ?? `${t('round')} ${round + 1}/${levels.length}`} hearts={game.hearts ? hearts : undefined} onBack={() => { if (phase === 'play' || phase === 'intro') { setAskQuit(true); setPaused(true); } else onQuit?.(); }} onPause={() => { if (phase === 'play' || phase === 'intro') setPaused(true); }} />
+      <GameHeader k={k} title={title ?? `${t('round')} ${round + 1}/${levels.length}`} hearts={game.hearts ? hearts : undefined} pill={game.fullScreen} onBack={() => { if (phase === 'play' || phase === 'intro') { setAskQuit(true); setPaused(true); } else onQuit?.(); }} onPause={() => { if (phase === 'play' || phase === 'intro') setPaused(true); }} />
 
       {/* you vs rival strip: faces, effect bars, your play time in the middle */}
       <View style={{ position: 'absolute', top: stripTop, left: 16 * k, right: 16 * k, height: stripH, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between' }}>

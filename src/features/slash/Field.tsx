@@ -84,6 +84,11 @@ export function Field({ engine, W, H, oy, k, blade, running, canCut, fx, onEvent
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
   }, [engine]); // eslint-disable-line react-hooks/exhaustive-deps
+  // a rival's effect also hinders the blade (engine HEX_OF): it starts with the picture and ends with it
+  useEffect(() => {
+    if (fx) engine.hexOn(fx.id, fx.ms / 1000, W / 2, H / 2 - oy);
+    else engine.hexOff();
+  }, [fx?.id, fx?.at]); // eslint-disable-line react-hooks/exhaustive-deps
   // pops leave after a moment
   useEffect(() => {
     if (!pops.length) return;

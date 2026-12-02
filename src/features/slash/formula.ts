@@ -31,7 +31,7 @@ export const SLASH_FORMULA: RivalFormula = {
     // short rounds with luck in them (a Star Core, a fire comet): learn a little slower than the puzzle games
     fastRate: 0.3, fastBoards: 5, rate: 0.12, startSigma: 0.2, sigmaMin: 0.1, sigmaMax: 0.4,
     // levels 1 to 9: learn how much harder boards slow you down (x = -1 at level 1, +1 at level 9)
-    sizeSlope: { mid: 5, span: 4, rate: 0.05, max: 0.5 },
+    sizeSlope: { mid: 5, span: 4, rate: 0.1, max: 0.5 },
     // one odd round moves your speed by at most x2 either way
     clampLog: Math.log(2),
     // meteors keep flying, so a long gap is a call or a break, never thinking
@@ -56,6 +56,6 @@ export const SLASH_FORMULA: RivalFormula = {
   },
   // the bar fills a little with each point (about one effect a round), a mine drains it
   bar: { baseS: 26, onPlace: 0.012, onMistake: 0.08, late: 0.7, waitS: 5, gapS: 10, endS: 3 },
-  // Co-op: the teammate's laser cuts one meteor every few seconds; your last 6 points are yours alone
-  coop: { clear: [0.92, 0.88, 0.83, 0.79, 0.75], sizes: [2, 3, 4, 5, 6], helpBase: 4.5, helpPerStar: 0.35, keepLast: 6, minLimitS: 20, phased: true },
+  // Co-op: the teammate's laser cuts one meteor every few seconds; your last 4 points are yours alone
+  coop: { clear: [0.92, 0.88, 0.83, 0.79, 0.75], sizes: [1, 2, 3, 4, 5], helpBase: 4, helpPerStar: 0.3, keepLast: 4, minLimitS: 20, phased: true },
 };

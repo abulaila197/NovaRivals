@@ -5,7 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, FadeIn, FadeInDown, FadeOut, useAnimatedStyle, useSharedValue, withDelay, withTiming, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FACES } from '@/features/characters/faces';
-import { GameHeader, HEARTS, useTopY } from '@/features/game/GameHeader';
+import { GameHeader, HEARTS, hudMidY, useTopY } from '@/features/game/GameHeader';
 import { AdBadge, AdStub, BigButton, HeartIcon, Sheet, SheetTitle } from '@/features/game/ui';
 import { useAppActive } from '@/features/games/playClock';
 import { PauseSheet, useAutoPause } from '@/features/games/pause';
@@ -125,7 +125,8 @@ function CoopRunView({ game: def, you, mate, board }: { game: GameDef<any>; you:
   }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const lv = levels[game];
-  const stripTop = topY + 92 * k;
+  // a full-screen game's score pill shares the hearts' line, so the strip moves up under it
+  const stripTop = topY + (def.fullScreen ? 68 : 92) * k;
   const areaTop = stripTop + 70 * k;
   const bottomPad = Math.max(20 * k, insets.bottom + 10 * k);
   const urgent = left <= 10;
@@ -135,6 +136,7 @@ function CoopRunView({ game: def, you, mate, board }: { game: GameDef<any>; you:
           k={k}
           W={W}
           top={areaTop}
+          hudY={hudMidY(topY, k)}
           height={H - areaTop - bottomPad}
           level={lv}
           hearts={hearts}
@@ -152,7 +154,7 @@ function CoopRunView({ game: def, you, mate, board }: { game: GameDef<any>; you:
       <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
       {/* a full-screen game (Meteor Slash) plays behind the header and strip */}
       {def.fullScreen ? area : null}
-      <GameHeader k={k} title={`${t('game')} ${game + 1}/${SIZES.length}`} hearts={def.hearts ? hearts : undefined} onBack={() => { if (phase === 'play') { setAskQuit(true); setPaused(true); } else router.canGoBack() ? router.back() : router.replace('/'); }} onPause={() => { if (phase === 'play') setPaused(true); }} />
+      <GameHeader k={k} title={`${t('game')} ${game + 1}/${SIZES.length}`} hearts={def.hearts ? hearts : undefined} pill={def.fullScreen} onBack={() => { if (phase === 'play') { setAskQuit(true); setPaused(true); } else router.canGoBack() ? router.back() : router.replace('/'); }} onPause={() => { if (phase === 'play') setPaused(true); }} />
       <View style={{ position: 'absolute', top: stripTop, left: 16 * k, right: 16 * k, height: 64 * k, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <MateChip k={k} side={you} label={t('you')} />
         <View style={{ alignItems: 'center', backgroundColor: urgent ? '#E8454F' : C.cream, borderRadius: 18 * k, paddingHorizontal: 16 * k, paddingVertical: 2 * k, boxShadow: `0px ${2 * k}px ${8 * k}px ${C.shadow}` }}>

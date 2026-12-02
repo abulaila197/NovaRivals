@@ -1,6 +1,7 @@
 import { Image } from 'expo-image';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import Animated, { FadeIn, FadeOut, ZoomIn } from 'react-native-reanimated';
 import { HelperButton } from '@/features/game/helpers';
 import { AdBadge, AdStub, BigButton, HELPER_ART, Sheet, SheetTitle } from '@/features/game/ui';
@@ -9,6 +10,7 @@ import type { GamePlayProps } from '@/features/games/types';
 import { useYou } from '@/features/versus/you';
 import { buzz, play } from '@/features/sound';
 import { useI18n } from '@/i18n';
+import { HUD_GAP, HUD_HEARTS_W, HUD_PILL_W } from '@/features/game/GameHeader';
 import { C } from '@/theme/colors';
 import { useFrame } from '@/theme/scale';
 import { bladeOf } from './blades';
@@ -16,7 +18,6 @@ import { Engine, type EngineEvent } from './engine';
 import { Field } from './Field';
 import type { SlashLevel } from './levels';
 import { Script } from './script';
-import { SPRITES } from './sprites';
 
 /** Meteor Slash's helpers (Yazan 2026-12-02): Slow-mo, Blast, Shield. */
 export const SLASH_HELPERS: HelperId[] = ['slow', 'blast', 'shield'];
@@ -105,16 +106,28 @@ export function SlashHud({ k, W, y, toast, shield }: { k: number; W: number; y: 
   );
 }
 
-/** The score pill: a meteor, "score / target" and a line that fills. */
-export function TargetPill({ k, W, y, score, target }: { k: number; W: number; y: number; score: number; target: number }) {
-  const w = Math.min(240 * k, W - 120 * k);
+/** The score pill: a gold star, "Score 20 / 38" and a line that fills. It sits on the header's hearts line, left of
+ * the hearts (right in Arabic); `mid` is that line's middle. Points, never meteors (Yazan 2026-12-02). */
+export function TargetPill({ k, W, mid, score, target }: { k: number; W: number; mid: number; score: number; target: number }) {
+  const { t, heavyFont, isRTL, lang } = useI18n();
+  const w = HUD_PILL_W * k;
+  const h = 30 * k;
+  const x = W / 2 - (w + (HUD_GAP + HUD_HEARTS_W) * k) / 2;
   return (
-    <View pointerEvents="none" style={{ position: 'absolute', top: y, left: (W - w) / 2, width: w, height: 40 * k, borderRadius: 20 * k, backgroundColor: 'rgba(255,248,236,0.92)', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 * k, gap: 8 * k, boxShadow: `0px ${3 * k}px ${10 * k}px ${C.shadow}` }}>
-      <Image source={SPRITES['rock-coral-0']} style={{ width: 34 * k, height: 34 * k }} contentFit="contain" transition={0} />
-      <View style={{ flex: 1, gap: 3 * k }}>
-        <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 17 * k, lineHeight: 21 * k, color: C.brownDark }}>{`${Math.min(score, target)} / ${target}`}</Text>
-        <View style={{ height: 7 * k, borderRadius: 4 * k, backgroundColor: '#E8D3B6', overflow: 'hidden' }}>
-          <View style={{ width: `${Math.min(100, (100 * score) / target)}%`, height: '100%', borderRadius: 4 * k, backgroundColor: '#F0A030' }} />
+    <View pointerEvents="none" style={{ position: 'absolute', top: mid - h / 2, [isRTL ? 'right' : 'left']: x, width: w, height: h, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 5 * k }}>
+      <Svg width={20 * k} height={20 * k} viewBox="0 0 24 24">
+        <Path d="M12 2.2l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z" fill="#F5B82E" stroke="#C9821A" strokeWidth={1.4} strokeLinejoin="round" />
+      </Svg>
+      <View style={{ flex: 1, gap: 2 * k }}>
+        <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'baseline', gap: 4 * k }}>
+          <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 10 * k, lineHeight: (lang === 'ar' ? 16 : 13) * k, color: C.brownSoft }}>{t('score')}</Text>
+          {/* separate pieces in a fixed row, so Arabic never shows "38 / 12" */}
+          <View style={{ flexDirection: 'row' }}>
+            {[`${Math.min(score, target)}`, ' / ', `${target}`].map((x, i) => <Text key={i} style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 13.5 * k, lineHeight: 16 * k, color: C.brownDark }}>{x}</Text>)}
+          </View>
+        </View>
+        <View style={{ height: 5 * k, borderRadius: 3 * k, backgroundColor: 'rgba(120,80,40,0.18)', overflow: 'hidden', flexDirection: isRTL ? 'row-reverse' : 'row' }}>
+          <View style={{ width: `${Math.min(100, (100 * score) / target)}%`, height: '100%', borderRadius: 3 * k, backgroundColor: '#F0A030' }} />
         </View>
       </View>
     </View>
@@ -126,7 +139,7 @@ export function TargetPill({ k, W, y, score, target }: { k: number; W: number; y
  * is the field; the mode's header and strip sit on top. Mines take hearts (missed meteors cost nothing). Rival
  * effects play over the field and you can keep cutting through them, except Argo's freeze.
  */
-export function SlashPlayArea({ k, W, top, height, level, hearts, setHearts, onOutOfHearts, locked, paused, boardFx, onSolved, onAction, assistTick }: GamePlayProps<SlashLevel>) {
+export function SlashPlayArea({ k, W, top, hudY, height, level, hearts, setHearts, onOutOfHearts, locked, paused, boardFx, onSolved, onAction, assistTick }: GamePlayProps<SlashLevel>) {
   const { H } = useFrame();
   const { t, isRTL } = useI18n();
   const you = useYou();
@@ -182,7 +195,7 @@ export function SlashPlayArea({ k, W, top, height, level, hearts, setHearts, onO
 
   return (
     <Field engine={engine} W={W} H={H} oy={top} k={k} blade={blade} running={running} canCut={canCut} fx={boardFx} onEvents={onEvents}>
-      <TargetPill k={k} W={W} y={top + 2 * k} score={score} target={level.target} />
+      <TargetPill k={k} W={W} mid={hudY ?? top + 20 * k} score={score} target={level.target} />
       <SlashHud k={k} W={W} y={top + 2 * k} toast={helpers.toast} shield={helpers.shield} />
       <HelperRow k={k} y={helpY} h={helpH} isRTL={isRTL} counts={helpers.wallet.helpers} label={(h) => t(h)} onPress={(h) => { if (canCut) helpers.press(h); }} />
       {helpers.sheetEl(k)}
