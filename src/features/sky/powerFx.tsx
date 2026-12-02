@@ -3,6 +3,7 @@ import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reani
 import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
 import type { CharId } from '@/features/characters/data';
 import { POWER_IDS, POWER_OF, type PowerId, type Snap } from './engine';
+import { HERO_K } from './tune';
 
 /**
  * The 15 climb powers' own pictures (Yazan 2026-12-02: each power looks like its character, in its colours). You
@@ -46,7 +47,7 @@ function useOnHero(p: P, id: PowerId, size: number, dy = 0) {
   return useAnimatedStyle(() => {
     const on = sv.value.pw[0] === idx;
     const c = sv.value.ch;
-    return { opacity: on ? 1 : 0, transform: [{ translateX: offX + c[0] * sc - size / 2 }, { translateY: H - (c[1] - sv.value.cam) * sc - 37 * sc - size / 2 + dy * sc }] };
+    return { opacity: on ? 1 : 0, transform: [{ translateX: offX + c[0] * sc - size / 2 }, { translateY: H - (c[1] - sv.value.cam) * sc - 37 * HERO_K * sc - size / 2 + dy * HERO_K * sc }] };
   });
 }
 function useSpin(sv: SharedValue<Snap>, speed: number) {
@@ -55,7 +56,7 @@ function useSpin(sv: SharedValue<Snap>, speed: number) {
 const abs = { position: 'absolute' as const, left: 0, top: 0 };
 
 function Visor(p: P & { id: PowerId }) {
-  const s = 130 * p.sc;
+  const s = 130 * p.sc * HERO_K;
   const on = useOnHero(p, p.id, s);
   const spin = useSpin(p.sv, 2.5);
   const L = POWER_LOOK.visor;
@@ -73,7 +74,7 @@ function Visor(p: P & { id: PowerId }) {
 }
 
 function Zap(p: P & { id: PowerId }) {
-  const s = 120 * p.sc;
+  const s = 120 * p.sc * HERO_K;
   const on = useOnHero(p, p.id, s, 55);
   const L = POWER_LOOK.zap;
   const flick = useAnimatedStyle(() => ({ opacity: 0.55 + 0.45 * Math.abs(Math.sin(p.sv.value.t * 40)) }));
@@ -94,7 +95,7 @@ function Zap(p: P & { id: PowerId }) {
 }
 
 function Bubble(p: P & { id: PowerId }) {
-  const s = 120 * p.sc;
+  const s = 120 * p.sc * HERO_K;
   const on = useOnHero(p, p.id, s);
   const L = POWER_LOOK.bubble;
   const wob = useAnimatedStyle(() => ({ transform: [{ scaleX: 1 + 0.05 * Math.sin(p.sv.value.t * 7) }, { scaleY: 1 - 0.05 * Math.sin(p.sv.value.t * 7) }] }));
@@ -112,7 +113,7 @@ function Bubble(p: P & { id: PowerId }) {
 }
 
 function Bridge(p: P & { id: PowerId }) {
-  const s = 150 * p.sc;
+  const s = 150 * p.sc * HERO_K;
   const on = useOnHero(p, p.id, s, -30);
   const L = POWER_LOOK.bridge;
   const rise = useAnimatedStyle(() => ({ transform: [{ translateY: -(p.sv.value.pw[1] * 60) * p.sc }] }));
@@ -128,7 +129,7 @@ function Bridge(p: P & { id: PowerId }) {
 }
 
 function GearFx(p: P & { id: PowerId }) {
-  const s = 100 * p.sc;
+  const s = 100 * p.sc * HERO_K;
   const on = useOnHero(p, p.id, s, 34);
   const L = POWER_LOOK.gear;
   const spin = useSpin(p.sv, 9);
@@ -154,7 +155,7 @@ function Claw(p: P & { id: PowerId }) {
   const idx = POWER_IDS.indexOf(p.id) + 1;
   const st = useAnimatedStyle(() => {
     const c = sv.value.ch;
-    const y = H - (c[1] - sv.value.cam) * sc - 70 * sc;
+    const y = H - (c[1] - sv.value.cam) * sc - 70 * HERO_K * sc;
     return { opacity: sv.value.pw[0] === idx ? 1 : 0, height: Math.max(0, y), transform: [{ translateX: offX + c[0] * sc - 30 * sc }] };
   });
   return (
@@ -191,7 +192,7 @@ function Wall(p: P & { id: PowerId }) {
 }
 
 function ZeroG(p: P & { id: PowerId }) {
-  const s = 140 * p.sc;
+  const s = 140 * p.sc * HERO_K;
   const on = useOnHero(p, p.id, s);
   const L = POWER_LOOK.zerog;
   const spin = useSpin(p.sv, 2.2);
@@ -212,7 +213,7 @@ function ZeroG(p: P & { id: PowerId }) {
 }
 
 function Tailwind(p: P & { id: PowerId }) {
-  const s = 150 * p.sc;
+  const s = 150 * p.sc * HERO_K;
   const on = useOnHero(p, p.id, s, 10);
   const L = POWER_LOOK.tailwind;
   const spin = useSpin(p.sv, -6);
@@ -231,7 +232,7 @@ function Tailwind(p: P & { id: PowerId }) {
 }
 
 function Rocket(p: P & { id: PowerId }) {
-  const s = 110 * p.sc;
+  const s = 110 * p.sc * HERO_K;
   const on = useOnHero(p, p.id, s, 70);
   const L = POWER_LOOK.rocket;
   const flick = useAnimatedStyle(() => ({ transform: [{ scaleY: 0.85 + 0.25 * Math.abs(Math.sin(p.sv.value.t * 26)) }] }));
@@ -251,7 +252,7 @@ function Rocket(p: P & { id: PowerId }) {
 }
 
 function Auto(p: P & { id: PowerId }) {
-  const s = 130 * p.sc;
+  const s = 130 * p.sc * HERO_K;
   const on = useOnHero(p, p.id, s);
   const L = POWER_LOOK.auto;
   const spin = useSpin(p.sv, 3);
@@ -269,7 +270,7 @@ function Auto(p: P & { id: PowerId }) {
 }
 
 function Warp(p: P & { id: PowerId }) {
-  const s = 170 * p.sc;
+  const s = 170 * p.sc * HERO_K;
   const on = useOnHero(p, p.id, s);
   const L = POWER_LOOK.warp;
   const grow = useAnimatedStyle(() => { const q = p.sv.value.pw[1]; return { opacity: 1 - q * 0.8, transform: [{ scale: 0.4 + q * 1.1 }, { rotate: `${q * 4}rad` }] }; });
@@ -312,7 +313,7 @@ function TimeFreeze(p: P & { id: PowerId }) {
 }
 
 function Stairs(p: P & { id: PowerId }) {
-  const s = 130 * p.sc;
+  const s = 130 * p.sc * HERO_K;
   const on = useOnHero(p, p.id, s, -20);
   const L = POWER_LOOK.stairs;
   const pop = useAnimatedStyle(() => ({ transform: [{ scale: 0.6 + p.sv.value.pw[1] * 0.7 }], opacity: 1 - p.sv.value.pw[1] * 0.6 }));
@@ -331,7 +332,7 @@ function Stairs(p: P & { id: PowerId }) {
 }
 
 function Wings(p: P & { id: PowerId }) {
-  const s = 170 * p.sc;
+  const s = 170 * p.sc * HERO_K;
   const on = useOnHero(p, p.id, s, -4);
   const L = POWER_LOOK.wings;
   const flapL = useAnimatedStyle(() => ({ transform: [{ rotate: `${-0.35 * Math.sin(p.sv.value.t * 10)}rad` }] }));

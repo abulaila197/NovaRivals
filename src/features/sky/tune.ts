@@ -16,7 +16,16 @@ export const FL = 74;
 export const INNER_L = WALL;
 export const INNER_R = WORLD_W - WALL;
 /** the character's half width for landing and walls */
-export const HALF = 15;
+/**
+ * The character's height on the tower, world units (the tower is 390 wide). Smaller than the first build's 70
+ * (Yazan 2026-12-02). Everything around the character scales from it: the wall touch (HALF), the feet that must touch a
+ * plank (feet.ts), the power pictures. Screenshot builds can try another size with ?hero=N.
+ */
+const HERO_TRY = process.env.EXPO_PUBLIC_SHOTS === '1' && typeof location !== 'undefined' ? Number(new URLSearchParams(location.search).get('hero')) || 0 : 0;
+export const HERO_H = HERO_TRY || 56;
+/** HERO_H / 70: the first build's numbers times this */
+export const HERO_K = HERO_H / 70;
+export const HALF = 15 * HERO_K;
 
 /** gravity (units/s²) and the bounce: base speed + a share of your run speed (the faster you run, the higher) */
 export const G = 2000;

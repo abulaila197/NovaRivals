@@ -2,7 +2,7 @@ import type { CharId } from '@/features/characters/data';
 import type { EffectId } from '@/features/rivals/effects';
 import { droneX, hash, platX, rng, Tower, type Drone, type Plat, type PlatKind } from './tower';
 import {
-  ACCEL, BOOTS_BOUNCES, BOOTS_X, clamp, COMBO_MIN, COMBO_S, DECEL, DRONE_R, FALL_BACK, FL, FOLLOW, G, HALF, INNER_L, INNER_R, JETPACK_FLOORS, JETPACK_S,
+  ACCEL, BOOTS_BOUNCES, BOOTS_X, clamp, COMBO_MIN, COMBO_S, DECEL, DRONE_R, FALL_BACK, FL, FOLLOW, G, HALF, HERO_K, INNER_L, INNER_R, JETPACK_FLOORS, JETPACK_S,
   JUMP, JUMP_RUN, MAX_VX, LAND_HOLD, DRAG_GAIN, DRAG_MAX, DRAG_FOLLOW, METER_FULL, rise, SAFE_S, SPRING_JUMP, STOMP_JUMP, WALL_KEEP,
 } from './tune';
 
@@ -382,7 +382,7 @@ export class Engine {
     }
     for (const b of this.bolts) {
       b.y += b.vy * dt;
-      if (Math.abs(b.x - this.x) < 22 && Math.abs(b.y - (this.y + 30)) < 34 && this.t > this.stunUntil) {
+      if (Math.abs(b.x - this.x) < 22 * HERO_K && Math.abs(b.y - (this.y + 30 * HERO_K)) < 34 * HERO_K && this.t > this.stunUntil) {
         this.stunUntil = this.t + 0.7;
         this.vx *= 0.25;
         b.y = -1e6;
@@ -457,7 +457,11 @@ export class Engine {
       this.holdY = p.y;
       this.holdUntil = this.t + LAND_HOLD;
       this.landedAt = this.t;
-      this.burst(this.x, p.y, '#FFFFFF', 4);
+      // landing dust puffs out sideways from the feet (not on top of them, so the touch stays visible)
+      if (!this.headless) for (const sd of [-1, 1]) {
+        const fx = this.x + sd * (Math.abs(sd < 0 ? this.feet[0] : this.feet[1]) + 3);
+        this.parts.push({ x: fx, y: p.y + 2, vx: sd * (90 + this.rand() * 60), vy: 40 + this.rand() * 40, r: 2.5 + this.rand() * 1.5, life: 0.3, age: 0, c: '#FFFFFF' });
+      }
       this.events.push({ type: 'land', floor: p.floor, kind: p.kind });
       const f = Math.round(p.y / FL);
       const gained = f - this.lastFloor;

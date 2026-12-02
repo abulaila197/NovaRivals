@@ -83,6 +83,8 @@ export default function SkyFx() {
 /** ?only=0,1,5 plays only those scenes; ?plank=worn and ?card=wall pick the looks under review */
 const Q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
 const ONLY = Q.get('only')?.split(',').map(Number);
+/** ?freeze=2 stops the scene on the first landing after 2 s (a still of the feet on the wood) */
+const FREEZE = Number(Q.get('freeze')) || 0;
 const LIST = ONLY ? SCENES.filter((_, j) => ONLY.includes(j)) : SCENES;
 
 function Preview() {
@@ -141,9 +143,10 @@ function SceneView({ sc, k, W, H }: { sc: Scene; k: number; W: number; H: number
   const offX = (W - 390 * ts) / 2;
   useEffect(() => { FINGER.value = -1; }, []);
   const dot = useAnimatedStyle(() => ({ opacity: FINGER.value < 0 ? 0 : 1, transform: [{ translateX: offX + FINGER.value * ts - 26 * k }] }));
-  const onEvents = (ev: EngineEvent[]) => { for (const e of ev) { if (e.type === 'floor') setFloor(e.best); if (e.type === 'meter') setMeter(e.v); } };
+  const [frozen, setFrozen] = useState(false);
+  const onEvents = (ev: EngineEvent[]) => { for (const e of ev) { if (FREEZE && e.type === 'land' && engine.t > FREEZE) setFrozen(true); if (e.type === 'floor') setFloor(e.best); if (e.type === 'meter') setMeter(e.v); } };
   return (
-    <Field engine={engine} W={W} H={H} oy={80 * k} k={k} char={sc.char} running canSteer fx={fx} onEvents={onEvents}>
+    <Field engine={engine} W={W} H={H} oy={80 * k} k={k} char={sc.char} running={!frozen} canSteer fx={fx} onEvents={onEvents}>
       <View style={{ position: 'absolute', top: 70 * k, left: 0, right: 0, height: 40 * k }}>
         <FloorPill k={k} W={W} mid={20 * k} floor={floor} goal={Math.max(100, floor)} />
       </View>

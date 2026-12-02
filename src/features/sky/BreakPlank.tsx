@@ -13,7 +13,7 @@ const BROWN = '#4A2A18';
  * nails, sagging in the middle).
  */
 export type BreakLook = 'crack' | 'worn';
-let LOOK: BreakLook = 'crack';
+let LOOK: BreakLook = 'worn';
 export const setBreakLook = (l: BreakLook) => { LOOK = l; };
 // screenshot builds: ?plank=worn shows the second look
 if (process.env.EXPO_PUBLIC_SHOTS === '1' && typeof location !== 'undefined' && new URLSearchParams(location.search).get('plank') === 'worn') LOOK = 'worn';

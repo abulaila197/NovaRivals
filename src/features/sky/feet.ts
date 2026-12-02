@@ -1,11 +1,13 @@
 import type { CharId } from '@/features/characters/data';
+import { HERO_K } from './tune';
 
 /**
  * Where each character's feet are in its jump pose, in world units from the middle of the picture, facing right
  * (the lowest 6 % of the picture, measured from assets/characters/jump by tools/sky-tower/feet.py). A bounce counts
- * only when these feet are over the plank (Yazan 2026-12-02: feet must really touch the wood).
+ * only when these feet are over the plank (Yazan 2026-12-02: feet must really touch the wood). Measured at a
+ * 70-unit-tall character; feetOf scales them to HERO_H.
  */
-export const FEET: Record<CharId, [number, number]> = {
+const FEET70: Record<CharId, [number, number]> = {
   argo: [-14.8, 6.8],
   bibo: [-16.0, 4.2],
   bloop: [-16.9, 9.8],
@@ -22,3 +24,6 @@ export const FEET: Record<CharId, [number, number]> = {
   vex: [-2.5, 2.3],
   zenith: [-13.3, 9.8],
 };
+
+/** this character's feet at the current character size */
+export const feetOf = (c: CharId): [number, number] => [FEET70[c][0] * HERO_K, FEET70[c][1] * HERO_K];

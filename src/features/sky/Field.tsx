@@ -4,13 +4,13 @@ import { Text, View, type GestureResponderEvent } from 'react-native';
 import Animated, { FadeOut, useAnimatedStyle, useSharedValue, ZoomIn, type SharedValue } from 'react-native-reanimated';
 import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
 import type { CharId } from '@/features/characters/data';
-import { FEET } from './feet';
+import { feetOf } from './feet';
 import { BoardFx, type BoardEffect } from '@/features/rivals/effects';
 import { useI18n } from '@/i18n';
 import { NBO, ND, NPA, NPL, POWER_IDS, type Engine, type EngineEvent, type Snap, type Tone } from './engine';
 import { PowerFx } from './powerFx';
 import { BreakPlank } from './BreakPlank';
-import { WALL, WORLD_W } from './tune';
+import { HERO_H, HERO_K, WALL, WORLD_W } from './tune';
 
 /**
  * Sky Tower's field, look A "cream wood tower" (Yazan 2026-12-02): the app's cream sky with drifting clouds, brick
@@ -113,7 +113,7 @@ export function Field({ engine, W, H, oy, k, char, running, canSteer, fx, onEven
     return () => cancelAnimationFrame(raf);
   }, [engine, sc, offX, H]); // eslint-disable-line react-hooks/exhaustive-deps
   // bounces count by this character's feet (feet.ts)
-  useEffect(() => { engine.feet = FEET[char]; }, [engine, char]);
+  useEffect(() => { engine.feet = feetOf(char); }, [engine, char]);
   // a rival's effect changes the physics too (engine.hexOn): it starts with the picture and ends with it
   useEffect(() => {
     if (fx) engine.hexOn(fx.id, fx.ms / 1000);
@@ -193,7 +193,7 @@ export function Field({ engine, W, H, oy, k, char, running, canSteer, fx, onEven
 /** Pixel's effect samples the field: what colour is at world point (x, y) */
 function colorAt(e: Engine, x: number, y: number) {
   if (x < WALL || x > WORLD_W - WALL) return '#B9824E';
-  if (Math.abs(x - e.x) < 18 && y > e.y && y < e.y + 66) return '#9FD0F0';
+  if (Math.abs(x - e.x) < 18 * HERO_K && y > e.y && y < e.y + 66 * HERO_K) return '#9FD0F0';
   for (const p of e.near(y - 20, y + 20)) {
     const [px, w] = e.geo(p);
     if (x >= px && x <= px + w && y <= p.y && y >= p.y - 18 && e.shown(p) > 0.5 && p.gone < 0) return p.kind === 'move' ? '#7FC7E8' : '#D7A26C';
@@ -375,7 +375,6 @@ function DangerEdge({ sv, W, H }: { sv: SharedValue<Snap>; W: number; H: number 
 }
 
 /** the player's character: squash on landing, stretch going up, a spin on a long combo bounce, a blink after a fall */
-export const HERO_H = 70;
 function Hero({ sv, sc, offX, H, char }: { sv: SharedValue<Snap>; sc: number; offX: number; H: number; char: CharId }) {
   const h = HERO_H * sc;
   const w = h * HERO_AR[char];

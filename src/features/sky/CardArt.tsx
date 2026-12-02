@@ -27,7 +27,8 @@ export function SkyCardArt({ k, size }: { k: number; size: number }) {
   const bricks = (x0: number) => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
     <Path key={`${x0}${i}`} d={`M${x0} ${i * 13 + 6} h10 M${x0 + (i % 2 ? 3 : 7)} ${i * 13 + 6} v13`} stroke="#8A5A32" strokeWidth={1.1} />
   ));
-  const h = S * 0.34;
+  // the character a quarter of the card tall (Yazan 2026-12-02: smaller)
+  const h = S * (wall ? 0.34 : 0.26);
   return (
     <View pointerEvents="none" style={{ width: size, height: size, backgroundColor: '#FFFFFF', borderRadius: 14 * k, padding: 6 * k, transform: [{ rotate: '-4deg' }], boxShadow: `0px ${6 * k}px ${16 * k}px rgba(0,0,0,0.3)` }}>
       <View style={{ flex: 1, borderRadius: 10 * k, backgroundColor: '#F6EBD9', overflow: 'hidden' }}>
@@ -67,7 +68,7 @@ export function SkyCardArt({ k, size }: { k: number; size: number }) {
           source={NIMBUS}
           style={wall
             ? { position: 'absolute', left: S * 0.86 - h * AR, top: S * 0.2, width: h * AR, height: h, transform: [{ scaleX: -1 }, { rotate: '8deg' }] }
-            : { position: 'absolute', left: S * 0.66 - (h * AR) / 2, top: S * 0.2, width: h * AR, height: h, transform: [{ rotate: '-6deg' }] }}
+            : { position: 'absolute', left: S * 0.66 - (h * AR) / 2, top: S * 0.28, width: h * AR, height: h, transform: [{ rotate: '-6deg' }] }}
           contentFit="contain"
           transition={0}
         />
