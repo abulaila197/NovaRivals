@@ -19,7 +19,7 @@ import { CutIn, OpeningChat } from '@/features/versus/Chat';
 import { useYou } from '@/features/versus/you';
 import { recordSolve } from '@/features/rivals/brain';
 import { SolveTimer } from '@/features/rivals/solveTime';
-import { usePlayClock } from './playClock';
+import { PauseSheet, useAutoPause, useGameClock } from './pause';
 import { rankAfterLoss, rankAfterWin, roundScore, useGameProgress } from './progress';
 import { RankPill } from './RankPill';
 import type { BaseLevel, GameDef } from './types';
@@ -63,8 +63,11 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
   const [attempt, setAttempt] = useState(0);
   const [overlay, setOverlay] = useState<Overlay>(null);
   const boxDue = useRef(false);
-  // play time stops while the app is in the background; the brain learns from the clean time (SolveTimer)
-  const clock = usePlayClock();
+  // play time stops while paused or in the background (game clock); the brain learns from the clean time (SolveTimer)
+  const [paused, setPaused] = useState(false);
+  const gc = useGameClock(paused);
+  const playStart = useRef(0);
+  const clock = useRef({ now: () => (gc.now() - playStart.current) / 1000, reset: () => { playStart.current = gc.now(); } }).current;
   const timer = useRef(new SolveTimer(game.formula.speed));
   const [rankMove, setRankMove] = useState<{ from: number; to: number } | null>(null);
   const topY = useTopY(k);
@@ -92,20 +95,26 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
     if (!caster || introFired.current) return;
     introFired.current = true;
     // a short beat after the halfway face, so it does not look automatic (Yazan 2026-11-28)
-    setTimeout(() => { if (!solvedRef.current) cutIn(); }, 1000);
+    gc.after(1000, () => { if (!solvedRef.current) cutIn(); });
   };
   const cutIn = () => {
     if (!caster) return;
     const ms = effectMs(caster, you);
     setTalkLine(intro ? t('introLine') : cutInLine(game.id, caster, lang, level));
     setCast({ at: Date.now(), line: say(caster, 'taunt', lang) });
-    setTimeout(() => { setCast(null); setFx({ at: Date.now(), ms }); }, 1500);
-    setTimeout(() => { setFx(null); if (!solvedRef.current) setIntroTalk(true); }, 1500 + ms);
+    // on game time: a pause in the middle holds the effect with the time it has left
+    gc.after(1500, () => { setCast(null); setFx({ at: Date.now(), ms, end: gc.now() + ms }); });
+    gc.after(1500 + ms, () => { setFx(null); if (!solvedRef.current) setIntroTalk(true); });
   };
   const [cast, setCast] = useState<{ at: number; line: string } | null>(null);
-  const [fx, setFx] = useState<{ at: number; ms: number } | null>(null);
+  const [fx, setFx] = useState<{ at: number; ms: number; end: number } | null>(null);
+  // back from a pause: the effect plays on for exactly the time it had left
+  useEffect(() => {
+    if (!paused) setFx((x) => (x ? { ...x, at: Date.now(), ms: Math.max(300, x.end - gc.now()) } : x));
+  }, [paused]); // eslint-disable-line react-hooks/exhaustive-deps
   const solvedRef = useRef(false);
-  useEffect(() => { solvedRef.current = false; placed.current = 0; introFired.current = false; clock.reset(); timer.current.reset(); }, [level]);
+  useAutoPause(() => setPaused(true), !solvedRef.current && !overlay);
+  useEffect(() => { solvedRef.current = false; placed.current = 0; introFired.current = false; gc.clear(); clock.reset(); timer.current.reset(); }, [level]);
   const areaTop = topY + 96 * k;
   const bottomPad = Math.max(24 * k, insets.bottom + 14 * k);
 
@@ -121,6 +130,20 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
     timer.current.restarted();
     setOverlay({ kind: 'rankDrop' });
   };
+  /** Pause > Restart: the board from the start, no rank cost; the clock starts again and this board teaches nothing. */
+  const restartFromPause = () => {
+    gc.clear();
+    setCast(null);
+    setFx(null);
+    setIntroTalk(false);
+    placed.current = 0;
+    setHearts(HEARTS);
+    setAttempt((a) => a + 1);
+    clock.reset();
+    timer.current.reset();
+    timer.current.restarted();
+    setPaused(false);
+  };
   const next = () => { setHearts(HEARTS); setOverlay(null); advance(); };
   const goNext = () => {
     if (boxDue.current) { boxDue.current = false; setOverlay({ kind: 'box', prize: rollBox(game.helpers) }); return; }
@@ -130,7 +153,7 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
   return (
     <View style={s.root}>
       <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
-      <GameHeader k={k} title={`${t('level')} ${lv.number}`} hearts={game.hearts ? hearts : undefined} />
+      <GameHeader k={k} title={`${t('level')} ${lv.number}`} hearts={game.hearts ? hearts : undefined} onPause={() => { if (!solvedRef.current) setPaused(true); }} />
       <PlayArea
         key={`${level}-${attempt}`}
         k={k}
@@ -140,7 +163,7 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
         level={lv}
         hearts={hearts}
         setHearts={setHearts}
-        locked={!!overlay || !!cast || !!fx || introTalk}
+        locked={paused || !!overlay || !!cast || !!fx || introTalk}
         boardFx={caster && fx ? { id: effectOf(caster), ms: fx.ms, at: fx.at } : null}
         onSolved={({ mistakes }) => {
           const secs = clock.now();
@@ -200,6 +223,7 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
           <BigButton k={k} label={t('next')} onPress={goNext} />
         </Sheet>
       ) : null}
+      {paused ? <PauseSheet k={k} onContinue={() => setPaused(false)} onRestart={restartFromPause} onQuit={() => (router.canGoBack() ? router.back() : router.replace('/'))} /> : null}
       {overlay?.kind === 'box' ? <BoxSheet k={k} prize={overlay.prize} onCollect={() => { claimBox(overlay.prize); next(); }} /> : null}
     </View>
   );

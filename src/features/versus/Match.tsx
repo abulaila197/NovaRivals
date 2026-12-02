@@ -12,6 +12,7 @@ import { say } from '@/features/rivals/chats';
 import { matchChance, recordMatch, recordSolve, replayChance, rivalTime, roundChance, type Ctx } from '@/features/rivals/brain';
 import { SolveTimer } from '@/features/rivals/solveTime';
 import { useAppActive } from '@/features/games/playClock';
+import { PauseSheet, useAutoPause, useGameClock } from '@/features/games/pause';
 import { chaseSpeed, makePlan, planAt, type Mood, type Plan } from '@/features/rivals/chase';
 import { barSeconds, effectMs, effectOf, type Rival } from '@/features/rivals/rival';
 import { CHAR_BY_ID } from '@/features/characters/data';
@@ -50,7 +51,8 @@ type Props = {
 };
 
 type Cast = { who: 'you' | 'rival'; line: string; at: number } | null;
-type Fx = { id: ReturnType<typeof effectOf>; ms: number; until: number } | null;
+/** an effect on your board: `until` is on game time (a pause holds it), `key` restarts its look after a pause */
+type Fx = { id: ReturnType<typeof effectOf>; ms: number; until: number; key: number } | null;
 
 /**
  * A match against one rival on the same boards: no rival progress bar (Yazan 2026-11-27); the rival's clock runs
@@ -66,7 +68,10 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
   const [round, setRound] = useState(0);
   const [results, setResults] = useState<RoundResult[]>([]);
   const [hearts, setHearts] = useState(HEARTS);
+  // paused = the pause sheet (Yazan 2026-12-02); boardBusy = a sheet of the board itself (helper ad, stuck)
   const [paused, setPaused] = useState(false);
+  const [boardBusy, setBoardBusy] = useState(false);
+  const [restarts, setRestarts] = useState(0);
   const [sheet, setSheet] = useState<null | 'hearts' | 'ad' | 'lost' | 'replayAd'>(null);
   const replayed = useRef(new Set<number>());
   const resultsRef = useRef<RoundResult[]>([]);
@@ -113,7 +118,14 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
     return () => clearTimeout(id);
   }, [phase, round]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const busy = paused || !!sheet;
+  const busy = paused || boardBusy || !!sheet;
+  // effects, cut-ins and freezes run on game time: a pause (or a call) holds them with the time they have left
+  const gc = useGameClock(busy);
+  useEffect(() => {
+    if (busy) return;
+    setFx((x) => (x ? { ...x, ms: Math.max(300, x.until - gc.now()), key: Date.now() } : x));
+  }, [busy]); // eslint-disable-line react-hooks/exhaustive-deps
+  useAutoPause(() => setPaused(true), phase === 'play');
   const busyRef = useRef(busy);
   const appActive = useAppActive();
   busyRef.current = busy;
@@ -125,7 +137,7 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
       // both clocks stop while the app is in the background, so the rival never wins while you are away
       if (busyRef.current || !appActive.current) return;
       const c = clock.current;
-      const now = Date.now();
+      const now = gc.now();
       const dt = TICK / 1000;
       const pl = plan.current;
       c.you += dt;
@@ -157,10 +169,10 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
         c.lastCast = c.you;
         const ms = Math.max(1500, effectMs(rival, you));
         c.lockUntil = now + CUT_MS + ms;
-        setCast({ who: 'rival', line: say(rival, 'taunt', lang), at: now });
+        setCast({ who: 'rival', line: say(rival, 'taunt', lang), at: Date.now() });
         buzz('medium');
-        setTimeout(() => { setCast(null); setFx({ id: effectOf(rival), ms, until: Date.now() + ms }); }, CUT_MS);
-        setTimeout(() => setFx(null), CUT_MS + ms);
+        gc.after(CUT_MS, () => { setCast(null); setFx({ id: effectOf(rival), ms, until: gc.now() + ms, key: Date.now() }); });
+        gc.after(CUT_MS + ms, () => setFx(null));
       }
       // the rival finishes first: round over
       if (c.rival >= pl.total) finishRound(false);
@@ -171,15 +183,15 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
 
   const youCast = () => {
     const c = clock.current;
-    const now = Date.now();
+    const now = gc.now();
     if (phase !== 'play' || c.youBar < 1 || now < c.lockUntil || busy) return;
     c.youBar = 0;
     const ms = effectMs(you, rival);
     c.lockUntil = now + CUT_MS;
-    setCast({ who: 'you', line: say(you, 'taunt', lang), at: now });
+    setCast({ who: 'you', line: say(you, 'taunt', lang), at: Date.now() });
     buzz('medium');
     // your effect hits the rival after the cut-in: its clock stops for the effect's time
-    setTimeout(() => { setCast(null); clock.current.frozenUntil = Date.now() + ms; }, CUT_MS);
+    gc.after(CUT_MS, () => { setCast(null); clock.current.frozenUntil = gc.now() + ms; });
   };
 
   const finished = useRef(false);
@@ -229,6 +241,28 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
     if (won.you >= need || won.rival >= need || all.length >= levels.length) setPhase('result');
     else { setRound(all.length); setPhase('intro'); }
   };
+  /** Pause > Restart: the board starts over, the round keeps the time already played (the rival keeps its lead). */
+  const restartBoard = () => {
+    const c = clock.current;
+    c.placed = 0;
+    timer.current.restarted();
+    setRestarts((r) => r + 1);
+    setPaused(false);
+  };
+  /** Pause > Quit (confirmed): the match is given up and counts as a loss; the rounds left go to the rival. */
+  const forfeit = () => {
+    setPaused(false);
+    const need = Math.floor(levels.length / 2) + 1;
+    const all = [...resultsRef.current];
+    while (roundWins(all).rival < need) {
+      const l = levels[all.length] ?? lv;
+      const sec = game.par(l);
+      all.push({ you: { sec: null, score: 0 }, rival: { sec, score: roundScore(sec, game.par(l), 0, true) } });
+    }
+    gc.clear();
+    recordMatch(game, rival, false, P);
+    onDone({ rounds: all, youWin: false, youTotal: all.reduce((a, r) => a + r.you.score, 0), rivalTotal: all.reduce((a, r) => a + r.rival.score, 0) });
+  };
   const replayRound = () => {
     replayed.current.add(round);
     const all = resultsRef.current.slice(0, -1);
@@ -246,7 +280,7 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
 
   // ---------- layout ----------
   const c = clock.current;
-  const now = Date.now();
+  const now = gc.now();
   const stripTop = topY + 92 * k;
   const stripH = 64 * k;
   const areaTop = stripTop + stripH + 6 * k;
@@ -258,7 +292,7 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
   return (
     <View style={s.root}>
       <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
-      <GameHeader k={k} title={title ?? `${t('round')} ${round + 1}/${levels.length}`} hearts={game.hearts ? hearts : undefined} onBack={onQuit} onSettings={setPaused} />
+      <GameHeader k={k} title={title ?? `${t('round')} ${round + 1}/${levels.length}`} hearts={game.hearts ? hearts : undefined} onBack={onQuit} onPause={() => { if (phase === 'play' || phase === 'intro') setPaused(true); }} />
 
       {/* you vs rival strip: faces, effect bars, your play time in the middle */}
       <View style={{ position: 'absolute', top: stripTop, left: 16 * k, right: 16 * k, height: stripH, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -271,7 +305,7 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
 
       {lv ? (
         <PlayArea
-          key={`${round}-${replayed.current.has(round) ? 'r' : ''}`}
+          key={`${round}-${replayed.current.has(round) ? 'r' : ''}-${restarts}`}
           k={k}
           W={W}
           top={areaTop}
@@ -279,11 +313,11 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
           level={lv}
           hearts={hearts}
           setHearts={setHearts}
-          locked={locked}
-          boardFx={fx ? { id: fx.id, ms: fx.ms, at: fx.until } : null}
+          locked={locked || paused}
+          boardFx={fx ? { id: fx.id, ms: fx.ms, at: fx.key } : null}
           onSolved={() => finishRound(true)}
           onOutOfHearts={() => setSheet('hearts')}
-          onBusy={setPaused}
+          onBusy={setBoardBusy}
           onAction={(a) => {
             const cc = clock.current;
             timer.current.act(playT(), a.helper);
@@ -330,6 +364,15 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
       {sheet === 'replayAd' ? <AdStub k={k} onDone={replayRound} /> : null}
       {sheet === 'ad' ? <AdStub k={k} onDone={() => { play('heart'); setHearts(1); setSheet(null); }} /> : null}
 
+      {paused ? (
+        <PauseSheet
+          k={k}
+          quitWarn
+          onContinue={() => setPaused(false)}
+          onRestart={phase === 'play' ? restartBoard : undefined}
+          onQuit={forfeit}
+        />
+      ) : null}
       {phase === 'chat' ? <OpeningChat k={k} W={W} H={H} rival={rival} y={boardTop + 30 * k} onDone={() => setPhase('intro')} /> : null}
       {phase === 'result' ? (
         <ResultCinematic k={k} W={W} H={H} you={you} rival={rival} rounds={results} endLine={talk ? endLine : undefined} onContinue={() => { recordMatch(game, rival, youWin, P); onDone({ rounds: results, youWin, youTotal, rivalTotal }); }} />

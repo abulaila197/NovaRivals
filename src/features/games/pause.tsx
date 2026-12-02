@@ -1,0 +1,94 @@
+import { useEffect, useRef, useState } from 'react';
+import { AppState, Text, View } from 'react-native';
+import { BigButton, Sheet, SheetTitle, SettingsSheet } from '@/features/game/ui';
+import { useI18n } from '@/i18n';
+import { C } from '@/theme/colors';
+
+/**
+ * Game time (Yazan 2026-12-02): a clock that stops while the game is paused or the app is in the background. Effects,
+ * cut-ins and their timers run on it, so pausing (or a phone call) never skips or shortens a special effect, and that
+ * time never counts as play.
+ */
+export function useGameClock(paused: boolean) {
+  const st = useRef({ sum: 0, from: null as number | null, timers: [] as { due: number; fn: () => void }[] });
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
+  const active = useRef(AppState.currentState === 'active' || AppState.currentState === 'unknown');
+  const api = useRef({
+    /** game milliseconds so far */
+    now: () => { const s = st.current; return s.sum + (s.from === null ? 0 : Date.now() - s.from); },
+    /** runs fn after ms of game time (stops while paused) */
+    after: (ms: number, fn: () => void) => { st.current.timers.push({ due: api.current.now() + ms, fn }); },
+    /** drops every waiting timer (a new board, a new round) */
+    clear: () => { st.current.timers = []; },
+  });
+  useEffect(() => {
+    const sync = () => {
+      const s = st.current;
+      const run = !pausedRef.current && active.current;
+      if (run && s.from === null) s.from = Date.now();
+      if (!run && s.from !== null) { s.sum += Date.now() - s.from; s.from = null; }
+      if (!run) return;
+      const now = api.current.now();
+      const due = s.timers.filter((x) => x.due <= now);
+      if (!due.length) return;
+      s.timers = s.timers.filter((x) => x.due > now);
+      due.forEach((x) => x.fn());
+    };
+    const sub = AppState.addEventListener('change', (a) => { active.current = a === 'active'; sync(); });
+    sync();
+    const id = setInterval(sync, 50);
+    return () => { clearInterval(id); sub.remove(); };
+  }, []);
+  // a pause starts or ends: settle the clock at once
+  useEffect(() => {
+    const s = st.current;
+    const run = !paused && active.current;
+    if (run && s.from === null) s.from = Date.now();
+    if (!run && s.from !== null) { s.sum += Date.now() - s.from; s.from = null; }
+  }, [paused]);
+  return api.current;
+}
+
+/** Leaving the app in the middle of a board (a call, another app) opens the pause sheet (Yazan 2026-12-02). */
+export function useAutoPause(onLeave: () => void, enabled: boolean) {
+  const on = useRef(enabled);
+  on.current = enabled;
+  const cb = useRef(onLeave);
+  cb.current = onLeave;
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (a) => { if (a !== 'active' && on.current) cb.current(); });
+    return () => sub.remove();
+  }, []);
+}
+
+/**
+ * The pause sheet (Yazan 2026-12-02): one button in the game header opens it. The board is covered while paused so it
+ * cannot be planned on. Quit asks first when it costs something (`quitWarn`: a match or Co-op counts it as a loss).
+ */
+export function PauseSheet({ k, onContinue, onRestart, onQuit, quitWarn }: { k: number; onContinue: () => void; onRestart?: () => void; onQuit: () => void; quitWarn?: boolean }) {
+  const { t, heavyFont, lang } = useI18n();
+  const [view, setView] = useState<'menu' | 'settings' | 'quit'>('menu');
+  return (
+    <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#F3E5CC', zIndex: 120 }}>
+      {view === 'settings' ? <SettingsSheet k={k} onClose={() => setView('menu')} /> : null}
+      {view === 'menu' ? (
+        <Sheet k={k}>
+          <SheetTitle k={k}>{t('paused')}</SheetTitle>
+          <BigButton k={k} tone="yellow" label={t('continue')} onPress={onContinue} />
+          {onRestart ? <BigButton k={k} tone="cream" label={t('restart')} onPress={onRestart} /> : null}
+          <BigButton k={k} tone="cream" label={t('settings')} onPress={() => setView('settings')} />
+          <BigButton k={k} tone="cream" label={t('quit')} onPress={() => (quitWarn ? setView('quit') : onQuit())} />
+        </Sheet>
+      ) : null}
+      {view === 'quit' ? (
+        <Sheet k={k}>
+          <SheetTitle k={k}>{t('quit')}</SheetTitle>
+          <Text style={{ fontFamily: heavyFont, fontSize: 16 * k, lineHeight: (lang === 'ar' ? 28 : 22) * k, color: C.brown, textAlign: 'center' }}>{t('quitLoss')}</Text>
+          <BigButton k={k} tone="yellow" label={t('back')} onPress={() => setView('menu')} />
+          <BigButton k={k} tone="cream" label={t('quit')} onPress={onQuit} />
+        </Sheet>
+      ) : null}
+    </View>
+  );
+}

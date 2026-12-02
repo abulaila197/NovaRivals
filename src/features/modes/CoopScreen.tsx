@@ -8,6 +8,7 @@ import { FACES } from '@/features/characters/faces';
 import { GameHeader, HEARTS, useTopY } from '@/features/game/GameHeader';
 import { AdBadge, AdStub, BigButton, HeartIcon, Sheet, SheetTitle } from '@/features/game/ui';
 import { useAppActive } from '@/features/games/playClock';
+import { PauseSheet, useAutoPause } from '@/features/games/pause';
 import type { BaseLevel, GameDef } from '@/features/games/types';
 import { say } from '@/features/rivals/chats';
 import { coopHelpEvery, coopLimit } from '@/features/rivals/brain';
@@ -59,15 +60,19 @@ function CoopRunView({ game: def, you, mate, board }: { game: GameDef<any>; you:
   const leftRef = useRef(left);
   const [assist, setAssist] = useState(0);
   const [sheet, setSheet] = useState<null | 'hearts' | 'ad'>(null);
+  // paused = the pause sheet (Yazan 2026-12-02); boardBusy = a sheet of the board itself (helper ad, stuck)
   const [paused, setPaused] = useState(false);
+  const [boardBusy, setBoardBusy] = useState(false);
+  const [restarts, setRestarts] = useState(0);
   const [cleared, setCleared] = useState(0);
   const helpClock = useRef(0);
   const [hello] = useState(() => say(mate, 'team', lang));
   const [bye] = useState(() => say(mate, 'teamEnd', lang));
-  const busy = paused || !!sheet;
+  const busy = paused || boardBusy || !!sheet;
   const busyRef = useRef(busy);
   busyRef.current = busy;
   const appActive = useAppActive();
+  useAutoPause(() => setPaused(true), phase === 'play');
 
   useEffect(() => {
     if (phase !== 'play') return;
@@ -126,7 +131,7 @@ function CoopRunView({ game: def, you, mate, board }: { game: GameDef<any>; you:
   return (
     <View style={s.root}>
       <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
-      <GameHeader k={k} title={`${t('game')} ${game + 1}/${SIZES.length}`} hearts={def.hearts ? hearts : undefined} onSettings={setPaused} />
+      <GameHeader k={k} title={`${t('game')} ${game + 1}/${SIZES.length}`} hearts={def.hearts ? hearts : undefined} onPause={() => { if (phase === 'play') setPaused(true); }} />
       <View style={{ position: 'absolute', top: stripTop, left: 16 * k, right: 16 * k, height: 64 * k, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <MateChip k={k} side={you} label={t('you')} />
         <View style={{ alignItems: 'center', backgroundColor: urgent ? '#E8454F' : C.cream, borderRadius: 18 * k, paddingHorizontal: 16 * k, paddingVertical: 2 * k, boxShadow: `0px ${2 * k}px ${8 * k}px ${C.shadow}` }}>
@@ -136,7 +141,7 @@ function CoopRunView({ game: def, you, mate, board }: { game: GameDef<any>; you:
       </View>
       {lv && phase !== 'hello' ? (
         <PlayArea
-          key={game}
+          key={`${game}-${restarts}`}
           k={k}
           W={W}
           top={areaTop}
@@ -144,11 +149,11 @@ function CoopRunView({ game: def, you, mate, board }: { game: GameDef<any>; you:
           level={lv}
           hearts={hearts}
           setHearts={setHearts}
-          locked={phase !== 'play'}
+          locked={phase !== 'play' || paused}
           assistTick={assist}
           onSolved={onSolved}
           onOutOfHearts={() => setSheet('hearts')}
-          onBusy={setPaused}
+          onBusy={setBoardBusy}
         />
       ) : null}
       {phase === 'between' ? (
@@ -169,6 +174,16 @@ function CoopRunView({ game: def, you, mate, board }: { game: GameDef<any>; you:
         </Sheet>
       ) : null}
       {sheet === 'ad' ? <AdStub k={k} onDone={() => { play('heart'); setHearts(1); setSheet(null); }} /> : null}
+      {paused ? (
+        <PauseSheet
+          k={k}
+          quitWarn
+          onContinue={() => setPaused(false)}
+          // the board starts over, the countdown keeps running from where it is
+          onRestart={() => { setRestarts((r) => r + 1); setPaused(false); }}
+          onQuit={() => { setPaused(false); setSheet(null); endRun(false); }}
+        />
+      ) : null}
       {phase === 'hello' ? <OpeningChat k={k} W={W} H={H} rival={mate} say={hello} y={H * 0.3} onDone={() => { phaseRef.current = 'play'; setPhase('play'); }} /> : null}
       {phase === 'over' && savedBoard ? <CoopEnd k={k} W={W} H={H} games={SIZES.length} mate={mate} line={bye} score={score} cleared={cleared} board={savedBoard} /> : null}
     </View>

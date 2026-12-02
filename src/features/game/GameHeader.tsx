@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
 import { HeartIcon, RoundButton, SettingsSheet } from './ui';
@@ -16,8 +16,12 @@ export function useTopY(k: number) {
   return Math.max(34 * k, insets.top + 6 * k);
 }
 
-/** Game header: back, title, settings (sound + vibration); 3 hearts under the title. `right` replaces the settings button. */
-export function GameHeader({ k, title, hearts, onBack, right, onSettings }: { k: number; title: string; hearts?: number; onBack?: () => void; right?: ReactNode; onSettings?: (open: boolean) => void }) {
+/**
+ * Game header: back, title, and one button on the right. In a game that button is pause (`onPause`, Yazan 2026-12-02:
+ * the pause sheet holds Continue, Restart, Settings, Quit); elsewhere it is settings (sound + vibration). 3 hearts
+ * under the title. `right` replaces the button.
+ */
+export function GameHeader({ k, title, hearts, onBack, right, onSettings, onPause }: { k: number; title: string; hearts?: number; onBack?: () => void; right?: ReactNode; onSettings?: (open: boolean) => void; onPause?: () => void }) {
   const { t, titleFont, isRTL, lang } = useI18n();
   const topY = useTopY(k);
   const [settings, setSettings] = useState(false);
@@ -30,14 +34,21 @@ export function GameHeader({ k, title, hearts, onBack, right, onSettings }: { k:
             <Path d="M15 5l-7 7 7 7" />
           </Svg>
         </RoundButton>
-        {right ?? (
+        {right ?? (onPause ? (
+          <RoundButton k={k} label={t('paused')} onPress={onPause}>
+            <Svg width={22 * k} height={22 * k} viewBox="0 0 24 24">
+              <Rect x={6} y={4.5} width={4} height={15} rx={1.6} fill={C.brownMid} />
+              <Rect x={14} y={4.5} width={4} height={15} rx={1.6} fill={C.brownMid} />
+            </Svg>
+          </RoundButton>
+        ) : (
           <RoundButton k={k} label={t('settings')} onPress={() => open(true)}>
             <Svg width={24 * k} height={24 * k} viewBox="0 0 24 24" fill="none" stroke={C.brownMid} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
               <Circle cx={12} cy={12} r={3} />
               <Path d={COG} />
             </Svg>
           </RoundButton>
-        )}
+        ))}
       </View>
       <View pointerEvents="none" style={{ position: 'absolute', top: topY - 2 * k, left: 70 * k, right: 70 * k, alignItems: 'center', zIndex: 10 }}>
         <Text numberOfLines={1} style={{ fontFamily: titleFont, fontSize: 30 * k, lineHeight: (lang === 'ar' ? 44 : 40) * k, color: C.brownDark, includeFontPadding: false }}>{title}</Text>

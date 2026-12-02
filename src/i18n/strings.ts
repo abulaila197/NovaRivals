@@ -42,6 +42,9 @@ export const STRINGS = {
     outOfHearts: 'Out of hearts',
     heartForAd: 'Watch an ad for a heart',
     restart: 'Restart',
+    paused: 'Paused',
+    quit: 'Quit',
+    quitLoss: 'Quitting now counts as a loss.',
     helperForAd: 'Watch an ad for one more',
     adPlaying: 'Ad',
     scanNone: 'Nothing to scan yet. Try Fix first.',
@@ -141,7 +144,8 @@ export const STRINGS = {
     fuExtraUsed: 'One extra capsule per board',
     fuNoWay: 'No good pour from here. Try Undo.',
     fuRewind: 'Back to a point that still has a way',
-    fuStuck: 'Stuck! No colour fits anywhere',
+    fuStuck: 'Stuck! No pour fits',
+    fuShuffle: 'Shuffle colours',
   },
   ar: {
     modeFree: 'لعب حر',
@@ -185,6 +189,9 @@ export const STRINGS = {
     outOfHearts: 'نفدت القلوب',
     heartForAd: 'قلب مقابل إعلان',
     restart: 'ابدأ من جديد',
+    paused: 'استراحة',
+    quit: 'اخرج',
+    quitLoss: 'لو خرجت دلوقتي هتتحسب عليك خسارة.',
     helperForAd: 'واحدة مقابل إعلان',
     adPlaying: 'إعلان',
     scanNone: 'لا شيء للمسح الآن. جرّب التصحيح أولًا.',
@@ -284,7 +291,8 @@ export const STRINGS = {
     fuExtraUsed: 'كبسولة إضافية واحدة لكل لوحة',
     fuNoWay: 'لا توجد صبة مفيدة من هنا. جرّب التراجع.',
     fuRewind: 'رجعناك لحتة لسه ليها حل',
-    fuStuck: 'اتقفلت! مفيش لون ينفع يتصب'
+    fuStuck: 'اتقفلت! مفيش صبّة',
+    fuShuffle: 'اخلط الألوان',
   },
 } as const;
 

@@ -58,6 +58,8 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
   const history = useRef<Done[]>([]);
   // the made solution, while the player follows it (Reveal then needs no search)
   const onPath = useRef(0);
+  // the way being followed: the made solution, or the solver's way after a shuffle
+  const solRef = useRef<Pour[]>(level.sol);
   const extraUsed = useRef(false);
   const solvedRef = useRef(false);
   const moves = useRef({ n: 0, extra: 0 });
@@ -106,7 +108,7 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
     const m = pourAmount(ts, a, b);
     if (!m || animRef.current || solvedRef.current) return false;
     // the made solution: still on it?
-    const step = level.sol[onPath.current];
+    const step = solRef.current[onPath.current];
     const path = onPath.current;
     // the extra capsule sits after the others, so the made solution still works with it there
     if (onPath.current >= 0 && step && step[0] === a && step[1] === b) onPath.current += 1;
@@ -186,7 +188,7 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
   const nextPour = (): Pour | null => {
     const ts = tubesRef.current;
     if (onPath.current >= 0) {
-      const st = level.sol[onPath.current];
+      const st = solRef.current[onPath.current];
       if (st && pourAmount(ts, st[0], st[1])) return st;
     }
     const path = solveFrom(ts, n);
@@ -245,11 +247,49 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
     setSheet(null);
     const start = extraUsed.current ? [...level.tubes, []] : level.tubes;
     history.current = [];
+    solRef.current = level.sol;
     onPath.current = 0;
     play('helper');
     setSelected(null);
     commit(start);
     onAction?.({ kind: 'restart' });
+  };
+  /**
+   * Stuck > Shuffle colours (with an ad, Yazan 2026-12-02): the layers of the unfinished capsules are mixed into a new
+   * order that has pours and a way to finish (checked by the solver before it is shown; full capsules stay). Pours made
+   * still count; Reveal and the teammate follow the new way. The board no longer teaches your speed.
+   */
+  const shuffle = () => {
+    const ts = tubesRef.current;
+    const keep = ts.map((t) => isFull(t) || !t.length);
+    const open = ts.map((t, i) => (keep[i] ? -1 : t.length)).filter((x) => x >= 0);
+    const pool = ts.filter((_, i) => !keep[i]).flat();
+    for (let tries = 0; tries < 40; tries++) {
+      const p = [...pool];
+      for (let i = p.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; }
+      let at = 0;
+      let o = 0;
+      const next = ts.map((t, i) => {
+        if (keep[i]) return t;
+        const len = open[o++];
+        const out = p.slice(at, at + len);
+        at += len;
+        return out;
+      });
+      if (!canPour(next) || isSolved(next)) continue;
+      const way = solveFrom(next, n, 30000);
+      if (!way) continue;
+      history.current = [];
+      solRef.current = way;
+      onPath.current = 0;
+      play('helper');
+      setSelected(null);
+      commit(next);
+      onAction?.({ kind: 'restart' });
+      return;
+    }
+    // nothing found (very rare): start over instead
+    stuckRestart();
   };
 
   // teammate help (Co-op): one good pour, free. It never fills the last two capsules for you.
@@ -373,7 +413,8 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
       {sheet?.kind === 'stuck' ? (
         <Sheet k={k}>
           <SheetTitle k={k}>{t('fuStuck')}</SheetTitle>
-          <BigButton k={k} tone="yellow" label={t('undo')} onPress={() => { setSheet(null); pressHelper('undo'); }} />
+          <BigButton k={k} tone="yellow" label={t('fuShuffle')} icon={<AdBadge k={k} />} onPress={() => setSheet({ kind: 'ad', then: () => { setSheet(null); shuffle(); } })} />
+          <BigButton k={k} tone="cream" label={t('undo')} onPress={() => { setSheet(null); pressHelper('undo'); }} />
           <BigButton k={k} tone="cream" label={t('restart')} onPress={stuckRestart} />
         </Sheet>
       ) : null}
