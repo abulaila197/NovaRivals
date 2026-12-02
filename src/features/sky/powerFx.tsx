@@ -30,8 +30,11 @@ const BROWN = '#4A2A18';
 
 type P = { sv: SharedValue<Snap>; sc: number; offX: number; W: number; H: number; k: number };
 
-export function PowerFx({ char, ...p }: P & { char: CharId }) {
+/** Angel Wings and the Bubble sit BEHIND the character (`behind` layer, drawn before it); every other power in front */
+const BEHIND: PowerId[] = ['wings'];
+export function PowerFx({ char, behind, ...p }: P & { char: CharId; behind?: boolean }) {
   const id = POWER_OF[char];
+  if (BEHIND.includes(id) !== !!behind) return null;
   const Comp = FX[id];
   return <Comp {...p} id={id} />;
 }

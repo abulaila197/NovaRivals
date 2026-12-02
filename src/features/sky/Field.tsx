@@ -139,6 +139,7 @@ export function Field({ engine, W, H, oy, k, char, running, canSteer, fx, onEven
       {engine.looks.map((l, i) => <PlatSlot key={`p${i}`} i={i} look={l} sv={sv} sc={sc} offX={offX} H={H} lite={lite} />)}
       {Array.from({ length: ND }, (_, i) => <DroneSlot key={`d${i}`} i={i} sv={sv} sc={sc} offX={offX} H={H} />)}
       <Walls sv={sv} W={W} H={H} sc={sc} offX={offX} />
+      {lite ? null : <PowerFx sv={sv} sc={sc} offX={offX} W={W} H={H} k={k} char={char} behind />}
       {lite ? null : <Hero sv={sv} sc={sc} offX={offX} H={H} char={char} />}
     </View>
   );
@@ -155,7 +156,7 @@ export function Field({ engine, W, H, oy, k, char, running, canSteer, fx, onEven
         onResponderRelease={() => steer(null)}
         onResponderTerminate={() => steer(null)}
       >
-        <BoardFx fx={fx ?? null} S={S} radius={0} grid={{ n: 6, pad: 0, tile: S / 6, gap: 0 }} unit={(Math.min(W, 520) / 340) * 1.05} copy={world(true)} colorAt={() => '#E9C9A0'}>
+        <BoardFx fx={fx ?? null} S={S} radius={0} grid={{ n: 6, pad: 0, tile: S / 6, gap: 0 }} unit={(Math.min(W, 520) / 340) * 1.05} copy={world(true)} colorAt={(x, y) => colorAt(engine, (x - fX - offX) / sc, engine.cam + (H - (y - fY)) / sc)}>
           {world(false)}
         </BoardFx>
         {/* over any effect: you always see yourself, your power, bolts and sparks */}
@@ -166,7 +167,7 @@ export function Field({ engine, W, H, oy, k, char, running, canSteer, fx, onEven
           {Array.from({ length: NPA }, (_, i) => <PartSlot key={`q${i}`} i={i} sv={sv} sc={sc} offX={offX} H={H} />)}
           <DangerEdge sv={sv} W={W} H={H} />
           {pops.map((p) => (
-            <Animated.View key={p.id} entering={ZoomIn.springify().damping(9)} exiting={FadeOut.duration(250)} style={{ position: 'absolute', left: Math.max(8 * k, Math.min(W - 248 * k, p.x - 120 * k)), top: Math.max(oy + 4 * k, Math.min(H - 160 * k, p.y - 30 * k)), width: 240 * k, alignItems: 'center' }}>
+            <Animated.View key={p.id} entering={ZoomIn.springify().damping(9)} exiting={FadeOut.duration(120)} style={{ position: 'absolute', left: Math.max(8 * k, Math.min(W - 248 * k, p.x - 120 * k)), top: Math.max(oy + 4 * k, Math.min(H - 160 * k, p.y - 30 * k)), width: 240 * k, alignItems: 'center' }}>
               <Text numberOfLines={1} style={{ fontFamily: titleFont, fontSize: (p.big ? 34 : 26) * k, lineHeight: (p.big ? 48 : 38) * k, color: TONE[p.tone], textShadowColor: 'rgba(58,30,16,0.85)', textShadowOffset: { width: 0, height: 2 * k }, textShadowRadius: 3 * k }}>{p.text}</Text>
             </Animated.View>
           ))}
@@ -175,6 +176,17 @@ export function Field({ engine, W, H, oy, k, char, running, canSteer, fx, onEven
       {children}
     </View>
   );
+}
+
+/** Pixel's effect samples the field: what colour is at world point (x, y) */
+function colorAt(e: Engine, x: number, y: number) {
+  if (x < WALL || x > WORLD_W - WALL) return '#B9824E';
+  if (Math.abs(x - e.x) < 18 && y > e.y && y < e.y + 66) return '#9FD0F0';
+  for (const p of e.near(y - 20, y + 20)) {
+    const [px, w] = e.geo(p);
+    if (x >= px && x <= px + w && y <= p.y && y >= p.y - 18 && e.shown(p) > 0.5 && p.gone < 0) return p.kind === 'move' ? '#7FC7E8' : '#D7A26C';
+  }
+  return '#F2E4CD';
 }
 
 // ---------- the world ----------
