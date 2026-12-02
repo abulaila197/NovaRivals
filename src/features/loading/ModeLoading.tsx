@@ -1,4 +1,5 @@
 import MaskedView from '@react-native-masked-view/masked-view';
+import { Asset } from 'expo-asset';
 import { useFonts } from 'expo-font';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -8,6 +9,7 @@ import { Platform, Text, useWindowDimensions, View, type TextStyle } from 'react
 import Animated, { Easing, FadeIn, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { GAME_LIST } from '@/features/games/registry';
 import { useI18n } from '@/i18n';
 import type { StringKey } from '@/i18n/strings';
 import type { ModeKey } from '@/theme/colors';
@@ -75,6 +77,28 @@ const PAGES: Record<ModeKey, { art: number; label: StringKey; route: '/free' | '
     },
   },
 };
+/** The longest the page waits for the next screen's pictures after its 2 s (a slow phone never gets stuck here). */
+const MAX_WAIT_MS = 600;
+
+/**
+ * Gets the mode screen ready while the loading page shows, so nothing on it pops in after the change (Yazan
+ * 2026-12-02: the game cards flashed in late): the game card pictures go into the picture cache, and on web the
+ * browser also decodes them and loads the app's fonts, which it otherwise does only on first use.
+ */
+function preloadModeArt(): Promise<unknown> {
+  const mods = GAME_LIST.map((g) => g.cardBg).filter((m): m is number => typeof m === 'number');
+  return Asset.loadAsync(mods)
+    .then((assets): Promise<unknown> => {
+      const uris = assets.map((a) => a.localUri ?? a.uri);
+      if (Platform.OS !== 'web') return Image.prefetch(uris, 'memory-disk');
+      const pics = uris.map((u) => { const im = new window.Image(); im.src = u; return im.decode().catch(() => undefined); });
+      const fonts: Promise<unknown>[] = [];
+      document.fonts?.forEach((f) => { fonts.push(f.load().catch(() => undefined)); });
+      return Promise.all([...pics, ...fonts]);
+    })
+    .catch(() => undefined);
+}
+
 export const isModeKey = (m: unknown): m is ModeKey => typeof m === 'string' && m in PAGES;
 
 // each page loads only its own two fonts
@@ -141,8 +165,13 @@ export function ModeLoading({ mode }: { mode: ModeKey }) {
   useEffect(() => {
     zoom.value = withTiming(1, { duration: 900, easing: Easing.out(Easing.cubic) });
     fill.value = withTiming(1, { duration: LOADING_MS, easing: Easing.linear });
-    const id = setTimeout(() => router.replace(page.route), LOADING_MS);
-    return () => clearTimeout(id);
+    // open the mode once the 2 s are up and its pictures are ready (or after MAX_WAIT_MS more at the latest)
+    let alive = true;
+    const ready = preloadModeArt();
+    const id = setTimeout(() => {
+      Promise.race([ready, new Promise((r) => setTimeout(r, MAX_WAIT_MS))]).then(() => { if (alive) router.replace(page.route); });
+    }, LOADING_MS);
+    return () => { alive = false; clearTimeout(id); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const artSt = useAnimatedStyle(() => ({ transform: [{ scale: zoom.value }] }));
   const barSt = useAnimatedStyle(() => ({ width: `${fill.value * 100}%` }));
