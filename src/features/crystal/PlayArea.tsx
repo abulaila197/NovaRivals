@@ -447,7 +447,7 @@ export function CrystalPlayArea(props: CrystalPlayProps) {
 }
 
 /** your character's face; the meter fills it from the bottom, full = it glows and pulses */
-function PowerButton({ k, char, fill, label, onPress, pulse, dim }: { k: number; char: CharId; fill: number; label: string; onPress: () => void; pulse?: boolean; dim?: boolean }) {
+export function PowerButton({ k, char, fill, label, onPress, pulse, dim }: { k: number; char: CharId; fill: number; label: string; onPress: () => void; pulse?: boolean; dim?: boolean }) {
   const size = 58 * k;
   const full = fill >= 1;
   const p = useSharedValue(0);
@@ -471,7 +471,7 @@ function PowerButton({ k, char, fill, label, onPress, pulse, dim }: { k: number;
 }
 
 /** the power's banner: your face and the power's name sweep across the board */
-function PowerBanner({ k, size, char, name, font, isRTL }: { k: number; size: number; char: CharId; name: string; font: string; isRTL: boolean }) {
+export function PowerBanner({ k, size, char, name, font, isRTL }: { k: number; size: number; char: CharId; name: string; font: string; isRTL: boolean }) {
   return (
     <Animated.View entering={SlideInLeft.duration(260)} exiting={SlideOutRight.duration(220)} pointerEvents="none" style={{ position: 'absolute', top: size * 0.36, left: 0, width: size, height: 74 * k, justifyContent: 'center', alignItems: 'center' }}>
       <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 * k, backgroundColor: 'rgba(58,30,16,0.9)', borderRadius: 37 * k, paddingHorizontal: 18 * k, height: 70 * k, borderWidth: 3 * k, borderColor: '#F6B73C' }}>
