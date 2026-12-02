@@ -2,9 +2,16 @@ import type { GameId } from '@/features/games/ids';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-/** Helpers you carry into every puzzle game (Yazan 2026-11-27): Reveal places one correct stamp, Fix erases one wrong X, Scan uses the rules to X a few tiles. */
-export type HelperId = 'reveal' | 'fix' | 'scan';
+/**
+ * Helpers you carry between games. Moon Camp and Star Links use Reveal / Fix / Scan (Yazan 2026-11-27); Fuel Up uses
+ * Reveal / Undo / Extra capsule (Yazan 2026-12-02). Reveal is the same helper (and the same count) in every game.
+ */
+export type HelperId = 'reveal' | 'fix' | 'scan' | 'undo' | 'extra';
+/** every helper, in the order a box shows them */
+export const ALL_HELPERS: HelperId[] = ['reveal', 'fix', 'scan', 'undo', 'extra'];
+/** Moon Camp and Star Links' three */
 export const HELPERS: HelperId[] = ['reveal', 'fix', 'scan'];
+const none = (): Record<HelperId, number> => ({ reveal: 0, fix: 0, scan: 0, undo: 0, extra: 0 });
 
 /**
  * Sparks + helper counts + the box counter, saved on the phone.
@@ -14,7 +21,7 @@ export const HELPERS: HelperId[] = ['reveal', 'fix', 'scan'];
 export type Wallet = { sparks: number; helpers: Record<HelperId, number>; gamesSinceBox: Partial<Record<GameId, number>> };
 const KEY = 'nr.wallet.v1';
 export const SPARKS_MAX = 100;
-const START: Wallet = { sparks: 85, helpers: { reveal: 1, fix: 1, scan: 1 }, gamesSinceBox: {} };
+const START: Wallet = { sparks: 85, helpers: { reveal: 1, fix: 1, scan: 1, undo: 1, extra: 1 }, gamesSinceBox: {} };
 
 /** A box comes every this many finished games (Yazan 2026-11-28). */
 export const BOX_EVERY = 10;
@@ -33,10 +40,13 @@ function pick(weights: number[], r = Math.random()) {
   return weights.length - 1;
 }
 
-/** Rolls one box. Helpers are rolled in a random order, and each roll is cut to the room left under the cap of 4. */
-export function rollBox(): BoxPrize {
-  const order = [...HELPERS].sort(() => Math.random() - 0.5);
-  const helpers: Record<HelperId, number> = { reveal: 0, fix: 0, scan: 0 };
+/**
+ * Rolls one box with the helpers of the game it was earned in. Helpers are rolled in a random order, and each roll is
+ * cut to the room left under the cap of 4.
+ */
+export function rollBox(set: HelperId[] = HELPERS): BoxPrize {
+  const order = [...set].sort(() => Math.random() - 0.5);
+  const helpers = none();
   let room = BOX_HELPER_CAP;
   for (const h of order) {
     const n = Math.min(pick(HELPER_ODDS), room);
@@ -98,7 +108,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       change((w) => ({
         ...w,
         sparks: w.sparks + p.sparks,
-        helpers: { reveal: w.helpers.reveal + p.helpers.reveal, fix: w.helpers.fix + p.helpers.fix, scan: w.helpers.scan + p.helpers.scan },
+        helpers: Object.fromEntries(ALL_HELPERS.map((h) => [h, w.helpers[h] + (p.helpers[h] ?? 0)])) as Record<HelperId, number>,
       })),
     [change],
   );

@@ -1,0 +1,110 @@
+import type { CharId } from '@/features/characters/data';
+
+/**
+ * 500 Fuel Up boards made offline (tools/fuel-up/make.py): 4 to 12 colours in a mixed order, 4 layers per capsule,
+ * 2 empty capsules. Each entry is "<capsules> <best> <pours>": capsules bottom to top, one letter per layer
+ * (a = colour 0), joined by '.'; best = pours in the solution the maker found; pours = 2 base-36 characters each
+ * (from, to). The app never searches for a solution while a level loads.
+ */
+const RAW: string[] = require('../../../assets/levels/fuel-up.json');
+export const LEVEL_COUNT = RAW.length;
+
+/** layers a capsule holds */
+export const CAP = 4;
+
+/**
+ * Fuel Up's own colours (Yazan 2026-12-02: clearly different from each other). Twelve characters, one colour each;
+ * Star Links keeps its own colours.
+ */
+export const FUEL_COLOR: Partial<Record<CharId, string>> = {
+  bulwark: '#D63C3C', nimbus: '#EE8A2A', argo: '#F2C94C', cortex: '#A3CF3E', bibo: '#2E9A4E', ember: '#35B6D6',
+  halo: '#3460D0', linky: '#7B4FCF', sprocket: '#C2449F', bloop: '#F4A3C0', vex: '#8A5A2E', kit: '#9AA0A8',
+};
+const CAST = Object.keys(FUEL_COLOR) as CharId[];
+
+/** a colour mixed with white (a > 0) or black (to = 0) */
+export function mix(hex: string, a: number, to = 255) {
+  const v = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return `#${v.map((x) => Math.round(x + (to - x) * a).toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** A capsule: colour indexes, bottom to top. */
+export type Tube = number[];
+export type Pour = [number, number];
+
+export type FuelLevel = {
+  /** 1-based level number the player sees (never resets) */
+  number: number;
+  /** colours on the board (the "size" the rival system and the tiers use) */
+  n: number;
+  tubes: Tube[];
+  /** pours in the maker's solution, and the pours themselves */
+  best: number;
+  sol: Pour[];
+  /** each colour's character and colour */
+  faces: CharId[];
+  colors: string[];
+};
+
+function rng(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function shuffle<T>(arr: T[], r: () => number) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
+/**
+ * Builds a level from its string. `mixUp` > 0 shuffles the capsule order (the pours are moved with them) so a board
+ * that comes back later does not look the same; faces (and so colours) are picked by `seed`.
+ */
+export function parseLevel(raw: string, number: number, seed: number, mixUp = 0, firstFaces?: CharId[]): FuelLevel {
+  const [enc, best, pours] = raw.split(' ');
+  let tubes = enc.split('.').map((t) => [...t].map((ch) => ch.charCodeAt(0) - 97));
+  let sol: Pour[] = [];
+  for (let i = 0; i + 1 < (pours ?? '').length; i += 2) sol.push([parseInt(pours[i], 36), parseInt(pours[i + 1], 36)]);
+  if (mixUp) {
+    // the filled capsules change places (the 2 empty ones stay last), the pours follow them
+    const r = rng(mixUp * 104729 + 7);
+    const full = tubes.map((_, i) => i).filter((i) => tubes[i].length);
+    const order = [...shuffle(full, r), ...tubes.map((_, i) => i).filter((i) => !tubes[i].length)];
+    const at = new Map(order.map((old, i) => [old, i]));
+    tubes = order.map((old) => tubes[old]);
+    sol = sol.map(([a, b]) => [at.get(a) as number, at.get(b) as number]);
+  }
+  const n = Math.max(...tubes.flat()) + 1;
+  const r = rng(seed);
+  const rest = shuffle(CAST.filter((c) => !firstFaces?.includes(c)), r);
+  const faces = [...(firstFaces ?? []), ...rest].slice(0, n);
+  return { number, n, tubes, best: Number(best) || sol.length, sol, faces, colors: faces.map((f) => FUEL_COLOR[f] as string) };
+}
+
+/**
+ * Level by its 0-based index. Free play never ends: after the 500 boards the list starts again, each round with the
+ * capsules in another order and new faces (and so new colours), so it never looks the same.
+ */
+export function getLevel(index: number): FuelLevel {
+  const i = ((index % LEVEL_COUNT) + LEVEL_COUNT) % LEVEL_COUNT;
+  const round = Math.floor(index / LEVEL_COUNT);
+  return parseLevel(RAW[i], index + 1, index * 7919 + 31, round);
+}
+
+/** Boards for rival games: picked from the 500 by colour count, capsules mixed and fresh faces. */
+const byColours: Record<number, number[]> = {};
+RAW.forEach((g, i) => {
+  const n = Math.max(...[...g.split(' ')[0].replace(/\./g, '')].map((ch) => ch.charCodeAt(0) - 96));
+  (byColours[n] ??= []).push(i);
+});
+export function boardOfSize(n: number, salt: number): FuelLevel {
+  const list = byColours[n] ?? byColours[Math.min(12, Math.max(4, n))] ?? byColours[5];
+  const i = list[Math.abs(Math.floor(salt * 7919 + Date.now() / 1000)) % list.length];
+  return getLevel(i + LEVEL_COUNT * (1 + (Math.abs(Math.floor(salt)) % 7)));
+}

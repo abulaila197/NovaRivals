@@ -112,6 +112,8 @@ export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, 
     if (next.length === n) {
       play('win');
       buzz('success');
+      // same as the other games: a board with no heart lost says so (not in How to play)
+      if (!guide && mistakes.current === 0) showToast(t('slPerfect'), 1400);
       onSolved({ mistakes: mistakes.current });
     }
   };

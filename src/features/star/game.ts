@@ -1,3 +1,4 @@
+import { HELPERS } from '@/features/game/wallet';
 import type { GameDef } from '@/features/games/types';
 import { StarCardArt } from './CardArt';
 import { STAR_FORMULA } from './formula';
@@ -12,6 +13,7 @@ export const STAR_LINKS: GameDef<StarLevel> = {
   label: 'starLinks',
   route: '/star-links',
   // moves limit (Yazan 2026-12-02): pairs + 3, the 3 extra moves are the hearts, in every mode
+  helpers: HELPERS,
   hearts: true,
   firstChar: 'linky',
   formula: STAR_FORMULA,

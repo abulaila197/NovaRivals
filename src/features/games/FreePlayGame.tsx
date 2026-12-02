@@ -122,7 +122,7 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
   };
   const next = () => { setHearts(HEARTS); setOverlay(null); advance(); };
   const goNext = () => {
-    if (boxDue.current) { boxDue.current = false; setOverlay({ kind: 'box', prize: rollBox() }); return; }
+    if (boxDue.current) { boxDue.current = false; setOverlay({ kind: 'box', prize: rollBox(game.helpers) }); return; }
     next();
   };
 

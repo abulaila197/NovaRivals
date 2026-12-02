@@ -1,3 +1,4 @@
+import { HELPERS } from '@/features/game/wallet';
 import type { GameDef } from '@/features/games/types';
 import { MoonCardArt } from './CardArt';
 import { MOON_FORMULA } from './formula';
@@ -11,6 +12,7 @@ export const MOON_CAMP: GameDef<Level> = {
   id: 'moon-camp',
   label: 'moonCamp',
   route: '/moon-camp',
+  helpers: HELPERS,
   hearts: true,
   firstChar: 'vex',
   formula: MOON_FORMULA,

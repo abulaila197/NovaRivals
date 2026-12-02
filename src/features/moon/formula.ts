@@ -19,7 +19,14 @@ export const MOON_FORMULA: RivalFormula = {
   adBoost: 0.15,
   adCap: 0.88,
   firstBoost: 250,
-  speed: { fastRate: 0.35, fastBoards: 5, rate: 0.15, startSigma: 0.25, sigmaMin: 0.12, sigmaMax: 0.45 },
+  speed: {
+    fastRate: 0.35, fastBoards: 5, rate: 0.15, startSigma: 0.25, sigmaMin: 0.12, sigmaMax: 0.45,
+    // the safeguards Star Links and Fuel Up already have (2026-12-02, all games alike): one odd board (a phone call,
+    // a long think) moves your speed by at most x3, a long pause counts as 45 s, a revealed face is not your speed
+    clampLog: Math.log(3),
+    idleCapS: 45,
+    skipHelpers: ['reveal'],
+  },
   rivalTime: { spread1: 0.22, spreadPerStar: 0.03, round3: 2 / 3, min: 0.45, max: 2.5 },
   chase: {
     err1: 0.06, errPerStar: 0.0125, errFrom: 0.5, errExtra: 0.5, jitter: 0.18,
