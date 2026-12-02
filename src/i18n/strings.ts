@@ -141,7 +141,7 @@ export const STRINGS = {
     fuExtraUsed: 'One extra capsule per board',
     fuNoWay: 'No good pour from here. Try Undo.',
     fuRewind: 'Back to a point that still has a way',
-    fuStuck: 'No pours left',
+    fuStuck: 'Stuck! No colour fits anywhere',
   },
   ar: {
     modeFree: 'لعب حر',
@@ -284,7 +284,7 @@ export const STRINGS = {
     fuExtraUsed: 'كبسولة إضافية واحدة لكل لوحة',
     fuNoWay: 'لا توجد صبة مفيدة من هنا. جرّب التراجع.',
     fuRewind: 'رجعناك لحتة لسه ليها حل',
-    fuStuck: 'مفيش ولا صبّة متاحة',
+    fuStuck: 'اتقفلت! مفيش لون ينفع يتصب'
   },
 } as const;
 
