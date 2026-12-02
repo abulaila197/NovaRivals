@@ -11,7 +11,8 @@ export const STAR_LINKS: GameDef<StarLevel> = {
   id: 'star-links',
   label: 'starLinks',
   route: '/star-links',
-  hearts: false,
+  // moves limit (Yazan 2026-12-02): pairs + 3, the 3 extra moves are the hearts, in every mode
+  hearts: true,
   firstChar: 'linky',
   formula: STAR_FORMULA,
   levelCount: LEVEL_COUNT,

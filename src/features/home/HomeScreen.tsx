@@ -1,3 +1,4 @@
+import { Socials } from './Socials';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -103,7 +104,9 @@ export function HomeScreen() {
   const topY = Math.max(34 * k, insets.top + 6 * k);
   const topShift = topY - 34 * k;
   const midY = spareH / 2; // added to every middle-group y
-  const bottomY = Math.max(88 * k, insets.bottom + 40 * k);
+  // social icons sit just above the phone's own buttons / gesture bar, the mode buttons above them
+  const socialsY = Math.max(14 * k, insets.bottom + 6 * k);
+  const bottomY = Math.max(88 * k, insets.bottom + 40 * k, socialsY + 52 * k);
 
   // Side margin for the stamps: 14 on the phone frame, a little more air on wide screens.
   const sideX = Math.max(14 * k, colW * 0.035);
@@ -236,6 +239,7 @@ export function HomeScreen() {
             );
           })}
         </View>
+        <Socials k={k} bottom={socialsY} />
       </View>
       {run && !done ? <IntroFx k={k} cx={colX + colW / 2} cy={crossY} run={run} /> : null}
       {settings ? <SettingsSheet k={k} onClose={() => setSettings(false)} /> : null}

@@ -94,6 +94,7 @@ export function StarTutorial({ onDone }: { onDone: () => void }) {
         hearts={0}
         setHearts={() => {}}
         onOutOfHearts={() => {}}
+        freeMoves
         guide={guide}
         onBlocked={blocked}
         onPaths={onPaths}

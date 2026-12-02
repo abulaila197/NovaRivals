@@ -32,6 +32,8 @@ export type StarPlayProps = GamePlayProps<StarLevel> & {
   onPaths?: (p: Paths) => void;
   /** tutorial: start from this board */
   initial?: Paths;
+  /** tutorial: moves are not counted and cost no hearts */
+  freeMoves?: boolean;
 };
 
 type HelperSheet = null | { kind: 'helperAd'; h: HelperId } | { kind: 'ad'; then: () => void };
@@ -39,9 +41,11 @@ type HelperSheet = null | { kind: 'helperAd'; h: HelperId } | { kind: 'ad'; then
 /**
  * One Star Links board in play: the face row (a face lights up when its pair is linked), the board, and the 3
  * helpers. Used by free play, How to play and every rival mode, so the rules and controls are the same everywhere.
- * No hearts in Star Links (Yazan 2026-11-28): redrawing is part of solving, only time matters.
+ * Moves (Yazan 2026-12-02, every mode): a board with K pairs has K moves free and 3 hearts. A move = lifting your finger
+ * after changing a trail of another colour than your last move (going on with the same colour is the same move).
+ * Every move after the first K costs a heart; with no hearts left and the board not done, you are out of hearts.
  */
-export function StarPlayArea({ k, W, top, height, level, locked, boardOverlay, onSolved, onBusy, onAction, assistTick, hideHelpers, guide, onBlocked, onPaths, initial }: StarPlayProps) {
+export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOutOfHearts, locked, boardOverlay, onSolved, onBusy, onAction, assistTick, hideHelpers, guide, onBlocked, onPaths, initial, freeMoves }: StarPlayProps) {
   const { t, heavyFont, isRTL, lang } = useI18n();
   const { wallet, spendHelper, addHelper } = useWallet();
   const { n } = level;
@@ -56,6 +60,10 @@ export function StarPlayArea({ k, W, top, height, level, locked, boardOverlay, o
   const dragRef = useRef<Drag | null>(null);
   const correctRef = useRef<boolean[]>(level.ends.map((_, j) => isCorrect(level, paths[j], j)));
   const solvedRef = useRef(false);
+  // moves: count, the colour of the last move, extra moves (= hearts lost) for the score
+  const moves = useRef({ n: 0, last: -1, extra: 0 });
+  const heartsRef = useRef(hearts);
+  heartsRef.current = hearts;
   const shown = drag ? compose(drag) : paths;
   const linked = shown.map((p, j) => isLinked(level, p, j));
   const allLinked = linked.every(Boolean);
@@ -88,7 +96,8 @@ export function StarPlayArea({ k, W, top, height, level, locked, boardOverlay, o
       solvedRef.current = true;
       play('win');
       buzz('success');
-      onSolved({ mistakes: 0 });
+      if (!freeMoves && moves.current.extra === 0) showToast(t('slPerfect'), 1400);
+      onSolved({ mistakes: moves.current.extra });
     }
   };
 
@@ -120,7 +129,26 @@ export function StarPlayArea({ k, W, top, height, level, locked, boardOverlay, o
     if (!d) return;
     dragRef.current = null;
     setDrag(null);
-    commit(endDrag(d));
+    const before = pathsRef.current;
+    const next = endDrag(d);
+    const changed = next.some((p, j) => p.length !== before[j].length || p.some((c, i) => c !== before[j][i]));
+    const mv = moves.current;
+    const newMove = !freeMoves && changed && d.k !== mv.last;
+    if (newMove) { mv.n += 1; mv.last = d.k; }
+    // every move past the free ones costs a heart, also the one that finishes the board (then it is not lost)
+    const charged = newMove && mv.n > K;
+    if (charged) {
+      mv.extra += 1;
+      heartsRef.current -= 1;
+      setHearts(heartsRef.current);
+    }
+    commit(next);
+    if (charged && !solvedRef.current) {
+      play('wrong');
+      buzz('error');
+      onAction?.({ kind: 'wrong' });
+      if (heartsRef.current <= 0) onOutOfHearts();
+    }
   };
   // a rival effect (or anything that locks the board) mid-drag: the trail stays where the finger was
   useEffect(() => { if ((locked || sheet) && dragRef.current) onUp(); }, [locked, sheet]); // eslint-disable-line react-hooks/exhaustive-deps

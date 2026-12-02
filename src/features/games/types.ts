@@ -45,7 +45,7 @@ export type GameDef<L extends BaseLevel = BaseLevel> = {
   label: StringKey;
   /** free-play route */
   route: string;
-  /** Moon Camp has 3 hearts; Star Links has none (Yazan 2026-11-28) */
+  /** 3 hearts: Moon Camp (wrong taps), Star Links (moves past one per pair, Yazan 2026-12-02) */
   hearts: boolean;
   /** the character of this game's first level cut-in and of the player's first League / Tournament / Co-op */
   firstChar: CharId;
