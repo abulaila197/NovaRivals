@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import Animated, { cancelAnimation, Easing, FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming, ZoomIn } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming, ZoomIn, type SharedValue } from 'react-native-reanimated';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { getPrefs, onPrefs, play, setPrefs, type Prefs } from '@/features/sound';
 import { useI18n } from '@/i18n';
@@ -179,27 +179,74 @@ export function SettingsSheet({ k, onClose }: { k: number; onClose: () => void }
   );
 }
 
-/** Reward box: a closed chest that bounces, then pops open on tap and shows what is inside. */
+const CHEST_CLOSED = require('../../../assets/images/reward-chest-closed.webp');
+const CHEST_OPEN = require('../../../assets/images/reward-chest.webp');
+/** Where the sparkles fly when the chest pops (angle in degrees, distance in design px). */
+const SPARKS: [number, number][] = [[-160, 84], [-120, 96], [-85, 104], [-50, 98], [-15, 88], [-140, 62], [-65, 70], [-30, 66]];
+
+/** One sparkle of the burst. */
+function Spark({ k, burst, a, d }: { k: number; burst: SharedValue<number>; a: number; d: number }) {
+  const st = useAnimatedStyle(() => {
+    const r = (a * Math.PI) / 180;
+    return {
+      opacity: burst.value > 0 ? 1 - burst.value : 0,
+      transform: [{ translateX: Math.cos(r) * d * k * burst.value }, { translateY: Math.sin(r) * d * k * burst.value }, { scale: 0.4 + burst.value * 0.8 }],
+    };
+  });
+  return (
+    <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 72 * k, left: '50%', marginLeft: -11 * k, width: 22 * k, height: 22 * k }, st]}>
+      <Svg width={22 * k} height={22 * k} viewBox="-1 -1 22 22"><Path d="M10 0 12.4 7.6 20 10 12.4 12.4 10 20 7.6 12.4 0 10 7.6 7.6z" fill="#FFC93C" stroke="#E0A019" strokeWidth={1} /></Svg>
+    </Animated.View>
+  );
+}
+
+/** A reward that flies out of the chest into its spot, one after another. */
+function RewardOut({ k, i, children }: { k: number; i: number; children: ReactNode }) {
+  const p = useSharedValue(0);
+  useEffect(() => { p.value = withDelay(i * 120, withSpring(1, { damping: 11, stiffness: 140 })); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const st = useAnimatedStyle(() => ({ opacity: Math.min(1, p.value * 2), transform: [{ translateY: (1 - p.value) * -96 * k }, { scale: 0.3 + 0.7 * p.value }] }));
+  return <Animated.View style={[{ alignItems: 'center', width: 64 * k }, st]}>{children}</Animated.View>;
+}
+
+/**
+ * Reward box (Yazan 2026-12-02): the closed chest wiggles with a soft glow; a tap squashes it, it hops with the lock
+ * shaking, pops open at the top of the hop with a sparkle burst, and the rewards fly out one by one.
+ */
 export function BoxSheet({ k, prize, onCollect }: { k: number; prize: BoxPrize; onCollect: () => void }) {
   const { t, heavyFont, isRTL } = useI18n();
+  const [started, setStarted] = useState(false);
   const [open, setOpen] = useState(false);
-  // the chest wiggles until it is tapped, then pops with a glow behind it
+  const [shown, setShown] = useState(false);
   const wig = useSharedValue(0);
-  const pop = useSharedValue(0);
+  const pulse = useSharedValue(0);
+  const sqX = useSharedValue(1);
+  const sqY = useSharedValue(1);
+  const hop = useSharedValue(0);
   const glow = useSharedValue(0);
+  const burst = useSharedValue(0);
   useEffect(() => {
-    wig.value = withRepeat(withSequence(withTiming(-6, { duration: 90 }), withTiming(6, { duration: 90 }), withTiming(-4, { duration: 80 }), withTiming(0, { duration: 80 }), withDelay(900, withTiming(0, { duration: 1 }))), -1);
+    wig.value = withRepeat(withSequence(withTiming(-5, { duration: 90 }), withTiming(5, { duration: 90 }), withTiming(-3, { duration: 80 }), withTiming(0, { duration: 80 }), withDelay(900, withTiming(0, { duration: 1 }))), -1);
+    pulse.value = withRepeat(withTiming(1, { duration: 900, easing: Easing.inOut(Easing.quad) }), -1, true);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const st = useAnimatedStyle(() => ({ transform: [{ rotate: `${wig.value}deg` }, { scale: 1 + pop.value * 0.12 }] }));
-  const glowSt = useAnimatedStyle(() => ({ opacity: glow.value * 0.8, transform: [{ scale: 0.6 + glow.value * 0.45 }] }));
+  const st = useAnimatedStyle(() => ({ transform: [{ translateY: hop.value * -26 * k }, { rotate: `${wig.value}deg` }, { scaleX: sqX.value }, { scaleY: sqY.value }] }));
+  const glowSt = useAnimatedStyle(() => ({ opacity: 0.35 + pulse.value * 0.25 + glow.value * 0.4, transform: [{ scale: 0.62 + pulse.value * 0.06 + glow.value * 0.42 }] }));
   const doOpen = () => {
-    if (open) return;
+    if (started) return;
+    setStarted(true);
     play('box');
     cancelAnimation(wig);
-    wig.value = withTiming(0, { duration: 80 });
-    pop.value = withSequence(withTiming(1, { duration: 160, easing: Easing.out(Easing.quad) }), withSpring(0, { damping: 6 }));
-    glow.value = withTiming(1, { duration: 420 });
-    setTimeout(() => setOpen(true), 260);
+    cancelAnimation(pulse);
+    // squash (0.12 s), then hop with the lock shaking (0.2 s), pop open at the top, then land
+    sqX.value = withSequence(withTiming(1.08, { duration: 120 }), withTiming(0.96, { duration: 200 }), withSpring(1, { damping: 7 }));
+    sqY.value = withSequence(withTiming(0.88, { duration: 120 }), withTiming(1.06, { duration: 200 }), withSpring(1, { damping: 7 }));
+    wig.value = withDelay(120, withSequence(withTiming(-5, { duration: 50 }), withTiming(5, { duration: 50 }), withTiming(-4, { duration: 50 }), withTiming(0, { duration: 50 })));
+    hop.value = withDelay(120, withSequence(withTiming(1, { duration: 200, easing: Easing.out(Easing.quad) }), withSpring(0, { damping: 9 })));
+    setTimeout(() => {
+      setOpen(true);
+      glow.value = withTiming(1, { duration: 380 });
+      burst.value = withTiming(1, { duration: 650, easing: Easing.out(Easing.cubic) });
+    }, 320);
+    setTimeout(() => setShown(true), 460);
   };
   const items: { key: string; art?: number; n: number }[] = [
     ...ALL_HELPERS.filter((h) => (prize.helpers[h] ?? 0) > 0).map((h) => ({ key: h, art: HELPER_ART[h], n: prize.helpers[h] })),
@@ -210,14 +257,17 @@ export function BoxSheet({ k, prize, onCollect }: { k: number; prize: BoxPrize; 
       <SheetTitle k={k}>{t('rewardBox')}</SheetTitle>
       <Pressable onPress={doOpen} accessibilityRole="button" accessibilityLabel={t('open')} style={{ alignItems: 'center', height: 160 * k, justifyContent: 'center' }}>
         <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 18 * k, width: 136 * k, height: 136 * k, borderRadius: 68 * k, backgroundColor: '#FFE7A0', boxShadow: `0px 0px ${22 * k}px ${8 * k}px #FFE7A0` }, glowSt]} />
-        <Animated.View style={[{ width: 150 * k, height: 150 * k }, st]}>
-          <Image source={require('../../../assets/images/reward-chest.webp')} style={{ width: 150 * k, height: 150 * k }} contentFit="contain" />
+        <Animated.View style={[{ width: 150 * k, height: 150 * k, transformOrigin: 'bottom' }, st]}>
+          {/* both pictures stay mounted, so the swap to the open chest is instant */}
+          <Image source={CHEST_CLOSED} style={{ position: 'absolute', width: 150 * k, height: 150 * k, opacity: open ? 0 : 1 }} contentFit="contain" />
+          <Image source={CHEST_OPEN} style={{ width: 150 * k, height: 150 * k, opacity: open ? 1 : 0 }} contentFit="contain" />
         </Animated.View>
+        {SPARKS.map(([a, d], i) => <Spark key={i} k={k} burst={burst} a={a} d={d} />)}
       </Pressable>
-      {open ? (
+      {shown ? (
         <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', justifyContent: 'center', gap: 12 * k, flexWrap: 'wrap' }}>
           {items.map((it, i) => (
-            <Animated.View key={it.key} entering={ZoomIn.delay(i * 110).springify().damping(11)} style={{ alignItems: 'center', width: 64 * k }}>
+            <RewardOut key={it.key} k={k} i={i}>
               <View style={{ width: 58 * k, height: 58 * k, borderRadius: 16 * k, backgroundColor: '#FFFDF7', alignItems: 'center', justifyContent: 'center', boxShadow: `0px ${2 * k}px ${8 * k}px ${C.shadow}` }}>
                 {it.art ? (
                   <Image source={it.art} style={{ width: 46 * k, height: 46 * k }} contentFit="contain" />
@@ -228,11 +278,11 @@ export function BoxSheet({ k, prize, onCollect }: { k: number; prize: BoxPrize; 
                 )}
               </View>
               <Text style={{ fontFamily: heavyFont, fontSize: 18 * k, lineHeight: 28 * k, color: C.brown }}>{`+${it.n}`}</Text>
-            </Animated.View>
+            </RewardOut>
           ))}
         </View>
       ) : null}
-      {open ? <Animated.View entering={FadeIn.delay(items.length * 110 + 150)}><BigButton k={k} label={t('collect')} onPress={onCollect} /></Animated.View> : <BigButton k={k} tone="yellow" label={t('open')} onPress={doOpen} />}
+      {shown ? <Animated.View entering={FadeIn.delay(items.length * 120 + 250)}><BigButton k={k} label={t('collect')} onPress={onCollect} /></Animated.View> : <BigButton k={k} tone="yellow" label={t('open')} onPress={doOpen} />}
     </Sheet>
   );
 }
