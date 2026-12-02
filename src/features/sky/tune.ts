@@ -1,0 +1,86 @@
+/**
+ * Sky Tower's GAME formula (game 6, Yazan 2026-12-02: our own mix of the auto-bounce jumper and the wall-to-wall tower
+ * climber, steered by holding the left or right half of the screen). Every number that decides how the character
+ * moves, how the tower is built and how fast the screen rises lives here. The rival numbers are separate (formula.ts).
+ *
+ * Units: the tower is 390 design units wide wall to wall outside (WORLD_W), heights are in the same units, y grows
+ * UP from floor 0. The screen shows the tower scaled to fit (Field.tsx), so every phone and tablet plays the same tower.
+ */
+export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+export const lerp = (a: number, b: number, t: number) => a + (b - a) * clamp(t, 0, 1);
+
+/** the tower: outside width, wall thickness, the space between floors */
+export const WORLD_W = 390;
+export const WALL = 26;
+export const FL = 74;
+export const INNER_L = WALL;
+export const INNER_R = WORLD_W - WALL;
+/** the character's half width for landing and walls */
+export const HALF = 15;
+
+/** gravity (units/s²) and the bounce: base speed + a share of your run speed (the faster you run, the higher) */
+export const G = 2000;
+export const JUMP = 990;
+export const JUMP_RUN = 0.62;
+/** running: acceleration while you hold a side, slowing when you let go, top speed */
+export const ACCEL = 1750;
+export const DECEL = 2100;
+export const MAX_VX = 480;
+/** a wall keeps this share of your speed (Icy-style wall bounce) */
+export const WALL_KEEP = 0.94;
+
+/** a spring platform / Spring boots bounce, a drone stomp */
+export const SPRING_JUMP = 1720;
+export const BOOTS_X = 1.42;
+export const BOOTS_BOUNCES = 5;
+export const STOMP_JUMP = 1350;
+
+/** combos: a bounce that climbs 2+ floors keeps the combo going; it ends on a short bounce or after COMBO_S */
+export const COMBO_MIN = 2;
+export const COMBO_S = 3;
+/** the power meter fills from floors climbed in combos (about one power every 40 floors of good play) */
+export const METER_FULL = 30;
+
+/** the rising screen: starts after RISE_AT s, speed grows with difficulty and time (units/s) */
+export const RISE_AT = 3;
+export const rise = (D: number, t: number) => (t < RISE_AT ? 0 : lerp(34, 150, D) + Math.min(40, (t - RISE_AT) * 0.6));
+/** where the camera keeps you: share of the view height above the bottom */
+export const FOLLOW = 0.5;
+/** a fall: hearts, floors back, safe time after the respawn */
+export const FALL_BACK = 5;
+export const SAFE_S = 1.2;
+
+/**
+ * Difficulty D (0 warm-up .. 1 hard, 1.3 in a very long Free play climb). Free play grows with the floor you reached;
+ * a match tower of level n starts at dMatch(n) and grows a little with height.
+ */
+export const dFree = (floor: number) => (floor < 15 ? 0 : Math.min(1.3, (floor - 15) / 260));
+export const dMatch = (n: number) => 0.06 + 0.1 * (clamp(n, 1, 9) - 1);
+export const D_MATCH_CLIMB = 0.002; // per floor
+
+/** match goals: floors to reach for tower levels 1..9 */
+export const GOALS = [25, 35, 45, 55, 70, 85, 100, 120, 150];
+export const goalOf = (n: number) => GOALS[clamp(Math.round(n), 1, 9) - 1];
+
+/** platforms: width by D (units), the floor each kind opens at, and its share */
+export const platW = (D: number) => lerp(132, 70, D);
+export const KINDS = {
+  /** breaks when you land: you fall through (a decoy, never the only way up) */
+  break: { from: 20, p: (D: number) => lerp(0.1, 0.26, D) },
+  /** one bounce, then it is gone */
+  once: { from: 30, p: (D: number) => lerp(0.06, 0.18, D) },
+  /** slides side to side */
+  move: { from: 40, p: (D: number) => lerp(0.08, 0.3, D) },
+  /** a spring on it */
+  spring: { from: 10, p: () => 0.05 },
+} as const;
+/** every 10th floor is a full number floor (a landmark), narrower from D 0.6 */
+export const numberFloorW = (D: number) => (D < 0.6 ? INNER_R - INNER_L - 30 : lerp(INNER_R - INNER_L - 30, 150, (D - 0.6) / 0.6));
+/** drones: from floor 60, one every so many floors */
+export const DRONE_FROM = 60;
+export const droneGap = (D: number) => Math.round(lerp(22, 11, D));
+export const DRONE_R = 22;
+
+/** rival effects and helpers */
+export const JETPACK_FLOORS = 15;
+export const JETPACK_S = 2.4;
