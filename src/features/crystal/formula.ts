@@ -5,7 +5,7 @@ import type { RivalFormula } from '@/features/rivals/formula';
  * match difficulty 1 to 9 (levels.ts matchSpec: goal sizes and blockers), the steps are the goal units (profile.ts:
  * crystals, ice and crate layers, pods), so the chase compares goal units and who is ahead shows all through the round.
  * Crystal Rush's own guards: cascades bring luck, so one round moves your speed less than in the puzzle games; no
- * rival finishes quicker than 1.2 x a perfect player on the same falling pieces (floor x minS); a rival's visible
+ * rival finishes quicker than 1.25 x a perfect player on the same falling pieces (floor x minS); a rival's visible
  * mistake is a swap that slides back (a short pause); the Hammer / Free swap / Rocket and your power are not your own
  * speed.
  */
@@ -44,8 +44,8 @@ export const CRYSTAL_FORMULA: RivalFormula = {
     learnLost: { minProg: 0.3 },
     fullSpread: true,
   },
-  // a rival is never quicker than 1.2 x a perfect player on the same falling pieces
-  rivalTime: { spread1: 0.2, spreadPerStar: 0.028, round3: 2 / 3, min: 0.5, max: 2.3, floor: 1.2 },
+  // a rival is never quicker than 1.25 x a perfect player on the same falling pieces
+  rivalTime: { spread1: 0.2, spreadPerStar: 0.028, round3: 2 / 3, min: 0.5, max: 2.3, floor: 1.25 },
   chase: {
     // a mistake = a swap that slides back and a second look (1.2 to 2.2 s); 1 star about 6%, 5 stars about 1.5%
     err1: 0.06, errPerStar: 0.011, errFrom: 1.2, errExtra: 1.0, jitter: 0.25,
