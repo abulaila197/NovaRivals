@@ -132,6 +132,25 @@ export function recordSolve(g: BrainGame, seconds: number, prof: Pick<BoardProfi
     return { ...s, lrho, lvar, lb: nb, boards: s.boards + 1 };
   });
 }
+/**
+ * How far through a board you are after `placed` pieces (0..1), for learning a lost round. Plain: pieces / all. Games
+ * whose pieces come unevenly (faces, trails: few early, many late) read it through the board's own steps instead:
+ * the weight done by then, half way to the next piece.
+ */
+export function lostProgress(g: BrainGame, prof: Pick<BoardProfile, 'steps'>, placed: number, pieces: number) {
+  if (!g.formula.speed.learnLost?.bySteps || !prof.steps.length) return Math.min(1, placed / Math.max(1, pieces));
+  const W = prof.steps.reduce((a, st) => a + st.w, 0);
+  let acc = 0, n = 0, at = 0, next = W;
+  for (const st of prof.steps) {
+    acc += st.w;
+    if (!st.place) continue;
+    n++;
+    if (n === placed) at = acc;
+    if (n === placed + 1) { next = acc; break; }
+  }
+  if (placed <= 0) at = 0;
+  return Math.min(1, (at + next) / 2 / W);
+}
 /** Your expected time on this board of this game, and how steady you are. */
 export function youModel(g: BrainGame, prof: Pick<BoardProfile, 'T0' | 'size'>) {
   const s = gameBrain(g);

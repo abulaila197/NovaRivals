@@ -9,7 +9,7 @@ import { AdBadge, AdStub, BigButton, HeartIcon, Sheet, SheetTitle } from '@/feat
 import { roundScore } from '@/features/games/progress';
 import type { BaseLevel, GameDef } from '@/features/games/types';
 import { say } from '@/features/rivals/chats';
-import { matchChance, recordMatch, recordSolve, replayChance, rivalTime, roundChance, type Ctx } from '@/features/rivals/brain';
+import { lostProgress, matchChance, recordMatch, recordSolve, replayChance, rivalTime, roundChance, type Ctx } from '@/features/rivals/brain';
 import { SolveTimer } from '@/features/rivals/solveTime';
 import { useAppActive } from '@/features/games/playClock';
 import { PauseSheet, useAutoPause, useGameClock } from '@/features/games/pause';
@@ -209,7 +209,7 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
     const lost = f.speed.learnLost;
     if (lost && !youFirst && !gaveUp) {
       const t = timer.current.learnable(playT());
-      const prog = Math.min(1, c.placed / game.pieces(lv));
+      const prog = lostProgress(game, game.profile(lv), c.placed, game.pieces(lv));
       if (t !== null && prog >= lost.minProg) recordSolve(game, t / prog, game.profile(lv));
     }
     // when you finish first, the rival still crosses the line a little later (shown on the result screen)

@@ -26,6 +26,10 @@ export const MOON_FORMULA: RivalFormula = {
     clampLog: Math.log(3),
     idleCapS: 45,
     skipHelpers: ['reveal'],
+    // lost rounds teach too (2026-12-02): without them only your quicker rounds teach and rivals drift too fast.
+    // Pieces come unevenly here (few early, many late), so progress is read through the board's own steps.
+    learnLost: { minProg: 0.3, bySteps: true },
+    fullSpread: true,
   },
   rivalTime: { spread1: 0.22, spreadPerStar: 0.03, round3: 2 / 3, min: 0.45, max: 2.5 },
   chase: {

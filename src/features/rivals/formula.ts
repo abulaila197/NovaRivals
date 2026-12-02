@@ -64,7 +64,11 @@ export type RivalFormula = {
     /** optional: boards where one of these helpers was used do not teach your speed */
     skipHelpers?: HelperId[];
     /** optional: a lost round teaches too: your time so far / your progress, when you got at least minProg of the way */
-    learnLost?: { minProg: number };
+    learnLost?: {
+      minProg: number;
+      /** read the progress through the board's steps instead of pieces / all (for pieces that come unevenly) */
+      bySteps?: boolean;
+    };
     /** optional: the spread is read without the small-sample shrink of the running average (it reads about 8% low) */
     fullSpread?: boolean;
     /** optional: a board started over (the player already knows it) does not teach your speed */
