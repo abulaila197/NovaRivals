@@ -79,6 +79,8 @@ export function PipePlayArea(props: PipePlayProps) {
   const [marks, setMarks] = useState<{ i: number; taps: number }[]>([]);
   const [ghost, setGhost] = useState<number[]>([]);
   const [scan, setScan] = useState<number[]>([]);
+  // tiles a power / helper / teammate just turned right: a green ring for a moment, so you see what it did
+  const [fixed, setFixed] = useState<number[]>([]);
   const [flash, setFlash] = useState<Record<number, number>>({});
   const [shake, setShake] = useState<Record<number, number>>({});
   const [wave, setWave] = useState<number | null>(null);
@@ -155,6 +157,8 @@ export function PipePlayArea(props: PipePlayProps) {
         tr[i] += tapsToSolve(g, ((tr[i] % 4) + 4) % 4, i);
         setLocks((s) => { if (!s.has(i)) return s; const n = new Set(s); n.delete(i); return n; });
         bump(setFlash, [i]);
+        setFixed((f) => [...f, i]);
+        setTimeout(() => setFixed((f) => f.filter((x) => x !== i)), 1400);
         commit(tr);
         if (j === list.length - 1) then?.();
       }, j * stagger);
@@ -162,7 +166,7 @@ export function PipePlayArea(props: PipePlayProps) {
   };
 
   // screenshot / video builds only: lets the driver play the board
-  if (process.env.EXPO_PUBLIC_SHOTS === '1') (globalThis as { __nrPipe?: unknown }).__nrPipe = { level, tap: (i: number) => tap(i), long: (i: number) => longPress(i), helper: (h: HelperId) => pressHelper(h), power: () => pressPower(), fill: () => setMeter(need), next: () => frontier(ctx())[0], solveAll: (ms = 60) => fixTiles(frontier(ctx()), ms), solved: () => solvedRef.current, turns: () => oOf(turnsRef.current) };
+  if (process.env.EXPO_PUBLIC_SHOTS === '1') (globalThis as { __nrPipe?: unknown }).__nrPipe = { level, tap: (i: number) => tap(i), long: (i: number) => longPress(i), helper: (h: HelperId) => { if (runHelper(h)) onAction?.({ kind: 'helper', helper: h }); }, power: () => pressPower(), fill: () => setMeter(need), next: () => frontier(ctx())[0], solveAll: (ms = 60) => fixTiles(frontier(ctx()), ms), solved: () => solvedRef.current, turns: () => oOf(turnsRef.current) };
 
   // ---------- tapping ----------
   const blockedTap = (i: number, key?: Parameters<typeof t>[0]) => { bump(setShake, [i]); buzz('light'); if (key) showToast(t(key), 1300); };
@@ -394,7 +398,7 @@ export function PipePlayArea(props: PipePlayProps) {
       tape: hexOn?.id === 'cautionTape' && hexOn.cells.includes(i),
       ice: hexOn?.id === 'freeze' && hexOn.cells.includes(i),
       bubble: hexOn?.id === 'underwater' && hexOn.cells.includes(i) && !popped.has(i),
-      ring: guideTile === i ? 'guide' : mark ? 'hint' : scan.includes(i) ? 'scan' : null,
+      ring: guideTile === i ? 'guide' : mark ? 'hint' : scan.includes(i) ? 'scan' : fixed.includes(i) ? 'fixed' : null,
       hintTaps: mark?.taps,
       ghost: ghost.includes(i),
       wave: waveFrom(i),

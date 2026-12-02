@@ -41,7 +41,7 @@ export type TileView = {
   ice?: boolean;
   bubble?: boolean;
   /** a ring on the tile: scan = Scan helper / wrong tile, hint = a power's pointer, guide = tutorial */
-  ring?: 'scan' | 'hint' | 'guide' | null;
+  ring?: 'scan' | 'hint' | 'guide' | 'fixed' | null;
   /** a power's pointer: taps this tile still needs */
   hintTaps?: number;
   /** Pixel's power: the solved pipes drawn faintly over the tile */
@@ -303,11 +303,11 @@ function LockBadge({ T }: { T: number }) {
     </View>
   );
 }
-function Ring({ T, kind, taps }: { T: number; kind: 'scan' | 'hint' | 'guide'; taps?: number }) {
+function Ring({ T, kind, taps }: { T: number; kind: 'scan' | 'hint' | 'guide' | 'fixed'; taps?: number }) {
   const p = useSharedValue(0);
   useEffect(() => { p.value = withRepeat(withTiming(1, { duration: 520, easing: Easing.inOut(Easing.sin) }), -1, true); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const st = useAnimatedStyle(() => ({ opacity: 0.55 + p.value * 0.45 }));
-  const col = kind === 'scan' ? '#E8454F' : kind === 'hint' ? '#4FC8FF' : '#FFB400';
+  const col = kind === 'scan' ? '#E8454F' : kind === 'hint' ? '#4FC8FF' : kind === 'fixed' ? '#3FBF5A' : '#FFB400';
   return (
     <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 2, top: 2, width: T - 4, height: T - 4, borderRadius: T * 0.2, borderWidth: Math.max(2.5, T * 0.08), borderColor: col }, st]}>
       {taps ? (
