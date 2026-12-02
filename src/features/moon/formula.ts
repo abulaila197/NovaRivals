@@ -23,6 +23,8 @@ export const MOON_FORMULA: RivalFormula = {
     fastRate: 0.35, fastBoards: 5, rate: 0.15, startSigma: 0.25, sigmaMin: 0.12, sigmaMax: 0.45,
     // the safeguards Star Links and Fuel Up already have (2026-12-02, all games alike): one odd board (a phone call,
     // a long think) moves your speed by at most x3, a long pause counts as 45 s, a revealed face is not your speed
+    // 5x5 to 10x10: learn your own slow-down on big boards (x = -1 at 5x5, +1 at 10x10), like Star Links and Fuel Up
+    sizeSlope: { mid: 7.5, span: 2.5, rate: 0.05, max: 0.6 },
     clampLog: Math.log(3),
     idleCapS: 45,
     skipHelpers: ['reveal'],
@@ -39,5 +41,7 @@ export const MOON_FORMULA: RivalFormula = {
     band: 0.6, bandMin: -0.15, bandMax: 0.2, bandOff: 0.85,
   },
   bar: { baseS: 32, onPlace: 0.06, onMistake: 0.04, late: 0.7, waitS: 6, gapS: 12, endS: 3 },
-  coop: { clear: [0.92, 0.88, 0.83, 0.79, 0.75], sizes: [5, 6, 7, 8, 9], helpBase: 16, helpPerStar: 1.5, keepLast: 2, minLimitS: 15 },
+  coop: { clear: [0.92, 0.88, 0.83, 0.79, 0.75], sizes: [5, 6, 7, 8, 9], helpBase: 16, helpPerStar: 1.5, keepLast: 2, minLimitS: 15,
+    // few faces per board: time the team as together, then you alone on the last faces (2026-12-02)
+    phased: true },
 };

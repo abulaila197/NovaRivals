@@ -260,6 +260,17 @@ export function aiMatch(g: BrainGame, a: Rival, b: Rival, tierIdx: number, boost
 // ---------- Co-op ----------
 /** Seconds between the teammate's helps in this game (stronger characters help more often). */
 export const coopHelpEvery = (g: BrainGame, mate: Rival) => g.formula.coop.helpBase - g.formula.coop.helpPerStar * CHAR_BY_ID[mate.char].stars;
+function plainTeam(T: number, pieces: number, keepLast: number, every: number) {
+  // each piece the teammate does saves you about 1/pieces of the board; it never does the last ones
+  const helps = Math.max(0, Math.min(pieces - keepLast, Math.floor(T / (every + T / pieces))));
+  return T * (1 - helps / pieces);
+}
+/** together (your pace + one piece every `every` s) until `keepLast` pieces are left, then you alone on those */
+function phasedTeam(T: number, pieces: number, keepLast: number, every: number) {
+  const rate = pieces / T;
+  const shared = Math.max(0, pieces - keepLast);
+  return shared / (rate + 1 / every) + (pieces - shared) / rate;
+}
 /**
  * Co-op countdown for one game (seconds): your expected time with the teammate's help (one piece every `helpEvery`
  * seconds, never the last ones), stretched by how steady you are so the game is cleared with chance `clear`.
@@ -267,8 +278,6 @@ export const coopHelpEvery = (g: BrainGame, mate: Rival) => g.formula.coop.helpB
  */
 export function coopLimit(g: BrainGame, prof: Pick<BoardProfile, 'T0' | 'size'>, pieces: number, helpEvery: number, clear: number) {
   const you = youModel(g, prof);
-  // each piece the teammate does saves you about 1/pieces of the board; it never does the last ones
-  const helps = Math.max(0, Math.min(pieces - g.formula.coop.keepLast, Math.floor(you.T / (helpEvery + you.T / pieces))));
-  const team = you.T * (1 - helps / pieces);
+  const team = g.formula.coop.phased ? phasedTeam(you.T, pieces, g.formula.coop.keepLast, helpEvery) : plainTeam(you.T, pieces, g.formula.coop.keepLast, helpEvery);
   return Math.max(g.formula.coop.minLimitS, Math.round(team * Math.exp(probit(clear) * you.sigma)));
 }

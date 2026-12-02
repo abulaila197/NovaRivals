@@ -146,5 +146,8 @@ export type RivalFormula = {
     /** pieces the teammate never does (the last ones are yours) */
     keepLast: number;
     minLimitS: number;
+    /** optional: time the team in two parts, you and the teammate together until only the last pieces are left, then
+     * you alone on those (for games with few pieces, where the plain estimate reads the team too quick) */
+    phased?: boolean;
   };
 };
