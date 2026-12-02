@@ -106,6 +106,7 @@ export function CrystalBoard({ engine, k, size, running, fx, glow, onSwipe, onTa
       {/* pieces are clipped to the board (new ones drop in from above it); effects may fly out (to the goals) */}
       <Animated.View style={[{ position: 'absolute', left: pad, top: pad, width: inner, height: inner, overflow: 'hidden' }, shake]}>
         {engine.pieces.map((a, i) => <PieceSlot key={`p${i}`} i={i} look={a.look} sv={sv} />)}
+        <ThickIce engine={engine} S={S} k={k} />
         <Crates engine={engine} S={S} />
       </Animated.View>
       {lite ? null : (
@@ -155,7 +156,7 @@ function useShake(sv: SharedValue<Snap>) {
   return useAnimatedStyle(() => ({ transform: [{ translateX: sv.value.sx }, { translateY: sv.value.sy }] }));
 }
 
-/** cream checker cells and the ice on them (ice sits under the piece) */
+/** cream checker cells and thin ice (1 layer left, under the piece) */
 function Floor({ engine, S, pad, k }: { engine: Engine; S: number; pad: number; k: number }) {
   const b = engine.board;
   const g = 1.5 * k;
@@ -167,9 +168,23 @@ function Floor({ engine, S, pad, k }: { engine: Engine; S: number; pad: number; 
         const ice = engine.ice[i];
         return (
           <View key={i} style={{ position: 'absolute', left: pad + cc * S + g, top: pad + r * S + g, width: S - g * 2, height: S - g * 2, borderRadius: 9 * k, backgroundColor: (r + cc) % 2 ? '#F7ECD8' : '#FBF3E4' }}>
-            {ice ? <Image source={SPR[ice >= 2 ? 'ice2' : 'ice1']} style={{ width: S - g * 2, height: S - g * 2 }} contentFit="contain" transition={0} /> : null}
+            {ice === 1 ? <Image source={SPR.ice1} style={{ width: S - g * 2, height: S - g * 2 }} contentFit="contain" transition={0} /> : null}
           </View>
         );
+      })}
+    </>
+  );
+}
+/** thick ice (2 layers left): a snow block drawn over the crystal on it */
+function ThickIce({ engine, S, k }: { engine: Engine; S: number; k: number }) {
+  const b = engine.board;
+  const g = 1.5 * k;
+  return (
+    <>
+      {engine.ice.map((n, i) => {
+        if (n < 2) return null;
+        const [r, c] = b.rc(i);
+        return <Image key={i} source={SPR.ice2} style={{ position: 'absolute', left: c * S + g, top: r * S + g, width: S - g * 2, height: S - g * 2 }} contentFit="contain" transition={0} />;
       })}
     </>
   );
