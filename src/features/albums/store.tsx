@@ -50,6 +50,7 @@ export function AlbumsProvider({ children }: { children: ReactNode }) {
 
   const grant = useCallback(
     (n: number) => {
+      if (n <= 0) return [];
       let s = ref.current;
       const drops: Drop[] = [];
       let sparks = 0;

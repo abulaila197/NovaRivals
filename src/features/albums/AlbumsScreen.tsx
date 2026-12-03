@@ -11,6 +11,7 @@ import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
 import { listWidth, useFrame, WIDE_W } from '@/theme/scale';
 import { ALBUMS, PHOTO_AR, pieceCount, type PhotoDef } from './data';
+import { CardHolder } from './CardHolder';
 import { PieceIcon } from './DropsRow';
 import { Board } from './PieceArt';
 import { useAlbums } from './store';
@@ -85,27 +86,12 @@ function PhotoTile({ k, photo, w, state, placed, waiting }: { k: number; photo: 
   );
 }
 
-/** A finished photo kept in the card holder, like a collectible card. */
-function HolderCard({ k, photo, w }: { k: number; photo: PhotoDef; w: number }) {
-  const { titleFont, lang } = useI18n();
-  const name = CHAR_BY_ID[photo.char].name[lang];
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={name} onPress={() => router.push({ pathname: '/albums/[photo]', params: { photo: photo.id } })}
-      style={({ pressed }) => ({ width: w, transform: [{ scale: pressed ? 0.96 : 1 }] })}>
-      <View style={{ width: w, borderRadius: 16 * k, padding: 6 * k, paddingBottom: 0, backgroundColor: '#FFFFFF', boxShadow: `0px ${4 * k}px ${12 * k}px rgba(58,30,16,0.18)` }}>
-        <Image source={photo.src} style={{ width: w - 12 * k, height: (w - 12 * k) / PHOTO_AR, borderRadius: 11 * k }} contentFit="cover" transition={0} />
-        <Text numberOfLines={1} style={{ fontFamily: titleFont, fontSize: 17 * k, lineHeight: (lang === 'ar' ? 32 : 26) * k, color: C.brownDark, textAlign: 'center', paddingVertical: 3 * k }}>{name}</Text>
-      </View>
-    </Pressable>
-  );
-}
-
 /**
  * Albums (replaces Signatures, Yazan 2026-12-03). Albums tab: every photo of every album in order; new pieces always go
  * to the first photo not fully collected, the rest wait locked. Card holder tab: the finished photos.
  */
 export function AlbumsScreen() {
-  const { k, W } = useFrame();
+  const { k, W, H } = useFrame();
   const insets = useSafeAreaInsets();
   const { t, titleFont, heavyFont, lang, isRTL } = useI18n();
   const params = useLocalSearchParams<{ tab?: string }>();
@@ -119,8 +105,6 @@ export function AlbumsScreen() {
   const gap = 14 * k;
   const cols = wide ? 5 : 3;
   const tileW = (listW - gap * (cols - 1)) / cols;
-  const hcols = wide ? 4 : 2;
-  const cardW = (listW - gap * (hcols - 1)) / hcols;
   const finished = ALBUMS.flatMap((a) => a.photos).filter((p) => save.done.includes(p.id) || (save.placed[p.id]?.length ?? 0) >= pieceCount(p));
   const stateOf = (p: PhotoDef): 'done' | 'open' | 'locked' => {
     if ((save.placed[p.id]?.length ?? 0) >= pieceCount(p)) return 'done';
@@ -153,17 +137,16 @@ export function AlbumsScreen() {
               );
             })}
           </View>
-        ) : finished.length ? (
-          <View style={{ flexDirection: row, flexWrap: 'wrap', columnGap: gap, rowGap: 18 * k }}>
-            {finished.map((p) => <HolderCard key={p.id} k={k} photo={p} w={cardW} />)}
-          </View>
-        ) : (
+        ) : finished.length ? null : (
           <View style={{ alignItems: 'center', gap: 12 * k, paddingTop: 60 * k }}>
             <PieceIcon size={70 * k} />
             <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 17 * k, lineHeight: (ar ? 30 : 24) * k, color: C.brownSoft }}>{t('holderEmpty')}</Text>
           </View>
         )}
       </ScrollView>
+      {tab === 'holder' && finished.length ? (
+        <CardHolder k={k} W={W} top={top + 14 * k + 46 * k + 16 * k} height={H - (top + 76 * k) - insets.bottom - 18 * k} photos={finished} />
+      ) : null}
       <TopBar k={k} title={t('albums')} band />
     </View>
   );

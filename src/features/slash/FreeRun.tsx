@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GameHeader, HEARTS, useTopY } from '@/features/game/GameHeader';
 import { AdBadge, AdStub, BigButton, BoxSheet, HeartIcon, Sheet, SheetTitle } from '@/features/game/ui';
 import { rollBox, useWallet, type BoxPrize } from '@/features/game/wallet';
-import { PIECES, RUN_PIECE_MIN } from '@/features/albums/data';
+import { freePieces, RUN_PIECE_MIN } from '@/features/albums/data';
 import { DropsRow } from '@/features/albums/DropsRow';
 import { useAlbums, type Drop } from '@/features/albums/store';
 import { PauseSheet, useAutoPause, useGameClock } from '@/features/games/pause';
@@ -118,7 +118,7 @@ function FreeRun({ best }: { best: number }) {
     }
     if (final > savedBest) addScore(final - savedBest);
     advance();
-    setDrops(final >= RUN_PIECE_MIN ? grant(PIECES.free) : []);
+    setDrops(final >= RUN_PIECE_MIN ? grant(freePieces()) : []);
     if (countGame('meteor-slash')) { const prize = rollBox(SLASH_HELPERS); setOver({ kind: 'box', prize, drops: grant(prize.pieces) }); return; }
     setOver({ kind: 'end' });
   };

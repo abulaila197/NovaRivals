@@ -61,8 +61,11 @@ export const REPEAT_SPARKS = 3;
 /** Chance a won piece is a repeat: 10 % on an empty photo, rising to 40 % as it fills (Yazan 2026-12-03). */
 export const repeatChance = (have: number, total: number) => 0.1 + 0.3 * (total ? have / total : 0);
 
-/** Pieces each win gives (Yazan 2026-12-03: Free play finish 1, League / Tournament / Co-op win 2, box 1 to 2). */
-export const PIECES = { free: 1, rivalWin: 2 } as const;
+/** Pieces each win gives (Yazan 2026-12-03: League / Tournament / Co-op win 2, box 1 to 2). */
+export const PIECES = { rivalWin: 2 } as const;
+/** A Free play finish drops a piece only now and then, at random (Yazan 2026-12-03: not after a set number of games). */
+export const FREE_PIECE_CHANCE = 0.35;
+export const freePieces = () => (Math.random() < FREE_PIECE_CHANCE ? 1 : 0);
 /** Sky Tower and Meteor Slash runs never end in a win: a run of at least this many floors / points counts as a finish. */
 export const RUN_PIECE_MIN = 20;
 export const rollBoxPieces = () => (Math.random() < 0.5 ? 1 : 2);

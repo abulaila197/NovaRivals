@@ -10,7 +10,7 @@ import { usePlayer } from '@/features/characters/store';
 import { GameHeader, HEARTS, useTopY } from '@/features/game/GameHeader';
 import { AdBadge, AdStub, BigButton, BoxSheet, HeartIcon, Sheet, SheetTitle } from '@/features/game/ui';
 import { rollBox, useWallet, type BoxPrize } from '@/features/game/wallet';
-import { PIECES } from '@/features/albums/data';
+import { freePieces } from '@/features/albums/data';
 import { DropsRow } from '@/features/albums/DropsRow';
 import { useAlbums, type Drop } from '@/features/albums/store';
 import { play } from '@/features/sound';
@@ -191,7 +191,7 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
           solvedRef.current = true; setCast(null); setFx(null); setIntroTalk(false);
           // level 1 of the first open: Bibo joins you (name it), then Moon Camp goes on at level 2
           if (intro) { setTimeout(() => { advance(); router.replace('/first'); }, 900); return; }
-          boxDue.current = countGame(game.id); setDrops(grant(PIECES.free)); setTimeout(() => setOverlay({ kind: 'win' }), 650); }}
+          boxDue.current = countGame(game.id); setDrops(grant(freePieces())); setTimeout(() => setOverlay({ kind: 'win' }), 650); }}
         onAction={(a) => {
           timer.current.act(clock.now(), a.helper);
           if (a.kind === 'restart') timer.current.restarted();
