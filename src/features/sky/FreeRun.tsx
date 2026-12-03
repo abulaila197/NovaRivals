@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { ZoomIn } from 'react-native-reanimated';
@@ -15,6 +15,9 @@ import { play } from '@/features/sound';
 import { CutIn, OpeningChat } from '@/features/versus/Chat';
 import { SolveTimer } from '@/features/rivals/solveTime';
 import { useYou } from '@/features/versus/you';
+import { parseChallenge } from '@/features/social/links';
+import { ChallengePill, ShareRow, useShareKit } from '@/features/social/share';
+import { GAMES } from '@/features/games/registry';
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
 import { useFrame } from '@/theme/scale';
@@ -23,7 +26,7 @@ import { Field } from './Field';
 import { SKY_FORMULA } from './formula';
 import { freeRunLevel } from './levels';
 import { skyProfile } from './profile';
-import { HelperRow, PowerBanner, PowerButton, SKY_HELPERS, SkyToast, soundOf, useSkyEngine, useSkyHelpers, useSkyPower } from './PlayArea';
+import { HelperRow, SKY_HELPERS, SkyToast, soundOf, useSkyEngine, useSkyHelpers } from './PlayArea';
 import { SkyTutorial } from './Tutorial';
 
 /** the game's own first character breaks into the first climb, this many seconds in (like level 1 of the other games) */
@@ -46,10 +49,15 @@ function FreeRun({ best }: { best: number }) {
   const insets = useSafeAreaInsets();
   const topY = useTopY(k);
   const you = useYou();
+  const params = useLocalSearchParams();
+  const ch = useMemo(() => { const c = parseChallenge(params); return c && c.g === 'sky-tower' && 's' in c ? c : null; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const kit = useShareKit();
   const { level: runs, advance, addScore, score: savedBest } = useGameProgress('sky-tower');
   const { countGame, claimBox } = useWallet();
   const [run, setRun] = useState(0);
-  const engine = useSkyEngine(() => new Engine((Date.now() ^ (run * 0x9e3779b9)) >>> 0, { kind: 'free' }), [run]);
+  // a challenge plays the friend's run (same seed) every time; otherwise each run is new
+  const seed = useMemo(() => (ch ? ch.s : (Date.now() ^ (run * 0x9e3779b9)) >>> 0), [run]); // eslint-disable-line react-hooks/exhaustive-deps
+  const engine = useSkyEngine(() => new Engine(seed, { kind: 'free' }), [run]);
   // the rival system learns your speed from Free play too: the time you reached your last new floor
   const timer = useRef(new SolveTimer(SKY_FORMULA.speed));
   const lastPoint = useRef(0);
@@ -63,7 +71,7 @@ function FreeRun({ best }: { best: number }) {
   const [askQuit, setAskQuit] = useState(false);
   const startBest = useRef(best);
   const helpers = useSkyHelpers(engine, (h) => timer.current.act(engine.t, h));
-  const power = useSkyPower(engine, false, helpers.say);
+  // no power in Free play: powers are for rival modes only (Yazan 2026-12-03)
   useAutoPause(() => setPaused(true), !over);
 
   // the first climb: the game's first character (Nimbus) breaks in with its effect and one line, then leaves
@@ -105,7 +113,6 @@ function FreeRun({ best }: { best: number }) {
   const onEvents = (ev: EngineEvent[]) => {
     soundOf(ev);
     for (const e of ev) {
-      power.onEvent(e);
       if (e.type === 'floor') { setScore(e.best); lastPoint.current = engine.t; timer.current.act(engine.t); }
       else if (e.type === 'fall') {
         helpers.say(t('skyFell'));
@@ -156,9 +163,7 @@ function FreeRun({ best }: { best: number }) {
           <Text style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: (lang === 'ar' ? 24 : 18) * k, color: C.brownSoft }}>{`${t('best')} ${bestNow.toLocaleString('en-US')}`}</Text>
         </View>
         <SkyToast k={k} W={W} y={zoneTop + 64 * k} toast={helpers.toast} />
-        {power.banner ? <PowerBanner key={power.banner} k={k} W={W} y={zoneTop + 110 * k} char={power.char} name={power.name} /> : null}
-        <HelperRow k={k} y={H - bottomPad - helpH} h={helpH} isRTL={isRTL} counts={helpers.wallet.helpers} label={(h) => t(h)} onPress={(h) => { if (canUse) helpers.press(h); else if (fx) helpers.say(t('skyPowerWait')); }}
-          power={<PowerButton k={k} char={power.char} meter={power.meter} live={power.live} onPress={() => { if (canUse) power.fire(); else if (fx) helpers.say(t('skyPowerWait')); }} />} />
+        <HelperRow k={k} y={H - bottomPad - helpH} h={helpH} isRTL={isRTL} counts={helpers.wallet.helpers} label={(h) => t(h)} onPress={(h) => { if (canUse) helpers.press(h); else if (fx) helpers.say(t('skyPowerWait')); }} />
         {helpers.sheetEl(k)}
       </Field>
       <GameHeader k={k} title={t('skyTower')} hearts={hearts} onBack={() => { setAskQuit(true); setPaused(true); }} onPause={() => { if (!over) setPaused(true); }} />
@@ -180,16 +185,23 @@ function FreeRun({ best }: { best: number }) {
       {over?.kind === 'ad' ? <AdStub k={k} onDone={() => { continued.current = true; play('heart'); heartsRef.current = HEARTS; setHearts(HEARTS); setOver(null); }} /> : null}
       {over?.kind === 'end' ? (
         <Sheet k={k}>
-          <SheetTitle k={k}>{newBest ? t('msNewBest') : t('msRunOver')}</SheetTitle>
+          <SheetTitle k={k}>{ch ? (score > ch.p ? t('chWin') : t('chLoseScore').replace('{name}', ch.name)) : newBest ? t('msNewBest') : t('msRunOver')}</SheetTitle>
           <Animated.View entering={ZoomIn.springify().damping(10)} style={{ alignItems: 'center' }}>
             <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 54 * k, lineHeight: 62 * k, color: newBest ? '#E08A1E' : C.brownDark }}>{score.toLocaleString('en-US')}</Text>
             <Text style={{ fontFamily: heavyFont, fontSize: 16 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: C.brownSoft }}>{`${t('best')} ${bestNow.toLocaleString('en-US')}`}</Text>
           </Animated.View>
           <BigButton k={k} label={t('playAgain')} onPress={again} />
+          <ShareRow
+            k={k}
+            onShare={() => kit.shareCard({ game: GAMES['sky-tower'], line: t('best') + ' ' + bestNow.toLocaleString('en-US'), big: score.toLocaleString('en-US') })}
+            onChallenge={() => kit.shareChallenge({ g: 'sky-tower', name: kit.you.name[lang], s: seed, p: score }, GAMES['sky-tower'])}
+          />
           <BigButton k={k} tone="cream" label={t('close')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
         </Sheet>
       ) : null}
       {over?.kind === 'box' ? <BoxSheet k={k} prize={over.prize} onCollect={() => { claimBox(over.prize); setOver({ kind: 'end' }); }} /> : null}
+      {ch && !over ? <ChallengePill k={k} y={topY + 60 * k} text={t('chTargetScore').replace('{name}', ch.name).replace('{score}', ch.p.toLocaleString('en-US'))} /> : null}
+      {kit.host}
       {paused ? <PauseSheet k={k} howTo={SkyTutorial} askQuit={askQuit} onContinue={() => { setPaused(false); setAskQuit(false); }} onRestart={() => { setPaused(false); again(); }} onQuit={() => (router.canGoBack() ? router.back() : router.replace('/'))} /> : null}
     </View>
   );

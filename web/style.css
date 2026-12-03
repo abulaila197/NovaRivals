@@ -1,0 +1,26 @@
+:root{--cream:#FFF8EC;--bg:#F3E5CC;--brown:#3A1E10;--mid:#5A3420;--soft:#8A6A50;--gold:#E08A1E;--green:#5FB85A}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--brown);font-family:"Baloo 2",system-ui,sans-serif}
+body[dir=rtl]{font-family:"Baloo Bhaijaan 2","Baloo 2",system-ui,sans-serif}
+main{max-width:520px;margin:0 auto;padding:20px 16px 40px}
+.logo{display:block;width:140px;margin:8px auto 4px}
+.card{background:var(--cream);border-radius:22px;box-shadow:0 6px 0 #D9C3A0,0 14px 28px rgba(58,30,16,.15);overflow:hidden;margin:16px 0}
+.card img.art{width:100%;display:block;aspect-ratio:16/9;object-fit:cover}
+.pad{padding:16px 18px 20px;text-align:center}
+h1{font-family:"Lilita One","Baloo 2",sans-serif;font-weight:400;font-size:30px;margin:6px 0}
+body[dir=rtl] h1{font-family:"Baloo Bhaijaan 2",sans-serif;font-weight:800}
+h2{font-size:20px;margin:22px 0 6px}
+p{font-size:17px;line-height:1.55;margin:6px 0}
+.big{font-family:"Lilita One",sans-serif;font-size:56px;line-height:1;margin:8px 0;color:var(--brown)}
+.muted{color:var(--soft)}
+.btn{display:block;width:100%;border:0;border-radius:16px;padding:14px;margin:10px 0 0;font:800 19px "Baloo 2",sans-serif;text-decoration:none;color:var(--brown);background:linear-gradient(#9AD88F,#5FB85A);box-shadow:0 4px 0 #3F8B3B;cursor:pointer}
+body[dir=rtl] .btn{font-family:"Baloo Bhaijaan 2",sans-serif}
+.btn.cream{background:linear-gradient(#FFFDF8,#F1E3CB);box-shadow:0 4px 0 #D2B993}
+.socials{display:flex;justify-content:center;gap:12px;margin:18px 0}
+.socials a{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.socials svg{width:22px;height:22px}
+footer{text-align:center;font-size:14px;margin-top:24px}
+footer a{color:var(--mid);margin:0 8px}
+.lang{position:absolute;top:14px;inset-inline-end:16px;font:800 15px "Baloo 2",sans-serif;color:var(--mid);text-decoration:none;background:var(--cream);padding:4px 12px;border-radius:12px}
+.doc{text-align:start}
+.doc p,.doc li{font-size:16px}

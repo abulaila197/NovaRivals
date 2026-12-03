@@ -31,7 +31,8 @@
           "imageWidth": 1
         }
       ],
-      "expo-audio"
+      "expo-audio",
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": false

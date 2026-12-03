@@ -19,6 +19,8 @@ import { CutIn, OpeningChat } from '@/features/versus/Chat';
 import { useYou } from '@/features/versus/you';
 import { recordSolve } from '@/features/rivals/brain';
 import { SolveTimer } from '@/features/rivals/solveTime';
+import { clockText } from '@/features/social/links';
+import { ShareRow, useShareKit } from '@/features/social/share';
 import { PauseSheet, useAutoPause, useGameClock } from './pause';
 import { rankAfterLoss, rankAfterWin, roundScore, useGameProgress } from './progress';
 import { RankPill } from './RankPill';
@@ -114,6 +116,8 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
     if (!paused) setFx((x) => (x ? { ...x, at: Date.now(), ms: Math.max(300, x.end - gc.now()) } : x));
   }, [paused]); // eslint-disable-line react-hooks/exhaustive-deps
   const solvedRef = useRef(false);
+  const lastSecs = useRef(0);
+  const kit = useShareKit();
   useAutoPause(() => setPaused(true), !solvedRef.current && !overlay);
   useEffect(() => { solvedRef.current = false; placed.current = 0; introFired.current = false; gc.clear(); clock.reset(); timer.current.reset(); }, [level]);
   const areaTop = topY + 96 * k;
@@ -169,6 +173,7 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
         boardFx={caster && fx ? { id: effectOf(caster), ms: fx.ms, at: fx.at } : null}
         onSolved={({ mistakes, bonus }) => {
           const secs = clock.now();
+          lastSecs.current = secs;
           const par = game.par(lv);
           const to = rankAfterWin(rank, lv.n, secs, mistakes, par);
           // the rival system learns your speed in this game from free play too (not on boards a rival broke into)
@@ -223,9 +228,15 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
           </View>
           {rankMove ? <RankPill k={k} rank={rankMove.to} from={rankMove.from} /> : null}
           <BigButton k={k} label={t('next')} onPress={goNext} />
+          <ShareRow
+            k={k}
+            onShare={() => kit.shareCard({ game, line: t('shareLevel').replace('{n}', String(lv.number)), big: clockText(lastSecs.current) })}
+            onChallenge={() => kit.shareChallenge({ g: game.id, name: kit.you.name[lang], l: level, t: lastSecs.current }, game)}
+          />
         </Sheet>
       ) : null}
       {paused ? <PauseSheet k={k} howTo={game.Tutorial} askQuit={askQuit} onContinue={() => { setPaused(false); setAskQuit(false); }} onRestart={restartFromPause} onQuit={() => (router.canGoBack() ? router.back() : router.replace('/'))} /> : null}
+      {kit.host}
       {overlay?.kind === 'box' ? <BoxSheet k={k} prize={overlay.prize} onCollect={() => { claimBox(overlay.prize); next(); }} /> : null}
     </View>
   );
