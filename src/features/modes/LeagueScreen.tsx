@@ -146,7 +146,7 @@ export function LeagueScreen({ game, tier }: { game: GameDef<any>; tier: Tier })
           onClose={() => {
             if (!L.rewarded) {
               track({ t: 'league', game: game.id, tier, place });
-              if (place < PRIZE.length) { addSparks(PRIZE[place]); play('box'); }
+              if (place < PRIZE.length) { addSparks(PRIZE[place]); play(place === 0 && nextTier ? 'leagueUp' : 'sparkGain'); }
               // 1st place opens the next tier (Yazan 2026-11-28)
               if (place === 0) winTier(game.id, 'league', tier);
             }

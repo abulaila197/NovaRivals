@@ -134,7 +134,7 @@ export function CharUnlockedSheet({ k, id, onName }: { k: number; id: CharId; on
   const { t, lang } = useI18n();
   const c = CHAR_BY_ID[id];
   const h = 190 * k;
-  useEffect(() => { play('win'); }, []);
+  useEffect(() => { play('unlock'); }, []);
   return (
     <Sheet k={k}>
       <SheetTitle k={k}>{t('charUnlocked')}</SheetTitle>
@@ -152,7 +152,7 @@ export function LookUnlockedSheet({ k, char, kind, look, onWear, onClose }: { k:
   const { t, lang } = useI18n();
   const it = (kind === 'skin' ? LOOKS[char].skins : LOOKS[char].weapons).find((x) => x.id === look);
   const h = 180 * k;
-  useEffect(() => { play('win'); }, []);
+  useEffect(() => { play('unlock'); }, []);
   if (!it) return null;
   return (
     <Sheet k={k} onClose={onClose}>
@@ -177,7 +177,7 @@ export function QuestBanner() {
   useEffect(() => {
     if (!lastDone || Date.now() - lastDone.at > 3000) return;
     setShown(lastDone.at);
-    play('place');
+    play('mission');
     const id = setTimeout(() => setShown(null), 2600);
     return () => clearTimeout(id);
   }, [lastDone?.at]); // eslint-disable-line react-hooks/exhaustive-deps

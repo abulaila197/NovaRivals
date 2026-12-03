@@ -1,6 +1,8 @@
+import { useEffect } from 'react';
 import { Text, View } from 'react-native';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
+import { play } from '@/features/sound';
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
 import { PHOTO_BY_ID } from './data';
@@ -23,6 +25,8 @@ export function PieceIcon({ size, color = '#E2CDB0' }: { size: number; color?: s
  */
 export function DropsRow({ k, drops, dark }: { k: number; drops: Drop[]; dark?: boolean }) {
   const { t, heavyFont, lang, isRTL } = useI18n();
+  const n = drops.length;
+  useEffect(() => { if (n) play(drops.some((d) => d.kind === 'piece') ? 'piece' : 'sparkGain'); }, [n]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!drops.length) return null;
   const box = 58 * k;
   return (

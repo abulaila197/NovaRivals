@@ -49,7 +49,8 @@ export function SparksProvider({ children }: { children: ReactNode }) {
   // a game waiting for Sparks (after an ad, it starts as soon as the Sparks land)
   const waiting = useRef<(() => void) | null>(null);
   const pay = useCallback((go: () => void) => {
-    if (unlimited || spendSparks(GAME_COST)) { go(); return; }
+    if (unlimited) { go(); return; }
+    if (spendSparks(GAME_COST)) { play('sparkSpend'); go(); return; }
     play('wrong');
     setSheet({ go });
   }, [unlimited, spendSparks]);
@@ -87,7 +88,7 @@ function SparksSheet({ go, onAdDone, onClose }: { go?: () => void; onAdDone: (go
   const next = useNextSpark();
   const [ad, setAd] = useState(false);
   if (ad) {
-    return <AdBreak k={k} onDone={(ok) => { setAd(false); if (!ok) return; play('box'); onAdDone(go); adSparks(); }} />;
+    return <AdBreak k={k} onDone={(ok) => { setAd(false); if (!ok) return; play('sparkGain'); onAdDone(go); adSparks(); }} />;
   }
   const line = (text: string, strong = false) => (
     <Text style={{ fontFamily: strong ? heavyFont : bodyFont, fontSize: (strong ? 16 : 15) * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: strong ? C.brown : C.brownSoft, textAlign: 'center' }}>{text}</Text>

@@ -128,8 +128,8 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
     dragRef.current = nd;
     setDrag(nd);
     const grew = nd.cur.length > d.cur.length;
-    if (grew && isLinked(level, nd.cur, nd.k)) { play('place'); buzz('medium'); cheers.good(); }
-    else { play('tap'); buzz('light'); }
+    if (grew && isLinked(level, nd.cur, nd.k)) { play('linkBlip'); buzz('medium'); cheers.good(); }
+    else { play('step'); buzz('light'); }
     onAction?.({ kind: 'draw' });
   };
   const onUp = () => {

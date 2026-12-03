@@ -99,7 +99,7 @@ export function RoutePlayArea(props: RoutePlayProps) {
     reachedRef.current = r;
     for (let j = was; j < r; j++) onAction?.({ kind: 'place' });
     for (let j = r; j < was; j++) onAction?.({ kind: 'unplace' });
-    if (r > was) { play('place'); buzz('medium'); cheers.good(r - was); }
+    if (r > was) { play('reachChime'); buzz('medium'); cheers.good(r - was); }
     if (isDone(rules, next)) {
       solvedRef.current = true;
       dragging.current = false;
@@ -164,7 +164,7 @@ export function RoutePlayArea(props: RoutePlayProps) {
     dragging.current = true;
     lastWrong.current = -1;
     if (at < cur.length - 1) commit(cur.slice(0, at + 1));
-    play('tap');
+    play('step');
   };
   /** one step of the line's end to a neighbour cell b; false = blocked (stop walking) */
   const step = (b: number): boolean => {
@@ -218,7 +218,7 @@ export function RoutePlayArea(props: RoutePlayProps) {
     if (s === K && cur.length !== N - 1) { if (lastWrong.current !== b) { lastWrong.current = b; blocked(b, 'rtLastFirst'); } return false; }
     lastWrong.current = -1;
     commit([...cur, b]);
-    if (!s) play('tap');
+    if (!s) play('step');
     onAction?.({ kind: 'draw' });
     return true;
   };

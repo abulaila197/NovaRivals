@@ -59,7 +59,8 @@ export function useSkyEngine(make: () => Engine, deps: unknown[]) {
 export function soundOf(ev: EngineEvent[]) {
   for (const e of ev) {
     if (e.type === 'combo') { play('place'); buzz('light'); }
-    else if (e.type === 'spring' || e.type === 'stomp') play('mark');
+    else if (e.type === 'spring') play('jump');
+    else if (e.type === 'stomp') play('land');
     else if (e.type === 'break' || e.type === 'knock' || e.type === 'stun') play('wrong');
     else if (e.type === 'fall') { play('boom'); buzz('error'); }
     else if (e.type === 'saved' || e.type === 'power' || e.type === 'helper') play('helper');

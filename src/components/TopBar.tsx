@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
+import { play } from '@/features/sound';
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
 import { SparksPill } from './SparksPill';
@@ -26,7 +27,7 @@ export function TopBar({ k, title, band }: { k: number; title: string; band?: bo
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t('back')}
-        onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+        onPress={() => { play('page'); if (router.canGoBack()) router.back(); else router.replace('/'); }}
         style={({ pressed }) => ({
           width: 44 * k, height: 44 * k, borderRadius: 14 * k, backgroundColor: C.cream, alignItems: 'center', justifyContent: 'center',
           boxShadow: `0px ${2 * k}px ${8 * k}px ${C.shadow}`, transform: [{ scale: pressed ? 0.94 : 1 }],

@@ -1,7 +1,8 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Linking, Pressable, Text, View } from 'react-native';
+import { Linking, Pressable, Text, TextInput, View } from 'react-native';
+import { router } from 'expo-router';
 import Animated, { cancelAnimation, Easing, FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming, ZoomIn, type SharedValue } from 'react-native-reanimated';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { getPrefs, onPrefs, play, setPrefs, type Prefs } from '@/features/sound';
@@ -12,6 +13,7 @@ import type { Drop } from '@/features/albums/store';
 import { privacyChoicesNeeded, showPrivacyChoices, showRewarded } from '@/lib/ads';
 import { useShop } from '@/features/shop/store';
 import { SITE } from '@/features/social/links';
+import { ADMIN_TAPS, adminFlags, checkCode } from '@/features/admin/gate';
 import { ALL_HELPERS, type BoxPrize, type HelperId } from './wallet';
 
 export const HELPER_ART: Record<HelperId, number> = {
@@ -114,6 +116,7 @@ export function AdBadge({ k }: { k: number }) {
 
 /** Dimmed screen with a cream card in the middle. */
 export function Sheet({ k, children, onClose }: { k: number; children: ReactNode; onClose?: () => void }) {
+  useEffect(() => { play('sheetOpen'); return () => play('sheetClose'); }, []);
   return (
     <Animated.View entering={FadeIn.duration(160)} exiting={FadeOut.duration(140)} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(58,30,16,0.45)', alignItems: 'center', justifyContent: 'center', zIndex: 100 }}>
       <Pressable style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} onPress={onClose} accessible={false} />
@@ -177,7 +180,7 @@ export function AdBreak({ k, onDone }: { k: number; onDone: (ok: boolean) => voi
 function Toggle({ k, on, onPress, label }: { k: number; on: boolean; onPress: () => void; label: string }) {
   const { heavyFont, isRTL, lang } = useI18n();
   return (
-    <Pressable accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={label} onPress={onPress} style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4 * k }}>
+    <Pressable accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={label} onPress={() => { play(on ? 'toggleOff' : 'toggleOn'); onPress(); }} style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4 * k }}>
       <Text style={{ fontFamily: heavyFont, fontSize: 19 * k, lineHeight: (lang === 'ar' ? 32 : 26) * k, color: C.brown }}>{label}</Text>
       <View style={{ width: 58 * k, height: 32 * k, borderRadius: 16 * k, backgroundColor: on ? '#76B761' : '#D9C7AE', padding: 3 * k, alignItems: on !== isRTL ? 'flex-end' : 'flex-start' }}>
         <View style={{ width: 26 * k, height: 26 * k, borderRadius: 13 * k, backgroundColor: '#FFF8EC', boxShadow: `0px ${1 * k}px ${3 * k}px rgba(0,0,0,0.2)` }} />
@@ -199,6 +202,14 @@ export function SettingsSheet({ k, onClose }: { k: number; onClose: () => void }
   const shop = useShop();
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // hidden admin door: tap the title 7 times, then the secret code (once opened, the Admin link stays on this phone)
+  const [taps, setTaps] = useState(0);
+  const [code, setCode] = useState<string | null>(null);
+  const [admin, setAdmin] = useState(!!adminFlags().open);
+  const tapTitle = () => { const n = taps + 1; setTaps(n); if (n >= ADMIN_TAPS && !admin) setCode(''); };
+  const tryCode = async () => {
+    if (code && (await checkCode(code))) { setAdmin(true); setCode(null); onClose(); router.push('/admin'); } else setCode('');
+  };
   const restore = async () => {
     if (busy) return;
     setBusy(true);
@@ -219,10 +230,20 @@ export function SettingsSheet({ k, onClose }: { k: number; onClose: () => void }
       </Sheet>
     );
   }
+  if (code !== null) {
+    return (
+      <Sheet k={k} onClose={() => setCode(null)}>
+        <SheetTitle k={k}>Code</SheetTitle>
+        <TextInput value={code} onChangeText={setCode} onSubmitEditing={tryCode} autoFocus secureTextEntry keyboardType="number-pad" maxLength={12}
+          style={{ fontFamily: heavyFont, fontSize: 22 * k, textAlign: 'center', color: C.brownDark, borderWidth: 2, borderColor: C.brownSoft, borderRadius: 14 * k, paddingVertical: 10 * k }} />
+        <BigButton k={k} tone="cream" label={t('ok')} onPress={tryCode} />
+      </Sheet>
+    );
+  }
   return (
     <Sheet k={k} onClose={onClose}>
-      <SheetTitle k={k}>{t('settings')}</SheetTitle>
-      <Toggle k={k} label={t('sound')} on={p.sound} onPress={() => { setPrefs({ sound: !p.sound }); if (!p.sound) setTimeout(() => play('tap'), 30); }} />
+      <Pressable onPress={tapTitle} accessible={false}><SheetTitle k={k}>{t('settings')}</SheetTitle></Pressable>
+      <Toggle k={k} label={t('sound')} on={p.sound} onPress={() => { setPrefs({ sound: !p.sound }); if (!p.sound) setTimeout(() => play('toggleOn'), 30); }} />
       <Toggle k={k} label={t('vibration')} on={p.vibrate} onPress={() => setPrefs({ vibrate: !p.vibrate })} />
       <Toggle k={k} label={t('chats')} on={p.chat} onPress={() => setPrefs({ chat: !p.chat })} />
       <View style={{ gap: 4 * k }}>
@@ -233,6 +254,7 @@ export function SettingsSheet({ k, onClose }: { k: number; onClose: () => void }
           {link(t('termsLink'), () => { Linking.openURL(`${SITE}/terms/`).catch(() => {}); })}
           {link(t('privacyLink'), () => { Linking.openURL(`${SITE}/privacy/`).catch(() => {}); })}
         </View>
+        {admin ? link('Admin', () => { onClose(); router.push('/admin'); }) : null}
       </View>
       <BigButton k={k} tone="cream" label={t('close')} onPress={onClose} />
     </Sheet>

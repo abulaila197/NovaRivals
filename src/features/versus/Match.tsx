@@ -121,7 +121,8 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
   useEffect(() => {
     if (phase !== 'intro') return;
     startRound();
-    const id = setTimeout(() => setPhase('play'), 1100);
+    play('count');
+    const id = setTimeout(() => { play('go'); setPhase('play'); }, 1100);
     return () => clearTimeout(id);
   }, [phase, round]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -179,6 +180,7 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
         c.lockUntil = now + CUT_MS + ms;
         setCast({ who: 'rival', line: say(rival, 'taunt', lang), at: Date.now() });
         buzz('medium');
+        play('rivalFx');
         gc.after(CUT_MS, () => { setCast(null); setFx({ id: effectOf(rival), ms, until: gc.now() + ms, key: Date.now() }); });
         gc.after(CUT_MS + ms, () => setFx(null));
       }
@@ -228,7 +230,7 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
       rival: { sec: rivalSec, score: roundScore(rivalSec, game.par(lv), 0, true) },
     };
     if (youSec !== null && res.you.score <= res.rival.score) res.you.score = res.rival.score + 10 + Math.round(Math.random() * 40);
-    if (youSec === null) { play('wrong'); buzz('error'); }
+    if (youSec === null) { play('roundLose'); buzz('error'); } else play('win');
     setEndText(youSec !== null ? t('youFinished') : `${rival.name[lang]} ${t('finished')}`);
     setFx(null);
     setCast(null);
