@@ -20,13 +20,16 @@ const none = (): Record<HelperId, number> => ({ reveal: 0, fix: 0, scan: 0, undo
  * Sparks max shown on the pill is 100; boxes and wins may go over it.
  */
 /** gamesSinceBox: counted per game (a box every 10 games of THAT game, Yazan 2026-11-27). */
-export type Wallet = { sparks: number; helpers: Record<HelperId, number>; gamesSinceBox: Partial<Record<GameId, number>> };
+/** firstBox: the player's very first box came already (it comes after FIRST_BOX_EVERY games, Yazan 2026-12-03) */
+export type Wallet = { sparks: number; helpers: Record<HelperId, number>; gamesSinceBox: Partial<Record<GameId, number>>; firstBox?: boolean };
 const KEY = 'nr.wallet.v1';
 export const SPARKS_MAX = 100;
 const START: Wallet = { sparks: 85, helpers: { reveal: 1, fix: 1, scan: 1, undo: 1, extra: 1, slow: 1, blast: 1, shield: 1, hammer: 1, swap: 1, rocket: 1, spring: 1, jetpack: 1 }, gamesSinceBox: {} };
 
 /** A box comes every this many finished games (Yazan 2026-11-28). */
 export const BOX_EVERY = 10;
+/** ...but the very first box ever comes after 5 games of one game (Yazan 2026-12-03) */
+export const FIRST_BOX_EVERY = 5;
 /** Each helper on its own: 0 / 1 / 2 / 3 at 20 / 40 / 25 / 15 % (same odds for all 3), at most 4 helpers per box. */
 const HELPER_ODDS = [20, 40, 25, 15];
 const BOX_HELPER_CAP = 4;
@@ -103,8 +106,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const addHelper = useCallback((h: HelperId, n = 1) => change((w) => ({ ...w, helpers: { ...w.helpers, [h]: w.helpers[h] + n } })), [change]);
   const addSparks = useCallback((n: number) => change((w) => ({ ...w, sparks: w.sparks + n })), [change]);
   const countGame = useCallback((game: GameId) => {
-    const earned = (wallet.gamesSinceBox[game] ?? 0) + 1 >= BOX_EVERY;
-    change((w) => ({ ...w, gamesSinceBox: { ...w.gamesSinceBox, [game]: earned ? 0 : (w.gamesSinceBox[game] ?? 0) + 1 } }));
+    const earned = (wallet.gamesSinceBox[game] ?? 0) + 1 >= (wallet.firstBox ? BOX_EVERY : FIRST_BOX_EVERY);
+    change((w) => ({ ...w, firstBox: w.firstBox || earned, gamesSinceBox: { ...w.gamesSinceBox, [game]: earned ? 0 : (w.gamesSinceBox[game] ?? 0) + 1 } }));
     return earned;
   }, [wallet, change]);
   const claimBox = useCallback(
