@@ -139,7 +139,7 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
     animRef.current = null;
     setAnim(null);
     const fills = isFull(an.after[an.b]) && !isFull(an.before[an.b]);
-    if (fills) { play('place'); buzz('medium'); cheers.good(); }
+    if (fills) { play('pour'); buzz('medium'); cheers.good(); }
     commit(an.after);
     const pend = pending.current;
     pending.current = null;

@@ -119,13 +119,14 @@ export function CrystalPlayArea(props: CrystalPlayProps) {
       if (e.type === 'goal') {
         setLeft((l) => { const n = [...l]; n[e.gi] = Math.max(0, e.left); return n; });
         if (!finale.current) onAction?.({ kind: 'place' });
-        snd = snd ?? 'place';
+        snd = snd ?? 'matchPop';
       } else if (e.type === 'sound') snd = e.name as SoundName;
       else if (e.type === 'cheer') {
         cheers.big(e.n >= 5 ? 2 : e.n >= 3 ? 1 : 0);
+        snd = 'matchPop';
       }
     }
-    if (snd) play(snd);
+    if (snd) play(snd === 'place' ? 'matchPop' : snd);
   };
 
   /** plays an action's result and runs what follows when the board is still again */

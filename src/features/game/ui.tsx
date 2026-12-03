@@ -116,6 +116,7 @@ export function AdBadge({ k }: { k: number }) {
 
 /** Dimmed screen with a cream card in the middle. */
 export function Sheet({ k, children, onClose }: { k: number; children: ReactNode; onClose?: () => void }) {
+  useEffect(() => { play('sheetOpen'); return () => play('sheetClose'); }, []);
   return (
     <Animated.View entering={FadeIn.duration(160)} exiting={FadeOut.duration(140)} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(58,30,16,0.45)', alignItems: 'center', justifyContent: 'center', zIndex: 100 }}>
       <Pressable style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} onPress={onClose} accessible={false} />
@@ -179,7 +180,7 @@ export function AdBreak({ k, onDone }: { k: number; onDone: (ok: boolean) => voi
 function Toggle({ k, on, onPress, label }: { k: number; on: boolean; onPress: () => void; label: string }) {
   const { heavyFont, isRTL, lang } = useI18n();
   return (
-    <Pressable accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={label} onPress={onPress} style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4 * k }}>
+    <Pressable accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={label} onPress={() => { play(on ? 'toggleOff' : 'toggleOn'); onPress(); }} style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4 * k }}>
       <Text style={{ fontFamily: heavyFont, fontSize: 19 * k, lineHeight: (lang === 'ar' ? 32 : 26) * k, color: C.brown }}>{label}</Text>
       <View style={{ width: 58 * k, height: 32 * k, borderRadius: 16 * k, backgroundColor: on ? '#76B761' : '#D9C7AE', padding: 3 * k, alignItems: on !== isRTL ? 'flex-end' : 'flex-start' }}>
         <View style={{ width: 26 * k, height: 26 * k, borderRadius: 13 * k, backgroundColor: '#FFF8EC', boxShadow: `0px ${1 * k}px ${3 * k}px rgba(0,0,0,0.2)` }} />
@@ -242,7 +243,7 @@ export function SettingsSheet({ k, onClose }: { k: number; onClose: () => void }
   return (
     <Sheet k={k} onClose={onClose}>
       <Pressable onPress={tapTitle} accessible={false}><SheetTitle k={k}>{t('settings')}</SheetTitle></Pressable>
-      <Toggle k={k} label={t('sound')} on={p.sound} onPress={() => { setPrefs({ sound: !p.sound }); if (!p.sound) setTimeout(() => play('tap'), 30); }} />
+      <Toggle k={k} label={t('sound')} on={p.sound} onPress={() => { setPrefs({ sound: !p.sound }); if (!p.sound) setTimeout(() => play('toggleOn'), 30); }} />
       <Toggle k={k} label={t('vibration')} on={p.vibrate} onPress={() => setPrefs({ vibrate: !p.vibrate })} />
       <Toggle k={k} label={t('chats')} on={p.chat} onPress={() => setPrefs({ chat: !p.chat })} />
       <View style={{ gap: 4 * k }}>

@@ -63,7 +63,7 @@ export function Socials({ k, bottom }: { k: number; bottom: number }) {
       setGot(next);
       AsyncStorage.setItem(GIFT_KEY, JSON.stringify(next)).catch(() => {});
       addSparks(FOLLOW_GIFT);
-      play('heart');
+      play('sparkGain');
       setPop({ id, at: Date.now() });
       // the Sparks land first, then the page opens
       setTimeout(() => Linking.openURL(LINKS[id]).catch(() => {}), 650);

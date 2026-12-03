@@ -125,7 +125,7 @@ export function TournamentScreen({ game, tier }: { game: GameDef<any>; tier: Tie
             const inFinal = (T.stages[2] ?? []).includes(-1);
             if (!T.rewarded) {
               track({ t: 'tour', game: game.id, tier, result: champ === -1 ? 'champion' : inFinal ? 'final' : 'out' });
-              if (champ === -1) { addSparks(PRIZE.champion); winTier(game.id, 'tournament', tier); } else if (inFinal) addSparks(PRIZE.final);
+              if (champ === -1) { addSparks(PRIZE.champion); winTier(game.id, 'tournament', tier); play('leagueUp'); } else if (inFinal) { addSparks(PRIZE.final); play('sparkGain'); }
             }
             put(undefined);
             setView('hub');

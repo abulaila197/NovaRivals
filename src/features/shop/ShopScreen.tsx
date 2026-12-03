@@ -212,7 +212,7 @@ function SparksTab({ k, buy }: { k: number; buy: React.ReactNode }) {
           {adsLeft > 0 ? <BigButton k={k} tone="yellow" label={t('adSparks').replace('{n}', String(AD_SPARKS))} icon={<AdBadge k={k} />} onPress={() => setAd(true)} /> : null}
         </Card>
       )}
-      {ad ? <AdBreak k={k} onDone={(ok) => { setAd(false); if (ok) { play('box'); adSparks(); } }} /> : null}
+      {ad ? <AdBreak k={k} onDone={(ok) => { setAd(false); if (ok) { play('sparkGain'); adSparks(); } }} /> : null}
     </>
   );
 }

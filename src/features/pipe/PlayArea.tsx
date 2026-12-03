@@ -131,7 +131,7 @@ export function PipePlayArea(props: PipePlayProps) {
     const { on } = powerOf(g, o);
     let lit = 0;
     for (const p of level.pods) if (on[p] && !podsLit.current.has(p)) { podsLit.current.add(p); lit++; }
-    if (lit) { setMeter((m) => Math.min(need, m + lit)); play('place'); if (lit >= 2) cheers.big(lit >= 3 ? 1 : 0); cheers.good(lit); }
+    if (lit) { setMeter((m) => Math.min(need, m + lit)); play('powerOn'); if (lit >= 2) cheers.big(lit >= 3 ? 1 : 0); cheers.good(lit); }
     for (const i of pieces) {
       const r = isRight(g, o, i);
       if (r && !rightNow.current.has(i)) { rightNow.current.add(i); onAction?.({ kind: 'place' }); }
@@ -212,7 +212,7 @@ export function PipePlayArea(props: PipePlayProps) {
     const tr = [...turnsRef.current];
     tr[i] += dir;
     history.current.push({ i, dir, counted, charged });
-    play('tap');
+    play('pipeClick');
     buzz('light');
     onAction?.({ kind: 'slide' });
     commit(tr);

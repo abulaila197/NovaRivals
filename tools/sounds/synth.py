@@ -185,6 +185,25 @@ def B():
         i = int(st * SR)
         sweep[i : i + len(seg)] += seg[: len(sweep) - i]
     s['loading'] = (hum + sweep) * np.minimum(1, t / 0.3) * np.clip((2.2 - t) / 1.0, 0, 1)
+    # loading v2 options (Yazan 2026-12-03 disliked the hum + pings):
+    # 1 "warm up": one smooth rising sweep, like a console powering on, fading out
+    s['loading_1'] = mix((0, sweep_sq(220, 660, 1.1, 0.3, 1400)), (0.9, ping(1320, 0.5, 0.2)))
+    # 2 "three dots": three soft blips going up, then a tiny ping (like ... done)
+    # loading v3 (Yazan: "like space noise"): soft filtered noise, no tones
+    tl = t_(2.0)
+    def band(x, lo, hi):
+        X = np.fft.rfft(x); f = np.fft.rfftfreq(len(x), 1 / SR)
+        X *= 1 / np.sqrt(1 + (lo / np.maximum(f, 1)) ** 4) / np.sqrt(1 + (f / hi) ** 4)
+        return np.fft.irfft(X, len(x))
+    swell = np.sin(np.pi * np.clip(tl / 2.0, 0, 1)) ** 1.5
+    # 3 "solar wind": a breathy whoosh that swells and fades, slowly drifting brighter
+    w = band(rng.normal(0, 1, len(tl)), 300, 900) * (0.6 + 0.4 * np.sin(2 * np.pi * 0.7 * tl)) + band(rng.normal(0, 1, len(tl)), 900, 1500) * np.clip(tl / 2.0, 0, 1) * 0.5
+    s['loading_3'] = w * swell * 0.4
+    # 4 "far radio": soft space static with slow sweeps, like a signal from far away
+    st = band(rng.normal(0, 1, len(tl)), 500, 1400) * (0.5 + 0.5 * np.sin(2 * np.pi * 1.6 * tl) ** 2)
+    sw = sweep_sq(300, 520, 2.0, 0.12, 900)
+    s['loading_4'] = (st * 0.35 + sw) * swell
+    s['loading_2'] = mix(*[(i * 0.22, pulse(f, 0.09, amp=0.3)) for i, f in enumerate([660, 784, 988])], (0.7, ping(1976, 0.45, 0.22)))
     s['error'] = mix((0, pulse(220, 0.12, 0.5, 0.4, 1200)), (0.14, pulse(196, 0.16, 0.5, 0.4, 1200)))
     s['spark_gain'] = mix(*[(i * 0.045, pulse(f, 0.06, amp=0.3)) for i, f in enumerate([1046, 1318, 1568, 2093])])
     s['spark_spend'] = mix((0, pulse(1318, 0.05, amp=0.3)), (0.06, pulse(880, 0.08, amp=0.3)))
