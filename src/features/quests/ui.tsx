@@ -98,10 +98,9 @@ function ChangeSheet({ k, onYes, onNo }: { k: number; onYes: () => void; onNo: (
 }
 
 /** One mission inside a card: the line, the bar, and Play / Change, or Claim when done. */
-export function MissionBody({ k, m, w, target, onChange, onClaim, playAs, claimLabel, noChange }: {
+export function MissionBody({ k, m, w, target, onChange, onClaim, claimLabel, noChange }: {
   k: number; m: Mission; w: number; target: Target; onChange: (t: Target) => void; onClaim: () => void;
-  /** look missions: playing sets this character as main first (only the main's play counts) */
-  playAs?: CharId; claimLabel?: string; noChange?: boolean;
+  claimLabel?: string; noChange?: boolean;
 }) {
   const { t, lang, bodyFont, isRTL } = useI18n();
   const done = isDone(m);
@@ -119,7 +118,6 @@ export function MissionBody({ k, m, w, target, onChange, onClaim, playAs, claimL
           </>
         )}
       </View>
-      {playAs ? null : null}
     </View>
   );
 }

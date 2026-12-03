@@ -164,9 +164,9 @@ function Check({ k }: { k: number }) {
 function StepDots({ k, done, total }: { k: number; done: number; total: number }) {
   const { isRTL } = useI18n();
   return (
-    <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', flexWrap: 'wrap', width: 64 * k, gap: 4 * k, justifyContent: 'center' }}>
+    <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', gap: 4 * k }}>
       {Array.from({ length: total }, (_, i) => (
-        <View key={i} style={{ width: 10 * k, height: 10 * k, borderRadius: 5 * k, backgroundColor: i < done ? '#ECBE47' : '#E2CDB0', borderWidth: i === done ? 2 * k : 0, borderColor: '#76B761' }} />
+        <View key={i} style={{ width: 9 * k, height: 9 * k, borderRadius: 4.5 * k, backgroundColor: i < done ? '#ECBE47' : '#E2CDB0', borderWidth: i === done ? 2 * k : 0, borderColor: '#76B761' }} />
       ))}
     </View>
   );

@@ -5,3 +5,6 @@ import type { QEvent } from './data';
 let sink: ((e: QEvent) => void) | null = null;
 export function track(e: QEvent) { sink?.(e); }
 export function listen(f: ((e: QEvent) => void) | null) { sink = f; }
+
+// screenshot / test builds only: lets the test script report events
+if (process.env.EXPO_PUBLIC_SHOTS === '1') (globalThis as { __nrTrack?: typeof track }).__nrTrack = track;
