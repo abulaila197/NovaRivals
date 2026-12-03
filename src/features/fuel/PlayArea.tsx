@@ -4,7 +4,7 @@ import { Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, ZoomIn } from 'react-native-reanimated';
 import { FACES } from '@/features/characters/faces';
 import { HelperButton } from '@/features/game/helpers';
-import { AdBadge, AdStub, BigButton, HELPER_ART, Sheet, SheetTitle } from '@/features/game/ui';
+import { AdBadge, AdBreak, BigButton, HELPER_ART, Sheet, SheetTitle } from '@/features/game/ui';
 import { useWallet, type HelperId } from '@/features/game/wallet';
 import type { GamePlayProps } from '@/features/games/types';
 import { CheerPop, useCheer } from '@/features/games/cheers';
@@ -422,7 +422,7 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
           <BigButton k={k} tone="cream" label={t('restart')} onPress={stuckRestart} />
         </Sheet>
       ) : null}
-      {sheet?.kind === 'ad' ? <AdStub k={k} onDone={() => sheet.then()} /> : null}
+      {sheet?.kind === 'ad' ? <AdBreak k={k} onDone={(ok) => (ok ? sheet.then() : setSheet(null))} /> : null}
     </>
   );
 }

@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TopBar } from '@/components/TopBar';
+import { useSparks } from '@/features/game/sparks';
 import { GAME_LIST } from '@/features/games/registry';
 import type { GameDef } from '@/features/games/types';
 import { useI18n } from '@/i18n';
@@ -38,8 +39,11 @@ export function ModeGamesScreen({ mode }: { mode: ListMode }) {
 function ModeGame({ k, mode, game }: { k: number; mode: ListMode; game: GameDef<any> }) {
   const [modes] = useModes(game.id);
   const { W } = useFrame();
+  const { pay } = useSparks();
   const at = mode === 'coop' ? null : TIERS[Math.min(TIERS.length, modes.open[mode]) - 1];
-  return <GameCard game={game} side={at ? <Medal k={cardScale(k, W)} tier={at} size={40} /> : undefined} onPress={() => router.push(`/${mode}/${game.id}`)} />;
+  // a Co-op run starts right away, so it is paid here; League and Tournament pay per match (Yazan 2026-12-03)
+  const open = () => router.push(`/${mode}/${game.id}`);
+  return <GameCard game={game} side={at ? <Medal k={cardScale(k, W)} tier={at} size={40} /> : undefined} onPress={() => (mode === 'coop' ? pay(open) : open())} />;
 }
 
 const s = StyleSheet.create({ root: { flex: 1, backgroundColor: '#F3E5CC' } });

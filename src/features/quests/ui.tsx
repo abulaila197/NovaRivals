@@ -7,7 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { CHAR_BY_ID, type CharId } from '@/features/characters/data';
 import { LOOKS } from '@/features/characters/looks';
-import { AdBadge, AdStub, BigButton, Sheet, SheetTitle } from '@/features/game/ui';
+import { AdBadge, AdBreak, BigButton, Sheet, SheetTitle } from '@/features/game/ui';
+import { useSparks } from '@/features/game/sparks';
 import { GAMES } from '@/features/games/registry';
 import { play } from '@/features/sound';
 import { useI18n } from '@/i18n';
@@ -27,6 +28,11 @@ export function missionRoute(m: Mission): string {
     case 'photo': case 'pieces': return '/albums';
     default: return g ? `/league/${g}` : '/league';
   }
+}
+
+/** the Play route opens a game straight away (Free play board or a Co-op run), so it is paid on the way in */
+function startsGame(m: Mission, r: string) {
+  return !!m.game && (r === GAMES[m.game].route || r.startsWith('/coop/'));
 }
 
 export function Bolt({ k, size = 14 }: { k: number; size?: number }) {
@@ -79,7 +85,7 @@ export function useChange() {
     sheets: (k: number) => (
       <>
         {asking ? <ChangeSheet k={k} onNo={() => setAsking(null)} onYes={() => { setPlaying(asking); setAsking(null); }} /> : null}
-        {playing ? <AdStub k={k} onDone={(ok) => { if (ok) { swap(playing); play('place'); } setPlaying(null); }} /> : null}
+        {playing ? <AdBreak k={k} onDone={(ok) => { if (ok) { swap(playing); play('place'); } setPlaying(null); }} /> : null}
       </>
     ),
   };
@@ -103,6 +109,7 @@ export function MissionBody({ k, m, w, target, onChange, onClaim, claimLabel, no
   claimLabel?: string; noChange?: boolean;
 }) {
   const { t, lang, bodyFont, isRTL } = useI18n();
+  const { pay } = useSparks();
   const done = isDone(m);
   return (
     <View style={{ gap: 8 * k }}>
@@ -113,7 +120,7 @@ export function MissionBody({ k, m, w, target, onChange, onClaim, claimLabel, no
           <SmallButton k={k} tone="yellow" label={claimLabel ?? t('claim')} onPress={() => { play('box'); onClaim(); }} />
         ) : (
           <>
-            <SmallButton k={k} label={t('play')} onPress={() => { play('tap'); router.push(missionRoute(m) as never); }} />
+            <SmallButton k={k} label={t('play')} onPress={() => { play('tap'); const r = missionRoute(m); if (startsGame(m, r)) pay(() => router.push(r as never)); else router.push(r as never); }} />
             {!noChange ? <ChangeButton k={k} target={target} onAsk={onChange} /> : null}
           </>
         )}

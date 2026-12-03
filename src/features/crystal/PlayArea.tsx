@@ -7,7 +7,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { CHAR_BY_ID, type CharId } from '@/features/characters/data';
 import { FACES } from '@/features/characters/faces';
 import { HelperButton } from '@/features/game/helpers';
-import { AdBadge, AdStub, BigButton, HELPER_ART, Sheet, SheetTitle } from '@/features/game/ui';
+import { AdBadge, AdBreak, BigButton, HELPER_ART, Sheet, SheetTitle } from '@/features/game/ui';
 import { useWallet, type HelperId } from '@/features/game/wallet';
 import { CheerPop, useCheer } from '@/features/games/cheers';
 import type { GamePlayProps } from '@/features/games/types';
@@ -435,7 +435,7 @@ export function CrystalPlayArea(props: CrystalPlayProps) {
           <BigButton k={k} tone="cream" label={t('close')} onPress={() => setSheet(null)} />
         </Sheet>
       ) : null}
-      {sheet?.kind === 'ad' ? <AdStub k={k} onDone={() => sheet.then()} /> : null}
+      {sheet?.kind === 'ad' ? <AdBreak k={k} onDone={(ok) => (ok ? sheet.then() : setSheet(null))} /> : null}
     </>
   );
 }

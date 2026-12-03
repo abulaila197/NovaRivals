@@ -6,7 +6,7 @@ import Animated, { Easing, FadeIn, FadeInDown, FadeOut, useAnimatedStyle, useSha
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FACES } from '@/features/characters/faces';
 import { GameHeader, HEARTS, hudMidY, useTopY } from '@/features/game/GameHeader';
-import { AdBadge, AdStub, BigButton, HeartIcon, Sheet, SheetTitle } from '@/features/game/ui';
+import { AdBadge, AdBreak, BigButton, HeartIcon, Sheet, SheetTitle } from '@/features/game/ui';
 import { useAppActive } from '@/features/games/playClock';
 import { PauseSheet, useAutoPause } from '@/features/games/pause';
 import type { BaseLevel, GameDef } from '@/features/games/types';
@@ -190,7 +190,7 @@ function CoopRunView({ game: def, you, mate, board }: { game: GameDef<any>; you:
           <BigButton k={k} tone="cream" label={t('giveUp')} onPress={() => { setSheet(null); endRun(false); }} />
         </Sheet>
       ) : null}
-      {sheet === 'ad' ? <AdStub k={k} onDone={() => { play('heart'); setHearts(1); setSheet(null); }} /> : null}
+      {sheet === 'ad' ? <AdBreak k={k} onDone={(ok) => { if (!ok) { setSheet('hearts'); return; } play('heart'); setHearts(1); setSheet(null); }} /> : null}
       {paused ? (
         <PauseSheet
           k={k}

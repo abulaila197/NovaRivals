@@ -6,7 +6,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import type { CharId } from '@/features/characters/data';
 import { HUD_GAP, HUD_HEARTS_W, HUD_PILL_W } from '@/features/game/GameHeader';
 import { HelperButton } from '@/features/game/helpers';
-import { AdBadge, AdStub, BigButton, HELPER_ART, Sheet, SheetTitle } from '@/features/game/ui';
+import { AdBadge, AdBreak, BigButton, HELPER_ART, Sheet, SheetTitle } from '@/features/game/ui';
 import { useWallet, type HelperId } from '@/features/game/wallet';
 import type { GamePlayProps } from '@/features/games/types';
 import { LOOKS } from '@/features/characters/looks';
@@ -103,7 +103,7 @@ export function useSkyHelpers(engine: Engine, onUsed: (h: HelperId) => void) {
         <BigButton k={k} tone="cream" label={t('close')} onPress={() => setSheet(null)} />
       </Sheet>
     ) : sheet?.kind === 'ad' ? (
-      <AdStub k={k} onDone={() => { const h = sheet.h; setSheet(null); if (run(h)) onUsed(h); else addHelper(h, 1); }} />
+      <AdBreak k={k} onDone={(ok) => { const h = sheet.h; setSheet(null); if (!ok) return; if (run(h)) onUsed(h); else addHelper(h, 1); }} />
     ) : null;
   return { wallet, press, sheet, sheetEl, toast, say };
 }

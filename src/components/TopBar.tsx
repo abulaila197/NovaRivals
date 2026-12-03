@@ -39,7 +39,7 @@ export function TopBar({ k, title, band }: { k: number; title: string; band?: bo
       <View pointerEvents="none" style={{ position: 'absolute', left: 60 * k, right: 60 * k, alignItems: 'center' }}>
         <Text numberOfLines={1} style={{ fontFamily: titleFont, fontSize: 24 * k, lineHeight: 32 * k, color: C.brownDark, letterSpacing: 0.3 * k, includeFontPadding: false }}>{title}</Text>
       </View>
-      <SparksPill value={85} max={100} k={k * 0.88} />
+      <SparksPill k={k * 0.88} />
       </View>
     </>
   );

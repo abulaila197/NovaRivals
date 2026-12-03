@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { Image } from 'expo-image';
 import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -214,9 +215,10 @@ export function CharacterDetail({ id }: { id: CharId }) {
             )}
           </View>
         ) : paid && c.unlock.kind === 'paid' ? (
-          <View style={{ height: 36 * k, borderRadius: 12 * k, paddingHorizontal: 22 * k, backgroundColor: '#E46F73', alignItems: 'center', justifyContent: 'center', boxShadow: `0px ${3 * k}px 0px #B04C53` }}>
+          <Pressable accessibilityRole="button" onPress={() => router.push('/shop?tab=characters' as never)}
+            style={({ pressed }) => ({ height: 36 * k, borderRadius: 12 * k, paddingHorizontal: 22 * k, backgroundColor: '#E46F73', alignItems: 'center', justifyContent: 'center', boxShadow: pressed ? `0px ${1 * k}px 0px #B04C53` : `0px ${3 * k}px 0px #B04C53`, transform: [{ translateY: pressed ? 2 * k : 0 }] })}>
             <Text style={{ fontFamily: heavyFont, fontSize: 16 * k, color: '#fff' }}>{t('shop')}</Text>
-          </View>
+          </Pressable>
         ) : (
           <Pressable accessibilityRole="button" onPress={() => setInfo({ kind: 'char', look: '', paid: false })} style={{ alignItems: 'center', gap: 6 * k }}>
             <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: 20 * k, color: C.brownMid }}>{t('lockedMission')}</Text>

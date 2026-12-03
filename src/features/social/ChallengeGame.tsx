@@ -5,7 +5,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GameHeader, HEARTS, useTopY } from '@/features/game/GameHeader';
-import { AdBadge, AdStub, BigButton, HeartIcon, Sheet, SheetTitle } from '@/features/game/ui';
+import { useSparks } from '@/features/game/sparks';
+import { AdBadge, AdBreak, BigButton, HeartIcon, Sheet, SheetTitle } from '@/features/game/ui';
 import { PauseSheet, useAutoPause, useGameClock } from '@/features/games/pause';
 import { GAMES } from '@/features/games/registry';
 import type { BaseLevel } from '@/features/games/types';
@@ -43,7 +44,9 @@ export function ChallengeGame({ ch }: { ch: Extract<Challenge, { l: number }> })
   const areaTop = topY + 96 * k;
   const bottomPad = Math.max(24 * k, insets.bottom + 14 * k);
   const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
-  const again = () => { setHearts(HEARTS); setOver(null); setPaused(false); start.current = gc.now(); setAttempt((a) => a + 1); };
+  // a friend's challenge is free the first time; each try after that is a new game and costs Sparks (Yazan 2026-12-03)
+  const { pay } = useSparks();
+  const again = () => pay(() => { setHearts(HEARTS); setOver(null); setPaused(false); start.current = gc.now(); setAttempt((a) => a + 1); });
   const won = over?.kind === 'done' && over.secs < ch.t;
 
   return (
@@ -75,7 +78,7 @@ export function ChallengeGame({ ch }: { ch: Extract<Challenge, { l: number }> })
           <BigButton k={k} tone="cream" label={t('chTryAgain')} onPress={again} />
         </Sheet>
       ) : null}
-      {over?.kind === 'ad' ? <AdStub k={k} onDone={() => { play('heart'); setHearts(1); setOver(null); }} /> : null}
+      {over?.kind === 'ad' ? <AdBreak k={k} onDone={(ok) => { if (!ok) { setOver({ kind: 'hearts' }); return; } play('heart'); setHearts(1); setOver(null); }} /> : null}
       {over?.kind === 'done' ? (
         <Sheet k={k}>
           <SheetTitle k={k}>{won ? t('chWin') : t('chLose').replace('{name}', ch.name)}</SheetTitle>

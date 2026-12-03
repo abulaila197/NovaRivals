@@ -8,6 +8,7 @@ import { FACES } from '@/features/characters/faces';
 import type { GameDef } from '@/features/games/types';
 import { BigButton } from '@/features/game/ui';
 import { useWallet } from '@/features/game/wallet';
+import { useSparks } from '@/features/game/sparks';
 import { say } from '@/features/rivals/chats';
 import { featuredRival, type Rival } from '@/features/rivals/rival';
 import { play } from '@/features/sound';
@@ -39,6 +40,7 @@ export function LeagueScreen({ game, tier }: { game: GameDef<any>; tier: Tier })
   const { t, lang, titleFont, isRTL } = useI18n();
   const you = useYou();
   const { addSparks } = useWallet();
+  const { pay } = useSparks();
   const [modes, ok] = useModes(game.id);
   const [view, setView] = useState<'hub' | 'faceoff' | 'hello' | 'match' | 'end'>('hub');
   const L = modes.leagues[tier];
@@ -126,7 +128,7 @@ export function LeagueScreen({ game, tier }: { game: GameDef<any>; tier: Tier })
         {L.done ? (
           <BigButton k={k} tone="yellow" label={t('playAgain')} onPress={start} />
         ) : todayRival ? (
-          <BigButton k={k} label={`${t('play')}: ${todayRival.name[lang]}`} icon={<Image source={FACES[todayRival.char]} style={{ width: 34 * k, height: 34 * k }} contentFit="contain" />} onPress={() => setView('match')} />
+          <BigButton k={k} label={`${t('play')}: ${todayRival.name[lang]}`} icon={<Image source={FACES[todayRival.char]} style={{ width: 34 * k, height: 34 * k }} contentFit="contain" />} onPress={() => pay(() => setView('match'))} />
         ) : null}
       </View>
 

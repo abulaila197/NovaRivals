@@ -4,7 +4,7 @@ import { BoardFx, type BoardEffect } from '@/features/rivals/effects';
 import { Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, ZoomIn } from 'react-native-reanimated';
 import { FACES } from '@/features/characters/faces';
-import { AdBadge, AdStub, BigButton, HELPER_ART, Sheet, SheetTitle } from '@/features/game/ui';
+import { AdBadge, AdBreak, BigButton, HELPER_ART, Sheet, SheetTitle } from '@/features/game/ui';
 import { HELPERS, useWallet, type HelperId } from '@/features/game/wallet';
 import { buzz, play } from '@/features/sound';
 import { CheerPop, useCheer } from '@/features/games/cheers';
@@ -318,7 +318,7 @@ export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, 
           <BigButton k={k} tone="cream" label={t('close')} onPress={() => setSheet(null)} />
         </Sheet>
       ) : null}
-      {sheet?.kind === 'ad' ? <AdStub k={k} onDone={() => sheet.then()} /> : null}
+      {sheet?.kind === 'ad' ? <AdBreak k={k} onDone={(ok) => (ok ? sheet.then() : setSheet(null))} /> : null}
     </>
   );
 }

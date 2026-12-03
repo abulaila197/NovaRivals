@@ -1,8 +1,11 @@
 import { rollBoxPieces } from '@/features/albums/data';
 import type { GameId } from '@/features/games/ids';
 import { track } from '@/features/quests/bus';
+import { rechargeMinutes } from '@/features/characters/data';
+import { usePlayer } from '@/features/characters/store';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AppState } from 'react-native';
 
 /**
  * Helpers you carry between games. Moon Camp and Star Links use Reveal / Fix / Scan (Yazan 2026-11-27); Fuel Up uses
@@ -17,14 +20,26 @@ const none = (): Record<HelperId, number> => ({ reveal: 0, fix: 0, scan: 0, undo
 
 /**
  * Sparks + helper counts + the box counter, saved on the phone.
- * Sparks max shown on the pill is 100; boxes and wins may go over it.
+ * Sparks (Yazan 2026-12-03): every game costs GAME_COST in every mode (album jigsaws are free); the bar holds
+ * SPARKS_MAX and refills 1 Spark every rechargeMinutes() (15 min, less as star sets are completed). Boxes, wins and
+ * ads may push it over the bar; refilling stops at the bar.
  */
 /** gamesSinceBox: counted per game (a box every 10 games of THAT game, Yazan 2026-11-27). */
 /** firstBox: the player's very first box came already (it comes after FIRST_BOX_EVERY games, Yazan 2026-12-03) */
-export type Wallet = { sparks: number; helpers: Record<HelperId, number>; gamesSinceBox: Partial<Record<GameId, number>>; firstBox?: boolean };
+/** refillAt: when the Spark now refilling started (ms); adDay/adUsed: Sparks ads watched today (local day) */
+export type Wallet = { sparks: number; helpers: Record<HelperId, number>; gamesSinceBox: Partial<Record<GameId, number>>; firstBox?: boolean; refillAt?: number; adDay?: string; adUsed?: number };
 const KEY = 'nr.wallet.v1';
-export const SPARKS_MAX = 100;
-const START: Wallet = { sparks: 85, helpers: { reveal: 1, fix: 1, scan: 1, undo: 1, extra: 1, slow: 1, blast: 1, shield: 1, hammer: 1, swap: 1, rocket: 1, spring: 1, jetpack: 1 }, gamesSinceBox: {} };
+export const SPARKS_MAX = 120;
+/** what one game costs, in every game and mode (Yazan 2026-12-03) */
+export const GAME_COST = 8;
+/** a Sparks ad gives this many, up to AD_SPARKS_PER_DAY times a day (Yazan 2026-12-03) */
+export const AD_SPARKS = 40;
+export const AD_SPARKS_PER_DAY = 3;
+/** the phone's own calendar day */
+export function localDay(d = new Date()) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+const START: Wallet = { sparks: SPARKS_MAX, helpers: { reveal: 1, fix: 1, scan: 1, undo: 1, extra: 1, slow: 1, blast: 1, shield: 1, hammer: 1, swap: 1, rocket: 1, spring: 1, jetpack: 1 }, gamesSinceBox: {} };
 
 /** A box comes every this many finished games (Yazan 2026-11-28). */
 export const BOX_EVERY = 10;
@@ -71,11 +86,23 @@ type Ctx = {
   /** call when a game is finished; returns true when this game earns a box */
   countGame: (game: GameId) => boolean;
   claimBox: (p: BoxPrize) => void;
+  /** takes n Sparks if there are enough (false = not enough, nothing taken) */
+  spendSparks: (n: number) => boolean;
+  /** ms per refilled Spark right now (from the owned characters) */
+  refillMs: number;
+  /** Sparks ads left today */
+  adsLeft: number;
+  /** a Sparks ad was watched to the end: +AD_SPARKS */
+  adSparks: () => void;
 };
 const C = createContext<Ctx | null>(null);
 
 export function WalletProvider({ children }: { children: ReactNode }) {
   const [wallet, setWallet] = useState<Wallet>(START);
+  const { player } = usePlayer();
+  const refillMs = rechargeMinutes(player.owned) * 60_000;
+  // the saved wallet is read before any refill is counted
+  const loaded = useRef(false);
   useEffect(() => {
     AsyncStorage.getItem(KEY)
       .then((v) => {
@@ -85,7 +112,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         const since = typeof w.gamesSinceBox === 'number' ? { 'moon-camp': w.gamesSinceBox } : (w.gamesSinceBox ?? {});
         setWallet({ ...START, ...w, helpers: { ...START.helpers, ...w.helpers }, gamesSinceBox: since });
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => { loaded.current = true; });
   }, []);
   const change = useCallback((f: (w: Wallet) => Wallet) => {
     setWallet((w) => {
@@ -94,6 +122,38 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       return n;
     });
   }, []);
+  // refill: whole Sparks since refillAt are added (never above the bar); a full bar holds the clock at now
+  const refill = useCallback(() => {
+    if (!loaded.current) return;
+    setWallet((w) => {
+      const now = Date.now();
+      if (w.sparks >= SPARKS_MAX) return w.refillAt === undefined ? w : { ...w, refillAt: undefined };
+      const from = w.refillAt ?? now;
+      const n = Math.floor((now - from) / refillMs);
+      if (w.refillAt !== undefined && n <= 0) return w;
+      const sparks = Math.min(SPARKS_MAX, w.sparks + Math.max(0, n));
+      const next = { ...w, sparks, refillAt: sparks >= SPARKS_MAX ? undefined : from + Math.max(0, n) * refillMs };
+      AsyncStorage.setItem(KEY, JSON.stringify(next)).catch(() => {});
+      return next;
+    });
+  }, [refillMs]);
+  useEffect(() => {
+    refill();
+    const id = setInterval(refill, 5000);
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') refill(); });
+    return () => { clearInterval(id); sub.remove(); };
+  }, [refill, wallet.sparks]);
+  const spendSparks = useCallback((n: number) => {
+    if (wallet.sparks < n) return false;
+    // the refill clock starts when the bar drops below full
+    change((w) => ({ ...w, sparks: w.sparks - n, refillAt: w.refillAt ?? (w.sparks - n < SPARKS_MAX ? Date.now() : undefined) }));
+    return true;
+  }, [wallet, change]);
+  const today = localDay();
+  const adsLeft = Math.max(0, AD_SPARKS_PER_DAY - (wallet.adDay === today ? wallet.adUsed ?? 0 : 0));
+  const adSparks = useCallback(() => {
+    change((w) => { const d = localDay(); const used = w.adDay === d ? w.adUsed ?? 0 : 0; return { ...w, sparks: w.sparks + AD_SPARKS, adDay: d, adUsed: used + 1 }; });
+  }, [change]);
   const spendHelper = useCallback(
     (h: HelperId) => {
       if (wallet.helpers[h] <= 0) return false;
@@ -121,7 +181,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     },
     [change],
   );
-  const value = useMemo(() => ({ wallet, spendHelper, addHelper, addSparks, countGame, claimBox }), [wallet, spendHelper, addHelper, addSparks, countGame, claimBox]);
+  const value = useMemo(() => ({ wallet, spendHelper, addHelper, addSparks, countGame, claimBox, spendSparks, refillMs, adsLeft, adSparks }), [wallet, spendHelper, addHelper, addSparks, countGame, claimBox, spendSparks, refillMs, adsLeft, adSparks]);
   return <C.Provider value={value}>{children}</C.Provider>;
 }
 

@@ -17,6 +17,9 @@ import { AlbumsProvider } from '@/features/albums/store';
 import { PlayerProvider } from '@/features/characters/store';
 import { WalletProvider } from '@/features/game/wallet';
 import { QuestsProvider } from '@/features/quests/store';
+import { SparksProvider } from '@/features/game/sparks';
+import { ShopProvider } from '@/features/shop/store';
+import { initAds } from '@/lib/ads';
 import { QuestBanner } from '@/features/quests/ui';
 import { I18nProvider } from '@/i18n';
 
@@ -57,12 +60,20 @@ function AppShell({ loaded }: { loaded: boolean }) {
     return () => clearTimeout(id);
   }, []);
   const go = loaded && minDone;
+  // Google's consent form (where the law asks for it) comes a moment after the app is up, then ads get ready
+  useEffect(() => {
+    if (!go) return;
+    const id = setTimeout(() => { initAds(); }, 2500);
+    return () => clearTimeout(id);
+  }, [go]);
   return (
     <View style={{ flex: 1, backgroundColor: go ? '#F3E5CC' : '#000000' }}>
       <PlayerProvider>
         <WalletProvider>
+        <ShopProvider>
         <AlbumsProvider>
         <QuestsProvider>
+        <SparksProvider>
           <StatusBar style="dark" />
           {loaded ? (
             <BootDone.Provider value={go}>
@@ -73,8 +84,10 @@ function AppShell({ loaded }: { loaded: boolean }) {
           ) : null}
           {go ? <QuestBanner /> : null}
           <BootSplash hide={go} />
+        </SparksProvider>
         </QuestsProvider>
         </AlbumsProvider>
+        </ShopProvider>
         </WalletProvider>
       </PlayerProvider>
     </View>

@@ -9,8 +9,9 @@ import type { CharId } from '@/features/characters/data';
 import { FACES } from '@/features/characters/faces';
 import { usePlayer } from '@/features/characters/store';
 import { GameHeader, HEARTS, useTopY } from '@/features/game/GameHeader';
-import { AdBadge, AdStub, BigButton, BoxSheet, HeartIcon, Sheet, SheetTitle } from '@/features/game/ui';
+import { AdBadge, AdBreak, BigButton, BoxSheet, HeartIcon, Sheet, SheetTitle } from '@/features/game/ui';
 import { rollBox, useWallet, type BoxPrize } from '@/features/game/wallet';
+import { useSparks } from '@/features/game/sparks';
 import { freePieces } from '@/features/albums/data';
 import { DropsRow } from '@/features/albums/DropsRow';
 import { useAlbums, type Drop } from '@/features/albums/store';
@@ -130,7 +131,9 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
   const areaTop = topY + 96 * k;
   const bottomPad = Math.max(24 * k, insets.bottom + 14 * k);
 
-  const restart = () => {
+  // a new board, or the same board again after every heart is lost, is a new game: it costs Sparks (Yazan 2026-12-03)
+  const { pay } = useSparks();
+  const restart = () => pay(() => {
     // starting over after losing every heart costs a little rank
     const to = rankAfterLoss(rank);
     setRankMove({ from: rank, to });
@@ -141,7 +144,7 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
     timer.current.reset();
     timer.current.restarted();
     setOverlay({ kind: 'rankDrop' });
-  };
+  });
   /** Pause > Restart: the board from the start, no rank cost; the clock starts again and this board teaches nothing. */
   const restartFromPause = () => {
     gc.clear();
@@ -156,7 +159,7 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
     timer.current.restarted();
     setPaused(false);
   };
-  const next = () => { setHearts(HEARTS); setOverlay(null); advance(); };
+  const next = () => pay(() => { setHearts(HEARTS); setOverlay(null); advance(); });
   const goNext = () => {
     if (boxDue.current) { boxDue.current = false; const prize = rollBox(game.helpers); setOverlay({ kind: 'box', prize, drops: grant(prize.pieces) }); return; }
     next();
@@ -222,7 +225,7 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
           <BigButton k={k} label={t('go')} onPress={() => setOverlay(null)} />
         </Sheet>
       ) : null}
-      {overlay?.kind === 'ad' ? <AdStub k={k} onDone={() => { play('heart'); setHearts(1); setOverlay(null); }} /> : null}
+      {overlay?.kind === 'ad' ? <AdBreak k={k} onDone={(ok) => { if (!ok) { setOverlay({ kind: 'hearts' }); return; } play('heart'); setHearts(1); setOverlay(null); }} /> : null}
       {overlay?.kind === 'win' ? (
         <Sheet k={k}>
           <SheetTitle k={k}>{t(game.doneKey)}</SheetTitle>
