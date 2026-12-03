@@ -24,6 +24,15 @@ export const PHOTO_AR = 768 / 1376;
 const charName = (c: CharId): Name => CHAR_BY_ID[c].name;
 const game = (key: 'moonCamp' | 'meteorSlash' | 'powerGrid' | 'skyTower' | 'starLinks' | 'crystalRush' | 'fuelUp' | 'crewRoute'): Name => ({ en: STRINGS.en[key], ar: STRINGS.ar[key] });
 
+/**
+ * Piece counts and their grids. On a 9:16 photo every piece stays close to square (width / height 0.84 to 1.26),
+ * never tall and thin (Yazan 2026-12-03), so the counts are the ones such grids give, up to 60.
+ */
+const GRIDS: Record<number, [number, number]> = {
+  8: [2, 4], 15: [3, 5], 18: [3, 6], 24: [4, 6], 28: [4, 7], 32: [4, 8], 36: [4, 9], 40: [5, 8], 45: [5, 9], 50: [5, 10], 54: [6, 9], 60: [6, 10],
+};
+const sizes = (...counts: number[]): [number, number][] => counts.map((n) => GRIDS[n]);
+
 /** [id, title, picture]; grids are handed out in order from the album's size list */
 type Entry = [string, Name, number];
 const album = (id: string, name: Name, grids: [number, number][], entries: Entry[]): AlbumDef => {
@@ -33,15 +42,14 @@ const album = (id: string, name: Name, grids: [number, number][], entries: Entry
 
 /**
  * Albums in the order they are played (Yazan 2026-12-03): The Crew, Game worlds, Rival clashes last. Each album grows
- * in size photo by photo, 64 pieces at most.
+ * in size photo by photo, 60 pieces at most.
  */
 export const ALBUMS: AlbumDef[] = [
-  // Characters screen order; all 15 calm photos first, then all 15 action photos (Yazan 2026-12-03). 9 -> 64 pieces.
+  // Characters screen order; all 15 calm photos first, then all 15 action photos (Yazan 2026-12-03). 8 -> 60 pieces.
   album(
     'crew',
     { en: 'The Crew', ar: 'الطاقم' },
-    [[3, 3], [3, 4], [3, 5], [3, 6], [4, 5], [4, 6], [4, 7], [5, 6], [4, 8], [5, 7], [5, 7], [5, 8], [5, 8], [6, 7], [5, 9],
-      [5, 9], [6, 8], [6, 8], [5, 10], [6, 9], [6, 9], [7, 8], [6, 10], [6, 10], [7, 9], [7, 9], [8, 8], [8, 8], [8, 8], [8, 8]],
+    sizes(8, 15, 15, 18, 18, 24, 24, 28, 28, 32, 32, 36, 36, 40, 40, 45, 45, 45, 50, 50, 50, 54, 54, 54, 60, 60, 60, 60, 60, 60),
     [
       ['bibo', charName('bibo'), require('../../../assets/albums/crew/bibo.webp')],
       ['linky', charName('linky'), require('../../../assets/albums/crew/linky.webp')],
@@ -75,11 +83,11 @@ export const ALBUMS: AlbumDef[] = [
       ['halo-action', charName('halo'), require('../../../assets/albums/crew/halo-action.webp')],
     ],
   ),
-  // Games page order. 24 -> 64 pieces.
+  // Games page order. 24 -> 60 pieces.
   album(
     'worlds',
     { en: 'Game worlds', ar: 'عوالم الألعاب' },
-    [[4, 6], [5, 6], [5, 7], [5, 8], [6, 8], [6, 9], [7, 9], [8, 8]],
+    sizes(24, 28, 32, 36, 40, 45, 54, 60),
     [
       ['moon-camp', game('moonCamp'), require('../../../assets/albums/worlds/moon-camp.webp')],
       ['meteor-slash', game('meteorSlash'), require('../../../assets/albums/worlds/meteor-slash.webp')],
@@ -91,11 +99,11 @@ export const ALBUMS: AlbumDef[] = [
       ['crew-route', game('crewRoute'), require('../../../assets/albums/worlds/crew-route.webp')],
     ],
   ),
-  // Photos with close colours kept apart, the whole crew last; short scene titles, not character names (Yazan 2026-12-03). 35 -> 64 pieces.
+  // Photos with close colours kept apart, the whole crew last; short scene titles, not character names (Yazan 2026-12-03). 36 -> 60 pieces.
   album(
     'rivals',
     { en: 'Rival clashes', ar: 'مواجهات المنافسين' },
-    [[5, 7], [5, 8], [6, 7], [5, 9], [6, 8], [6, 8], [6, 9], [6, 9], [6, 10], [7, 9], [7, 9], [8, 8], [8, 8]],
+    sizes(36, 40, 40, 45, 45, 50, 50, 54, 54, 60, 60, 60, 60),
     [
       ['bibo-linky', { en: 'Heart Shield', ar: 'درع القلب' }, require('../../../assets/albums/rivals/bibo-linky.webp')],
       ['bloop-pixel', { en: 'Beach Splash', ar: 'معركة الشط' }, require('../../../assets/albums/rivals/bloop-pixel.webp')],
@@ -118,7 +126,7 @@ export const ALL_PHOTOS: PhotoDef[] = ALBUMS.flatMap((a) => a.photos);
 export const PHOTO_BY_ID: Record<string, PhotoDef> = Object.fromEntries(ALL_PHOTOS.map((p) => [p.id, p]));
 export const pieceCount = (p: PhotoDef) => p.cols * p.rows;
 
-/** Sparks for finishing a photo, growing with its size: 9 pieces 20 ... 64 pieces 90. */
+/** Sparks for finishing a photo, growing with its size: 8 pieces 20 ... 60 pieces 85. */
 export const finishSparks = (p: PhotoDef) => 5 * Math.round((pieceCount(p) * 1.25 + 10) / 5);
 
 /** A repeat piece (one you already have) turns into this many Sparks. */
