@@ -59,7 +59,7 @@ function PhotoTile({ k, photo, w, state, placed, waiting }: { k: number; photo: 
           {state === 'done' ? (
             <Image source={photo.src} style={{ flex: 1 }} contentFit="cover" transition={0} />
           ) : state === 'open' ? (
-            <Board photo={photo} width={w - 6 * k} placed={placed} ghost={0.22} />
+            <Board photo={photo} width={w - 6 * k} placed={placed} />
           ) : (
             <>
               <Image source={photo.src} style={{ flex: 1 }} contentFit="cover" blurRadius={18} transition={0} />

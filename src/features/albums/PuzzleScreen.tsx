@@ -71,7 +71,7 @@ function TrayPiece({ photo, slot, bs, rest, target, tol, lift, onPlace, onMiss }
 }
 
 /**
- * One photo's jigsaw (Yazan 2026-12-03): the board shows a faint copy of the photo with the empty spots outlined; the
+ * One photo's jigsaw (Yazan 2026-12-03): the board is blank with the empty spots outlined; the
  * pieces you won wait in the tray under it. Finishing the photo pays its Sparks once and it moves to the card holder.
  */
 export function PuzzleScreen({ photo }: { photo: PhotoDef }) {

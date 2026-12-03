@@ -31,10 +31,11 @@ export const Piece = memo(function Piece({ photo, index, scale }: { photo: Photo
 });
 
 /**
- * The board: a faint copy of the photo, the empty spots as dashed outlines, and the placed pieces at full colour.
+ * The board: blank paper with the empty spots as dashed outlines (Yazan 2026-12-03: no photo shadow), and the placed
+ * pieces at full colour.
  * `width` is the board's width on screen.
  */
-export const Board = memo(function Board({ photo, width, placed, ghost = 0.16 }: { photo: PhotoDef; width: number; placed: number[]; ghost?: number }) {
+export const Board = memo(function Board({ photo, width, placed }: { photo: PhotoDef; width: number; placed: number[] }) {
   const id = `bd${safeId(useId())}`;
   const cut = cutOf(photo);
   const scale = width / VW;
@@ -49,7 +50,6 @@ export const Board = memo(function Board({ photo, width, placed, ghost = 0.16 }:
         </ClipPath>
       </Defs>
       <Rect x={0} y={0} width={VW} height={VH} fill="#EAD7B8" />
-      <SvgImage href={photo.src} x={0} y={0} width={VW} height={VH} preserveAspectRatio="none" opacity={ghost} />
       {empty ? <Path d={empty} fill="none" stroke="#8A6A50" strokeOpacity={0.55} strokeWidth={1.6 / scale} strokeDasharray={`${5 / scale} ${4 / scale}`} /> : null}
       {on ? (
         <G clipPath={`url(#${id})`}>
