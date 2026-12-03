@@ -1,52 +1,118 @@
-import type { CharId } from '@/features/characters/data';
+import { CHAR_BY_ID, type CharId } from '@/features/characters/data';
+import { STRINGS } from '@/i18n/strings';
 
 /**
  * Puzzle photo albums (Yazan 2026-12-03, replacing Signatures). Yazan makes each photo in Flow (9:16, 768 x 1376);
  * the app cuts it into jigsaw pieces. Pieces are won in games and placed by hand; a finished photo pays Sparks and
  * moves into the card holder.
  */
+type Name = { en: string; ar: string };
 export type PhotoDef = {
   id: string;
-  /** the character the photo shows (its name is the photo's title) */
-  char: CharId;
+  /** the photo's title: a character, a game, or the rivals it shows */
+  name: Name;
   src: number;
   /** jigsaw grid: columns x rows */
   cols: number;
   rows: number;
 };
-export type AlbumDef = { id: string; name: { en: string; ar: string }; photos: PhotoDef[] };
+export type AlbumDef = { id: string; name: Name; photos: PhotoDef[] };
 
 /** photo picture ratio (width / height) */
 export const PHOTO_AR = 768 / 1376;
 
-const crew = (char: CharId, cols: number, rows: number, src: number): PhotoDef => ({ id: `crew-${char}`, char, src, cols, rows });
+const charName = (c: CharId): Name => CHAR_BY_ID[c].name;
+const versus = (cs: CharId[]): Name => ({ en: cs.map((c) => CHAR_BY_ID[c].name.en).join(' vs '), ar: cs.map((c) => CHAR_BY_ID[c].name.ar).join(' ضد ') });
+const game = (key: 'moonCamp' | 'meteorSlash' | 'powerGrid' | 'skyTower' | 'starLinks' | 'crystalRush' | 'fuelUp' | 'crewRoute'): Name => ({ en: STRINGS.en[key], ar: STRINGS.ar[key] });
+
+/** [id, title, picture]; grids are handed out in order from the album's size list */
+type Entry = [string, Name, number];
+const album = (id: string, name: Name, grids: [number, number][], entries: Entry[]): AlbumDef => {
+  if (grids.length !== entries.length) throw new Error(`album ${id}: ${entries.length} photos but ${grids.length} sizes`);
+  return { id, name, photos: entries.map(([pid, title, src], i) => ({ id: `${id}-${pid}`, name: title, src, cols: grids[i][0], rows: grids[i][1] })) };
+};
 
 /**
- * Albums in the order they are played. The crew album follows the Characters screen order (Yazan 2026-12-03) and
- * grows from 9 pieces to 64 (Yazan: 64 at most).
+ * Albums in the order they are played (Yazan 2026-12-03): The Crew, Game worlds, Rival clashes last. Each album grows
+ * in size photo by photo, 64 pieces at most.
  */
 export const ALBUMS: AlbumDef[] = [
-  {
-    id: 'crew',
-    name: { en: 'The Crew', ar: 'الطاقم' },
-    photos: [
-      crew('bibo', 3, 3, require('../../../assets/albums/crew/bibo.webp')),
-      crew('linky', 3, 4, require('../../../assets/albums/crew/linky.webp')),
-      crew('bloop', 3, 5, require('../../../assets/albums/crew/bloop.webp')),
-      crew('pixel', 3, 6, require('../../../assets/albums/crew/pixel.webp')),
-      crew('sprocket', 4, 5, require('../../../assets/albums/crew/sprocket.webp')),
-      crew('kit', 4, 6, require('../../../assets/albums/crew/kit.webp')),
-      crew('bulwark', 4, 7, require('../../../assets/albums/crew/bulwark.webp')),
-      crew('vex', 4, 8, require('../../../assets/albums/crew/vex.webp')),
-      crew('nimbus', 5, 7, require('../../../assets/albums/crew/nimbus.webp')),
-      crew('ember', 5, 8, require('../../../assets/albums/crew/ember.webp')),
-      crew('cortex', 5, 9, require('../../../assets/albums/crew/cortex.webp')),
-      crew('zenith', 6, 8, require('../../../assets/albums/crew/zenith.webp')),
-      crew('argo', 6, 9, require('../../../assets/albums/crew/argo.webp')),
-      crew('sovereign', 6, 10, require('../../../assets/albums/crew/sovereign.webp')),
-      crew('halo', 8, 8, require('../../../assets/albums/crew/halo.webp')),
+  // Characters screen order; all 15 calm photos first, then all 15 action photos (Yazan 2026-12-03). 9 -> 64 pieces.
+  album(
+    'crew',
+    { en: 'The Crew', ar: 'الطاقم' },
+    [[3, 3], [3, 4], [3, 5], [3, 6], [4, 5], [4, 6], [4, 7], [5, 6], [4, 8], [5, 7], [5, 7], [5, 8], [5, 8], [6, 7], [5, 9],
+      [5, 9], [6, 8], [6, 8], [5, 10], [6, 9], [6, 9], [7, 8], [6, 10], [6, 10], [7, 9], [7, 9], [8, 8], [8, 8], [8, 8], [8, 8]],
+    [
+      ['bibo', charName('bibo'), require('../../../assets/albums/crew/bibo.webp')],
+      ['linky', charName('linky'), require('../../../assets/albums/crew/linky.webp')],
+      ['bloop', charName('bloop'), require('../../../assets/albums/crew/bloop.webp')],
+      ['pixel', charName('pixel'), require('../../../assets/albums/crew/pixel.webp')],
+      ['sprocket', charName('sprocket'), require('../../../assets/albums/crew/sprocket.webp')],
+      ['kit', charName('kit'), require('../../../assets/albums/crew/kit.webp')],
+      ['bulwark', charName('bulwark'), require('../../../assets/albums/crew/bulwark.webp')],
+      ['vex', charName('vex'), require('../../../assets/albums/crew/vex.webp')],
+      ['nimbus', charName('nimbus'), require('../../../assets/albums/crew/nimbus.webp')],
+      ['ember', charName('ember'), require('../../../assets/albums/crew/ember.webp')],
+      ['cortex', charName('cortex'), require('../../../assets/albums/crew/cortex.webp')],
+      ['zenith', charName('zenith'), require('../../../assets/albums/crew/zenith.webp')],
+      ['argo', charName('argo'), require('../../../assets/albums/crew/argo.webp')],
+      ['sovereign', charName('sovereign'), require('../../../assets/albums/crew/sovereign.webp')],
+      ['halo', charName('halo'), require('../../../assets/albums/crew/halo.webp')],
+      ['bibo-action', charName('bibo'), require('../../../assets/albums/crew/bibo-action.webp')],
+      ['linky-action', charName('linky'), require('../../../assets/albums/crew/linky-action.webp')],
+      ['bloop-action', charName('bloop'), require('../../../assets/albums/crew/bloop-action.webp')],
+      ['pixel-action', charName('pixel'), require('../../../assets/albums/crew/pixel-action.webp')],
+      ['sprocket-action', charName('sprocket'), require('../../../assets/albums/crew/sprocket-action.webp')],
+      ['kit-action', charName('kit'), require('../../../assets/albums/crew/kit-action.webp')],
+      ['bulwark-action', charName('bulwark'), require('../../../assets/albums/crew/bulwark-action.webp')],
+      ['vex-action', charName('vex'), require('../../../assets/albums/crew/vex-action.webp')],
+      ['nimbus-action', charName('nimbus'), require('../../../assets/albums/crew/nimbus-action.webp')],
+      ['ember-action', charName('ember'), require('../../../assets/albums/crew/ember-action.webp')],
+      ['cortex-action', charName('cortex'), require('../../../assets/albums/crew/cortex-action.webp')],
+      ['zenith-action', charName('zenith'), require('../../../assets/albums/crew/zenith-action.webp')],
+      ['argo-action', charName('argo'), require('../../../assets/albums/crew/argo-action.webp')],
+      ['sovereign-action', charName('sovereign'), require('../../../assets/albums/crew/sovereign-action.webp')],
+      ['halo-action', charName('halo'), require('../../../assets/albums/crew/halo-action.webp')],
     ],
-  },
+  ),
+  // Games page order. 24 -> 64 pieces.
+  album(
+    'worlds',
+    { en: 'Game worlds', ar: 'عوالم الألعاب' },
+    [[4, 6], [5, 6], [5, 7], [5, 8], [6, 8], [6, 9], [7, 9], [8, 8]],
+    [
+      ['moon-camp', game('moonCamp'), require('../../../assets/albums/worlds/moon-camp.webp')],
+      ['meteor-slash', game('meteorSlash'), require('../../../assets/albums/worlds/meteor-slash.webp')],
+      ['power-grid', game('powerGrid'), require('../../../assets/albums/worlds/power-grid.webp')],
+      ['sky-tower', game('skyTower'), require('../../../assets/albums/worlds/sky-tower.webp')],
+      ['star-links', game('starLinks'), require('../../../assets/albums/worlds/star-links.webp')],
+      ['crystal-rush', game('crystalRush'), require('../../../assets/albums/worlds/crystal-rush.webp')],
+      ['fuel-up', game('fuelUp'), require('../../../assets/albums/worlds/fuel-up.webp')],
+      ['crew-route', game('crewRoute'), require('../../../assets/albums/worlds/crew-route.webp')],
+    ],
+  ),
+  // Photos with close colours kept apart, the whole crew last (Yazan 2026-12-03). 35 -> 64 pieces.
+  album(
+    'rivals',
+    { en: 'Rival clashes', ar: 'مواجهات المنافسين' },
+    [[5, 7], [5, 8], [6, 7], [5, 9], [6, 8], [6, 8], [6, 9], [6, 9], [6, 10], [7, 9], [7, 9], [8, 8], [8, 8]],
+    [
+      ['bibo-linky', versus(['bibo', 'linky']), require('../../../assets/albums/rivals/bibo-linky.webp')],
+      ['bloop-pixel', versus(['bloop', 'pixel']), require('../../../assets/albums/rivals/bloop-pixel.webp')],
+      ['bulwark-vex', versus(['bulwark', 'vex']), require('../../../assets/albums/rivals/bulwark-vex.webp')],
+      ['ember-cortex', versus(['ember', 'cortex']), require('../../../assets/albums/rivals/ember-cortex.webp')],
+      ['cortex-zenith', versus(['cortex', 'zenith']), require('../../../assets/albums/rivals/cortex-zenith.webp')],
+      ['halo-sovereign', versus(['halo', 'sovereign']), require('../../../assets/albums/rivals/halo-sovereign.webp')],
+      ['nimbus-ember', versus(['nimbus', 'ember']), require('../../../assets/albums/rivals/nimbus-ember.webp')],
+      ['argo-sovereign', versus(['argo', 'sovereign']), require('../../../assets/albums/rivals/argo-sovereign.webp')],
+      ['pixel-linky', versus(['pixel', 'linky']), require('../../../assets/albums/rivals/pixel-linky.webp')],
+      ['ember-nimbus-bloop', versus(['ember', 'nimbus', 'bloop']), require('../../../assets/albums/rivals/ember-nimbus-bloop.webp')],
+      ['cortex-vex-zenith', versus(['cortex', 'vex', 'zenith']), require('../../../assets/albums/rivals/cortex-vex-zenith.webp')],
+      ['halo-argo-sovereign', versus(['halo', 'argo', 'sovereign']), require('../../../assets/albums/rivals/halo-argo-sovereign.webp')],
+      ['whole-crew', { en: 'The whole crew', ar: 'الطاقم كله' }, require('../../../assets/albums/rivals/whole-crew.webp')],
+    ],
+  ),
 ];
 
 export const ALL_PHOTOS: PhotoDef[] = ALBUMS.flatMap((a) => a.photos);

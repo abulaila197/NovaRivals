@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TopBar } from '@/components/TopBar';
-import { CHAR_BY_ID } from '@/features/characters/data';
 import { LockBadge, ProgressBar } from '@/features/characters/CharactersGrid';
 import { play } from '@/features/sound';
 import { useI18n } from '@/i18n';
@@ -44,8 +43,10 @@ function PhotoTile({ k, photo, w, state, placed, waiting }: { k: number; photo: 
   const { t, heavyFont, lang } = useI18n();
   const h = w / PHOTO_AR;
   const total = pieceCount(photo);
-  const name = CHAR_BY_ID[photo.char].name[lang];
+  const name = photo.name[lang];
   const ar = lang === 'ar';
+  // long titles (three rivals) shrink to stay on one line
+  const nameSize = Math.max(10.5 * k, Math.min(13 * k, w / (name.length * (ar ? 0.5 : 0.55))));
   return (
     <Pressable
       accessibilityRole="button"
@@ -75,7 +76,7 @@ function PhotoTile({ k, photo, w, state, placed, waiting }: { k: number; photo: 
           </View>
         ) : null}
       </View>
-      <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 13 * k, lineHeight: (ar ? 22 : 18) * k, color: state === 'locked' ? C.brownSoft : C.brownMid, maxWidth: w }}>{name}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontFamily: heavyFont, fontSize: nameSize, lineHeight: nameSize * (ar ? 1.7 : 1.4), color: state === 'locked' ? C.brownSoft : C.brownMid, maxWidth: w }}>{name}</Text>
       {state === 'open' ? (
         <View style={{ alignItems: 'center', gap: 2 * k }}>
           <ProgressBar k={k} value={placed.length / total} width={Math.min(70, w / k - 16)} />

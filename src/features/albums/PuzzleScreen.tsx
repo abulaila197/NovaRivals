@@ -8,7 +8,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 import { TopBar } from '@/components/TopBar';
-import { CHAR_BY_ID } from '@/features/characters/data';
 import { BigButton, Sheet, SheetTitle } from '@/features/game/ui';
 import { buzz, play } from '@/features/sound';
 import { useI18n } from '@/i18n';
@@ -138,7 +137,7 @@ export function PuzzleScreen({ photo }: { photo: PhotoDef }) {
   // forgiving drop: about half a piece, never under 22 dp
   const tol = Math.max(22 * k, Math.min(cut.cw, cut.ch) * bs * 0.55);
   const lift = Math.min(36 * k, cut.ch * bs * 0.6);
-  const name = CHAR_BY_ID[photo.char].name[lang];
+  const name = photo.name[lang];
   const ar = lang === 'ar';
 
   const onPlace = (i: number) => { place(photo.id, i); play('place'); buzz('light'); };

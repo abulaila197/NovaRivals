@@ -25,6 +25,27 @@ type Ctx = {
 };
 const C = createContext<Ctx | null>(null);
 
+/**
+ * A save fitted to today's albums: photos can be added and grids re-spread later (Yazan 2026-12-03), so pieces of
+ * photos that no longer exist, or past a photo's current piece count, are dropped. Finished photos stay finished.
+ */
+const fit = (raw: Partial<AlbumsSave>): AlbumsSave => {
+  const clean = (m: Record<string, number[]> | undefined) => {
+    const out: Record<string, number[]> = {};
+    for (const [id, list] of Object.entries(m ?? {})) {
+      const p = PHOTO_BY_ID[id];
+      if (p && Array.isArray(list)) out[id] = [...new Set(list.filter((i) => Number.isInteger(i) && i >= 0 && i < pieceCount(p)))];
+    }
+    return out;
+  };
+  const got = clean(raw.got);
+  const placed = clean(raw.placed);
+  for (const id of Object.keys(placed)) placed[id] = placed[id].filter((i) => got[id]?.includes(i));
+  const done = (raw.done ?? []).filter((id) => PHOTO_BY_ID[id]);
+  for (const id of done) got[id] = placed[id] = Array.from({ length: pieceCount(PHOTO_BY_ID[id]) }, (_, i) => i);
+  return { got, placed, done };
+};
+
 const currentOf = (s: AlbumsSave) => ALL_PHOTOS.find((p) => (s.got[p.id]?.length ?? 0) < pieceCount(p)) ?? null;
 
 export function AlbumsProvider({ children }: { children: ReactNode }) {
@@ -36,7 +57,7 @@ export function AlbumsProvider({ children }: { children: ReactNode }) {
     AsyncStorage.getItem(KEY)
       .then((v) => {
         if (!v) return;
-        const s = { ...EMPTY, ...(JSON.parse(v) as Partial<AlbumsSave>) };
+        const s = fit(JSON.parse(v) as Partial<AlbumsSave>);
         ref.current = s;
         setSave(s);
       })

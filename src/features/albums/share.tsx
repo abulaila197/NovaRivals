@@ -3,7 +3,6 @@ import * as Sharing from 'expo-sharing';
 import { useRef, useState } from 'react';
 import { Platform, Share, Text, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
-import { CHAR_BY_ID } from '@/features/characters/data';
 import { FACES } from '@/features/characters/faces';
 import { useYou } from '@/features/versus/you';
 import { useI18n } from '@/i18n';
@@ -25,7 +24,7 @@ export function PhotoCard({ photo, char, name }: { photo: PhotoDef; char: keyof 
         <Image source={LOGO} style={{ width: 74, height: 71 }} contentFit="contain" transition={0} />
       </View>
       <View style={{ position: 'absolute', left: 18, right: 18, bottom: 46, backgroundColor: 'rgba(255,248,236,0.94)', borderRadius: 18, paddingVertical: 8, paddingHorizontal: 12, alignItems: 'center', gap: 2 }}>
-        <Text numberOfLines={1} style={{ fontFamily: titleFont, fontSize: 24, lineHeight: ar ? 40 : 30, color: C.brownDark }}>{CHAR_BY_ID[photo.char].name[lang]}</Text>
+        <Text numberOfLines={1} style={{ fontFamily: titleFont, fontSize: 24, lineHeight: ar ? 40 : 30, color: C.brownDark }}>{photo.name[lang]}</Text>
         {album ? <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 14, lineHeight: ar ? 24 : 19, color: C.brownSoft }}>{album.name[lang]}</Text> : null}
         <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8, marginTop: 2 }}>
           <Image source={FACES[char]} style={{ width: 34, height: 34 }} contentFit="contain" transition={0} />
@@ -49,7 +48,7 @@ export function usePhotoShare() {
   const share = async (p: PhotoDef) => {
     if (busy.current) return;
     busy.current = true;
-    const msg = t('photoShareMsg').replace('{name}', CHAR_BY_ID[p.char].name[lang]);
+    const msg = t('photoShareMsg').replace('{name}', p.name[lang]);
     try {
       if (Platform.OS === 'web' || !(await Sharing.isAvailableAsync())) {
         await Share.share({ message: msg });

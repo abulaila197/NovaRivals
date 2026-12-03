@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Animated, { FadeIn, SlideInLeft, SlideInRight } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
-import { CHAR_BY_ID } from '@/features/characters/data';
 import { BigButton } from '@/features/game/ui';
 import { play } from '@/features/sound';
 import { useI18n } from '@/i18n';
@@ -110,13 +109,13 @@ export function CardHolder({ k, W, top, height, photos }: { k: number; W: number
         </Animated.View>
       </View>
       <Animated.View key={`n${photo.id}`} entering={FadeIn.duration(200)} style={{ alignItems: 'center' }}>
-        <Text numberOfLines={1} style={{ fontFamily: titleFont, fontSize: 26 * k, lineHeight: (ar ? 42 : 34) * k, color: C.brownDark }}>{CHAR_BY_ID[photo.char].name[lang]}</Text>
+        <Text numberOfLines={1} style={{ fontFamily: titleFont, fontSize: 26 * k, lineHeight: (ar ? 42 : 34) * k, color: C.brownDark }}>{photo.name[lang]}</Text>
         {album ? <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: (ar ? 24 : 20) * k, color: C.brownSoft }}>{album.name[lang]}</Text> : null}
       </Animated.View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 22 * k }}>
-        <Arrow k={k} dir={-1} off={atStart} onPress={() => go(-1)} label={t('back')} />
+        <Arrow k={k} dir={-1} off={atStart} onPress={() => go(-1)} label={t(isRTL ? 'next' : 'back')} />
         <Text style={{ fontFamily: titleFont, fontSize: 20 * k, lineHeight: 28 * k, color: C.brownMid, minWidth: 70 * k, textAlign: 'center' }}>{`${idx + 1}/${photos.length}`}</Text>
-        <Arrow k={k} dir={1} off={atEnd} onPress={() => go(1)} label={t('next')} />
+        <Arrow k={k} dir={1} off={atEnd} onPress={() => go(1)} label={t(isRTL ? 'back' : 'next')} />
       </View>
       <View style={{ width: Math.min(W - 60 * k, 360 * k) }}>
         <BigButton k={k} tone="cream" label={t('share')} onPress={() => share(photo)} />
