@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import Animated, { Easing, FadeIn, FadeInDown, ZoomIn, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import Svg, { Defs, Path, Polygon, RadialGradient, Stop } from 'react-native-svg';
+import { DropsRow } from '@/features/albums/DropsRow';
+import type { Drop } from '@/features/albums/store';
 import { BigButton } from '@/features/game/ui';
 import type { Rival } from '@/features/rivals/rival';
 import { play } from '@/features/sound';
@@ -24,7 +26,7 @@ const ROW_MS = 260;
  * between them in our colours, big scores that count up, each round's time, and a winner moment (rays, crown, bounce;
  * the loser side dims).
  */
-export function ResultCinematic({ k, W, H, you, rival, rounds, endLine, onContinue, label }: { k: number; W: number; H: number; you: Rival; rival: Rival; rounds: RoundResult[]; endLine?: string; onContinue: () => void; label?: string }) {
+export function ResultCinematic({ k, W, H, you, rival, rounds, endLine, drops = [], onContinue, label }: { k: number; W: number; H: number; you: Rival; rival: Rival; rounds: RoundResult[]; endLine?: string; drops?: Drop[]; onContinue: () => void; label?: string }) {
   const { t, isRTL, lang } = useI18n();
   const youTotal = rounds.reduce((a, r) => a + r.you.score, 0);
   const rivTotal = rounds.reduce((a, r) => a + r.rival.score, 0);
@@ -60,6 +62,11 @@ export function ResultCinematic({ k, W, H, you, rival, rounds, endLine, onContin
           {endLine ? (
             <Animated.View entering={FadeInDown.delay(500)}>
               <Bubble k={k} text={endLine} name={rival.name[lang]} tail="none" maxW={W - 44 * k} />
+            </Animated.View>
+          ) : null}
+          {drops.length ? (
+            <Animated.View entering={FadeInDown.delay(700)}>
+              <DropsRow k={k} drops={drops} dark />
             </Animated.View>
           ) : null}
           <Animated.View entering={FadeInDown.delay(900)} style={{ alignSelf: 'stretch' }}>

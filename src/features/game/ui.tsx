@@ -7,6 +7,8 @@ import Svg, { Path, Rect } from 'react-native-svg';
 import { getPrefs, onPrefs, play, setPrefs, type Prefs } from '@/features/sound';
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
+import { DropsRow } from '@/features/albums/DropsRow';
+import type { Drop } from '@/features/albums/store';
 import { ALL_HELPERS, type BoxPrize, type HelperId } from './wallet';
 
 export const HELPER_ART: Record<HelperId, number> = {
@@ -220,7 +222,7 @@ function RewardOut({ k, i, children }: { k: number; i: number; children: ReactNo
  * Reward box (Yazan 2026-12-02): the closed chest wiggles with a soft glow; a tap squashes it, it hops with the lock
  * shaking, pops open at the top of the hop with a sparkle burst, and the rewards fly out one by one.
  */
-export function BoxSheet({ k, prize, onCollect }: { k: number; prize: BoxPrize; onCollect: () => void }) {
+export function BoxSheet({ k, prize, drops = [], onCollect }: { k: number; prize: BoxPrize; drops?: Drop[]; onCollect: () => void }) {
   const { t, heavyFont, isRTL } = useI18n();
   const [started, setStarted] = useState(false);
   const [open, setOpen] = useState(false);
@@ -290,6 +292,7 @@ export function BoxSheet({ k, prize, onCollect }: { k: number; prize: BoxPrize; 
           ))}
         </View>
       ) : null}
+      {shown && drops.length ? <Animated.View entering={FadeIn.delay(items.length * 120 + 150)}><DropsRow k={k} drops={drops} /></Animated.View> : null}
       {shown ? <Animated.View entering={FadeIn.delay(items.length * 120 + 250)}><BigButton k={k} label={t('collect')} onPress={onCollect} /></Animated.View> : <BigButton k={k} tone="yellow" label={t('open')} onPress={doOpen} />}
     </Sheet>
   );

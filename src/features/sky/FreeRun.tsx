@@ -6,6 +6,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GameHeader, HEARTS, useTopY } from '@/features/game/GameHeader';
 import { AdBadge, AdStub, BigButton, BoxSheet, HeartIcon, Sheet, SheetTitle } from '@/features/game/ui';
 import { rollBox, useWallet, type BoxPrize } from '@/features/game/wallet';
+import { PIECES, RUN_PIECE_MIN } from '@/features/albums/data';
+import { DropsRow } from '@/features/albums/DropsRow';
+import { useAlbums, type Drop } from '@/features/albums/store';
 import { PauseSheet, useAutoPause, useGameClock } from '@/features/games/pause';
 import { useGameProgress } from '@/features/games/progress';
 import { recordSolve } from '@/features/rivals/brain';
@@ -41,7 +44,7 @@ export function SkyFreePlay() {
   return <FreeRun best={best} />;
 }
 
-type Over = null | { kind: 'out' } | { kind: 'ad' } | { kind: 'end' } | { kind: 'box'; prize: BoxPrize };
+type Over = null | { kind: 'out' } | { kind: 'ad' } | { kind: 'end' } | { kind: 'box'; prize: BoxPrize; drops: Drop[] };
 
 function FreeRun({ best }: { best: number }) {
   const { k, W, H } = useFrame();
@@ -54,6 +57,9 @@ function FreeRun({ best }: { best: number }) {
   const kit = useShareKit();
   const { level: runs, advance, addScore, score: savedBest } = useGameProgress('sky-tower');
   const { countGame, claimBox } = useWallet();
+  const { grant } = useAlbums();
+  // puzzle pieces this run gave (a run counts as a finish from RUN_PIECE_MIN points, so quitting at once gives nothing)
+  const [drops, setDrops] = useState<Drop[]>([]);
   const [run, setRun] = useState(0);
   // a challenge plays the friend's run (same seed) every time; otherwise each run is new
   const seed = useMemo(() => (ch ? ch.s : (Date.now() ^ (run * 0x9e3779b9)) >>> 0), [run]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -107,7 +113,8 @@ function FreeRun({ best }: { best: number }) {
     }
     if (final > savedBest) addScore(final - savedBest);
     advance();
-    if (countGame('sky-tower')) { setOver({ kind: 'box', prize: rollBox(SKY_HELPERS) }); return; }
+    setDrops(final >= RUN_PIECE_MIN ? grant(PIECES.free) : []);
+    if (countGame('sky-tower')) { const prize = rollBox(SKY_HELPERS); setOver({ kind: 'box', prize, drops: grant(prize.pieces) }); return; }
     setOver({ kind: 'end' });
   };
   const onEvents = (ev: EngineEvent[]) => {
@@ -190,6 +197,7 @@ function FreeRun({ best }: { best: number }) {
             <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 54 * k, lineHeight: 62 * k, color: newBest ? '#E08A1E' : C.brownDark }}>{score.toLocaleString('en-US')}</Text>
             <Text style={{ fontFamily: heavyFont, fontSize: 16 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: C.brownSoft }}>{`${t('best')} ${bestNow.toLocaleString('en-US')}`}</Text>
           </Animated.View>
+          <DropsRow k={k} drops={drops} />
           <BigButton k={k} label={t('playAgain')} onPress={again} />
           <ShareRow
             k={k}
@@ -199,7 +207,7 @@ function FreeRun({ best }: { best: number }) {
           <BigButton k={k} tone="cream" label={t('close')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
         </Sheet>
       ) : null}
-      {over?.kind === 'box' ? <BoxSheet k={k} prize={over.prize} onCollect={() => { claimBox(over.prize); setOver({ kind: 'end' }); }} /> : null}
+      {over?.kind === 'box' ? <BoxSheet k={k} prize={over.prize} drops={over.drops} onCollect={() => { claimBox(over.prize); setOver({ kind: 'end' }); }} /> : null}
       {ch && !over ? <ChallengePill k={k} y={topY + 60 * k} text={t('chTargetScore').replace('{name}', ch.name).replace('{score}', ch.p.toLocaleString('en-US'))} /> : null}
       {kit.host}
       {paused ? <PauseSheet k={k} howTo={SkyTutorial} askQuit={askQuit} onContinue={() => { setPaused(false); setAskQuit(false); }} onRestart={() => { setPaused(false); again(); }} onQuit={() => (router.canGoBack() ? router.back() : router.replace('/'))} /> : null}

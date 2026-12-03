@@ -23,6 +23,8 @@ import { useFrame } from '@/theme/scale';
 import { fmtTime } from './art';
 import { CutIn, OpeningChat } from './Chat';
 import { ResultCinematic, roundWins, type RoundResult } from './ResultCinematic';
+import { PIECES } from '@/features/albums/data';
+import { useAlbums, type Drop } from '@/features/albums/store';
 
 const BACKDROP = require('../../../assets/images/backdrop.webp');
 const CUT_MS = 1500;
@@ -278,6 +280,15 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
   const wins = roundWins(results);
   const youWin = wins.you > wins.rival;
   const endLine = useMemo(() => say(rival, youWin ? 'lose' : 'win', lang), [phase === 'result']); // eslint-disable-line react-hooks/exhaustive-deps
+  // a won match gives puzzle pieces, once (Yazan 2026-12-03: 2 per League / Tournament win)
+  const { grant } = useAlbums();
+  const [drops, setDrops] = useState<Drop[]>([]);
+  const granted = useRef(false);
+  useEffect(() => {
+    if (phase !== 'result' || !youWin || granted.current) return;
+    granted.current = true;
+    setDrops(grant(PIECES.rivalWin));
+  }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------- layout ----------
   const c = clock.current;
@@ -384,7 +395,7 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
       ) : null}
       {phase === 'chat' ? <OpeningChat k={k} W={W} H={H} rival={rival} y={boardTop + 30 * k} onDone={() => setPhase('intro')} /> : null}
       {phase === 'result' ? (
-        <ResultCinematic k={k} W={W} H={H} you={you} rival={rival} rounds={results} endLine={talk ? endLine : undefined} onContinue={() => { recordMatch(game, rival, youWin, P); onDone({ rounds: results, youWin, youTotal, rivalTotal }); }} />
+        <ResultCinematic k={k} W={W} H={H} you={you} rival={rival} rounds={results} endLine={talk ? endLine : undefined} drops={drops} onContinue={() => { recordMatch(game, rival, youWin, P); onDone({ rounds: results, youWin, youTotal, rivalTotal }); }} />
       ) : null}
     </View>
   );

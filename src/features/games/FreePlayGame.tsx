@@ -10,6 +10,9 @@ import { usePlayer } from '@/features/characters/store';
 import { GameHeader, HEARTS, useTopY } from '@/features/game/GameHeader';
 import { AdBadge, AdStub, BigButton, BoxSheet, HeartIcon, Sheet, SheetTitle } from '@/features/game/ui';
 import { rollBox, useWallet, type BoxPrize } from '@/features/game/wallet';
+import { PIECES } from '@/features/albums/data';
+import { DropsRow } from '@/features/albums/DropsRow';
+import { useAlbums, type Drop } from '@/features/albums/store';
 import { play } from '@/features/sound';
 import { useI18n } from '@/i18n';
 import { useFrame } from '@/theme/scale';
@@ -37,7 +40,7 @@ function dropIn(l: number) {
   return x % 100 === 7;
 }
 
-type Overlay = null | { kind: 'rankDrop' } | { kind: 'hearts' } | { kind: 'ad' } | { kind: 'win' } | { kind: 'box'; prize: BoxPrize };
+type Overlay = null | { kind: 'rankDrop' } | { kind: 'hearts' } | { kind: 'ad' } | { kind: 'win' } | { kind: 'box'; prize: BoxPrize; drops: Drop[] };
 
 /**
  * A game's free play: one board after another, forever (500 boards, then they come back turned and recoloured).
@@ -60,6 +63,9 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
   const insets = useSafeAreaInsets();
   const { t } = useI18n();
   const { countGame, claimBox } = useWallet();
+  const { grant } = useAlbums();
+  // puzzle pieces this win gave (shown on the win sheet)
+  const [drops, setDrops] = useState<Drop[]>([]);
   const lv: BaseLevel = useMemo(() => game.getLevel(level), [level]); // eslint-disable-line react-hooks/exhaustive-deps
   const [hearts, setHearts] = useState(HEARTS);
   const [attempt, setAttempt] = useState(0);
@@ -151,7 +157,7 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
   };
   const next = () => { setHearts(HEARTS); setOverlay(null); advance(); };
   const goNext = () => {
-    if (boxDue.current) { boxDue.current = false; setOverlay({ kind: 'box', prize: rollBox(game.helpers) }); return; }
+    if (boxDue.current) { boxDue.current = false; const prize = rollBox(game.helpers); setOverlay({ kind: 'box', prize, drops: grant(prize.pieces) }); return; }
     next();
   };
 
@@ -185,7 +191,7 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
           solvedRef.current = true; setCast(null); setFx(null); setIntroTalk(false);
           // level 1 of the first open: Bibo joins you (name it), then Moon Camp goes on at level 2
           if (intro) { setTimeout(() => { advance(); router.replace('/first'); }, 900); return; }
-          boxDue.current = countGame(game.id); setTimeout(() => setOverlay({ kind: 'win' }), 650); }}
+          boxDue.current = countGame(game.id); setDrops(grant(PIECES.free)); setTimeout(() => setOverlay({ kind: 'win' }), 650); }}
         onAction={(a) => {
           timer.current.act(clock.now(), a.helper);
           if (a.kind === 'restart') timer.current.restarted();
@@ -227,6 +233,7 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
             ))}
           </View>
           {rankMove ? <RankPill k={k} rank={rankMove.to} from={rankMove.from} /> : null}
+          <DropsRow k={k} drops={drops} />
           <BigButton k={k} label={t('next')} onPress={goNext} />
           <ShareRow
             k={k}
@@ -237,7 +244,7 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
       ) : null}
       {paused ? <PauseSheet k={k} howTo={game.Tutorial} askQuit={askQuit} onContinue={() => { setPaused(false); setAskQuit(false); }} onRestart={restartFromPause} onQuit={() => (router.canGoBack() ? router.back() : router.replace('/'))} /> : null}
       {kit.host}
-      {overlay?.kind === 'box' ? <BoxSheet k={k} prize={overlay.prize} onCollect={() => { claimBox(overlay.prize); next(); }} /> : null}
+      {overlay?.kind === 'box' ? <BoxSheet k={k} prize={overlay.prize} drops={overlay.drops} onCollect={() => { claimBox(overlay.prize); next(); }} /> : null}
     </View>
   );
 }

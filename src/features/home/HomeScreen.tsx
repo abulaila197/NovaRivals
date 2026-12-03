@@ -12,6 +12,7 @@ import { SparksPill } from '@/components/SparksPill';
 import { LangButton } from '@/components/LangButton';
 import { STAMP_W, StampButton } from '@/components/StampButton';
 import { CHAR_BY_ID } from '@/features/characters/data';
+import { useAlbums } from '@/features/albums/store';
 import { usePlayer } from '@/features/characters/store';
 import { SettingsSheet } from '@/features/game/ui';
 import { useGameProgress } from '@/features/games/progress';
@@ -31,12 +32,13 @@ const STAMPS = {
   characters: require('../../../assets/stamps/bibo-shadow.webp'),
   quests: require('../../../assets/stamps/quests-shadow.webp'),
   shop: require('../../../assets/stamps/shop-shadow.webp'),
-  signatures: require('../../../assets/stamps/signatures-shadow.webp'),
+  albums: require('../../../assets/stamps/albums-shadow.webp'),
 };
 
-/** Where each side stamp leads (only Characters is built so far). */
+/** Where each side stamp leads. */
 const OPEN: Partial<Record<keyof typeof STAMPS, () => void>> = {
   characters: () => router.push('/characters'),
+  albums: () => router.push('/albums'),
 };
 
 
@@ -156,13 +158,14 @@ export function HomeScreen() {
   const startSideSt = useAnimatedStyle(() => ({ opacity: Math.min(1, uiSide.value), transform: [{ translateX: (uiSide.value - 1) * 30 * k }] }));
   const endSideSt = useAnimatedStyle(() => ({ opacity: Math.min(1, uiSide.value), transform: [{ translateX: (1 - uiSide.value) * 30 * k }] }));
 
+  const { waiting } = useAlbums();
   const leftStamps = [
     { key: 'characters' as const, label: t('characters') },
     { key: 'quests' as const, label: t('quests') },
   ];
   const rightStamps = [
     { key: 'shop' as const, label: t('shop') },
-    { key: 'signatures' as const, label: t('signatures') },
+    { key: 'albums' as const, label: t('albums') },
   ];
   // Arabic mirrors the screen: the two stamp columns swap sides.
   const [startCol, endCol] = isRTL ? [rightStamps, leftStamps] : [leftStamps, rightStamps];
@@ -205,12 +208,12 @@ export function HomeScreen() {
         {/* side stamps */}
         <Animated.View style={[s.side, { top: 226 * k + midY, left: sideX, gap: 18 * k }, startSideSt]}>
           {startCol.map((b) => (
-            <StampButton key={b.key} k={k} source={STAMPS[b.key]} label={b.label} onPress={OPEN[b.key]} />
+            <StampButton key={b.key} k={k} source={STAMPS[b.key]} label={b.label} onPress={OPEN[b.key]} badge={b.key === 'albums' ? waiting : undefined} />
           ))}
         </Animated.View>
         <Animated.View style={[s.side, { top: 226 * k + midY, right: sideX, gap: 18 * k }, endSideSt]}>
           {endCol.map((b) => (
-            <StampButton key={b.key} k={k} source={STAMPS[b.key]} label={b.label} onPress={OPEN[b.key]} />
+            <StampButton key={b.key} k={k} source={STAMPS[b.key]} label={b.label} onPress={OPEN[b.key]} badge={b.key === 'albums' ? waiting : undefined} />
           ))}
         </Animated.View>
 

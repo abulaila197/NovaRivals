@@ -13,6 +13,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { BootSplash } from '@/features/start/BootSplash';
 import { BootDone } from '@/features/start/boot';
 import { Reload } from '@/features/start/reload';
+import { AlbumsProvider } from '@/features/albums/store';
 import { PlayerProvider } from '@/features/characters/store';
 import { WalletProvider } from '@/features/game/wallet';
 import { I18nProvider } from '@/i18n';
@@ -58,6 +59,7 @@ function AppShell({ loaded }: { loaded: boolean }) {
     <View style={{ flex: 1, backgroundColor: go ? '#F3E5CC' : '#000000' }}>
       <PlayerProvider>
         <WalletProvider>
+        <AlbumsProvider>
           <StatusBar style="dark" />
           {loaded ? (
             <BootDone.Provider value={go}>
@@ -67,6 +69,7 @@ function AppShell({ loaded }: { loaded: boolean }) {
             </BootDone.Provider>
           ) : null}
           <BootSplash hide={go} />
+        </AlbumsProvider>
         </WalletProvider>
       </PlayerProvider>
     </View>

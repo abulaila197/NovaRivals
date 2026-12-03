@@ -1,3 +1,4 @@
+import { rollBoxPieces } from '@/features/albums/data';
 import type { GameId } from '@/features/games/ids';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -31,7 +32,8 @@ const BOX_HELPER_CAP = 4;
 /** Sparks 10 / 15 / 20 / 25 at 40 / 30 / 20 / 10 %. */
 const SPARK_ODDS: [number, number][] = [[10, 40], [15, 30], [20, 20], [25, 10]];
 
-export type BoxPrize = { helpers: Record<HelperId, number>; sparks: number };
+/** pieces: puzzle pieces for the albums (1 or 2, Yazan 2026-12-03); they are added by the albums store, not here */
+export type BoxPrize = { helpers: Record<HelperId, number>; sparks: number; pieces: number };
 
 function pick(weights: number[], r = Math.random()) {
   const total = weights.reduce((a, b) => a + b, 0);
@@ -54,7 +56,7 @@ export function rollBox(set: HelperId[] = HELPERS): BoxPrize {
     room -= n;
   }
   const sparks = SPARK_ODDS[pick(SPARK_ODDS.map((o) => o[1]))][0];
-  return { helpers, sparks };
+  return { helpers, sparks, pieces: rollBoxPieces() };
 }
 
 type Ctx = {

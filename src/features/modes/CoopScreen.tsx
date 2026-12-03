@@ -21,6 +21,9 @@ import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
 import { useFrame } from '@/theme/scale';
 import { setModes, useModes, type CoopRun } from './store';
+import { PIECES } from '@/features/albums/data';
+import { DropsRow } from '@/features/albums/DropsRow';
+import { useAlbums, type Drop } from '@/features/albums/store';
 
 const BACKDROP = require('../../../assets/images/backdrop.webp');
 
@@ -48,6 +51,8 @@ function CoopRunView({ game: def, you, mate, board }: { game: GameDef<any>; you:
   const { t, lang, isRTL } = useI18n();
   const topY = useTopY(k);
   const [phase, setPhase] = useState<'hello' | 'play' | 'between' | 'over'>('hello');
+  const { grant } = useAlbums();
+  const [drops, setDrops] = useState<Drop[]>([]);
   const [game, setGame] = useState(0);
   const phaseRef = useRef<string>('hello');
   const [hearts, setHearts] = useState(HEARTS);
@@ -93,6 +98,8 @@ function CoopRunView({ game: def, you, mate, board }: { game: GameDef<any>; you:
     if (phaseRef.current === 'over') return;
     phaseRef.current = 'over';
     setPhase('over');
+    // clearing every game is the Co-op win: puzzle pieces (Yazan 2026-12-03: 2 per rival-mode win)
+    if (all) setDrops(grant(PIECES.rivalWin));
     play(all ? 'win' : 'wrong');
     buzz(all ? 'success' : 'error');
   };
@@ -196,7 +203,7 @@ function CoopRunView({ game: def, you, mate, board }: { game: GameDef<any>; you:
         />
       ) : null}
       {phase === 'hello' ? <OpeningChat k={k} W={W} H={H} rival={mate} say={hello} y={H * 0.3} onDone={() => { phaseRef.current = 'play'; setPhase('play'); }} /> : null}
-      {phase === 'over' && savedBoard ? <CoopEnd k={k} W={W} H={H} games={SIZES.length} mate={mate} line={bye} score={score} cleared={cleared} board={savedBoard} /> : null}
+      {phase === 'over' && savedBoard ? <CoopEnd k={k} W={W} H={H} games={SIZES.length} mate={mate} line={bye} score={score} cleared={cleared} board={savedBoard} drops={drops} /> : null}
     </View>
   );
 }
@@ -222,7 +229,7 @@ function MateChip({ k, side, end, label, progress }: { k: number; side: Rival; e
   );
 }
 
-function CoopEnd({ k, W, H, games, mate, line, score, cleared, board }: { k: number; W: number; H: number; games: number; mate: Rival; line: string; score: number; cleared: number; board: CoopRun[] }) {
+function CoopEnd({ k, W, H, games, mate, line, score, cleared, board, drops }: { k: number; W: number; H: number; games: number; mate: Rival; line: string; score: number; cleared: number; board: CoopRun[]; drops: Drop[] }) {
   const { t, lang, titleFont, heavyFont, isRTL } = useI18n();
   const chatOn = useChatOn();
   const insets = useSafeAreaInsets();
@@ -243,7 +250,8 @@ function CoopEnd({ k, W, H, games, mate, line, score, cleared, board }: { k: num
       <View style={{ alignSelf: 'stretch', height: shown.length * (rowH + 5 * k) }}>
         {shown.map((r, i) => <CoopRow key={`${r.team}-${i}`} k={k} i={i} h={rowH} r={r} fromBottom={!!r.mine && mineAt < 8} isRTL={isRTL} />)}
       </View>
-      <View style={{ alignSelf: 'stretch', marginTop: 'auto', marginBottom: Math.max(24 * k, insets.bottom + 14 * k) }}>
+      <View style={{ alignSelf: 'stretch', marginTop: 'auto', marginBottom: Math.max(24 * k, insets.bottom + 14 * k), gap: 12 * k }}>
+        <DropsRow k={k} drops={drops} dark />
         <BigButton k={k} tone="yellow" label={t('continue')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
       </View>
     </Animated.View>
