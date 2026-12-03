@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentType } from 'react';
 import { AppState, Text, View } from 'react-native';
 import { BigButton, Sheet, SheetTitle, SettingsSheet } from '@/features/game/ui';
 import { useI18n } from '@/i18n';
@@ -67,18 +67,21 @@ export function useAutoPause(onLeave: () => void, enabled: boolean) {
  * cannot be planned on. Quit (and the back arrow, `askQuit`) always asks first (Yazan 2026-12-02); outside free play
  * (`quitWarn`) a line says it counts as a loss.
  */
-export function PauseSheet({ k, onContinue, onRestart, onQuit, quitWarn, askQuit }: { k: number; onContinue: () => void; onRestart?: () => void; onQuit: () => void; quitWarn?: boolean; askQuit?: boolean }) {
+export function PauseSheet({ k, onContinue, onRestart, onQuit, quitWarn, askQuit, howTo: HowTo }: { k: number; onContinue: () => void; onRestart?: () => void; onQuit: () => void; quitWarn?: boolean; askQuit?: boolean; howTo?: ComponentType<{ onDone: () => void; onBack?: () => void }> }) {
   const { t, heavyFont, lang } = useI18n();
   // askQuit: opened by the back arrow, straight to the quit question (Yazan 2026-12-02: back asks like Quit)
-  const [view, setView] = useState<'menu' | 'settings' | 'quit'>(askQuit ? 'quit' : 'menu');
+  const [view, setView] = useState<'menu' | 'settings' | 'quit' | 'howTo'>(askQuit ? 'quit' : 'menu');
   return (
     <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#F3E5CC', zIndex: 120 }}>
       {view === 'settings' ? <SettingsSheet k={k} onClose={() => setView('menu')} /> : null}
+      {/* How to play (Yazan 2026-12-03): the game's tutorial on its own practice board; the game stays paused under it */}
+      {view === 'howTo' && HowTo ? <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}><HowTo onDone={() => setView('menu')} onBack={() => setView('menu')} /></View> : null}
       {view === 'menu' ? (
         <Sheet k={k}>
           <SheetTitle k={k}>{t('paused')}</SheetTitle>
           <BigButton k={k} tone="yellow" label={t('continue')} onPress={onContinue} />
           {onRestart ? <BigButton k={k} tone="cream" label={t('restart')} onPress={onRestart} /> : null}
+          {HowTo ? <BigButton k={k} tone="cream" label={t('howToPlay')} onPress={() => setView('howTo')} /> : null}
           <BigButton k={k} tone="cream" label={t('settings')} onPress={() => setView('settings')} />
           <BigButton k={k} tone="cream" label={t('quit')} onPress={() => setView('quit')} />
         </Sheet>

@@ -51,6 +51,8 @@ export type GamePlayProps<L extends BaseLevel> = {
   paused?: boolean;
   /** Co-op: the teammate's character (Crystal Rush: every 3rd help is its power) */
   mate?: CharId;
+  /** Free play: no power button (powers are for rival modes only, Yazan 2026-12-03) */
+  noPower?: boolean;
 };
 
 /**
@@ -80,7 +82,8 @@ export type GameDef<L extends BaseLevel = BaseLevel> = {
   par: (l: L) => number;
   PlayArea: ComponentType<GamePlayProps<L>>;
   /** How to play, shown the first time the game is opened from Free play */
-  Tutorial: ComponentType<{ onDone: () => void }>;
+  /** onBack: the header's back arrow (from the pause menu it returns to the menu instead of leaving the game) */
+  Tutorial: ComponentType<{ onDone: () => void; onBack?: () => void }>;
   /** title of the free-play win sheet */
   doneKey: StringKey;
   /** the little board drawn on the game's card, and the card's background art */

@@ -374,6 +374,7 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
       {paused ? (
         <PauseSheet
           k={k}
+          howTo={game.Tutorial}
           quitWarn
           askQuit={askQuit}
           onContinue={() => { setPaused(false); setAskQuit(false); }}

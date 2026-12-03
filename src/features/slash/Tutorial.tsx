@@ -37,7 +37,7 @@ const LESSONS: Lesson[] = [
 
 /** Meteor Slash's How to play: hands-on, one lesson at a time, slow meteors, no hearts. A lesson whose meteors all
  * fall away comes again. */
-export function SlashTutorial({ onDone }: { onDone: () => void }) {
+export function SlashTutorial({ onDone, onBack }: { onDone: () => void; onBack?: () => void }) {
   const { k, W, H } = useFrame();
   const insets = useSafeAreaInsets();
   const { t, heavyFont, isRTL, lang } = useI18n();
@@ -111,7 +111,7 @@ export function SlashTutorial({ onDone }: { onDone: () => void }) {
       <GameHeader
         k={k}
         title={t('howToPlay')}
-        onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+        onBack={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))}
         right={
           <RoundButton k={k} label={t('skip')} onPress={onDone}>
             <Text style={{ fontFamily: heavyFont, fontSize: 12 * k, lineHeight: 18 * k, color: C.brownMid }}>{t('skip')}</Text>

@@ -9,6 +9,7 @@ import { FACES } from '@/features/characters/faces';
 import { HelperButton } from '@/features/game/helpers';
 import { AdBadge, AdStub, BigButton, HELPER_ART, Sheet, SheetTitle } from '@/features/game/ui';
 import { useWallet, type HelperId } from '@/features/game/wallet';
+import { CheerPop, useCheer } from '@/features/games/cheers';
 import type { GamePlayProps } from '@/features/games/types';
 import { barSeconds } from '@/features/rivals/rival';
 import { buzz, play, type SoundName } from '@/features/sound';
@@ -64,7 +65,7 @@ export const POWER_KEY: Record<PowerId, StringKey> = {
  * finishes the board). A swap that slides back, a power, a helper and the teammate's swaps are not moves.
  */
 export function CrystalPlayArea(props: CrystalPlayProps) {
-  const { k, W, top, height, level, hearts, setHearts, onOutOfHearts, locked, paused, boardFx, onSolved, onBusy, onAction, assistTick, hideHelpers, guide, onBlocked, onResult, freeMoves, meterFull, powerChar, mate } = props;
+  const { k, W, top, height, level, hearts, setHearts, onOutOfHearts, locked, paused, boardFx, onSolved, onBusy, onAction, assistTick, hideHelpers, guide, onBlocked, onResult, freeMoves, meterFull, powerChar, mate, noPower } = props;
   const { t, heavyFont, titleFont, isRTL, lang } = useI18n();
   const { wallet, spendHelper, addHelper } = useWallet();
   const you = useYou();
@@ -88,7 +89,7 @@ export function CrystalPlayArea(props: CrystalPlayProps) {
   const [aim, setAim] = useState<Aim>(null);
   const [sheet, setSheet] = useState<SheetT>(null);
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
-  const [cheer, setCheer] = useState<{ id: number; text: string } | null>(null);
+  const cheers = useCheer('crystal');
   const [banner, setBanner] = useState<{ id: number; char: CharId; power: PowerId } | null>(null);
   // the power meter: crystals your own swaps pop; a skin fills it faster (like the rival bar)
   const need = Math.round((METER_FULL * barSeconds(CRYSTAL_FORMULA, you)) / CRYSTAL_FORMULA.bar.baseS);
@@ -121,10 +122,7 @@ export function CrystalPlayArea(props: CrystalPlayProps) {
         snd = snd ?? 'place';
       } else if (e.type === 'sound') snd = e.name as SoundName;
       else if (e.type === 'cheer') {
-        const key: StringKey = e.n >= 5 ? 'crCheer3' : e.n >= 3 ? 'crCheer2' : 'crCheer1';
-        const id = Date.now() + Math.random();
-        setCheer({ id, text: t(key) });
-        setTimeout(() => setCheer((x) => (x && x.id === id ? null : x)), 900);
+        cheers.big(e.n >= 5 ? 2 : e.n >= 3 ? 1 : 0);
       }
     }
     if (snd) play(snd);
@@ -399,11 +397,7 @@ export function CrystalPlayArea(props: CrystalPlayProps) {
       <View style={{ position: 'absolute', top: y0 + pillH + gapV, left: (W - boardSize) / 2 }}>
         <CrystalBoard engine={engine} k={k} size={boardSize} running={running} fx={boardFx} glow={glow} onSwipe={swipe} onTap={tapCell} onEvents={onEvents}>
           {banner ? <PowerBanner key={banner.id} k={k} size={boardSize} char={banner.char} name={`${CHAR_BY_ID[banner.char].name[lang]}: ${t(POWER_KEY[banner.power])}`} font={titleFont} isRTL={isRTL} /> : null}
-          {cheer ? (
-            <Animated.View key={cheer.id} entering={ZoomIn.springify().damping(9)} exiting={FadeOut.duration(200)} pointerEvents="none" style={{ position: 'absolute', top: boardSize * 0.4, left: 0, right: 0, alignItems: 'center' }}>
-              <Text style={{ fontFamily: titleFont, fontSize: 34 * k, lineHeight: 48 * k, color: '#FFD23F', textShadowColor: 'rgba(58,30,16,0.8)', textShadowOffset: { width: 0, height: 2 * k }, textShadowRadius: 5 * k }}>{cheer.text}</Text>
-            </Animated.View>
-          ) : null}
+          <CheerPop cheer={cheers.cheer} k={k} top={boardSize * 0.4} />
         </CrystalBoard>
         {toast ? (
           <Animated.View key={toast.id} entering={FadeIn.duration(150)} exiting={FadeOut.duration(200)} pointerEvents="none" style={{ position: 'absolute', zIndex: 8, top: -8 * k, alignSelf: 'center', maxWidth: boardSize - 16 * k, backgroundColor: C.brownMid, borderRadius: 14 * k, paddingHorizontal: 14 * k, paddingVertical: 5 * k }}>
@@ -415,7 +409,7 @@ export function CrystalPlayArea(props: CrystalPlayProps) {
       {/* your power + helpers */}
       {hideHelpers ? null : (
         <View style={{ position: 'absolute', top: y0 + pillH + gapV * 2 + boardSize, left: 0, right: 0, height: helpH, flexDirection: isRTL ? 'row-reverse' : 'row', justifyContent: 'center', alignItems: 'center', gap: 20 * k }}>
-          <PowerButton k={k} char={myChar} fill={need ? meter / need : 0} label={t(POWER_KEY[power])} onPress={pressPower} pulse={!!guide?.power} dim={!!guide && !guide.power} />
+          {noPower ? null : <PowerButton k={k} char={myChar} fill={need ? meter / need : 0} label={t(POWER_KEY[power])} onPress={pressPower} pulse={!!guide?.power} dim={!!guide && !guide.power} />}
           {CRYSTAL_HELPERS.map((h) => (
             <View key={h} style={{ borderRadius: 20 * k, boxShadow: aim?.h === h ? `0px 0px 0px ${3 * k}px #F6B73C, 0px 0px ${12 * k}px rgba(246,183,60,0.8)` : undefined }}>
               <HelperButton k={k} h={h} count={wallet.helpers[h]} label={t(h)} isRTL={isRTL} onPress={() => pressHelper(h)} pulse={guide?.helper === h} dim={!!guide && guide.helper !== h} />

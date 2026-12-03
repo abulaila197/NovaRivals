@@ -7,6 +7,7 @@ import { CHAR_BY_ID } from '@/features/characters/data';
 import { HelperButton } from '@/features/game/helpers';
 import { AdBadge, AdStub, BigButton, HELPER_ART, Sheet, SheetTitle } from '@/features/game/ui';
 import { useWallet, type HelperId } from '@/features/game/wallet';
+import { CheerPop, useCheer } from '@/features/games/cheers';
 import type { GamePlayProps } from '@/features/games/types';
 import { BoardFx, type EffectId } from '@/features/rivals/effects';
 import { buzz, play } from '@/features/sound';
@@ -70,6 +71,7 @@ export function RoutePlayArea(props: RoutePlayProps) {
   const dragging = useRef(false);
   const lastWrong = useRef(-1);
   const mistakes = useRef(0);
+  const cheers = useCheer('route');
   const heartsRef = useRef(props.hearts);
   heartsRef.current = props.hearts;
   const reachedRef = useRef(1);
@@ -97,7 +99,7 @@ export function RoutePlayArea(props: RoutePlayProps) {
     reachedRef.current = r;
     for (let j = was; j < r; j++) onAction?.({ kind: 'place' });
     for (let j = r; j < was; j++) onAction?.({ kind: 'unplace' });
-    if (r > was) { play('place'); buzz('medium'); }
+    if (r > was) { play('place'); buzz('medium'); cheers.good(r - was); }
     if (isDone(rules, next)) {
       solvedRef.current = true;
       dragging.current = false;
@@ -119,6 +121,7 @@ export function RoutePlayArea(props: RoutePlayProps) {
     up: () => onUp(),
     helper: (h: HelperId) => { if (runHelper(h)) onAction?.({ kind: 'helper', helper: h }); },
     solved: () => solvedRef.current,
+    trapped: () => trappedCells(lineRef.current),
   };
 
   // ---------- drawing ----------
@@ -205,6 +208,7 @@ export function RoutePlayArea(props: RoutePlayProps) {
           play('wrong');
           buzz('error');
           showToast(t('rtWrong'), 1300);
+          cheers.bad();
           onAction?.({ kind: 'wrong' });
           if (heartsRef.current <= 0) { dragging.current = false; onOutOfHearts(); }
         }
@@ -241,9 +245,54 @@ export function RoutePlayArea(props: RoutePlayProps) {
       if (b < 0 || !step(b) || solvedRef.current) break;
     }
   };
-  const onUp = () => { dragging.current = false; lastWrong.current = -1; };
+  /** empty cells the line can never reach any more (walled in by the line, the walls and the board's edge) */
+  const trappedCells = (cur: number[]) => {
+    const used = new Set(cur);
+    const head = cur[cur.length - 1];
+    const seen = new Set<number>([head]);
+    const q = [head];
+    while (q.length) {
+      const x = q.shift()!;
+      for (let d = 0; d < 4; d++) {
+        const o = nb(n, x, d);
+        if (o < 0 || seen.has(o) || used.has(o) || rules.wall[x * 4 + d]) continue;
+        seen.add(o);
+        q.push(o);
+      }
+    }
+    const out: number[] = [];
+    for (let c = 0; c < N; c++) if (!used.has(c) && !seen.has(c)) out.push(c);
+    return out;
+  };
+  /** cells you already paid a heart for: lifting again over the same trap costs nothing */
+  const paidTrap = useRef(new Set<number>());
+  const onUp = () => {
+    const was = dragging.current;
+    dragging.current = false;
+    lastWrong.current = -1;
+    if (!was || solvedRef.current) return;
+    // lifting your finger with an empty cell cut off = a heart (Yazan 2026-12-03); the cells flash red
+    const trapped = trappedCells(lineRef.current);
+    paidTrap.current = new Set([...paidTrap.current].filter((c) => trapped.includes(c)));
+    const fresh = trapped.filter((c) => !paidTrap.current.has(c));
+    if (!fresh.length) return;
+    trapped.forEach((c) => paidTrap.current.add(c));
+    setScan(trapped);
+    setTimeout(() => setScan((x) => (x.length && x.every((c) => trapped.includes(c)) ? [] : x)), SCAN_MS);
+    setShake({ cell: fresh[0], at: Date.now() });
+    showToast(t('rtTrapped'), 1500);
+    cheers.bad();
+    if (freeMoves || guide) { buzz('light'); return; }
+    mistakes.current += 1;
+    heartsRef.current -= 1;
+    setHearts(heartsRef.current);
+    play('wrong');
+    buzz('error');
+    onAction?.({ kind: 'wrong' });
+    if (heartsRef.current <= 0) onOutOfHearts();
+  };
   // a rival effect (or anything that locks the board) mid-drag: the line stays where it was
-  useEffect(() => { if (locked || sheet) onUp(); }, [locked, sheet]);
+  useEffect(() => { if (locked || sheet) { dragging.current = false; lastWrong.current = -1; } }, [locked, sheet]);
 
   // ---------- helpers ----------
   /** your line cut back to the part that follows the answer */
@@ -457,6 +506,7 @@ export function RoutePlayArea(props: RoutePlayProps) {
           {hexOn?.id === 'featherStorm' ? <Feathers k={k} S={boardSize} half={hexOn.half ?? 'top'} /> : null}
           {hexOn?.id === 'starryNight' || hexOn?.id === 'snowDrift' ? <HexChip k={k} S={boardSize} char={hexOn.id === 'starryNight' ? 'vex' : 'nimbus'} text={t(hexOn.id === 'starryNight' ? 'rtMirrorOn' : 'rtWindOn')} font={heavyFont} isRTL={isRTL} lang={lang} /> : null}
         </BoardFx>
+        <CheerPop cheer={cheers.cheer} k={k} top={boardSize * 0.4} />
         {toast ? (
           <Animated.View key={toast.id} entering={FadeIn.duration(150)} exiting={FadeOut.duration(200)} pointerEvents="none" style={{ position: 'absolute', zIndex: 8, top: -10 * k, alignSelf: 'center', maxWidth: boardSize - 16 * k, backgroundColor: C.brownMid, borderRadius: 14 * k, paddingHorizontal: 14 * k, paddingVertical: 5 * k }}>
             <Text numberOfLines={2} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: C.cream, textAlign: 'center' }}>{toast.text}</Text>

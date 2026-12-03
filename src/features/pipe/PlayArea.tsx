@@ -10,6 +10,7 @@ import { HelperButton } from '@/features/game/helpers';
 import { AdBadge, AdStub, BigButton, HELPER_ART, Sheet, SheetTitle } from '@/features/game/ui';
 import { useWallet, type HelperId } from '@/features/game/wallet';
 import type { GamePlayProps } from '@/features/games/types';
+import { CheerPop, useCheer } from '@/features/games/cheers';
 import { BoardFx, type EffectId } from '@/features/rivals/effects';
 import { barSeconds } from '@/features/rivals/rival';
 import { buzz, play } from '@/features/sound';
@@ -53,8 +54,9 @@ type Done = { i: number; dir: number; counted: boolean; charged: boolean };
  * the last one). Long-press locks a tile. Helpers, powers and the teammate's turns are not taps.
  */
 export function PipePlayArea(props: PipePlayProps) {
-  const { k, W, top, height, level, hearts, setHearts, onOutOfHearts, locked, boardFx, onSolved, onBusy, onAction, assistTick, hideHelpers, guide, onBlocked, freeMoves, meterFull, powerChar, mate, onTurns } = props;
+  const { k, W, top, height, level, hearts, setHearts, onOutOfHearts, locked, boardFx, onSolved, onBusy, onAction, assistTick, hideHelpers, guide, onBlocked, freeMoves, meterFull, powerChar, mate, onTurns, noPower } = props;
   const { t, heavyFont, titleFont, isRTL, lang } = useI18n();
+  const cheers = useCheer('pipe');
   const { wallet, spendHelper, addHelper } = useWallet();
   const you = useYou();
   const myChar = powerChar ?? you.char;
@@ -129,7 +131,7 @@ export function PipePlayArea(props: PipePlayProps) {
     const { on } = powerOf(g, o);
     let lit = 0;
     for (const p of level.pods) if (on[p] && !podsLit.current.has(p)) { podsLit.current.add(p); lit++; }
-    if (lit) { setMeter((m) => Math.min(need, m + lit)); play('place'); }
+    if (lit) { setMeter((m) => Math.min(need, m + lit)); play('place'); if (lit >= 2) cheers.big(lit >= 3 ? 1 : 0); cheers.good(lit); }
     for (const i of pieces) {
       const r = isRight(g, o, i);
       if (r && !rightNow.current.has(i)) { rightNow.current.add(i); onAction?.({ kind: 'place' }); }
@@ -220,6 +222,7 @@ export function PipePlayArea(props: PipePlayProps) {
     if (!charged || solvedRef.current) return;
     play('wrong');
     buzz('error');
+    cheers.bad();
     onAction?.({ kind: 'wrong' });
     if (heartsRef.current <= 0) onOutOfHearts();
   };
@@ -461,6 +464,7 @@ export function PipePlayArea(props: PipePlayProps) {
           {hexOn?.id === 'featherStorm' ? <Feathers k={k} S={boardSize} half={hexOn.half ?? 'top'} /> : null}
           {banner ? <PowerBanner key={banner.id} k={k} size={boardSize} char={banner.char} name={`${CHAR_BY_ID[banner.char].name[lang]}: ${t(POWER_KEY[POWER_OF[banner.char]])}`} font={titleFont} isRTL={isRTL} /> : null}
         </BoardFx>
+        <CheerPop cheer={cheers.cheer} k={k} top={boardSize * 0.4} />
         {toast ? (
           <Animated.View key={toast.id} entering={FadeIn.duration(150)} exiting={FadeOut.duration(200)} pointerEvents="none" style={{ position: 'absolute', zIndex: 8, top: -8 * k, alignSelf: 'center', maxWidth: boardSize - 16 * k, backgroundColor: C.brownMid, borderRadius: 14 * k, paddingHorizontal: 14 * k, paddingVertical: 5 * k }}>
             <Text numberOfLines={2} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: C.cream, textAlign: 'center' }}>{toast.text}</Text>
@@ -471,7 +475,7 @@ export function PipePlayArea(props: PipePlayProps) {
       {/* your power + helpers */}
       {hideHelpers ? null : (
         <View style={{ position: 'absolute', top: y0 + rowH + gapV * 2 + boardSize, left: 0, right: 0, height: helpH, flexDirection: isRTL ? 'row-reverse' : 'row', justifyContent: 'center', alignItems: 'center', gap: 20 * k }}>
-          <PowerButton k={k} char={myChar} fill={need ? meter / need : 0} label={t(POWER_KEY[POWER_OF[myChar]])} onPress={pressPower} pulse={!!guide?.power || aim > 0} dim={!!guide && !guide.power} />
+          {noPower ? null : <PowerButton k={k} char={myChar} fill={need ? meter / need : 0} label={t(POWER_KEY[POWER_OF[myChar]])} onPress={pressPower} pulse={!!guide?.power || aim > 0} dim={!!guide && !guide.power} />}
           {PIPE_HELPERS.map((h) => (
             <HelperButton key={h} k={k} h={h} count={wallet.helpers[h]} label={t(h)} isRTL={isRTL} onPress={() => pressHelper(h)} pulse={guide?.helper === h} dim={!!guide && guide.helper !== h} />
           ))}

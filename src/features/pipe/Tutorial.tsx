@@ -54,7 +54,7 @@ const STEPS: Step[] = [
 const FINISH = STEPS.length - 1;
 
 /** Power Grid's How to play: turn a tile, light a pod, lock a tile, a helper, then finish the board. */
-export function PipeTutorial({ onDone }: { onDone: () => void }) {
+export function PipeTutorial({ onDone, onBack }: { onDone: () => void; onBack?: () => void }) {
   const { k, W, H } = useFrame();
   const insets = useSafeAreaInsets();
   const { t, heavyFont, isRTL, lang } = useI18n();
@@ -89,7 +89,7 @@ export function PipeTutorial({ onDone }: { onDone: () => void }) {
       <GameHeader
         k={k}
         title={t('howToPlay')}
-        onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+        onBack={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))}
         right={
           <RoundButton k={k} label={t('skip')} onPress={onDone}>
             <Text style={{ fontFamily: heavyFont, fontSize: 12 * k, lineHeight: 18 * k, color: C.brownMid }}>{t('skip')}</Text>

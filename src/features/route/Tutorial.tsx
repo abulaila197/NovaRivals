@@ -41,7 +41,7 @@ const STEPS: Step[] = [
 const FINISH = STEPS.length - 1;
 
 /** Crew Route's How to play: draw to the next character, erase by going back, a helper, then finish the board. */
-export function RouteTutorial({ onDone }: { onDone: () => void }) {
+export function RouteTutorial({ onDone, onBack }: { onDone: () => void; onBack?: () => void }) {
   const { k, W, H } = useFrame();
   const insets = useSafeAreaInsets();
   const { t, heavyFont, isRTL, lang } = useI18n();
@@ -77,7 +77,7 @@ export function RouteTutorial({ onDone }: { onDone: () => void }) {
       <GameHeader
         k={k}
         title={t('howToPlay')}
-        onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+        onBack={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))}
         right={
           <RoundButton k={k} label={t('skip')} onPress={onDone}>
             <Text style={{ fontFamily: heavyFont, fontSize: 12 * k, lineHeight: 18 * k, color: C.brownMid }}>{t('skip')}</Text>

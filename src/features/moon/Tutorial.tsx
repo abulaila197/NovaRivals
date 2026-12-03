@@ -41,7 +41,7 @@ const STEPS: Step[] = [
 const FINISH = STEPS.length - 1;
 
 /** Moon Camp's How to play (Yazan 2026-11-28): shown the first time the game is opened from Free play, before level 1. */
-export function MoonTutorial({ onDone }: { onDone: () => void }) {
+export function MoonTutorial({ onDone, onBack }: { onDone: () => void; onBack?: () => void }) {
   const { k, W, H } = useFrame();
   const insets = useSafeAreaInsets();
   const { t, heavyFont, isRTL, lang } = useI18n();
@@ -74,7 +74,7 @@ export function MoonTutorial({ onDone }: { onDone: () => void }) {
         k={k}
         title={t('howToPlay')}
         hearts={hearts}
-        onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+        onBack={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))}
         right={
           <RoundButton k={k} label={t('skip')} onPress={onDone}>
             <Text style={{ fontFamily: heavyFont, fontSize: 12 * k, lineHeight: 18 * k, color: C.brownMid }}>{t('skip')}</Text>

@@ -7,6 +7,7 @@ import { HelperButton } from '@/features/game/helpers';
 import { AdBadge, AdStub, BigButton, HELPER_ART, Sheet, SheetTitle } from '@/features/game/ui';
 import { HELPERS, useWallet, type HelperId } from '@/features/game/wallet';
 import type { GamePlayProps } from '@/features/games/types';
+import { CheerPop, useCheer } from '@/features/games/cheers';
 import { buzz, play } from '@/features/sound';
 import { useI18n } from '@/i18n';
 import type { StringKey } from '@/i18n/strings';
@@ -53,6 +54,7 @@ type HelperSheet = null | { kind: 'helperAd'; h: HelperId } | { kind: 'ad'; then
  */
 export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOutOfHearts, locked, boardFx, onSolved, onBusy, onAction, assistTick, hideHelpers, guide, onBlocked, onPaths, initial, freeMoves }: StarPlayProps) {
   const { t, heavyFont, isRTL, lang } = useI18n();
+  const cheers = useCheer('star');
   const { wallet, spendHelper, addHelper } = useWallet();
   const { n } = level;
   const K = level.ends.length;
@@ -126,7 +128,7 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
     dragRef.current = nd;
     setDrag(nd);
     const grew = nd.cur.length > d.cur.length;
-    if (grew && isLinked(level, nd.cur, nd.k)) { play('place'); buzz('medium'); }
+    if (grew && isLinked(level, nd.cur, nd.k)) { play('place'); buzz('medium'); cheers.good(); }
     else { play('tap'); buzz('light'); }
     onAction?.({ kind: 'draw' });
   };
@@ -152,6 +154,7 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
     if (charged && !solvedRef.current) {
       play('wrong');
       buzz('error');
+      cheers.bad();
       onAction?.({ kind: 'wrong' });
       if (heartsRef.current <= 0) onOutOfHearts();
     }
@@ -322,6 +325,7 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
         {scanFx ? scanFx.cells.map((c) => (
           <Animated.View key={`s${scanFx.id}-${c}`} entering={FadeIn.duration(160)} exiting={FadeOut.duration(250)} pointerEvents="none" style={{ position: 'absolute', zIndex: 4, left: pad + (c % n) * tile, top: pad + Math.floor(c / n) * tile, width: tile, height: tile, borderRadius: tile * 0.22, borderWidth: 2.5 * k, borderColor: '#FFFFFF', backgroundColor: 'rgba(255,255,255,0.3)', boxShadow: `0px 0px ${8 * k}px rgba(255,255,255,0.9)` }} />
         )) : null}
+        <CheerPop cheer={cheers.cheer} k={k} top={boardSize * 0.4} />
         {toast ? (
           <Animated.View key={toast.id} entering={FadeIn.duration(150)} exiting={FadeOut.duration(200)} pointerEvents="none" style={{ position: 'absolute', zIndex: 8, bottom: boardSize - 10 * k, alignSelf: 'center', maxWidth: boardSize - 16 * k, backgroundColor: C.brownMid, borderRadius: 14 * k, paddingHorizontal: 14 * k, paddingVertical: 5 * k }}>
             <Text numberOfLines={2} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: C.cream, textAlign: 'center' }}>{toast.text}</Text>

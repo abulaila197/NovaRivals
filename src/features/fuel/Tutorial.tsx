@@ -34,7 +34,7 @@ const STEPS: Step[] = [
 const FINISH = STEPS.length - 1;
 
 /** Fuel Up's How to play: pick and pour, same colour or empty only, a helper, then finish the board. */
-export function FuelTutorial({ onDone }: { onDone: () => void }) {
+export function FuelTutorial({ onDone, onBack }: { onDone: () => void; onBack?: () => void }) {
   const { k, W, H } = useFrame();
   const insets = useSafeAreaInsets();
   const { t, heavyFont, isRTL, lang } = useI18n();
@@ -64,7 +64,7 @@ export function FuelTutorial({ onDone }: { onDone: () => void }) {
       <GameHeader
         k={k}
         title={t('howToPlay')}
-        onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+        onBack={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))}
         right={
           <RoundButton k={k} label={t('skip')} onPress={onDone}>
             <Text style={{ fontFamily: heavyFont, fontSize: 12 * k, lineHeight: 18 * k, color: C.brownMid }}>{t('skip')}</Text>

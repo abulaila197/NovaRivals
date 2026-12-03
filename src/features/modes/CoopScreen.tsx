@@ -185,6 +185,7 @@ function CoopRunView({ game: def, you, mate, board }: { game: GameDef<any>; you:
       {paused ? (
         <PauseSheet
           k={k}
+          howTo={def.Tutorial}
           quitWarn
           askQuit={askQuit}
           onContinue={() => { setPaused(false); setAskQuit(false); }}

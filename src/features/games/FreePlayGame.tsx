@@ -157,6 +157,7 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
       <GameHeader k={k} title={`${t('level')} ${lv.number}`} hearts={game.hearts ? hearts : undefined} onBack={() => { setAskQuit(true); setPaused(true); }} onPause={() => { if (!solvedRef.current) setPaused(true); }} />
       <PlayArea
         key={`${level}-${attempt}`}
+        noPower
         k={k}
         W={W}
         top={areaTop}
@@ -224,7 +225,7 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
           <BigButton k={k} label={t('next')} onPress={goNext} />
         </Sheet>
       ) : null}
-      {paused ? <PauseSheet k={k} askQuit={askQuit} onContinue={() => { setPaused(false); setAskQuit(false); }} onRestart={restartFromPause} onQuit={() => (router.canGoBack() ? router.back() : router.replace('/'))} /> : null}
+      {paused ? <PauseSheet k={k} howTo={game.Tutorial} askQuit={askQuit} onContinue={() => { setPaused(false); setAskQuit(false); }} onRestart={restartFromPause} onQuit={() => (router.canGoBack() ? router.back() : router.replace('/'))} /> : null}
       {overlay?.kind === 'box' ? <BoxSheet k={k} prize={overlay.prize} onCollect={() => { claimBox(overlay.prize); next(); }} /> : null}
     </View>
   );

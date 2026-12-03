@@ -36,7 +36,7 @@ const STEPS: Step[] = [
 const FINISH = STEPS.length - 1;
 
 /** Crystal Rush's How to play: a match, a Rocket made and fired, your power, then the goal. */
-export function CrystalTutorial({ onDone }: { onDone: () => void }) {
+export function CrystalTutorial({ onDone, onBack }: { onDone: () => void; onBack?: () => void }) {
   const { k, W, H } = useFrame();
   const insets = useSafeAreaInsets();
   const { t, heavyFont, isRTL, lang } = useI18n();
@@ -72,7 +72,7 @@ export function CrystalTutorial({ onDone }: { onDone: () => void }) {
       <GameHeader
         k={k}
         title={t('howToPlay')}
-        onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+        onBack={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))}
         right={
           <RoundButton k={k} label={t('skip')} onPress={onDone}>
             <Text style={{ fontFamily: heavyFont, fontSize: 12 * k, lineHeight: 18 * k, color: C.brownMid }}>{t('skip')}</Text>

@@ -7,6 +7,7 @@ import { HelperButton } from '@/features/game/helpers';
 import { AdBadge, AdStub, BigButton, HELPER_ART, Sheet, SheetTitle } from '@/features/game/ui';
 import { useWallet, type HelperId } from '@/features/game/wallet';
 import type { GamePlayProps } from '@/features/games/types';
+import { CheerPop, useCheer } from '@/features/games/cheers';
 import { BoardFx } from '@/features/rivals/effects';
 import { buzz, play } from '@/features/sound';
 import { useI18n } from '@/i18n';
@@ -44,6 +45,7 @@ type Done = { before: Tubes; mine: boolean; charged: boolean; path: number };
  */
 export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOutOfHearts, locked, boardFx, onSolved, onBusy, onAction, assistTick, hideHelpers, guide, onBlocked, onTubes, freeMoves }: FuelPlayProps) {
   const { t, heavyFont, isRTL, lang } = useI18n();
+  const cheers = useCheer('fuel');
   const { wallet, spendHelper, addHelper } = useWallet();
   const { n } = level;
   const [tubes, setTubes] = useState<Tubes>(level.tubes);
@@ -137,13 +139,14 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
     animRef.current = null;
     setAnim(null);
     const fills = isFull(an.after[an.b]) && !isFull(an.before[an.b]);
-    if (fills) { play('place'); buzz('medium'); }
+    if (fills) { play('place'); buzz('medium'); cheers.good(); }
     commit(an.after);
     const pend = pending.current;
     pending.current = null;
     if (pend?.charged && !solvedRef.current) {
       play('wrong');
       buzz('error');
+      cheers.bad();
       onAction?.({ kind: 'wrong' });
       if (heartsRef.current <= 0) { onOutOfHearts(); return; }
     }
@@ -377,6 +380,7 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
             onTap={tap}
           />
         </BoardFx>
+        <CheerPop cheer={cheers.cheer} k={k} top={boardSize * 0.4} />
         {toast ? (
           <Animated.View key={toast.id} entering={FadeIn.duration(150)} exiting={FadeOut.duration(200)} pointerEvents="none" style={{ position: 'absolute', zIndex: 8, bottom: boardSize - 10 * k, alignSelf: 'center', maxWidth: boardSize - 16 * k, backgroundColor: C.brownMid, borderRadius: 14 * k, paddingHorizontal: 14 * k, paddingVertical: 5 * k }}>
             <Text numberOfLines={2} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: C.cream, textAlign: 'center' }}>{toast.text}</Text>

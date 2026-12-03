@@ -190,7 +190,7 @@ function FreeRun({ best }: { best: number }) {
         </Sheet>
       ) : null}
       {over?.kind === 'box' ? <BoxSheet k={k} prize={over.prize} onCollect={() => { claimBox(over.prize); setOver({ kind: 'end' }); }} /> : null}
-      {paused ? <PauseSheet k={k} askQuit={askQuit} onContinue={() => { setPaused(false); setAskQuit(false); }} onRestart={() => { setPaused(false); again(); }} onQuit={() => (router.canGoBack() ? router.back() : router.replace('/'))} /> : null}
+      {paused ? <PauseSheet k={k} howTo={SkyTutorial} askQuit={askQuit} onContinue={() => { setPaused(false); setAskQuit(false); }} onRestart={() => { setPaused(false); again(); }} onQuit={() => (router.canGoBack() ? router.back() : router.replace('/'))} /> : null}
     </View>
   );
 }

@@ -6,6 +6,7 @@ import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
 import type { CharId } from '@/features/characters/data';
 import { feetOf } from './feet';
 import { BoardFx, type BoardEffect } from '@/features/rivals/effects';
+import { CheerPop, useCheer } from '@/features/games/cheers';
 import { useI18n } from '@/i18n';
 import { NBO, ND, NPA, NPL, POWER_IDS, type Engine, type EngineEvent, type Snap, type Tone } from './engine';
 import { PowerFx } from './powerFx';
@@ -73,6 +74,9 @@ export type FieldProps = {
 
 export function Field({ engine, W, H, oy, k, char, running, canSteer, fx, onEvents, children }: FieldProps) {
   const { t, titleFont } = useI18n();
+  const cheers = useCheer('sky');
+  const cheersRef = useRef(cheers);
+  cheersRef.current = cheers;
   const sv = useSharedValue<Snap>(EMPTY);
   const [, setVer] = useState(0);
   const [pops, setPops] = useState<Pop[]>([]);
@@ -99,6 +103,7 @@ export function Field({ engine, W, H, oy, k, char, running, canSteer, fx, onEven
       if (ev.length) {
         const add: Pop[] = [];
         for (const e of ev) {
+          if (e.type === 'combo' && e.n >= 4) cheersRef.current.big(e.n >= 11 ? 2 : e.n >= 7 ? 1 : 0);
           if (e.type !== 'pop') continue;
           const text = t(e.key as never).replace('{n}', String(e.n ?? ''));
           add.push({ id: popId.current++, key: e.key, text, x: offX + e.x * sc, y: H - (e.y - engine.cam) * sc, tone: e.tone, big: e.big });
@@ -185,6 +190,7 @@ export function Field({ engine, W, H, oy, k, char, running, canSteer, fx, onEven
           ))}
         </View>
       </View>
+      <CheerPop cheer={cheers.cheer} k={k} top={oy + H * 0.16} />
       {children}
     </View>
   );
