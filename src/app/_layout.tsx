@@ -11,6 +11,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { BootSplash } from '@/features/start/BootSplash';
+import { CrashCatch } from '@/features/start/CrashCatch';
 import { BootDone } from '@/features/start/boot';
 import { Reload } from '@/features/start/reload';
 import { AlbumsProvider } from '@/features/albums/store';
@@ -43,11 +44,13 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: '#000000', overflow: 'hidden' }}>
       <SafeAreaProvider>
-        <I18nProvider>
-          <Reload.Provider value={() => setGen((g) => g + 1)}>
-            <AppShell key={gen} loaded={loaded} />
-          </Reload.Provider>
-        </I18nProvider>
+        <CrashCatch>
+          <I18nProvider>
+            <Reload.Provider value={() => setGen((g) => g + 1)}>
+              <AppShell key={gen} loaded={loaded} />
+            </Reload.Provider>
+          </I18nProvider>
+        </CrashCatch>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
@@ -83,13 +86,14 @@ function AppShell({ loaded }: { loaded: boolean }) {
             </BootDone.Provider>
           ) : null}
           {go ? <QuestBanner /> : null}
-          <BootSplash hide={go} />
         </SparksProvider>
         </QuestsProvider>
         </AlbumsProvider>
         </ShopProvider>
         </WalletProvider>
       </PlayerProvider>
+      {/* outside the save data (as in MedNova): the NOVA splash draws even if loading a save goes wrong */}
+      <BootSplash hide={go} />
     </View>
   );
 }
