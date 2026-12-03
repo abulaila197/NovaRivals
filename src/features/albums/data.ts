@@ -22,7 +22,6 @@ export type AlbumDef = { id: string; name: Name; photos: PhotoDef[] };
 export const PHOTO_AR = 768 / 1376;
 
 const charName = (c: CharId): Name => CHAR_BY_ID[c].name;
-const versus = (cs: CharId[]): Name => ({ en: cs.map((c) => CHAR_BY_ID[c].name.en).join(' vs '), ar: cs.map((c) => CHAR_BY_ID[c].name.ar).join(' ضد ') });
 const game = (key: 'moonCamp' | 'meteorSlash' | 'powerGrid' | 'skyTower' | 'starLinks' | 'crystalRush' | 'fuelUp' | 'crewRoute'): Name => ({ en: STRINGS.en[key], ar: STRINGS.ar[key] });
 
 /** [id, title, picture]; grids are handed out in order from the album's size list */
@@ -92,25 +91,25 @@ export const ALBUMS: AlbumDef[] = [
       ['crew-route', game('crewRoute'), require('../../../assets/albums/worlds/crew-route.webp')],
     ],
   ),
-  // Photos with close colours kept apart, the whole crew last (Yazan 2026-12-03). 35 -> 64 pieces.
+  // Photos with close colours kept apart, the whole crew last; short scene titles, not character names (Yazan 2026-12-03). 35 -> 64 pieces.
   album(
     'rivals',
     { en: 'Rival clashes', ar: 'مواجهات المنافسين' },
     [[5, 7], [5, 8], [6, 7], [5, 9], [6, 8], [6, 8], [6, 9], [6, 9], [6, 10], [7, 9], [7, 9], [8, 8], [8, 8]],
     [
-      ['bibo-linky', versus(['bibo', 'linky']), require('../../../assets/albums/rivals/bibo-linky.webp')],
-      ['bloop-pixel', versus(['bloop', 'pixel']), require('../../../assets/albums/rivals/bloop-pixel.webp')],
-      ['bulwark-vex', versus(['bulwark', 'vex']), require('../../../assets/albums/rivals/bulwark-vex.webp')],
-      ['ember-cortex', versus(['ember', 'cortex']), require('../../../assets/albums/rivals/ember-cortex.webp')],
-      ['cortex-zenith', versus(['cortex', 'zenith']), require('../../../assets/albums/rivals/cortex-zenith.webp')],
-      ['halo-sovereign', versus(['halo', 'sovereign']), require('../../../assets/albums/rivals/halo-sovereign.webp')],
-      ['nimbus-ember', versus(['nimbus', 'ember']), require('../../../assets/albums/rivals/nimbus-ember.webp')],
-      ['argo-sovereign', versus(['argo', 'sovereign']), require('../../../assets/albums/rivals/argo-sovereign.webp')],
-      ['pixel-linky', versus(['pixel', 'linky']), require('../../../assets/albums/rivals/pixel-linky.webp')],
-      ['ember-nimbus-bloop', versus(['ember', 'nimbus', 'bloop']), require('../../../assets/albums/rivals/ember-nimbus-bloop.webp')],
-      ['cortex-vex-zenith', versus(['cortex', 'vex', 'zenith']), require('../../../assets/albums/rivals/cortex-vex-zenith.webp')],
-      ['halo-argo-sovereign', versus(['halo', 'argo', 'sovereign']), require('../../../assets/albums/rivals/halo-argo-sovereign.webp')],
-      ['whole-crew', { en: 'The whole crew', ar: 'الطاقم كله' }, require('../../../assets/albums/rivals/whole-crew.webp')],
+      ['bibo-linky', { en: 'Heart Shield', ar: 'درع القلب' }, require('../../../assets/albums/rivals/bibo-linky.webp')],
+      ['bloop-pixel', { en: 'Beach Splash', ar: 'معركة الشط' }, require('../../../assets/albums/rivals/bloop-pixel.webp')],
+      ['bulwark-vex', { en: 'Thunder Strike', ar: 'ضربة الرعد' }, require('../../../assets/albums/rivals/bulwark-vex.webp')],
+      ['ember-cortex', { en: 'Fire Cut', ar: 'قطع اللهب' }, require('../../../assets/albums/rivals/ember-cortex.webp')],
+      ['cortex-zenith', { en: 'Moonlit Duel', ar: 'مبارزة القمر' }, require('../../../assets/albums/rivals/cortex-zenith.webp')],
+      ['halo-sovereign', { en: 'Golden Dome', ar: 'القبة الذهبية' }, require('../../../assets/albums/rivals/halo-sovereign.webp')],
+      ['nimbus-ember', { en: 'Storm Fire', ar: 'نار وعاصفة' }, require('../../../assets/albums/rivals/nimbus-ember.webp')],
+      ['argo-sovereign', { en: 'Coin Tornado', ar: 'إعصار العملات' }, require('../../../assets/albums/rivals/argo-sovereign.webp')],
+      ['pixel-linky', { en: 'Rooftop Race', ar: 'سباق الأسطح' }, require('../../../assets/albums/rivals/pixel-linky.webp')],
+      ['ember-nimbus-bloop', { en: 'Island Clash', ar: 'صراع الجزيرة' }, require('../../../assets/albums/rivals/ember-nimbus-bloop.webp')],
+      ['cortex-vex-zenith', { en: 'Crystal Peak', ar: 'قمة الكريستال' }, require('../../../assets/albums/rivals/cortex-vex-zenith.webp')],
+      ['halo-argo-sovereign', { en: 'Palace Siege', ar: 'حصار القصر' }, require('../../../assets/albums/rivals/halo-argo-sovereign.webp')],
+      ['whole-crew', { en: 'Final Charge', ar: 'الهجمة الأخيرة' }, require('../../../assets/albums/rivals/whole-crew.webp')],
     ],
   ),
 ];
