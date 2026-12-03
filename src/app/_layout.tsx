@@ -13,7 +13,9 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { BootSplash } from '@/features/start/BootSplash';
 import { BootDone } from '@/features/start/boot';
 import { Reload } from '@/features/start/reload';
+import { AlbumsProvider } from '@/features/albums/store';
 import { PlayerProvider } from '@/features/characters/store';
+import { WalletProvider } from '@/features/game/wallet';
 import { I18nProvider } from '@/i18n';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -34,7 +36,7 @@ export default function RootLayout() {
   // Bumping gen remounts the whole app under the providers: a full restart from the splash, in the new language.
   const [gen, setGen] = useState(0);
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: '#000000' }}>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: '#000000', overflow: 'hidden' }}>
       <SafeAreaProvider>
         <I18nProvider>
           <Reload.Provider value={() => setGen((g) => g + 1)}>
@@ -56,15 +58,19 @@ function AppShell({ loaded }: { loaded: boolean }) {
   return (
     <View style={{ flex: 1, backgroundColor: go ? '#F3E5CC' : '#000000' }}>
       <PlayerProvider>
-        <StatusBar style="dark" />
-        {loaded ? (
-          <BootDone.Provider value={go}>
-            <View style={{ flex: 1 }}>
-              <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: '#F3E5CC' } }} />
-            </View>
-          </BootDone.Provider>
-        ) : null}
-        <BootSplash hide={go} />
+        <WalletProvider>
+        <AlbumsProvider>
+          <StatusBar style="dark" />
+          {loaded ? (
+            <BootDone.Provider value={go}>
+              <View style={{ flex: 1 }}>
+                <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: '#F3E5CC' } }} />
+              </View>
+            </BootDone.Provider>
+          ) : null}
+          <BootSplash hide={go} />
+        </AlbumsProvider>
+        </WalletProvider>
       </PlayerProvider>
     </View>
   );

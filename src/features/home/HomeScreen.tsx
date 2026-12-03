@@ -1,8 +1,9 @@
+import { Socials } from './Socials';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
-import Animated, { Easing, interpolate, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
+import { StyleSheet, Text, View } from 'react-native';
+import Animated, { Easing, FadeInDown, FadeOut, interpolate, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ModeButton } from '@/components/ModeButton';
@@ -11,7 +12,11 @@ import { SparksPill } from '@/components/SparksPill';
 import { LangButton } from '@/components/LangButton';
 import { STAMP_W, StampButton } from '@/components/StampButton';
 import { CHAR_BY_ID } from '@/features/characters/data';
+import { useAlbums } from '@/features/albums/store';
 import { usePlayer } from '@/features/characters/store';
+import { SettingsSheet } from '@/features/game/ui';
+import { useGameProgress } from '@/features/games/progress';
+import { play } from '@/features/sound';
 import { useBootDone } from '@/features/start/boot';
 import { useI18n } from '@/i18n';
 import type { StringKey } from '@/i18n/strings';
@@ -27,13 +32,15 @@ const STAMPS = {
   characters: require('../../../assets/stamps/bibo-shadow.webp'),
   quests: require('../../../assets/stamps/quests-shadow.webp'),
   shop: require('../../../assets/stamps/shop-shadow.webp'),
-  signatures: require('../../../assets/stamps/signatures-shadow.webp'),
+  albums: require('../../../assets/stamps/albums-shadow.webp'),
 };
 
-/** Where each side stamp leads (only Characters is built so far). */
+/** Where each side stamp leads. */
 const OPEN: Partial<Record<keyof typeof STAMPS, () => void>> = {
   characters: () => router.push('/characters'),
+  albums: () => router.push('/albums'),
 };
+
 
 // Picture ratios
 const LOGO_AR = 806 / 837; // logo with its baked shadow (16 dp padding around a 148 dp logo)
@@ -55,7 +62,7 @@ const MODES: { key: ModeKey; label: StringKey }[] = [
  */
 export function HomeScreen() {
   const { k, colW, colX, spareH } = useFrame();
-  const { t, isRTL } = useI18n();
+  const { t, isRTL, heavyFont, lang } = useI18n();
   const insets = useSafeAreaInsets();
 
   // Intro A plays once the NOVA splash fades (it takes 300 ms); reduce-motion skips it.
@@ -81,6 +88,7 @@ export function HomeScreen() {
   const uiM3 = useProgress(run, T.ui + 450, 460, EASE.back, skip);
   const uiModes = [uiM0, uiM1, uiM2, uiM3];
   const [done, setDone] = useState(false);
+  const [settings, setSettings] = useState(false);
   useEffect(() => {
     if (skip) setDone(true);
     if (!run) return;
@@ -91,7 +99,9 @@ export function HomeScreen() {
   const topY = Math.max(34 * k, insets.top + 6 * k);
   const topShift = topY - 34 * k;
   const midY = spareH / 2; // added to every middle-group y
-  const bottomY = Math.max(88 * k, insets.bottom + 40 * k);
+  // social icons sit just above the phone's own buttons / gesture bar, the mode buttons above them
+  const socialsY = Math.max(14 * k, insets.bottom + 6 * k);
+  const bottomY = Math.max(88 * k, insets.bottom + 40 * k, socialsY + 52 * k);
 
   // Side margin for the stamps: 14 on the phone frame, a little more air on wide screens.
   const sideX = Math.max(14 * k, colW * 0.035);
@@ -108,6 +118,16 @@ export function HomeScreen() {
   const mainId = !player.firstGame ? 'sovereign' : player.main && player.main in CHAR_BY_ID ? player.main : 'bibo';
   // shown in its picked skin (Classic = the main photo), never with a weapon (Yazan 2026-11-27)
   const skinId = player.firstGame ? charState(mainId).skin : 'classic';
+  // League, Tournament and Co-op open after 5 Free play levels (Yazan 2026-11-28); How to play now lives in each game
+  const { level: moonLevel } = useGameProgress('moon-camp');
+  const modesOpen = (moonLevel ?? 0) >= 5;
+  const [lockNote, setLockNote] = useState(0);
+  useEffect(() => {
+    if (!lockNote) return;
+    const id = setTimeout(() => setLockNote(0), 2200);
+    return () => clearTimeout(id);
+  }, [lockNote]);
+
   const hero = HEROES[`${mainId}-${skinId}`] ?? HEROES[mainId];
   const heroW = hero.w * hero.s * k;
   const heroH = hero.h * hero.s * k;
@@ -138,13 +158,14 @@ export function HomeScreen() {
   const startSideSt = useAnimatedStyle(() => ({ opacity: Math.min(1, uiSide.value), transform: [{ translateX: (uiSide.value - 1) * 30 * k }] }));
   const endSideSt = useAnimatedStyle(() => ({ opacity: Math.min(1, uiSide.value), transform: [{ translateX: (1 - uiSide.value) * 30 * k }] }));
 
+  const { waiting } = useAlbums();
   const leftStamps = [
     { key: 'characters' as const, label: t('characters') },
     { key: 'quests' as const, label: t('quests') },
   ];
   const rightStamps = [
     { key: 'shop' as const, label: t('shop') },
-    { key: 'signatures' as const, label: t('signatures') },
+    { key: 'albums' as const, label: t('albums') },
   ];
   // Arabic mirrors the screen: the two stamp columns swap sides.
   const [startCol, endCol] = isRTL ? [rightStamps, leftStamps] : [leftStamps, rightStamps];
@@ -180,32 +201,44 @@ export function HomeScreen() {
           <SparksPill value={85} max={100} k={k} />
           <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', gap: 10 * k }}>
             <LangButton k={k} />
-            <SettingsButton k={k} />
+            <SettingsButton k={k} onPress={() => setSettings(true)} />
           </View>
         </Animated.View>
 
         {/* side stamps */}
         <Animated.View style={[s.side, { top: 226 * k + midY, left: sideX, gap: 18 * k }, startSideSt]}>
           {startCol.map((b) => (
-            <StampButton key={b.key} k={k} source={STAMPS[b.key]} label={b.label} onPress={OPEN[b.key]} />
+            <StampButton key={b.key} k={k} source={STAMPS[b.key]} label={b.label} onPress={OPEN[b.key]} badge={b.key === 'albums' ? waiting : undefined} />
           ))}
         </Animated.View>
         <Animated.View style={[s.side, { top: 226 * k + midY, right: sideX, gap: 18 * k }, endSideSt]}>
           {endCol.map((b) => (
-            <StampButton key={b.key} k={k} source={STAMPS[b.key]} label={b.label} onPress={OPEN[b.key]} />
+            <StampButton key={b.key} k={k} source={STAMPS[b.key]} label={b.label} onPress={OPEN[b.key]} badge={b.key === 'albums' ? waiting : undefined} />
           ))}
         </Animated.View>
 
         {/* mode buttons */}
         <View style={[s.modes, { bottom: bottomY, left: (colW - btnW) / 2, width: btnW, gap: 10 * k }]}>
-          {MODES.map((m, i) => (
-            <ModeRise key={m.key} p={uiModes[i]} k={k}>
-              <ModeButton k={k} h={52} mode={m.key} label={t(m.label)} />
-            </ModeRise>
-          ))}
+          {lockNote ? (
+            <Animated.View key={lockNote} entering={FadeInDown.duration(180)} exiting={FadeOut.duration(200)} style={{ position: 'absolute', bottom: '100%', left: 0, right: 0, alignItems: 'center', marginBottom: 10 * k }}>
+              <View style={{ backgroundColor: 'rgba(58,30,16,0.88)', borderRadius: 14 * k, paddingHorizontal: 14 * k, paddingVertical: 6 * k }}>
+                <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: (lang === 'ar' ? 24 : 20) * k, color: '#FFF8EC' }}>{t('modesLocked')}</Text>
+              </View>
+            </Animated.View>
+          ) : null}
+          {MODES.map((m, i) => {
+            const locked = m.key !== 'free' && !modesOpen;
+            return (
+              <ModeRise key={m.key} p={uiModes[i]} k={k}>
+                <ModeButton k={k} h={52} mode={m.key} label={t(m.label)} locked={locked} onPress={() => { if (locked) { play('wrong'); setLockNote(Date.now()); } else router.push(`/loading/${m.key}`); }} />
+              </ModeRise>
+            );
+          })}
         </View>
+        <Socials k={k} bottom={socialsY} />
       </View>
       {run && !done ? <IntroFx k={k} cx={colX + colW / 2} cy={crossY} run={run} /> : null}
+      {settings ? <SettingsSheet k={k} onClose={() => setSettings(false)} /> : null}
     </View>
   );
 }

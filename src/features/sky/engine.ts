@@ -1,0 +1,646 @@
+import type { CharId } from '@/features/characters/data';
+import type { EffectId } from '@/features/rivals/effects';
+import { droneX, hash, platX, rng, Tower, type Drone, type Plat, type PlatKind } from './tower';
+import {
+  ACCEL, BOOTS_BOUNCES, BOOTS_X, clamp, COMBO_MIN, COMBO_S, DECEL, DRONE_R, FALL_BACK, FL, FOLLOW, G, HALF, HERO_K, INNER_L, INNER_R, JETPACK_FLOORS, JETPACK_S,
+  JUMP, JUMP_RUN, MAX_VX, LAND_HOLD, DRAG_GAIN, DRAG_MAX, DRAG_FOLLOW, METER_FULL, rise, SAFE_S, SPRING_JUMP, STOMP_JUMP, WALL_KEEP,
+} from './tune';
+
+/**
+ * Sky Tower's engine: one character bouncing up one tower. It runs on the JS thread at a fixed 120 Hz step (the same
+ * tower and the same inputs always give the same climb), and hands the renderer a snapshot of numbers each frame.
+ * Rival effects change the physics for their few seconds (Yazan 2026-12-02: never only a picture), helpers and the
+ * 15 character powers help. Matches race to the tower's goal floor; Free play climbs for ever.
+ */
+export type PowerId = 'visor' | 'zap' | 'bubble' | 'bridge' | 'gear' | 'claw' | 'wall' | 'zerog' | 'tailwind' | 'rocket' | 'auto' | 'warp' | 'timefreeze' | 'stairs' | 'wings';
+export const POWER_OF: Record<CharId, PowerId> = {
+  bibo: 'visor', linky: 'zap', bloop: 'bubble',
+  pixel: 'bridge', sprocket: 'gear', kit: 'claw',
+  bulwark: 'wall', vex: 'zerog', nimbus: 'tailwind',
+  ember: 'rocket', cortex: 'auto', zenith: 'warp',
+  argo: 'timefreeze', sovereign: 'stairs', halo: 'wings',
+};
+export const POWER_IDS: PowerId[] = ['visor', 'zap', 'bubble', 'bridge', 'gear', 'claw', 'wall', 'zerog', 'tailwind', 'rocket', 'auto', 'warp', 'timefreeze', 'stairs', 'wings'];
+/** how long each power lasts (s); the single hits (zap, bridge, gear, warp, stairs) play their picture this long */
+export const POWER_S: Record<PowerId, number> = {
+  visor: 8, zap: 0.9, bubble: 2.2, bridge: 1, gear: 4, claw: 1.7, wall: 6, zerog: 5, tailwind: 2.2, rocket: 1.4, auto: 6, warp: 0.8, timefreeze: 8, stairs: 1.2, wings: 6,
+};
+
+export type Tone = 'plain' | 'combo' | 'gold' | 'bad' | 'power' | 'heart' | 'shield';
+export type EngineEvent =
+  | { type: 'land'; floor: number; kind: PlatKind }
+  | { type: 'floor'; best: number }
+  | { type: 'combo'; n: number; floors: number }
+  | { type: 'comboEnd'; n: number; floors: number }
+  | { type: 'spring' } | { type: 'break' } | { type: 'wall' } | { type: 'stomp' } | { type: 'knock' } | { type: 'stun' }
+  | { type: 'fall' } | { type: 'saved' }
+  | { type: 'meter'; v: number }
+  | { type: 'power'; id: PowerId }
+  | { type: 'helper'; id: 'spring' | 'jetpack' | 'shield' }
+  | { type: 'goal' }
+  | { type: 'pop'; key: string; n?: number; x: number; y: number; tone: Tone; big?: boolean };
+
+/** pools the renderer draws (fixed, so nothing mounts while you play) */
+export const NPL = 30;
+export const ND = 3;
+export const NBO = 5;
+export const NPA = 40;
+export type Snap = {
+  /** platforms: x, top y, w, alpha, drop (breaking), wobble */
+  pl: number[];
+  ch: number[];
+  dr: number[];
+  bo: number[];
+  pa: number[];
+  pc: string[];
+  /** camera bottom (world y), view height, power: index+1, progress 0..1, start floor y, meter 0..1, shield on, boots left, jet on, safe blink */
+  cam: number;
+  vh: number;
+  pw: number[];
+  t: number;
+};
+
+type Lift = { kind: PowerId | 'jetpack'; until: number; vy: number; from: number };
+type Hex = { id: EffectId; until: number; start: number; dir: number };
+type Part = { x: number; y: number; vx: number; vy: number; r: number; life: number; age: number; c: string };
+
+export type EngineOpts = { kind: 'free' } | { kind: 'match'; n: number; goal: number } | { kind: 'tutorial' };
+
+export class Engine {
+  tower: Tower;
+  /** run time, platform clock (stops in Time Freeze), camera bottom, view height (world units) */
+  t = 0;
+  pt = 0;
+  cam = 0;
+  vh = 700;
+  x = 195;
+  y = 0;
+  vx = 0;
+  vy = JUMP;
+  face = 1;
+  input = 0;
+  /** relative drag (Yazan 2026-12-02): finger movement since the last frame, world units, and whether a finger is down */
+  dragDx = 0;
+  dragging = false;
+  private dragV = 0;
+  private wallT = -9;
+  /** feet span from the middle, facing right (FEET in feet.ts) */
+  feet: [number, number] = [-HALF + 4, HALF - 4];
+  private holdUntil = -1;
+  private holdV = 0;
+  /** the up speed you have, or are about to launch with while your feet are still on the plank */
+  get upV() { return this.holdUntil > 0 && this.vy === 0 ? this.holdV : this.vy; }
+  private holdY = 0;
+  best = 0;
+  lastFloor = 0;
+  combo = 0;
+  comboFloors = 0;
+  comboT = -9;
+  meter = 0;
+  meterRate = 1;
+  power: PowerId = 'visor';
+  powerOn = -1;
+  powerUntil = -1;
+  lift: Lift | null = null;
+  springLeft = 0;
+  shield = false;
+  safeUntil = 0;
+  stunUntil = 0;
+  knockUntil = 0;
+  spin = 0;
+  landedAt = -9;
+  goalHit = false;
+  hex: Hex | null = null;
+  slow = 1;
+  extras: Plat[] = [];
+  taped = new Set<number>();
+  bolts: { x: number; y: number; vy: number; born: number }[] = [];
+  boltNext = 0;
+  parts: Part[] = [];
+  events: EngineEvent[] = [];
+  /** the renderer's slots: which platform each holds, and its look */
+  slotOf = new Map<number, number>();
+  slotPlat: (Plat | null)[] = new Array(NPL).fill(null);
+  /** each slot's look: the kind, and the floor number of a number floor ("number:40") */
+  looks: (string | null)[] = new Array(NPL).fill(null);
+  droneSlot: (Drone | null)[] = new Array(ND).fill(null);
+  dirty = true;
+  rand: () => number;
+  autopilot = false;
+  /** How to play: the screen does not rise yet */
+  noRise = false;
+  /** the demo: the screen rises this many times faster */
+  riseX = 1;
+  /** a test run (the bot timing a tower) skips the pictures' particles */
+  headless = false;
+  readonly goal: number;
+
+  constructor(public seed: number, public opts: EngineOpts, public D0 = 0) {
+    this.goal = opts.kind === 'match' ? opts.goal : opts.kind === 'tutorial' ? 15 : Infinity;
+    this.tower = new Tower(seed, (f) => this.D(f), this.goal);
+    this.rand = rng(hash(seed, 99));
+    this.cam = -60;
+  }
+
+  /** difficulty at floor f */
+  D(f: number) {
+    if (this.opts.kind === 'free') return f < 15 ? 0 : Math.min(1.3, (f - 15) / 260);
+    if (this.opts.kind === 'tutorial') return 0;
+    return clamp(this.D0 + f * 0.002, 0, 1.3);
+  }
+
+  resize(vh: number) { this.vh = vh; }
+
+  // ---------- geometry (effects change where platforms are and whether you can land) ----------
+  hexOn(id: EffectId, s: number) {
+    this.hex = { id, until: this.t + s, start: this.t, dir: this.rand() < 0.5 ? -1 : 1 };
+    if (id === 'cautionTape') {
+      this.taped.clear();
+      const f = Math.floor(this.y / FL);
+      let n = 0;
+      for (let i = f + 1; i < f + 9 && n < 3; i++) for (const p of this.tower.floor(i)) if (this.solid(p) && n < 3) { this.taped.add(p.id); n++; }
+    }
+    if (id === 'boltRain') this.boltNext = this.t + 0.2;
+  }
+  hexOff() { this.hex = null; this.taped.clear(); }
+  private hexIs(id: EffectId) { return !!this.hex && this.hex.id === id && this.t < this.hex.until; }
+
+  /** a platform you could stand on with no effect playing */
+  solid(p: Plat) { return p.kind !== 'break' && p.gone < 0; }
+  /** left edge and width right now */
+  geo(p: Plat): [number, number] {
+    let x = platX(p, this.pt);
+    let w = p.w;
+    if (this.hexIs('disco') && p.kind !== 'ground' && p.kind !== 'pad') x = clamp(x + 70 * Math.sin(this.pt * 3.2 + p.id), INNER_L, INNER_R - w);
+    if (this.hexIs('clawSlash') && p.kind !== 'ground' && p.kind !== 'pad') { x += w * 0.225; w *= 0.55; }
+    return [x, w];
+  }
+  /** shown (0..1): Vex's starry night makes platforms blink out, Pixel's fakes look the same as real ones */
+  shown(p: Plat) {
+    if (this.hexIs('starryNight') && p.kind !== 'pad') return Math.sin(this.t * 5 + p.id * 1.7) > -0.15 ? 1 : 0.12;
+    return 1;
+  }
+  landable(p: Plat) {
+    if (p.gone >= 0) return false;
+    if (p.until !== undefined && this.t > p.until) return false;
+    const visor = this.powerIs('visor');
+    if (p.kind === 'break' && !visor) return false;
+    if (p.kind === 'pad' || p.kind === 'ground') return true;
+    if (this.hexIs('pixelate') && p.id % 2 === 0 && !visor) return false;
+    if (this.hexIs('cautionTape') && this.taped.has(p.id)) return false;
+    if (this.hexIs('starryNight') && this.shown(p) < 1) return false;
+    return true;
+  }
+  powerIs(id: PowerId) { return this.power === id && this.powerOn >= 0 && this.t < this.powerUntil; }
+  get powerLive() { return this.powerOn >= 0 && this.t < this.powerUntil; }
+
+  /** platforms near heights [lo, hi] */
+  near(lo: number, hi: number) {
+    const out: Plat[] = [];
+    const f0 = Math.max(0, Math.floor(lo / FL) - 1);
+    const f1 = Math.floor(hi / FL) + 1;
+    for (let f = f0; f <= f1; f++) for (const p of this.tower.floor(f)) out.push(p);
+    for (const p of this.extras) if (p.y >= lo - FL && p.y <= hi + FL && (p.until === undefined || this.t <= p.until)) out.push(p);
+    return out;
+  }
+
+  /** put the character on floor f's standable platform (the demo and tests start mid-tower) */
+  placeAt(f: number) {
+    const p = this.tower.floor(f).find((q) => this.solid(q)) ?? this.tower.floor(f + 1).find((q) => this.solid(q));
+    if (p) { const [x, w] = this.geo(p); this.x = x + w / 2; this.y = p.y; } else this.y = f * FL;
+    this.vy = JUMP;
+    this.vx = 0;
+    this.best = Math.max(this.best, f);
+    this.lastFloor = f;
+    this.cam = this.y - this.vh * 0.3;
+  }
+
+  // ---------- helpers and power ----------
+  springBoots() { this.springLeft += BOOTS_BOUNCES; this.events.push({ type: 'helper', id: 'spring' }); this.pop('skySpringOn', this.x, this.y + 90, 'gold'); }
+  jetpack() {
+    if (this.lift) return false;
+    this.lift = { kind: 'jetpack', until: this.t + JETPACK_S, vy: (JETPACK_FLOORS * FL) / JETPACK_S, from: this.y };
+    this.events.push({ type: 'helper', id: 'jetpack' });
+    return true;
+  }
+  shieldOn() { if (this.shield) return false; this.shield = true; this.events.push({ type: 'helper', id: 'shield' }); return true; }
+  get meterFull() { return this.meter >= METER_FULL; }
+  /** fire your power (the meter must be full and no rival effect playing) */
+  firePower() {
+    if (!this.meterFull || this.powerLive || this.hex) return false;
+    this.meter = 0;
+    const id = this.power;
+    this.powerOn = this.t;
+    this.powerUntil = this.t + Math.max(0.3, POWER_S[id]);
+    this.events.push({ type: 'power', id }, { type: 'meter', v: 0 });
+    const f = Math.floor(this.y / FL);
+    const lift = (floors: number, s: number) => { this.lift = { kind: id, until: this.t + s, vy: (floors * FL) / s, from: this.y }; };
+    switch (id) {
+      case 'zap': this.vy = Math.sqrt(2 * G * 8 * FL); this.spin = 1; this.burst(this.x, this.y, '#FFE45C', 18); break;
+      case 'bubble': lift(6, POWER_S.bubble); break;
+      case 'tailwind': lift(10, POWER_S.tailwind); break;
+      case 'rocket': lift(12, POWER_S.rocket); break;
+      case 'claw': lift(8, POWER_S.claw); for (const d of this.tower.drones.values()) if (d.dead < 0 && Math.abs(d.y - this.y) < this.vh) d.dead = this.t; break;
+      case 'wings': lift(15, POWER_S.wings); break;
+      case 'gear': this.springLeft += 5; break;
+      case 'bridge': for (let i = 1; i <= 6; i++) this.addExtra(f + i, clamp(this.x - 55 + (i % 2 ? 40 : -40), INNER_L + 4, INNER_R - 114), 110, 'bridge', 14); break;
+      case 'stairs': for (let i = 1; i <= 15; i++) this.addExtra(f + i, clamp(195 - 60 + 60 * Math.sin(i * 0.9), INNER_L + 4, INNER_R - 124), 120, 'stair', 16); break;
+      case 'warp': {
+        const to = f + 10;
+        const p = this.tower.floor(to).find((q) => this.solid(q)) ?? this.tower.floor(to + 1).find((q) => this.solid(q));
+        this.burst(this.x, this.y + 40, '#FF7AD9', 20);
+        if (p) { const [px, pw] = this.geo(p); this.x = px + pw / 2; this.y = p.y + 2; } else this.y += 10 * FL;
+        this.vy = JUMP;
+        this.vx = 0;
+        this.combo = Math.max(1, this.combo) * 2;
+        this.comboT = this.t;
+        this.burst(this.x, this.y + 40, '#FFD84D', 20);
+        this.reachFloor(Math.floor(this.y / FL));
+        break;
+      }
+      default: break;
+    }
+    return true;
+  }
+  private addExtra(floor: number, x0: number, w: number, kind: PlatKind, life: number) {
+    this.extras.push({ id: this.tower.newId(), floor, x0, w, y: floor * FL, kind, amp: 0, spd: 0, ph: 0, gone: -1, until: this.t + life });
+  }
+  /** Co-op: the teammate drops a spring under you */
+  mateSpring() {
+    const y = Math.max(this.cam + 40, Math.min(this.y - 30, this.y + (this.vy > 0 ? -60 : -30)));
+    this.extras.push({ id: this.tower.newId(), floor: Math.floor(y / FL), x0: clamp(this.x - 45, INNER_L + 2, INNER_R - 92), w: 90, y, kind: 'mate', amp: 0, spd: 0, ph: 0, gone: -1, until: this.t + 4 });
+  }
+
+  // ---------- the step ----------
+  step(dt: number) {
+    // the finger's speed over this frame is the speed the character wants (a fast swipe = a fast run)
+    if (dt > 0) this.dragV = this.dragging ? this.dragV * 0.45 + 0.55 * clamp((this.dragDx * DRAG_GAIN) / dt, -DRAG_MAX, DRAG_MAX) : 0; // smoothed: touch events and frames don't line up
+    this.dragDx = 0;
+    const n = Math.min(12, Math.max(1, Math.round((dt * this.slow) / (1 / 120))));
+    for (let i = 0; i < n; i++) this.tick(1 / 120);
+  }
+
+  private steerDir() {
+    if (this.t < this.stunUntil || this.t < this.knockUntil) return 0;
+    let d = this.autopilot || this.powerIs('auto') ? autoDir(this) : this.input;
+    if (this.hexIs('mindBlur')) d = -d;
+    if (this.hexIs('static') && Math.floor((this.t - this.hex!.start) / 0.8) % 2 === 0) d = -d;
+    return d;
+  }
+
+  private tick(dt: number) {
+    this.t += dt;
+    if (!this.powerIs('timefreeze')) this.pt += dt;
+    // physics numbers, changed by rival effects and powers
+    let g = G;
+    let jumpX = 1;
+    let acc = ACCEL;
+    let dec = DECEL;
+    if (this.hexIs('underwater')) { g *= 0.55; jumpX *= 0.62; }
+    if (this.hexIs('featherStorm')) g *= 1.45;
+    if (this.hexIs('groundPound')) jumpX *= 0.55;
+    if (this.hexIs('visorFog')) acc *= 0.45;
+    if (this.hexIs('freeze')) { acc *= 0.3; dec *= 0.08; jumpX *= 0.85; }
+    if (this.powerIs('zerog')) g *= 0.45;
+
+    const dir = this.steerDir();
+    const drag = this.dragging && !this.autopilot && !this.powerIs('auto') && this.t >= this.stunUntil && this.t >= this.knockUntil;
+    if (drag) {
+      // the character follows the finger, a little behind it (slower in fog and on ice); a still finger stops it
+      let want = this.dragV;
+      if (this.hexIs('mindBlur')) want = -want;
+      if (this.hexIs('static') && Math.floor((this.t - this.hex!.start) / 0.8) % 2 === 0) want = -want;
+      const bounced = this.t - this.wallT < 0.3 && Math.sign(want) !== Math.sign(this.vx);
+      if (bounced) {
+        // just off a wall: the bounce keeps its speed for a moment unless you drag the same way
+      } else if (Math.abs(want) < 25) {
+        // a still finger: brake hard (so you can stop over a plank), not a dead stop
+        const sg = Math.sign(this.vx);
+        this.vx -= sg * dec * 1.6 * dt;
+        if (Math.sign(this.vx) !== sg) this.vx = 0;
+      } else {
+        const k = 1 - Math.exp(-DRAG_FOLLOW * (acc / ACCEL) * dt);
+        this.vx += (want - this.vx) * k;
+        this.face = Math.sign(want);
+      }
+    } else if (dir) { this.vx += dir * acc * dt; this.face = dir; } else {
+      const s = Math.sign(this.vx);
+      this.vx -= s * dec * dt;
+      if (Math.sign(this.vx) !== s) this.vx = 0;
+    }
+    if (this.hexIs('snowDrift')) this.vx += this.hex!.dir * (Math.floor((this.t - this.hex!.start) / 1.5) % 2 ? -1 : 1) * 950 * dt;
+    const cap = this.dragging ? DRAG_MAX : MAX_VX;
+    this.vx = clamp(this.vx, -cap, cap);
+    this.x += this.vx * dt;
+    if (this.x < INNER_L + HALF) { this.x = INNER_L + HALF; this.wallHit(1); }
+    if (this.x > INNER_R - HALF) { this.x = INNER_R - HALF; this.wallHit(-1); }
+
+    const py = this.y;
+    if (this.lift) {
+      const L = this.lift;
+      this.vy = L.vy;
+      this.holdUntil = -1;
+      this.y += this.vy * dt;
+      if (!this.headless && this.rand() < 0.6) this.trail(L.kind);
+      this.reachFloor(Math.floor(this.y / FL));
+      if (this.t >= L.until) { this.lift = null; this.vy = JUMP * 0.75; }
+    } else if (this.t < this.holdUntil && this.vy === 0) {
+      this.y = this.holdY;
+    } else {
+      // the hold ends with the bounce (unless something else launched you meanwhile: a power, a stomp, a respawn)
+      if (this.holdUntil > 0) { if (this.vy === 0) this.vy = this.holdV; this.holdUntil = -1; }
+      this.vy -= g * dt;
+      this.y += this.vy * dt;
+      if (this.vy < 0 && this.t >= this.knockUntil) this.landCheck(py, jumpX);
+    }
+    this.spin = Math.max(0, this.spin - dt * 1.4);
+
+    // drones: stomp from above, a side touch knocks you down
+    for (const d of this.dronesNear()) {
+      if (d.dead >= 0) continue;
+      const dx = droneX(d, this.pt) - this.x;
+      const dy = this.y - d.y;
+      if (Math.abs(dx) < DRONE_R + HALF - 4 && dy > -DRONE_R - 30 && dy < DRONE_R) {
+        if (this.vy < 0 && dy > 0) {
+          d.dead = this.t;
+          this.vy = STOMP_JUMP * jumpX;
+          this.events.push({ type: 'stomp' });
+          this.pop('skyStomp', d.x0, d.y + 70, 'combo');
+          this.addMeter(2);
+          this.burst(droneX(d, this.pt), d.y, '#9B7BFF', 16);
+        } else if (!this.lift && this.t > this.knockUntil && this.t > this.safeUntil) {
+          if (this.shield) { this.shield = false; d.dead = this.t; this.events.push({ type: 'saved' }); this.burst(this.x, this.y + 30, '#BFE6FF', 14); }
+          else { this.knockUntil = this.t + 0.55; this.vx = -Math.sign(dx || 1) * 260; this.vy = -380; this.events.push({ type: 'knock' }); }
+        }
+      }
+    }
+
+    // Sprocket's bolt rain
+    if (this.hexIs('boltRain') && this.t >= this.boltNext) {
+      this.boltNext = this.t + 0.5;
+      this.bolts.push({ x: clamp(this.x + (this.rand() - 0.5) * 150, INNER_L + 10, INNER_R - 10), y: this.cam + this.vh + 30, vy: -720, born: this.t });
+    }
+    for (const b of this.bolts) {
+      b.y += b.vy * dt;
+      if (Math.abs(b.x - this.x) < 22 * HERO_K && Math.abs(b.y - (this.y + 30 * HERO_K)) < 34 * HERO_K && this.t > this.stunUntil) {
+        this.stunUntil = this.t + 0.7;
+        this.vx *= 0.25;
+        b.y = -1e6;
+        this.events.push({ type: 'stun' });
+        this.burst(this.x, this.y + 40, '#FFC94A', 10);
+      }
+    }
+    this.bolts = this.bolts.filter((b) => b.y > this.cam - 60);
+
+    // combo ends after a while with no long bounce
+    if (this.combo && this.t - this.comboT > COMBO_S) this.endCombo();
+
+    // the camera: follows you up, and rises by itself
+    let r = this.t < this.safeUntil || this.noRise ? 0 : rise(this.D(this.best), this.t);
+    if (this.powerIs('timefreeze')) r = 0;
+    if (this.hexIs('blackout')) r *= 1.6;
+    r *= this.riseX;
+    this.cam = Math.max(this.cam + r * dt, this.y - this.vh * FOLLOW);
+
+    // falling off the bottom
+    if (this.y < this.cam - 40) {
+      if (this.powerIs('wall')) { this.y = this.cam - 30; this.vy = SPRING_JUMP; this.burst(this.x, this.cam, '#7FB2FF', 16); }
+      else if (this.shield) { this.shield = false; this.y = this.cam - 30; this.vy = SPRING_JUMP; this.events.push({ type: 'saved' }); this.pop('skySaved', this.x, this.cam + 120, 'shield'); }
+      else this.fall();
+    }
+    // particles
+    for (const p of this.parts) { p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy -= 600 * dt; }
+    if (this.parts.length > NPA) this.parts.splice(0, this.parts.length - NPA);
+    this.parts = this.parts.filter((p) => p.age < p.life);
+  }
+
+  visibleDrones() { return this.dronesNear(); }
+  private dronesNear() {
+    const out: Drone[] = [];
+    const f0 = Math.floor((this.cam - 40) / FL);
+    const f1 = Math.floor((this.cam + this.vh + 40) / FL);
+    for (let f = f0; f <= f1; f++) { const d = this.tower.drone(f); if (d) out.push(d); }
+    return out;
+  }
+
+  private wallHit(away: number) {
+    const sp = Math.abs(this.vx);
+    this.vx = away * sp * WALL_KEEP;
+    this.wallT = this.t;
+    this.face = away;
+    if (sp > 220) {
+      this.events.push({ type: 'wall' });
+      this.burst(away > 0 ? INNER_L : INNER_R, this.y + 30, '#FFFFFF', 6);
+    }
+  }
+
+  private landCheck(py: number, jumpX: number) {
+    for (const p of this.near(this.y - 10, py + 10)) {
+      if (!(py >= p.y - 0.01 && this.y <= p.y)) continue;
+      const [x, w] = this.geo(p);
+      // the feet must be over the wood (not the middle of the picture): at least 2 units of foot on the plank
+      const [fl, fr] = this.face >= 0 ? [this.x + this.feet[0], this.x + this.feet[1]] : [this.x - this.feet[1], this.x - this.feet[0]];
+      if (Math.min(fr, x + w) - Math.max(fl, x) < 2) continue;
+      if (p.kind === 'break' && !this.powerIs('visor')) {
+        if (p.gone < 0) { p.gone = this.t; this.events.push({ type: 'break' }); this.burst(x + w / 2, p.y, '#C98E57', 14); }
+        continue;
+      }
+      if (!this.landable(p)) continue;
+      this.y = p.y;
+      let v = (JUMP + JUMP_RUN * Math.abs(this.vx)) * jumpX;
+      if (p.kind === 'spring' || p.kind === 'mate') { v = SPRING_JUMP * jumpX; this.events.push({ type: 'spring' }); this.pop('skySpring', this.x, p.y + 90, 'gold'); }
+      else if (this.springLeft > 0) { this.springLeft -= 1; v = Math.max(v * BOOTS_X, SPRING_JUMP * 0.9 * jumpX); this.events.push({ type: 'spring' }); }
+      if (p.kind === 'once' && !this.powerIs('visor')) { p.gone = this.t; this.burst(x + w / 2, p.y, '#FFFFFF', 8); }
+      // the feet stay on the plank for a moment (the squash), then launch
+      this.vy = 0;
+      this.holdV = v;
+      this.holdY = p.y;
+      this.holdUntil = this.t + LAND_HOLD;
+      this.landedAt = this.t;
+      // landing dust puffs out sideways from the feet (not on top of them, so the touch stays visible)
+      if (!this.headless) for (const sd of [-1, 1]) {
+        const fx = this.x + sd * (Math.abs(sd < 0 ? this.feet[0] : this.feet[1]) + 3);
+        this.parts.push({ x: fx, y: p.y + 2, vx: sd * (90 + this.rand() * 60), vy: 40 + this.rand() * 40, r: 2.5 + this.rand() * 1.5, life: 0.3, age: 0, c: '#FFFFFF' });
+      }
+      this.events.push({ type: 'land', floor: p.floor, kind: p.kind });
+      const f = Math.round(p.y / FL);
+      const gained = f - this.lastFloor;
+      if (gained >= COMBO_MIN) {
+        this.combo += 1;
+        this.comboFloors += gained;
+        this.comboT = this.t;
+        this.addMeter(gained - 1);
+        if (gained >= 4) this.spin = 1;
+        if (this.combo >= 2) { this.events.push({ type: 'combo', n: this.combo, floors: this.comboFloors }); this.pop('skyCombo', this.x, p.y + 80, 'combo', this.combo >= 5); }
+      } else if (this.combo && gained >= 0) this.endCombo();
+      this.lastFloor = Math.max(this.lastFloor, f);
+      this.reachFloor(f);
+      return;
+    }
+  }
+
+  private endCombo() {
+    if (this.combo >= 2) this.events.push({ type: 'comboEnd', n: this.combo, floors: this.comboFloors });
+    this.combo = 0;
+    this.comboFloors = 0;
+  }
+
+  addMeter(v: number) {
+    if (this.powerLive) return;
+    const was = this.meter;
+    this.meter = Math.min(METER_FULL, this.meter + v * this.meterRate);
+    if (this.meter !== was) this.events.push({ type: 'meter', v: this.meter / METER_FULL });
+  }
+
+  private reachFloor(f: number) {
+    if (f > this.best) {
+      this.best = f;
+      this.events.push({ type: 'floor', best: f });
+      if (f % 10 === 0) this.pop('skyFloor', 195, f * FL + 60, 'plain', false, f);
+      if (!this.goalHit && f >= this.goal) { this.goalHit = true; this.events.push({ type: 'goal' }); }
+    }
+    if (this.lift) this.lastFloor = Math.max(this.lastFloor, f);
+  }
+
+  /** a fall: back 5 floors onto a rescue pad (hearts are the caller's) */
+  fall() {
+    this.events.push({ type: 'fall' });
+    this.endCombo();
+    const f = Math.max(0, this.best - FALL_BACK);
+    const y = f * FL;
+    // the tower above the pad is whole again (used-up and broken platforms come back)
+    for (let i = f; i <= this.best + 8; i++) for (const p of this.tower.floor(i)) p.gone = -1;
+    this.extras.push({ id: this.tower.newId(), floor: f, x0: INNER_L, w: INNER_R - INNER_L, y, kind: 'pad', amp: 0, spd: 0, ph: 0, gone: -1, until: this.t + 3 });
+    this.x = 195;
+    this.y = y + 2;
+    this.vy = JUMP;
+    this.vx = 0;
+    this.lift = null;
+    this.lastFloor = f;
+    this.cam = y - this.vh * 0.2;
+    this.safeUntil = this.t + SAFE_S;
+    this.knockUntil = 0;
+  }
+
+  // ---------- pictures ----------
+  pop(key: string, x: number, y: number, tone: Tone, big?: boolean, n?: number) { if (!this.headless) this.events.push({ type: 'pop', key, x, y, tone, big, n: n ?? (key === 'skyCombo' ? this.combo : undefined) }); }
+  burst(x: number, y: number, c: string, n: number) {
+    if (this.headless) return;
+    for (let i = 0; i < n; i++) this.parts.push({ x, y, vx: (this.rand() - 0.5) * 320, vy: this.rand() * 260, r: 2.5 + this.rand() * 3.5, life: 0.45 + this.rand() * 0.25, age: 0, c });
+  }
+  private trail(kind: PowerId | 'jetpack') {
+    const c = TRAIL[kind] ?? '#FFFFFF';
+    this.parts.push({ x: this.x + (this.rand() - 0.5) * 24, y: this.y + 4, vx: (this.rand() - 0.5) * 80, vy: -120 - this.rand() * 120, r: 3 + this.rand() * 4, life: 0.5, age: 0, c });
+  }
+
+  drain() { const e = this.events; this.events = []; return e; }
+
+  /** the numbers the renderer reads this frame */
+  snap(): Snap {
+    const lo = this.cam - 50;
+    const hi = this.cam + this.vh + 80;
+    const list = this.near(lo, hi).filter((p) => p.y >= lo && p.y <= hi && !(p.gone >= 0 && this.t - p.gone > 0.8));
+    // keep slots stable: free the ones that left
+    const ids = new Set(list.map((p) => p.id));
+    for (const [id, s] of this.slotOf) if (!ids.has(id)) { this.slotOf.delete(id); this.slotPlat[s] = null; }
+    for (const p of list) {
+      if (this.slotOf.has(p.id)) continue;
+      const s = this.slotPlat.indexOf(null);
+      if (s < 0) break;
+      this.slotOf.set(p.id, s);
+      this.slotPlat[s] = p;
+      const look = p.kind === 'number' ? `number:${p.floor}` : p.kind === 'break' ? `break:${Math.round(p.w)}:${p.id % 97}` : p.kind;
+      if (this.looks[s] !== look) { this.looks[s] = look; this.dirty = true; }
+    }
+    const pl = new Array(NPL * 6).fill(0);
+    for (let s = 0; s < NPL; s++) {
+      const p = this.slotPlat[s];
+      if (!p) continue;
+      const [x, w] = this.geo(p);
+      const j = s * 6;
+      const gone = p.gone >= 0 ? this.t - p.gone : -1;
+      const fade = p.until !== undefined ? clamp((p.until - this.t) / 0.5, 0, 1) : 1;
+      pl[j] = x;
+      pl[j + 1] = p.y;
+      pl[j + 2] = w;
+      pl[j + 3] = (gone >= 0 ? Math.max(0, 1 - gone * 1.4) : 1) * this.shown(p) * fade * (this.hexIs('cautionTape') && this.taped.has(p.id) ? 1 : 1);
+      pl[j + 4] = gone >= 0 && p.kind === 'break' ? 500 * gone * gone : 0;
+      pl[j + 5] = (this.hexIs('cautionTape') && this.taped.has(p.id) ? 1 : 0) + (p.kind === 'spring' || p.kind === 'mate' ? 2 : 0);
+    }
+    // drones
+    const dr = new Array(ND * 4).fill(0);
+    const ds = this.dronesNear();
+    for (let s = 0; s < ND; s++) {
+      const d = ds[s];
+      if (!d) continue;
+      const j = s * 4;
+      const dead = d.dead >= 0 ? this.t - d.dead : -1;
+      dr[j] = droneX(d, this.pt);
+      dr[j + 1] = d.y + Math.sin(this.t * 5 + d.id) * 4 - (dead > 0 ? 300 * dead * dead : 0);
+      dr[j + 2] = dead >= 0 ? Math.max(0, 1 - dead * 1.6) : 1;
+      dr[j + 3] = Math.sin(this.t * 30);
+    }
+    const bo = new Array(NBO * 3).fill(0);
+    this.bolts.slice(-NBO).forEach((b, i) => { bo[i * 3] = b.x; bo[i * 3 + 1] = b.y; bo[i * 3 + 2] = 1; });
+    const pa = new Array(NPA * 4).fill(0);
+    const pc = new Array(NPA).fill('#FFFFFF');
+    this.parts.forEach((p, i) => { if (i < NPA) { pa[i * 4] = p.x; pa[i * 4 + 1] = p.y; pa[i * 4 + 2] = p.r; pa[i * 4 + 3] = 1 - p.age / p.life; pc[i] = p.c; } });
+    // the character: squash right after landing, stretch when rising fast, spin on a long combo bounce
+    const since = this.t - this.landedAt;
+    const sq = since < 0.12 ? 0.22 * (1 - since / 0.12) : 0;
+    const st = this.lift ? 0.12 : clamp(this.vy / 9000, -0.08, 0.14);
+    const blink = this.t < this.safeUntil ? (Math.floor(this.t * 12) % 2 ? 0.35 : 1) : 1;
+    const ch = [this.x, this.y, 1 + sq * 0.8 - st * 0.5, 1 - sq + st, this.face, this.spin > 0 ? (1 - this.spin) * Math.PI * 2 * this.face : 0, blink, this.t < this.stunUntil || this.t < this.knockUntil ? 1 : 0];
+    const pw = [
+      this.powerLive ? POWER_IDS.indexOf(this.power) + 1 : 0,
+      this.powerLive ? clamp((this.t - this.powerOn) / Math.max(0.3, POWER_S[this.power] || 0.6), 0, 1) : 0,
+      this.lift?.kind === 'jetpack' ? 1 : 0,
+      this.meter / METER_FULL,
+      this.shield ? 1 : 0,
+      this.springLeft,
+    ];
+    return { pl, ch, dr, bo, pa, pc, cam: this.cam, vh: this.vh, pw, t: this.t };
+  }
+}
+
+const TRAIL: Partial<Record<PowerId | 'jetpack', string>> = {
+  jetpack: '#FFB23E', bubble: '#9EE7FF', tailwind: '#E8F6FF', rocket: '#FF7A2E', claw: '#FFB13B', wings: '#FFFFFF',
+};
+
+/**
+ * The autopilot (Cortex's Auto Climb, the bot that times every tower, and the demo): aim for the highest platform it
+ * can land on from this bounce, run to it and slow down in time.
+ */
+export function autoDir(e: Engine): number {
+  const g = G * (e.powerIs('zerog') ? 0.45 : 1);
+  const vy = e.upV;
+  const apex = vy > 0 ? e.y + (vy * vy) / (2 * g) : e.y;
+  const tUp = vy > 0 ? vy / g : 0;
+  let best: { cx: number; y: number; t: number } | null = null;
+  for (const p of e.near(e.y - 2 * FL, apex)) {
+    if (!e.landable(p) || p.y > apex - 12) continue;
+    if (vy <= 0 && p.y > e.y) continue;
+    if (p.y < e.y - 1 && vy > 0 && p.y < e.y - FL * 2) continue;
+    const tFall = Math.sqrt((2 * Math.max(0, apex - p.y)) / g);
+    const tt = tUp + tFall;
+    // a moving platform: where it will be when you come down
+    const [x0, w] = e.geo(p);
+    const x = p.amp && !e.powerIs('timefreeze') ? x0 + platX(p, e.pt + tt) - platX(p, e.pt) : x0;
+    const cx = clamp(e.x, x + 14, x + w - 14);
+    const reach = MAX_VX * Math.max(0, tt - 0.15) + 30;
+    if (Math.abs(cx - e.x) > reach) continue;
+    if (!best || p.y > best.y + 1 || (Math.abs(p.y - best.y) <= 1 && Math.abs(cx - e.x) < Math.abs(best.cx - e.x))) best = { cx, y: p.y, t: tt };
+  }
+  // a drone in the way: get out from under it or out of its path (stomping is for people)
+  for (const d of e.visibleDrones()) {
+    const dx = droneX(d, e.pt) - e.x;
+    const top = vy > 0 ? apex + 40 : e.y + 100;
+    if (d.dead < 0 && d.y > e.y - 30 && d.y < top && Math.abs(dx) < DRONE_R + HALF + 50) return dx > 0 ? -1 : 1;
+  }
+  if (!best) return 0;
+  // get there early (by 60% of the flight), so the last part is only fine steering
+  const want = clamp((best.cx - e.x) / Math.max(0.1, best.t * 0.6), -MAX_VX, MAX_VX);
+  if (Math.abs(want - e.vx) < 40) return 0;
+  return want > e.vx ? 1 : -1;
+}
+

@@ -3,10 +3,14 @@ import Svg, { Path } from 'react-native-svg';
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
 import { F } from '@/theme/fonts';
+import { SPARKS_MAX, useWallet } from '@/features/game/wallet';
 
 /** Sparks counter: dark round badge with a yellow bolt, then "85/100". */
-export function SparksPill({ value, max, k }: { value: number; max: number; k: number }) {
+/** Shows the saved Sparks from the wallet. */
+export function SparksPill({ k }: { value?: number; max?: number; k: number }) {
   const { isRTL, t } = useI18n();
+  const value = useWallet().wallet.sparks;
+  const max = SPARKS_MAX;
   return (
     <View
       accessibilityLabel={`${t('sparks')} ${value}/${max}`}

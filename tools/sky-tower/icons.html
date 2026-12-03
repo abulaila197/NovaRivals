@@ -1,0 +1,25 @@
+<!doctype html><html><body style="margin:0;background:transparent">
+<canvas id="a" width="256" height="256"></canvas><canvas id="b" width="256" height="256"></canvas>
+<script>
+// placeholder helper icons for Sky Tower (Spring boots, Jetpack) until the Flow pictures arrive
+const B='#4A2A18';
+function boots(g){g.lineJoin='round';g.lineCap='round';g.lineWidth=9;g.strokeStyle=B;
+ // spring
+ g.beginPath();g.moveTo(80,236);for(let i=0;i<6;i++){g.lineTo(i%2?150:100,220-i*14)}g.stroke();
+ g.strokeStyle='#C9D1DC';g.lineWidth=5;g.beginPath();g.moveTo(80,236);for(let i=0;i<6;i++){g.lineTo(i%2?150:100,220-i*14)}g.stroke();
+ // boot
+ g.fillStyle='#F5B62E';g.strokeStyle=B;g.lineWidth=9;g.beginPath();g.moveTo(70,40);g.lineTo(150,40);g.lineTo(150,120);g.quadraticCurveTo(220,120,226,160);g.lineTo(226,176);g.lineTo(54,176);g.lineTo(60,120);g.closePath();g.fill();g.stroke();
+ g.fillStyle='#F0624D';g.fillRect(64,46,82,26);g.strokeRect(64,46,82,26);
+ g.fillStyle='#FFF3DE';g.beginPath();g.ellipse(120,150,40,10,0,0,7);g.fill();
+ g.fillStyle='#8A5A32';g.fillRect(54,168,172,14);g.strokeRect(54,168,172,14);}
+function jet(g){g.lineJoin='round';g.lineCap='round';g.strokeStyle=B;g.lineWidth=9;
+ for(const x of[78,178]){g.fillStyle='#FFD27A';g.beginPath();g.moveTo(x-26,182);g.quadraticCurveTo(x,262,x+26,182);g.closePath();g.fill();
+  g.fillStyle='#FF8A2A';g.beginPath();g.moveTo(x-14,182);g.quadraticCurveTo(x,236,x+14,182);g.closePath();g.fill();
+  g.fillStyle='#F0624D';g.beginPath();g.roundRect(x-34,40,68,148,30);g.fill();g.stroke();
+  g.fillStyle='#FFB0A0';g.beginPath();g.roundRect(x-24,54,14,100,7);g.fill();
+  g.fillStyle='#6B6B6B';g.beginPath();g.roundRect(x-26,170,52,22,6);g.fill();g.stroke();}
+ g.fillStyle='#C9D1DC';g.beginPath();g.roundRect(108,70,40,90,10);g.fill();g.stroke();
+ g.fillStyle='#F5B62E';g.beginPath();g.arc(128,100,10,0,7);g.fill();g.stroke();}
+boots(document.getElementById('a').getContext('2d'));jet(document.getElementById('b').getContext('2d'));
+window.READY=1;
+</script></body></html>

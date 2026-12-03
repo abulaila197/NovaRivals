@@ -1,0 +1,213 @@
+import { Image } from 'expo-image';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Text, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+import Animated, { FadeIn, FadeOut, ZoomIn } from 'react-native-reanimated';
+import { HelperButton } from '@/features/game/helpers';
+import { AdBadge, AdStub, BigButton, HELPER_ART, Sheet, SheetTitle } from '@/features/game/ui';
+import { useWallet, type HelperId } from '@/features/game/wallet';
+import type { GamePlayProps } from '@/features/games/types';
+import { useYou } from '@/features/versus/you';
+import { buzz, play } from '@/features/sound';
+import { useI18n } from '@/i18n';
+import { HUD_GAP, HUD_HEARTS_W, HUD_PILL_W } from '@/features/game/GameHeader';
+import { C } from '@/theme/colors';
+import { useFrame } from '@/theme/scale';
+import { bladeOf } from './blades';
+import { Engine, type EngineEvent } from './engine';
+import { Field } from './Field';
+import type { SlashLevel } from './levels';
+import { Script } from './script';
+
+/** Meteor Slash's helpers (Yazan 2026-12-02): Slow-mo, Blast, Shield. */
+export const SLASH_HELPERS: HelperId[] = ['slow', 'blast', 'shield'];
+
+/** Sounds for a batch of engine events (shared by matches, Free play and How to play). */
+export function soundOf(ev: EngineEvent[], last: { cut: number }) {
+  const now = Date.now();
+  for (const e of ev) {
+    if (e.type === 'cut' && now - last.cut > 70) { last.cut = now; play('slice'); }
+    else if (e.type === 'mine') { play('boom'); buzz('error'); }
+    else if (e.type === 'blocked' || e.type === 'power') play('helper');
+    else if (e.type === 'heart') play('heart');
+    else if (e.type === 'combo') { play('place'); buzz('light'); }
+  }
+}
+
+/**
+ * The 3 helpers under the field and what they do: Slow-mo (everything at half speed for 6 s), Blast (cuts every meteor
+ * on screen, never a mine), Shield (the next mine does nothing). Out of one: watch an ad for it.
+ */
+export function useSlashHelpers(engine: Engine, onUsed: (h: HelperId) => void) {
+  const { t } = useI18n();
+  const { wallet, spendHelper, addHelper } = useWallet();
+  const [sheet, setSheet] = useState<null | { kind: 'helperAd'; h: HelperId } | { kind: 'ad'; h: HelperId }>(null);
+  const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
+  const [shield, setShield] = useState(false);
+  useEffect(() => {
+    if (!toast) return;
+    const id = setTimeout(() => setToast(null), 1700);
+    return () => clearTimeout(id);
+  }, [toast]);
+  const say = (text: string) => setToast({ id: Date.now(), text });
+  const run = (h: HelperId): boolean => {
+    if (h === 'slow') { engine.slowMo(); play('helper'); return true; }
+    if (h === 'blast') {
+      if (!engine.blast()) { say(t('msNothing')); return false; }
+      play('boom');
+      buzz('medium');
+      return true;
+    }
+    if (engine.shield) { say(t('msShieldHas')); return false; }
+    engine.shieldOn();
+    setShield(true);
+    say(t('msShieldOn'));
+    play('helper');
+    return true;
+  };
+  const press = (h: HelperId, free = false) => {
+    buzz('light');
+    if (free) { if (run(h)) onUsed(h); return; }
+    if (wallet.helpers[h] <= 0) { setSheet({ kind: 'helperAd', h }); return; }
+    if (run(h)) { spendHelper(h); onUsed(h); }
+  };
+  const sheetEl = (k: number) =>
+    sheet?.kind === 'helperAd' ? (
+      <Sheet k={k} onClose={() => setSheet(null)}>
+        <SheetTitle k={k}>{t(sheet.h)}</SheetTitle>
+        <Image source={HELPER_ART[sheet.h]} style={{ width: 96 * k, height: 96 * k, alignSelf: 'center' }} contentFit="contain" />
+        <BigButton k={k} tone="yellow" label={t('helperForAd')} icon={<AdBadge k={k} />} onPress={() => setSheet({ kind: 'ad', h: sheet.h })} />
+        <BigButton k={k} tone="cream" label={t('close')} onPress={() => setSheet(null)} />
+      </Sheet>
+    ) : sheet?.kind === 'ad' ? (
+      <AdStub k={k} onDone={() => { const h = sheet.h; setSheet(null); if (run(h)) onUsed(h); else addHelper(h, 1); }} />
+    ) : null;
+  return { wallet, press, sheet, sheetEl, toast, shield, setShield };
+}
+
+/** The shield chip and the helper toast, over the field. */
+export function SlashHud({ k, W, y, toast, shield }: { k: number; W: number; y: number; toast: { id: number; text: string } | null; shield: boolean }) {
+  const { heavyFont, lang } = useI18n();
+  return (
+    <>
+      {shield ? (
+        <Animated.View entering={ZoomIn.springify().damping(10)} exiting={FadeOut} pointerEvents="none" style={{ position: 'absolute', top: y, right: 14 * k, width: 40 * k, height: 40 * k, borderRadius: 20 * k, backgroundColor: 'rgba(191,230,255,0.9)', alignItems: 'center', justifyContent: 'center', boxShadow: `0px 0px ${12 * k}px #4FB3E8` }}>
+          <Image source={HELPER_ART.shield} style={{ width: 32 * k, height: 32 * k }} contentFit="contain" transition={0} />
+        </Animated.View>
+      ) : null}
+      {toast ? (
+        <Animated.View key={toast.id} entering={FadeIn.duration(150)} exiting={FadeOut.duration(200)} pointerEvents="none" style={{ position: 'absolute', top: y + 48 * k, alignSelf: 'center', left: 24 * k, right: 24 * k, alignItems: 'center' }}>
+          <View style={{ maxWidth: W - 48 * k, backgroundColor: C.brownMid, borderRadius: 14 * k, paddingHorizontal: 14 * k, paddingVertical: 5 * k }}>
+            <Text numberOfLines={2} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: C.cream, textAlign: 'center' }}>{toast.text}</Text>
+          </View>
+        </Animated.View>
+      ) : null}
+    </>
+  );
+}
+
+/** The score pill: a gold star, "Score 20 / 38" and a line that fills. It sits on the header's hearts line, left of
+ * the hearts (right in Arabic); `mid` is that line's middle. Points, never meteors (Yazan 2026-12-02). */
+export function TargetPill({ k, W, mid, score, target }: { k: number; W: number; mid: number; score: number; target: number }) {
+  const { t, heavyFont, isRTL, lang } = useI18n();
+  const w = HUD_PILL_W * k;
+  const h = 30 * k;
+  const x = W / 2 - (w + (HUD_GAP + HUD_HEARTS_W) * k) / 2;
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', top: mid - h / 2, [isRTL ? 'right' : 'left']: x, width: w, height: h, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 5 * k }}>
+      <Svg width={20 * k} height={20 * k} viewBox="0 0 24 24">
+        <Path d="M12 2.2l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z" fill="#F5B82E" stroke="#C9821A" strokeWidth={1.4} strokeLinejoin="round" />
+      </Svg>
+      <View style={{ flex: 1, gap: 2 * k }}>
+        <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'baseline', gap: 4 * k }}>
+          <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 10 * k, lineHeight: (lang === 'ar' ? 16 : 13) * k, color: C.brownSoft }}>{t('score')}</Text>
+          {/* separate pieces in a fixed row, so Arabic never shows "38 / 12" */}
+          <View style={{ flexDirection: 'row' }}>
+            {[`${Math.min(score, target)}`, ' / ', `${target}`].map((x, i) => <Text key={i} style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 13.5 * k, lineHeight: 16 * k, color: C.brownDark }}>{x}</Text>)}
+          </View>
+        </View>
+        <View style={{ height: 5 * k, borderRadius: 3 * k, backgroundColor: 'rgba(120,80,40,0.18)', overflow: 'hidden', flexDirection: isRTL ? 'row-reverse' : 'row' }}>
+          <View style={{ width: `${Math.min(100, (100 * score) / target)}%`, height: '100%', borderRadius: 3 * k, backgroundColor: '#F0A030' }} />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/**
+ * One Meteor Slash round in a match or Co-op: race to the board's target score (Yazan 2026-12-02). The whole screen
+ * is the field; the mode's header and strip sit on top. Mines take hearts (missed meteors cost nothing). Rival
+ * effects play over the field and you can keep cutting through them, except Argo's freeze.
+ */
+export function SlashPlayArea({ k, W, top, hudY, height, level, hearts, setHearts, onOutOfHearts, locked, paused, boardFx, onSolved, onAction, assistTick }: GamePlayProps<SlashLevel>) {
+  const { H } = useFrame();
+  const { t, isRTL } = useI18n();
+  const you = useYou();
+  const blade = useMemo(() => bladeOf(you.char), [you.char]);
+  const engine = useMemo(() => new Engine(new Script(level.seed, { kind: 'match', n: level.n }), W, H - top, k, level.seed), [level]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [score, setScore] = useState(0);
+  const scoreRef = useRef(0);
+  const solved = useRef(false);
+  const mistakes = useRef(0);
+  const heartsRef = useRef(hearts);
+  heartsRef.current = hearts;
+  const [waitHeart, setWaitHeart] = useState(false);
+  useEffect(() => { if (hearts > 0) setWaitHeart(false); }, [hearts]);
+  const snd = useRef({ cut: 0 });
+  const helpers = useSlashHelpers(engine, (h) => onAction?.({ kind: 'helper', helper: h }));
+
+  const onEvents = (ev: EngineEvent[]) => {
+    soundOf(ev, snd.current);
+    for (const e of ev) {
+      if (e.type === 'score' && !solved.current) {
+        const add = Math.min(e.pts, level.target - scoreRef.current);
+        scoreRef.current += e.pts;
+        for (let i = 0; i < add; i++) onAction?.({ kind: 'place' });
+        setScore(scoreRef.current);
+        if (scoreRef.current >= level.target) {
+          solved.current = true;
+          play('win');
+          onSolved({ mistakes: mistakes.current });
+        }
+      } else if (e.type === 'mine' && !solved.current) {
+        mistakes.current += 1;
+        onAction?.({ kind: 'wrong' });
+        const h = Math.max(0, heartsRef.current - 1);
+        heartsRef.current = h;
+        setHearts(h);
+        if (h <= 0) { setWaitHeart(true); onOutOfHearts(); }
+      } else if (e.type === 'blocked') helpers.setShield(false);
+    }
+  };
+
+  // Co-op: the teammate's laser cuts one meteor, from alternate sides
+  const side = useRef(false);
+  useEffect(() => {
+    if (!assistTick || solved.current) return;
+    side.current = !side.current;
+    engine.mateShot(side.current);
+  }, [assistTick]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const running = !paused && !waitHeart && !helpers.sheet && !(locked && !boardFx);
+  const canCut = running && !solved.current && boardFx?.id !== 'freeze';
+  const helpH = 66 * k;
+  const helpY = top + height - helpH;
+
+  return (
+    <Field engine={engine} W={W} H={H} oy={top} k={k} blade={blade} running={running} canCut={canCut} fx={boardFx} onEvents={onEvents}>
+      <TargetPill k={k} W={W} mid={hudY ?? top + 20 * k} score={score} target={level.target} />
+      <SlashHud k={k} W={W} y={top + 2 * k} toast={helpers.toast} shield={helpers.shield} />
+      <HelperRow k={k} y={helpY} h={helpH} isRTL={isRTL} counts={helpers.wallet.helpers} label={(h) => t(h)} onPress={(h) => { if (canCut) helpers.press(h); }} />
+      {helpers.sheetEl(k)}
+    </Field>
+  );
+}
+
+/** Slow-mo, Blast, Shield in a row at the bottom of the screen. */
+export function HelperRow({ k, y, h, isRTL, counts, label, onPress, pulse, dim }: { k: number; y: number; h: number; isRTL: boolean; counts: Record<HelperId, number>; label: (h: HelperId) => string; onPress: (h: HelperId) => void; pulse?: HelperId; dim?: boolean }) {
+  return (
+    <View style={{ position: 'absolute', top: y, left: 0, right: 0, height: h, flexDirection: isRTL ? 'row-reverse' : 'row', justifyContent: 'center', alignItems: 'center', gap: 24 * k }}>
+      {SLASH_HELPERS.map((x) => <HelperButton key={x} k={k} h={x} count={counts[x]} label={label(x)} isRTL={isRTL} onPress={() => onPress(x)} pulse={pulse === x} dim={dim && pulse !== x} />)}
+    </View>
+  );
+}

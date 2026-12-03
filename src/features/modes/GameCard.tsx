@@ -1,0 +1,43 @@
+import { Image } from 'expo-image';
+import type { ReactNode } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import type { GameDef } from '@/features/games/types';
+import { useI18n } from '@/i18n';
+import { C } from '@/theme/colors';
+import { cardGrid, cardScale, useFrame } from '@/theme/scale';
+
+/**
+ * A game's card on a mode page (Free play, League, Tournament, Co-op): its art and name, with something beside the
+ * name (Free play: the score; League/Tournament: the tier you are at).
+ */
+export function GameCard({ game, side, onPress }: { game: GameDef<any>; side?: ReactNode; onPress: () => void }) { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const { k, W } = useFrame();
+  const { t, titleFont, lang, isRTL } = useI18n();
+  const { cardW } = cardGrid(k, W);
+  const ck = cardScale(k, W);
+  const artW = cardW - 28 * ck;
+  const Art = game.CardArt;
+  const title = t(game.label);
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+      <View style={{ width: cardW, borderRadius: 26 * ck, backgroundColor: C.cream, padding: 14 * ck, gap: 10 * ck, boxShadow: `0px ${4 * ck}px 0px #D9C3A0, 0px ${10 * ck}px ${20 * ck}px rgba(90,52,32,0.14)` }}>
+        <View style={{ height: 210 * ck, borderRadius: 18 * ck, backgroundColor: '#1B2447', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+          {/* the game's scene drawn in Flow; the little board sits on top */}
+          <Image source={game.cardBg} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} contentFit="cover" contentPosition="bottom" transition={0} />
+          <Art k={ck} size={Math.min(artW, 190 * ck)} />
+        </View>
+        <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: side ? 'space-between' : 'center', paddingHorizontal: 4 * ck }}>
+          <Text numberOfLines={1} style={{ fontFamily: titleFont, fontSize: 26 * ck, lineHeight: (lang === 'ar' ? 40 : 32) * ck, color: C.brownDark, includeFontPadding: false }}>{title}</Text>
+          {side}
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
+/** The game cards of a mode page, laid out by cardGrid (two per row on tablets). */
+export function GameGrid({ children }: { children: ReactNode }) {
+  const { k, W } = useFrame();
+  const { gap } = cardGrid(k, W);
+  return <View style={{ width: W, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap }}>{children}</View>;
+}

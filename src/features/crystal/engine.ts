@@ -1,0 +1,585 @@
+import type { CharId } from '@/features/characters/data';
+import { Board, GEM_HEX, T, type Ev, type Piece, type Result, type Sp } from './rules';
+
+/**
+ * Crystal Rush's motion engine. The rules resolve an action at once into timed events (rules.ts Ev); this plays them:
+ * every piece and every effect is an "actor" in a fixed pool (no views mount while you play) moved by small timed
+ * segments, plus a particle pool for shards. The screen reads one snapshot of numbers per frame (Board.tsx).
+ * Time is the engine's own clock: it stops when the game pauses, so pausing freezes every motion mid-way.
+ */
+export const NPIECE = 170;
+export const NFX = 80;
+export const NPART = 150;
+
+export type Look = { spr: string; face?: CharId; glow?: boolean; w: number; h: number } | null;
+type V = { x: number; y: number; sx: number; sy: number; a: number; r: number };
+type Ease = (u: number) => number;
+const lin: Ease = (u) => u;
+const outQ: Ease = (u) => 1 - (1 - u) * (1 - u);
+const inQ: Ease = (u) => u * u;
+const inOut: Ease = (u) => (u < 0.5 ? 2 * u * u : 1 - 2 * (1 - u) * (1 - u));
+const outBack: Ease = (u) => { const c = 1.7; return 1 + (c + 1) * Math.pow(u - 1, 3) + c * Math.pow(u - 1, 2); };
+type Seg = { t0: number; t1: number; to: Partial<V>; from?: Partial<V>; ease: Ease; poly?: [number, number][]; arc?: number; got?: V };
+
+class Actor {
+  v: V = { x: 0, y: 0, sx: 1, sy: 1, a: 1, r: 0 };
+  segs: Seg[] = [];
+  look: Look = null;
+  live = false;
+  showAt = 0;
+  killAt = Infinity;
+  pid = -1;
+  looks: { t: number; look: Look }[] = [];
+  reset() { this.v = { x: 0, y: 0, sx: 1, sy: 1, a: 1, r: 0 }; this.segs = []; this.look = null; this.live = false; this.showAt = 0; this.killAt = Infinity; this.pid = -1; this.looks = []; }
+  /** values now (segments in time order; a finished one sets the base) */
+  at(now: number): V {
+    while (this.segs.length && this.segs[0].t1 <= now) {
+      const s = this.segs.shift()!;
+      if (s.poly) { const p = s.poly[s.poly.length - 1]; this.v.x = p[0]; this.v.y = p[1]; }
+      Object.assign(this.v, s.to);
+    }
+    const out = { ...this.v };
+    for (const s of this.segs) {
+      if (now < s.t0) break;
+      if (!s.got) s.got = { ...this.v };
+      const u = s.ease(Math.min(1, Math.max(0, (now - s.t0) / Math.max(1e-4, s.t1 - s.t0))));
+      const from = { ...s.got, ...s.from };
+      for (const k of Object.keys(s.to) as (keyof V)[]) out[k] = from[k] + (s.to[k]! - from[k]) * u;
+      if (s.poly) {
+        const [x, y] = along(s.poly, u);
+        out.x = x;
+        out.y = y - (s.arc ? Math.sin(Math.PI * u) * s.arc : 0);
+      }
+      // later segments only start after this one in practice
+      break;
+    }
+    return out;
+  }
+}
+function along(poly: [number, number][], u: number): [number, number] {
+  if (poly.length === 1) return poly[0];
+  let total = 0;
+  const L: number[] = [];
+  for (let i = 1; i < poly.length; i++) { const d = Math.hypot(poly[i][0] - poly[i - 1][0], poly[i][1] - poly[i - 1][1]); L.push(d); total += d; }
+  let want = u * total;
+  for (let i = 0; i < L.length; i++) {
+    if (want <= L[i] || i === L.length - 1) {
+      const f = L[i] ? Math.min(1, want / L[i]) : 1;
+      return [poly[i][0] + (poly[i + 1][0] - poly[i][0]) * f, poly[i][1] + (poly[i + 1][1] - poly[i][1]) * f];
+    }
+    want -= L[i];
+  }
+  return poly[poly.length - 1];
+}
+
+/** what the engine tells the screen as time passes */
+export type Out =
+  | { type: 'sound'; name: string }
+  | { type: 'goal'; gi: number; left: number }
+  | { type: 'meter'; n: number }
+  | { type: 'cheer'; n: number }
+  | { type: 'pod'; char?: CharId }
+  | { type: 'floor' };
+
+export type Snap = { p: number[]; f: number[]; q: number[]; qc: string[]; sx: number; sy: number };
+
+export class Engine {
+  board: Board;
+  S = 40;
+  now = 0;
+  busyUntil = 0;
+  pieces: Actor[] = Array.from({ length: NPIECE }, () => new Actor());
+  fx: Actor[] = Array.from({ length: NFX }, () => new Actor());
+  byId = new Map<number, Actor>();
+  /** ice / crate layers as shown (they change when their event's time comes) */
+  ice: number[];
+  crate: number[];
+  dirty = true;
+  private out: Out[] = [];
+  private pend: { t: number; fn: () => void }[] = [];
+  private part = { x: new Float32Array(NPART), y: new Float32Array(NPART), vx: new Float32Array(NPART), vy: new Float32Array(NPART), s: new Float32Array(NPART), life: new Float32Array(NPART), max: new Float32Array(NPART), c: new Array<string>(NPART).fill('#FFFFFF'), next: 0 };
+  private shake = { amp: 0, t: 0 };
+  private float: { t0: number; t1: number } | null = null;
+  /** where each goal's icon sits (board coordinates), for the flyers */
+  goalPos: (gi: number) => [number, number] = () => [0, -60];
+  novaFace: CharId | undefined;
+
+  constructor(board: Board, S: number) {
+    this.board = board;
+    this.S = S;
+    this.ice = board.cells.map((c) => c.ice);
+    this.crate = board.cells.map((c) => c.crate);
+    this.placeAll();
+  }
+
+  /** every piece at rest in its cell (start, or after the board was replaced) */
+  placeAll() {
+    for (const a of this.pieces) a.reset();
+    this.byId.clear();
+    this.board.cells.forEach((c, i) => { if (c.p) { const a = this.alloc(c.p); const [x, y] = this.xy(i); a.v.x = x; a.v.y = y; } });
+    this.ice = this.board.cells.map((c) => c.ice);
+    this.crate = this.board.cells.map((c) => c.crate);
+    this.dirty = true;
+  }
+  resize(S: number) {
+    if (S === this.S) return;
+    const k = S / this.S;
+    this.S = S;
+    for (const a of this.pieces) if (a.live) { a.v.x *= k; a.v.y *= k; a.look = a.look ? { ...a.look, w: S, h: S } : null; }
+    this.dirty = true;
+  }
+  xy(i: number): [number, number] { const [r, c] = this.board.rc(i); return [(c + 0.5) * this.S, (r + 0.5) * this.S]; }
+  busy() { return this.now < this.busyUntil; }
+
+  lookOf(p: Piece): Look {
+    const S = this.S;
+    if (p.kind === 'pod') return { spr: 'pod', face: p.char, w: S, h: S };
+    if (p.sp === 'nova') return { spr: 'nova', face: this.novaFace, w: S, h: S };
+    return { spr: `g${p.c}${p.sp ? `-${p.sp}` : ''}`, glow: p.primed, w: S, h: S };
+  }
+  private alloc(p: Piece): Actor {
+    let a = this.pieces.find((x) => !x.live);
+    if (!a) { a = this.pieces[0]; this.byId.delete(a.pid); }
+    a.reset();
+    a.live = true;
+    a.pid = p.id;
+    a.look = this.lookOf(p);
+    this.byId.set(p.id, a);
+    this.dirty = true;
+    return a;
+  }
+  private fxActor(look: Look, t: number, v: Partial<V>, until: number): Actor {
+    let a = this.fx.find((x) => !x.live);
+    if (!a) { a = this.fx.reduce((m, x) => (x.killAt < m.killAt ? x : m), this.fx[0]); }
+    a.reset();
+    a.live = true;
+    a.look = look;
+    Object.assign(a.v, v);
+    a.showAt = t;
+    a.killAt = until;
+    this.dirty = true;
+    return a;
+  }
+  private at(t: number, fn: () => void) { this.pend.push({ t, fn }); }
+  private emit(o: Out) { this.out.push(o); }
+  drain() { const o = this.out; this.out = []; return o; }
+
+  /** plays an action's events from now; returns when it ends (engine time) */
+  play(res: Result, delay = 0): number {
+    const t0 = this.now + delay;
+    const evs = [...res.events].sort((a, b) => a.t - b.t);
+    for (const e of evs) this.event(e, t0 + e.t);
+    const end = t0 + res.end;
+    this.busyUntil = Math.max(this.busyUntil, end);
+    return end;
+  }
+
+  private event(e: Ev, t: number) {
+    const S = this.S;
+    switch (e.type) {
+      case 'swap': {
+        const A = this.byId.get(e.ida), B = this.byId.get(e.idb);
+        const pa = this.xy(e.a), pb = this.xy(e.b);
+        if (A) { A.segs.push({ t0: t, t1: t + (e.back ? e.d / 2 : e.d), to: {}, poly: [pa, pb], ease: inOut }); if (e.back) A.segs.push({ t0: t + e.d / 2, t1: t + e.d, to: {}, poly: [pb, pa], ease: inOut }); }
+        if (B) { B.segs.push({ t0: t, t1: t + (e.back ? e.d / 2 : e.d), to: {}, poly: [pb, pa], ease: inOut }); if (e.back) B.segs.push({ t0: t + e.d / 2, t1: t + e.d, to: {}, poly: [pa, pb], ease: inOut }); }
+        break;
+      }
+      case 'gather': {
+        const A = this.byId.get(e.id);
+        if (!A) break;
+        A.segs.push({ t0: t, t1: t + e.d, to: { sx: 0.55, sy: 0.55, a: 0.2 }, poly: [this.xy(e.from), this.xy(e.to)], ease: inQ });
+        A.killAt = t + e.d;
+        this.byId.delete(e.id);
+        break;
+      }
+      case 'pop': {
+        const A = this.byId.get(e.id);
+        const [x, y] = this.xy(e.cell);
+        if (A) {
+          A.segs.push({ t0: t, t1: t + 0.07, to: { sx: 1.22, sy: 1.22 }, ease: outQ });
+          A.segs.push({ t0: t + 0.07, t1: t + T.pop, to: { sx: 0.1, sy: 0.1, a: 0 }, ease: inQ });
+          A.killAt = t + T.pop;
+          this.byId.delete(e.id);
+        }
+        const col = e.c >= 0 ? GEM_HEX[e.c] : '#FFE27A';
+        this.at(t + 0.06, () => this.burst(x, y, col, e.sp ? 14 : 8, e.sp ? 1.2 : 0.9));
+        if (e.big || e.sp) this.flash(x, y, t, 1.4);
+        break;
+      }
+      case 'morph': {
+        const A = this.byId.get(e.id);
+        if (!A) break;
+        const look = this.lookOf({ id: e.id, kind: 'gem', c: e.c, sp: e.sp });
+        A.looks.push({ t, look });
+        A.segs.push({ t0: t, t1: t + 0.24, from: { sx: 1.35, sy: 1.35 }, to: { sx: 1, sy: 1 }, ease: outBack });
+        const [x, y] = this.xy(e.cell);
+        if (e.sp) this.flash(x, y, t, 1.2);
+        break;
+      }
+      case 'rocket': {
+        const [x, y] = this.xy(e.cell);
+        const dist = (e.reach + 1.6) * S;
+        const d = (e.reach + 1.6) * T.rocketCell;
+        const dirs = e.dir === 'h' ? [0, Math.PI] : [Math.PI / 2, -Math.PI / 2];
+        for (const r of dirs) {
+          const a = this.fxActor({ spr: 'rocket', w: S * 1.7, h: S * 0.85 }, t, { x, y, r, sx: 0.6, sy: 0.6 }, t + d);
+          a.segs.push({ t0: t, t1: t + d, to: { x: x + Math.cos(r) * dist, y: y + Math.sin(r) * dist, sx: 1, sy: 1 }, ease: lin });
+          // a glowing streak left behind
+          const tr = this.fxActor({ spr: 'trail', w: S * 2, h: S * 0.5 }, t, { x, y, r, sx: 0.05, a: 0.9 }, t + d + 0.25);
+          tr.segs.push({ t0: t, t1: t + d, to: { x: x + Math.cos(r) * dist * 0.5, y: y + Math.sin(r) * dist * 0.5, sx: dist / (S * 2) }, ease: lin });
+          tr.segs.push({ t0: t + d, t1: t + d + 0.25, to: { a: 0 }, ease: lin });
+        }
+        break;
+      }
+      case 'blast': {
+        const [x, y] = this.xy(e.cell);
+        const R = (2 * e.r + 1) * S;
+        const ring = this.fxActor({ spr: 'ring', w: S * 2, h: S * 2 }, t, { x, y, sx: 0.2, sy: 0.2 }, t + 0.36);
+        ring.segs.push({ t0: t, t1: t + 0.36, to: { sx: R / (S * 2), sy: R / (S * 2), a: 0 }, ease: outQ });
+        this.flash(x, y, t, e.r * 1.6 + 1);
+        this.at(t, () => { this.shake.amp = Math.min(S * 0.25, S * 0.06 * (1 + e.r)); this.shake.t = 0.25; });
+        this.at(t + 0.05, () => this.burst(x, y, e.c >= 0 ? GEM_HEX[e.c] : '#FFB13B', 10, 1.6));
+        break;
+      }
+      case 'drone': {
+        const a0 = this.xy(e.from), a1 = this.xy(e.to);
+        const dr = this.fxActor({ spr: 'drone', w: S * 1.2, h: S * 1.2 }, t, { x: a0[0], y: a0[1], sx: 0.6, sy: 0.6 }, t + e.d + 0.05);
+        dr.segs.push({ t0: t, t1: t + e.d, to: { sx: 1.1, sy: 1.1, r: Math.PI * 4 }, poly: [a0, a1], arc: S * 1.6, ease: inOut });
+        if (e.carry) {
+          const c = this.fxActor({ spr: `g${Math.max(0, e.c)}-${e.carry}`, w: S * 0.7, h: S * 0.7 }, t, { x: a0[0], y: a0[1] }, t + e.d);
+          c.segs.push({ t0: t, t1: t + e.d, to: {}, poly: [a0, a1], arc: S * 1.6, ease: inOut });
+        }
+        break;
+      }
+      case 'bolt': {
+        const a0 = this.xy(e.from), a1 = this.xy(e.to);
+        const len = Math.hypot(a1[0] - a0[0], a1[1] - a0[1]);
+        if (len < 1) break;
+        const ang = Math.atan2(a1[1] - a0[1], a1[0] - a0[0]);
+        const b = this.fxActor({ spr: e.c >= 0 ? `bolt${e.c}` : 'bolt', w: 256, h: 64 }, t, { x: (a0[0] + a1[0]) / 2, y: (a0[1] + a1[1]) / 2, r: ang, sx: len / 256, sy: (S * 0.7) / 64, a: 1 }, t + 0.3);
+        b.segs.push({ t0: t + 0.12, t1: t + 0.3, to: { a: 0 }, ease: lin });
+        break;
+      }
+      case 'ice': {
+        const [x, y] = this.xy(e.cell);
+        this.at(t, () => { this.ice[e.cell] = e.left; this.dirty = true; this.emit({ type: 'floor' }); this.burst(x, y, '#D8F2FF', 9, 1.1); });
+        break;
+      }
+      case 'crate': {
+        const [x, y] = this.xy(e.cell);
+        this.at(t, () => { this.crate[e.cell] = e.left; this.dirty = true; this.emit({ type: 'floor' }); this.burst(x, y, '#B9773A', 10, 1.2); this.shake.amp = S * 0.05; this.shake.t = 0.15; });
+        break;
+      }
+      case 'fall': {
+        let A = this.byId.get(e.id);
+        const [r0, c0] = this.board.rc(e.path[0]);
+        if (e.spawn) {
+          A = this.alloc(e.spawn);
+          A.v.x = (c0 + 0.5) * S;
+          A.v.y = (e.startRow + 0.5) * S;
+          // the spawn looks like what it is when it lands (a pod, a crystal)
+        }
+        if (!A) break;
+        const pts: [number, number][] = [];
+        if (e.spawn) pts.push([(c0 + 0.5) * S, (e.startRow + 0.5) * S]);
+        for (const i of e.path) pts.push(this.xy(i));
+        void r0;
+        A.segs.push({ t0: t, t1: t + e.d, to: {}, poly: pts, ease: inQ });
+        A.segs.push({ t0: t + e.d, t1: t + e.d + 0.1, from: { sx: 1.1, sy: 0.86 }, to: { sx: 1, sy: 1 }, ease: outQ });
+        break;
+      }
+      case 'podOut': {
+        const A = this.byId.get(e.id);
+        const gi = this.board.goals.findIndex((g) => g.kind === 'pod');
+        const to = gi >= 0 ? this.goalPos(gi) : [this.xy(e.cell)[0], -S];
+        if (A) {
+          // the pod leaves the board's (clipped) pieces and flies on as an effect, over everything
+          A.segs.push({ t0: t, t1: t + 0.12, to: { sx: 1.3, sy: 1.3 }, ease: outQ });
+          A.killAt = t + 0.12;
+          this.byId.delete(e.id);
+          const f = this.fxActor({ spr: 'pod', face: e.char, w: S, h: S }, t + 0.12, { x: this.xy(e.cell)[0], y: this.xy(e.cell)[1], sx: 1.3, sy: 1.3 }, t + T.goalFly + 0.1);
+          f.segs.push({ t0: t + 0.12, t1: t + T.goalFly + 0.1, to: { sx: 0.55, sy: 0.55 }, poly: [this.xy(e.cell), to as [number, number]], arc: S * 1.2, ease: inOut });
+        }
+        const [x, y] = this.xy(e.cell);
+        this.flash(x, y, t, 1.3);
+        this.at(t, () => this.emit({ type: 'pod', char: e.char }));
+        break;
+      }
+      case 'goal': {
+        const to = this.goalPos(e.gi);
+        const from = this.xy(e.from);
+        if (e.kind !== 'pod') {
+          const spr = e.kind === 'color' ? `g${e.c}` : e.kind === 'ice' ? 'ice1' : 'crate1';
+          const fl = this.fxActor({ spr, w: S * 0.8, h: S * 0.8 }, t - T.goalFly, { x: from[0], y: from[1], sx: 0.9, sy: 0.9 }, t);
+          fl.segs.push({ t0: t - T.goalFly, t1: t, to: { sx: 0.5, sy: 0.5 }, poly: [from, to], arc: S * 0.9, ease: inOut });
+        }
+        this.at(t, () => this.emit({ type: 'goal', gi: e.gi, left: e.left }));
+        break;
+      }
+      case 'cheer': this.at(t, () => this.emit({ type: 'cheer', n: e.n })); break;
+      case 'meter': this.at(t, () => this.emit({ type: 'meter', n: e.n })); break;
+      case 'sound': this.at(t, () => this.emit({ type: 'sound', name: e.name })); break;
+      case 'shuffle': {
+        for (const m of e.moves) {
+          const A = this.byId.get(m.id);
+          if (!A) continue;
+          A.segs.push({ t0: t, t1: t + e.d, to: { r: 0 }, from: { r: 0 }, poly: [this.xy(m.from), this.xy(m.to)], arc: S * 0.8, ease: inOut });
+        }
+        break;
+      }
+      case 'fx': this.named(e, t); break;
+      default: break;
+    }
+  }
+
+  /** the effects only one thing uses (helpers, powers, a few special moments) */
+  private named(e: Extract<Ev, { type: 'fx' }>, t: number) {
+    const S = this.S;
+    const W = this.board.cols * S, H = this.board.rows * S;
+    const d = e.d ?? 0.4;
+    const c = e.cell !== undefined ? this.xy(e.cell) : [W / 2, H / 2];
+    switch (e.name) {
+      case 'hammer':
+      case 'tool': {
+        const k = e.name === 'hammer' ? 1.5 : 1;
+        const h = this.fxActor({ spr: 'h:hammer', w: S * k, h: S * k }, t, { x: c[0] + S * 0.45, y: c[1] - S * 0.55, r: -1.1, a: 0 }, t + d + 0.15);
+        h.segs.push({ t0: t, t1: t + d * 0.45, to: { a: 1, r: -1.4 }, ease: outQ });
+        h.segs.push({ t0: t + d * 0.45, t1: t + d * 0.85, to: { r: 0.35 }, ease: inQ });
+        h.segs.push({ t0: t + d, t1: t + d + 0.15, to: { a: 0 }, ease: lin });
+        this.at(t + d * 0.85, () => { this.shake.amp = S * 0.08; this.shake.t = 0.15; this.burst(c[0], c[1], '#BFEFFF', 8, 1); });
+        break;
+      }
+      case 'rocketIn': {
+        const a = this.fxActor({ spr: 'rocket', w: S * 1.7, h: S * 0.85 }, t, { x: -S * 1.5, y: c[1], r: 0 }, t + d);
+        a.segs.push({ t0: t, t1: t + d, to: { x: c[0] }, ease: inQ });
+        break;
+      }
+      case 'primed': {
+        const p = this.board.cells[e.cell!]?.p;
+        const A = p ? this.byId.get(p.id) : undefined;
+        if (A && A.look) A.looks.push({ t, look: { ...A.look, glow: true } });
+        break;
+      }
+      case 'nova': this.flash(c[0], c[1], t, 3); this.ringAt(c[0], c[1], t, S * 4, 0.45); break;
+      case 'supernova2': this.flash(W / 2, H / 2, t, 9); this.ringAt(W / 2, H / 2, t, W * 1.4, 0.8); this.at(t, () => { this.shake.amp = S * 0.3; this.shake.t = 0.5; }); break;
+      case 'scan': {
+        const y1 = c[1];
+        const rowY = e.cells ? this.xy(e.cells[0])[1] : y1;
+        const b = this.fxActor({ spr: 'scan', w: W, h: S * 0.9 }, t, { x: W / 2, y: -S * 0.5, a: 1 }, t + d);
+        b.segs.push({ t0: t, t1: t + d - 0.3, to: { y: rowY }, ease: inOut });
+        b.segs.push({ t0: t + d - 0.3, t1: t + d, to: { sy: 1.6, a: 0 }, ease: lin });
+        break;
+      }
+      case 'zapStart': this.sparkle(c[0], c[1], t, 1.6); break;
+      case 'bubble': {
+        const b = this.fxActor({ spr: 'bubble', w: S * 0.9, h: S * 0.9 }, t, { x: c[0], y: H + S, sx: 0.6, sy: 0.6 }, t + d + 0.14);
+        b.segs.push({ t0: t, t1: t + d, to: { y: c[1], sx: 1, sy: 1 }, ease: outQ });
+        b.segs.push({ t0: t + d, t1: t + d + 0.14, to: { sx: 1.5, sy: 1.5, a: 0 }, ease: lin });
+        this.at(t + d, () => this.burst(c[0], c[1], '#BFE8FF', 6, 0.8));
+        break;
+      }
+      case 'pixel': {
+        const p = this.fxActor({ spr: 'pixels', w: S * 1.2, h: S * 1.2 }, t, { x: c[0], y: c[1], sx: 0.3, sy: 0.3 }, t + d);
+        p.segs.push({ t0: t, t1: t + d * 0.5, to: { sx: 1.1, sy: 1.1 }, ease: outBack });
+        p.segs.push({ t0: t + d * 0.5, t1: t + d, to: { a: 0 }, ease: lin });
+        break;
+      }
+      case 'gear': {
+        const g0 = this.fxActor({ spr: 'gear', w: S * 1.3, h: S * 1.3 }, t, { x: c[0], y: c[1], sx: 0.2, sy: 0.2 }, t + 0.3);
+        g0.segs.push({ t0: t, t1: t + 0.25, to: { sx: 1, sy: 1, r: Math.PI }, ease: outBack });
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const dist = Math.max(W, H);
+          const g = this.fxActor({ spr: 'gear', w: S * 0.95, h: S * 0.95 }, t + 0.25, { x: c[0], y: c[1] }, t + 0.25 + (dist / S) * 0.06);
+          g.segs.push({ t0: t + 0.25, t1: t + 0.25 + (dist / S) * 0.06, to: { x: c[0] + dx * dist, y: c[1] + dy * dist, r: (dx + dy) * Math.PI * 6 }, ease: lin });
+        }
+        break;
+      }
+      case 'slam': {
+        const cx = c[0] + S * 1.5, cy = c[1] + S * 1.5;
+        const s = this.fxActor({ spr: 'shield', w: S * 3.4, h: S * 3.4 }, t, { x: cx, y: -S * 3, sx: 1.4, sy: 1.4, a: 1 }, t + d);
+        s.segs.push({ t0: t, t1: t + 0.45, to: { y: cy, sx: 1, sy: 1 }, ease: inQ });
+        s.segs.push({ t0: t + 0.45, t1: t + d, to: { a: 0, sx: 1.15, sy: 1.15 }, ease: lin });
+        this.at(t + 0.45, () => { this.shake.amp = S * 0.3; this.shake.t = 0.35; });
+        this.ringAt(cx, cy, t + 0.45, S * 5, 0.4);
+        break;
+      }
+      case 'float': this.at(t, () => { this.float = { t0: t, t1: t + d + 0.55 }; }); break;
+      case 'gust': {
+        const cols = new Set((e.cells ?? []).map((i) => this.board.rc(i)[1]));
+        let j = 0;
+        for (const col of cols) for (let k = 0; k < 3; k++) {
+          const x = (col + 0.5) * S + (k - 1) * S * 0.28;
+          const w = this.fxActor({ spr: 'wind', w: S * 2.4, h: S * 0.7 }, t + j * 0.1 + k * 0.06, { x, y: -S * 1.5, r: Math.PI / 2, a: 0.95 }, t + d);
+          w.segs.push({ t0: t + j * 0.1 + k * 0.06, t1: t + d, to: { y: H + S * 1.5 }, ease: inQ });
+          j += 0;
+        }
+        break;
+      }
+      case 'claw': {
+        const cells = e.cells ?? [];
+        if (cells.length < 1) break;
+        const a0 = this.xy(cells[0]), a1 = this.xy(cells[cells.length - 1]);
+        const ext = S * 0.9;
+        const ang = Math.atan2(a1[1] - a0[1], a1[0] - a0[0]) || Math.PI / 4;
+        const p0: [number, number] = [a0[0] - Math.cos(ang) * ext, a0[1] - Math.sin(ang) * ext];
+        const p1: [number, number] = [a1[0] + Math.cos(ang) * ext, a1[1] + Math.sin(ang) * ext];
+        const len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+        const cl = this.fxActor({ spr: 'claw', w: 256, h: 64 }, t, { x: p0[0], y: p0[1], r: ang, sx: 0.02, sy: (S * 0.75) / 64 }, t + d);
+        cl.segs.push({ t0: t, t1: t + 0.2, to: { x: (p0[0] + p1[0]) / 2, y: (p0[1] + p1[1]) / 2, sx: len / 256 }, ease: outQ });
+        cl.segs.push({ t0: t + 0.2, t1: t + d, to: { a: 0 }, ease: lin });
+        break;
+      }
+      case 'mind': {
+        const m = this.fxActor({ spr: 'mind', w: W * 0.8, h: W * 0.8 }, t, { x: W / 2, y: H / 2, sx: 0.3, sy: 0.3, a: 0.9 }, t + d);
+        m.segs.push({ t0: t, t1: t + d, to: { sx: 1.2, sy: 1.2, a: 0 }, ease: outQ });
+        break;
+      }
+      case 'mindPick': for (const i of e.cells ?? []) { const p = this.xy(i); this.sparkle(p[0], p[1], t, 1.3); } break;
+      case 'disco': {
+        const bx = W / 2, by = S * 0.9;
+        const ball = this.fxActor({ spr: 'disco', w: S * 2.2, h: S * 2.2 }, t, { x: bx, y: -S * 2 }, t + d);
+        ball.segs.push({ t0: t, t1: t + 0.4, to: { y: by }, ease: outBack });
+        ball.segs.push({ t0: t + 0.4, t1: t + d - 0.2, to: { r: 0.25 }, ease: lin });
+        ball.segs.push({ t0: t + d - 0.2, t1: t + d, to: { y: -S * 2 }, ease: inQ });
+        (e.cells ?? []).forEach((i, j) => {
+          const p = this.xy(i);
+          const len = Math.hypot(p[0] - bx, p[1] - by);
+          const ang = Math.atan2(p[1] - by, p[0] - bx);
+          const tb = t + 0.45 + j * 0.12;
+          const bm = this.fxActor({ spr: 'beam', w: 256, h: 64 }, tb, { x: (bx + p[0]) / 2, y: (by + p[1]) / 2, r: ang, sx: len / 256, sy: (S * 0.8) / 64, a: 0.9 }, tb + 0.35);
+          bm.segs.push({ t0: tb + 0.15, t1: tb + 0.35, to: { a: 0 }, ease: lin });
+        });
+        break;
+      }
+      case 'freeze': {
+        (e.cells ?? []).forEach((i, j) => {
+          const p = this.xy(i);
+          const f = this.fxActor({ spr: 'frost', w: S * 1.05, h: S * 1.05 }, t + j * 0.02, { x: p[0], y: p[1], sx: 0.1, sy: 0.1, a: 0.95 }, t + d);
+          f.segs.push({ t0: t + j * 0.02, t1: t + j * 0.02 + 0.25, to: { sx: 1, sy: 1, r: 0.5 }, ease: outBack });
+        });
+        this.at(t, () => this.burst(W / 2, H / 2, '#E6F8FF', 12, 2));
+        break;
+      }
+      case 'crown': {
+        const cr = this.fxActor({ spr: 'crown', w: S * 3, h: S * 3 }, t, { x: W / 2, y: -S * 2, a: 1 }, t + d + 0.4);
+        cr.segs.push({ t0: t, t1: t + 0.4, to: { y: H / 2 }, ease: outBack });
+        cr.segs.push({ t0: t + 0.4, t1: t + d + 0.4, to: { a: 0, sx: 1.4, sy: 1.4 }, ease: lin });
+        this.ringAt(W / 2, H / 2, t + 0.4, W * 1.2, 0.5);
+        this.flash(W / 2, H / 2, t + 0.4, 5);
+        break;
+      }
+      case 'feather': {
+        const dir = e.dir ?? 1;
+        const f = this.fxActor({ spr: 'feather', w: S * 0.95, h: S * 0.95 }, t, { x: c[0] - dir * S * 1.6, y: -S * 1.2, r: -0.6 * dir }, t + d + 0.1);
+        f.segs.push({ t0: t, t1: t + d, to: { x: c[0], y: c[1], r: 0.5 * dir }, ease: inOut, arc: -S * 0.4 });
+        f.segs.push({ t0: t + d, t1: t + d + 0.1, to: { a: 0 }, ease: lin });
+        break;
+      }
+      default: break;
+    }
+  }
+
+  private flash(x: number, y: number, t: number, size: number) {
+    const S = this.S;
+    const f = this.fxActor({ spr: 'flash', w: S, h: S }, t, { x, y, sx: size * 0.4, sy: size * 0.4, a: 0.95 }, t + 0.28);
+    f.segs.push({ t0: t, t1: t + 0.28, to: { sx: size, sy: size, a: 0 }, ease: outQ });
+  }
+  private ringAt(x: number, y: number, t: number, D: number, d: number) {
+    const S = this.S;
+    const r = this.fxActor({ spr: 'ring', w: S * 2, h: S * 2 }, t, { x, y, sx: 0.2, sy: 0.2 }, t + d);
+    r.segs.push({ t0: t, t1: t + d, to: { sx: D / (S * 2), sy: D / (S * 2), a: 0 }, ease: outQ });
+  }
+  private sparkle(x: number, y: number, t: number, size: number) {
+    const S = this.S;
+    const s = this.fxActor({ spr: 'sparkle', w: S, h: S }, t, { x, y, sx: 0.2, sy: 0.2 }, t + 0.4);
+    s.segs.push({ t0: t, t1: t + 0.15, to: { sx: size, sy: size, r: 0.6 }, ease: outQ });
+    s.segs.push({ t0: t + 0.15, t1: t + 0.4, to: { a: 0, sx: size * 0.6, sy: size * 0.6 }, ease: lin });
+  }
+  /** shards flying out of a pop */
+  burst(x: number, y: number, col: string, n: number, power: number) {
+    const P = this.part;
+    const S = this.S;
+    for (let k = 0; k < n; k++) {
+      const i = P.next;
+      P.next = (P.next + 1) % NPART;
+      const a = Math.random() * Math.PI * 2;
+      const v = S * (2.5 + Math.random() * 4) * power;
+      P.x[i] = x; P.y[i] = y;
+      P.vx[i] = Math.cos(a) * v; P.vy[i] = Math.sin(a) * v - S * 2;
+      P.s[i] = S * (0.08 + Math.random() * 0.1);
+      P.life[i] = P.max[i] = 0.35 + Math.random() * 0.25;
+      P.c[i] = Math.random() < 0.3 ? '#FFFFFF' : col;
+    }
+  }
+
+  // ---------- time ----------
+  step(dt: number) {
+    if (dt <= 0) return;
+    dt = Math.min(dt, 0.05);
+    this.now += dt;
+    // timed callbacks (in order)
+    if (this.pend.length) {
+      this.pend.sort((a, b) => a.t - b.t);
+      while (this.pend.length && this.pend[0].t <= this.now) this.pend.shift()!.fn();
+    }
+    // look changes, kills
+    for (const a of this.pieces) {
+      if (!a.live) continue;
+      while (a.looks.length && a.looks[0].t <= this.now) { a.look = a.looks.shift()!.look; this.dirty = true; }
+      if (a.killAt <= this.now) { a.live = false; a.look = null; this.dirty = true; }
+    }
+    for (const a of this.fx) if (a.live && a.killAt <= this.now) { a.live = false; a.look = null; this.dirty = true; }
+    const P = this.part;
+    const g = this.S * 22;
+    for (let i = 0; i < NPART; i++) {
+      if (P.life[i] <= 0) continue;
+      P.life[i] -= dt;
+      P.vy[i] += g * dt;
+      P.x[i] += P.vx[i] * dt;
+      P.y[i] += P.vy[i] * dt;
+    }
+    if (this.shake.t > 0) this.shake.t -= dt;
+  }
+
+  snap(): Snap {
+    const p: number[] = new Array(NPIECE * 6);
+    const fl = this.float;
+    let fAmp = 0;
+    if (fl && this.now >= fl.t0 && this.now <= fl.t1) {
+      const u = (this.now - fl.t0) / (fl.t1 - fl.t0);
+      fAmp = Math.sin(Math.PI * Math.min(1, u * 1.6)) * this.S * 0.45;
+    }
+    for (let i = 0; i < NPIECE; i++) {
+      const a = this.pieces[i];
+      const j = i * 6;
+      if (!a.live || this.now < a.showAt) { p[j] = 0; p[j + 1] = 0; p[j + 2] = 0.01; p[j + 3] = 0.01; p[j + 4] = 0; p[j + 5] = 0; continue; }
+      const v = a.at(this.now);
+      let y = v.y, r = v.r;
+      if (fAmp) { y -= fAmp * (0.6 + 0.4 * Math.sin(this.now * 6 + i)); r += Math.sin(this.now * 5 + i * 1.7) * 0.25 * (fAmp / (this.S * 0.45)); }
+      p[j] = v.x; p[j + 1] = y; p[j + 2] = v.sx; p[j + 3] = v.sy; p[j + 4] = v.a; p[j + 5] = r;
+    }
+    const f: number[] = new Array(NFX * 6);
+    for (let i = 0; i < NFX; i++) {
+      const a = this.fx[i];
+      const j = i * 6;
+      if (!a.live || this.now < a.showAt) { f[j] = 0; f[j + 1] = 0; f[j + 2] = 0.01; f[j + 3] = 0.01; f[j + 4] = 0; f[j + 5] = 0; continue; }
+      const v = a.at(this.now);
+      f[j] = v.x; f[j + 1] = v.y; f[j + 2] = v.sx; f[j + 3] = v.sy; f[j + 4] = v.a; f[j + 5] = v.r;
+    }
+    const P = this.part;
+    const q: number[] = new Array(NPART * 4);
+    for (let i = 0; i < NPART; i++) {
+      const j = i * 4;
+      if (P.life[i] <= 0) { q[j] = 0; q[j + 1] = 0; q[j + 2] = 0; q[j + 3] = 0; continue; }
+      q[j] = P.x[i]; q[j + 1] = P.y[i]; q[j + 2] = P.s[i]; q[j + 3] = Math.min(1, P.life[i] / (P.max[i] * 0.5));
+    }
+    let sx = 0, sy = 0;
+    if (this.shake.t > 0) { const k = this.shake.amp * (this.shake.t / 0.3); sx = (Math.random() - 0.5) * 2 * k; sy = (Math.random() - 0.5) * 2 * k; }
+    return { p, f, q, qc: [...P.c], sx, sy };
+  }
+
+  /** which piece is in a cell (for the screen's taps) */
+  pieceAt(i: number) { return this.board.cells[i]?.p ?? null; }
+  /** a special just made (the tutorial points at it) */
+  static isSpecial(sp: Sp) { return !!sp; }
+}
