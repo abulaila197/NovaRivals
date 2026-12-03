@@ -78,6 +78,14 @@
         "projectId": "bad6d2a7-2a37-4c47-af86-9f82a5eb9bc3"
       }
     },
-    "owner": "mednova"
+    "owner": "mednova",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/bad6d2a7-2a37-4c47-af86-9f82a5eb9bc3",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    }
   }
 }

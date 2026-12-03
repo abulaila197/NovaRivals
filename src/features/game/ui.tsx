@@ -1,7 +1,8 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Linking, Pressable, Text, View } from 'react-native';
+import { Linking, Pressable, Text, TextInput, View } from 'react-native';
+import { router } from 'expo-router';
 import Animated, { cancelAnimation, Easing, FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming, ZoomIn, type SharedValue } from 'react-native-reanimated';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { getPrefs, onPrefs, play, setPrefs, type Prefs } from '@/features/sound';
@@ -12,6 +13,7 @@ import type { Drop } from '@/features/albums/store';
 import { privacyChoicesNeeded, showPrivacyChoices, showRewarded } from '@/lib/ads';
 import { useShop } from '@/features/shop/store';
 import { SITE } from '@/features/social/links';
+import { ADMIN_TAPS, adminFlags, checkCode } from '@/features/admin/gate';
 import { ALL_HELPERS, type BoxPrize, type HelperId } from './wallet';
 
 export const HELPER_ART: Record<HelperId, number> = {
@@ -199,6 +201,14 @@ export function SettingsSheet({ k, onClose }: { k: number; onClose: () => void }
   const shop = useShop();
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // hidden admin door: tap the title 7 times, then the secret code (once opened, the Admin link stays on this phone)
+  const [taps, setTaps] = useState(0);
+  const [code, setCode] = useState<string | null>(null);
+  const [admin, setAdmin] = useState(!!adminFlags().open);
+  const tapTitle = () => { const n = taps + 1; setTaps(n); if (n >= ADMIN_TAPS && !admin) setCode(''); };
+  const tryCode = async () => {
+    if (code && (await checkCode(code))) { setAdmin(true); setCode(null); onClose(); router.push('/admin'); } else setCode('');
+  };
   const restore = async () => {
     if (busy) return;
     setBusy(true);
@@ -219,9 +229,19 @@ export function SettingsSheet({ k, onClose }: { k: number; onClose: () => void }
       </Sheet>
     );
   }
+  if (code !== null) {
+    return (
+      <Sheet k={k} onClose={() => setCode(null)}>
+        <SheetTitle k={k}>Code</SheetTitle>
+        <TextInput value={code} onChangeText={setCode} onSubmitEditing={tryCode} autoFocus secureTextEntry keyboardType="number-pad" maxLength={12}
+          style={{ fontFamily: heavyFont, fontSize: 22 * k, textAlign: 'center', color: C.brownDark, borderWidth: 2, borderColor: C.brownSoft, borderRadius: 14 * k, paddingVertical: 10 * k }} />
+        <BigButton k={k} tone="cream" label={t('ok')} onPress={tryCode} />
+      </Sheet>
+    );
+  }
   return (
     <Sheet k={k} onClose={onClose}>
-      <SheetTitle k={k}>{t('settings')}</SheetTitle>
+      <Pressable onPress={tapTitle} accessible={false}><SheetTitle k={k}>{t('settings')}</SheetTitle></Pressable>
       <Toggle k={k} label={t('sound')} on={p.sound} onPress={() => { setPrefs({ sound: !p.sound }); if (!p.sound) setTimeout(() => play('tap'), 30); }} />
       <Toggle k={k} label={t('vibration')} on={p.vibrate} onPress={() => setPrefs({ vibrate: !p.vibrate })} />
       <Toggle k={k} label={t('chats')} on={p.chat} onPress={() => setPrefs({ chat: !p.chat })} />
@@ -233,6 +253,7 @@ export function SettingsSheet({ k, onClose }: { k: number; onClose: () => void }
           {link(t('termsLink'), () => { Linking.openURL(`${SITE}/terms/`).catch(() => {}); })}
           {link(t('privacyLink'), () => { Linking.openURL(`${SITE}/privacy/`).catch(() => {}); })}
         </View>
+        {admin ? link('Admin', () => { onClose(); router.push('/admin'); }) : null}
       </View>
       <BigButton k={k} tone="cream" label={t('close')} onPress={onClose} />
     </Sheet>

@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { adminFlags, onAdminFlags } from '@/features/admin/gate';
 import { usePlayer } from '@/features/characters/store';
 import { billingLive, buy as storeBuy, initBilling, loadPrices, restore as storeRestore, type BuyResult, type Owned } from '@/lib/billing';
 import { ONE_TIME_IDS, PRODUCT_BY_ID, SUB_PRODUCT, type Product } from './products';
@@ -30,6 +31,9 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const [prices, setPrices] = useState<Record<string, string>>({});
   const { ready, unlockChar, unlockLook } = usePlayer();
   const got = useRef(false);
+  // admin test switch: shows the Unlimited Sparks view on this phone without a purchase (nothing is bought)
+  const [adminUnlimited, setAdminUnlimited] = useState(!!adminFlags().unlimited);
+  useEffect(() => onAdminFlags((f) => setAdminUnlimited(!!f.unlimited)), []);
   const take = useCallback((o: Owned) => {
     got.current = true;
     setOwned(o);
@@ -51,10 +55,10 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     }
   }, [owned, ready]); // eslint-disable-line react-hooks/exhaustive-deps
   const price = useCallback((p: Product) => prices[p.id] ?? p.fallback, [prices]);
-  const has = useCallback((p: Product) => (p.kind === 'sub' ? owned.unlimited : owned.ids.includes(p.id)), [owned]);
+  const has = useCallback((p: Product) => (p.kind === 'sub' ? owned.unlimited || adminUnlimited : owned.ids.includes(p.id)), [owned, adminUnlimited]);
   const buy = useCallback((p: Product) => storeBuy(p.id, p.kind === 'sub'), []);
   const restore = useCallback(async () => { const o = await storeRestore(); if (o) take(o); return o; }, [take]);
-  const value = useMemo(() => ({ owned, unlimited: owned.unlimited, price, has, buy, restore, live: billingLive }), [owned, price, has, buy, restore]);
+  const value = useMemo(() => ({ owned, unlimited: owned.unlimited || adminUnlimited, price, has, buy, restore, live: billingLive }), [owned, adminUnlimited, price, has, buy, restore]);
   return <C.Provider value={value}>{children}</C.Provider>;
 }
 
