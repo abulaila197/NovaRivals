@@ -3,7 +3,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { CharId } from './data';
 
 /** What the player owns and picked for each character. Saved on the phone only (the app is fully offline). */
-export type CharState = { name?: string; skin: string; weapon: string; score: number };
+/** looks: skins and weapons unlocked by missions or bought (free looks are always usable) */
+export type CharState = { name?: string; skin: string; weapon: string; score: number; looks?: string[] };
 /**
  * main = the character shown big on the home screen.
  * firstGame = the first game is done. Before it the player owns nobody and home shows Sovereign; the first game
@@ -23,6 +24,12 @@ type Ctx = {
   setMain: (id: CharId) => void;
   /** call when the first game ends: gives Bibo and puts him on home */
   finishFirstGame: () => void;
+  /** a character won by missions (or bought) */
+  unlockChar: (id: CharId) => void;
+  /** a skin or weapon won by missions (or bought) */
+  unlockLook: (id: CharId, look: string) => void;
+  /** steps done of a character's unlock chain (shown on the Characters pages) */
+  setProgress: (id: CharId, steps: number) => void;
 };
 const C = createContext<Ctx | null>(null);
 
@@ -69,7 +76,25 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       }),
     [save],
   );
-  const value = useMemo(() => ({ player, ready, charState, update, setMain, finishFirstGame }), [player, ready, charState, update, setMain, finishFirstGame]);
+  const change = useCallback((f: (p: Player) => Player) => setPlayer((p) => { const next = f(p); if (next !== p) save(next); return next; }), [save]);
+  const unlockChar = useCallback(
+    (id: CharId) => change((p) => (p.owned.includes(id) ? p : { ...p, owned: [...p.owned, id], chars: { ...p.chars, [id]: { ...BLANK, ...p.chars[id] } } })),
+    [change],
+  );
+  const unlockLook = useCallback(
+    (id: CharId, look: string) =>
+      change((p) => {
+        const cur = { ...BLANK, ...p.chars[id] };
+        if (cur.looks?.includes(look)) return p;
+        return { ...p, chars: { ...p.chars, [id]: { ...cur, looks: [...(cur.looks ?? []), look] } } };
+      }),
+    [change],
+  );
+  const setProgress = useCallback((id: CharId, steps: number) => change((p) => (p.progress[id] === steps ? p : { ...p, progress: { ...p.progress, [id]: steps } })), [change]);
+  const value = useMemo(
+    () => ({ player, ready, charState, update, setMain, finishFirstGame, unlockChar, unlockLook, setProgress }),
+    [player, ready, charState, update, setMain, finishFirstGame, unlockChar, unlockLook, setProgress],
+  );
   return <C.Provider value={value}>{children}</C.Provider>;
 }
 

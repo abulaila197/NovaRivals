@@ -16,6 +16,8 @@ import { Reload } from '@/features/start/reload';
 import { AlbumsProvider } from '@/features/albums/store';
 import { PlayerProvider } from '@/features/characters/store';
 import { WalletProvider } from '@/features/game/wallet';
+import { QuestsProvider } from '@/features/quests/store';
+import { QuestBanner } from '@/features/quests/ui';
 import { I18nProvider } from '@/i18n';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -60,6 +62,7 @@ function AppShell({ loaded }: { loaded: boolean }) {
       <PlayerProvider>
         <WalletProvider>
         <AlbumsProvider>
+        <QuestsProvider>
           <StatusBar style="dark" />
           {loaded ? (
             <BootDone.Provider value={go}>
@@ -68,7 +71,9 @@ function AppShell({ loaded }: { loaded: boolean }) {
               </View>
             </BootDone.Provider>
           ) : null}
+          {go ? <QuestBanner /> : null}
           <BootSplash hide={go} />
+        </QuestsProvider>
         </AlbumsProvider>
         </WalletProvider>
       </PlayerProvider>

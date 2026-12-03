@@ -13,6 +13,7 @@ import { CHAR_BY_ID, type CharId } from './data';
 import { LOOKS, type Look } from './looks';
 import { NameSheet } from './NameSheet';
 import { usePlayer } from './store';
+import { MissionSheet } from '@/features/quests/MissionSheet';
 
 const BACKDROP = require('../../../assets/images/backdrop.webp');
 type Tab = 'skins' | 'weapons';
@@ -29,6 +30,7 @@ export function CharacterDetail({ id }: { id: CharId }) {
   const { player, charState, update, setMain } = usePlayer();
   const [tab, setTab] = useState<Tab>('skins');
   const [naming, setNaming] = useState(false);
+  const [info, setInfo] = useState<{ kind: 'skin' | 'weapon' | 'char'; look: string; paid: boolean } | null>(null);
   const skinScroll = useRef<ScrollView>(null);
   if (!c) return null;
 
@@ -53,11 +55,14 @@ export function CharacterDetail({ id }: { id: CharId }) {
   // whose main art filled 80% of a 1024 square, so 1 canvas px = side/1024 main-art px). Weapons are shown alone (Yazan 2026-11-27).
   const looks = LOOKS[id];
   const skins: Look[] = [{ id: 'classic', label: { en: 'Classic', ar: 'كلاسيك' }, src: c.full, w: c.w, h: c.h, unlock: 'free', bonus: 0 }, ...looks.skins];
-  const skin = skins.find((x) => x.id === st.skin) ?? skins[0];
   // Equipping a weapon is optional: "No weapon" first and the default (Yazan 2026-11-27)
   const noWeapon: Look = { id: 'none', label: { en: 'No weapon', ar: 'بلا سلاح' }, src: c.full, w: 1, h: 1, unlock: 'free', bonus: 0 };
   const weapons: Look[] = [noWeapon, ...looks.weapons];
-  const weapon = weapons.find((x) => x.id === st.weapon && x.unlock === 'free') ?? noWeapon;
+  // a look is usable when it is free, or was won by missions / bought (saved per character)
+  const has = (it: Look) => it.unlock === 'free' || !!st.looks?.includes(it.id);
+  const weapon = weapons.find((x) => x.id === st.weapon && has(x)) ?? noWeapon;
+  const skinNow = skins.find((x) => x.id === st.skin && has(x)) ?? skins[0];
+  const skin = skinNow;
   const ssc = (sc * Math.max(c.w, c.h)) / 0.8 / 1024;
   const showWeapon = owned && tab === 'weapons' && weapon.id !== 'none';
   const wH = 300 * k;
@@ -67,15 +72,16 @@ export function CharacterDetail({ id }: { id: CharId }) {
   const tiles = (items: Look[], kind: 'skin' | 'weapon') => {
     const cells = items.map((it) => {
         const on = (kind === 'skin' ? skin.id : weapon.id) === it.id;
-        const free = it.unlock === 'free';
-        const usable = owned && free;
+        const usable = owned && has(it);
         return (
           <Pressable
             key={it.id}
             accessibilityRole="button"
             accessibilityLabel={it.label[lang]}
-            disabled={!usable}
-            onPress={() => update(id, kind === 'skin' ? { skin: it.id } : { weapon: it.id })}
+            onPress={() => {
+              if (usable) update(id, kind === 'skin' ? { skin: it.id } : { weapon: it.id });
+              else setInfo({ kind, look: it.id, paid: it.unlock === 'paid' });
+            }}
             style={{
               ...(kind === 'skin' ? { width: 92 * k } : { flex: 1 }), height: 104 * k, borderRadius: 16 * k, backgroundColor: C.cream, alignItems: 'center', justifyContent: 'center', gap: 2 * k,
               boxShadow: `0px ${3 * k}px 0px #E2CDB0`, borderWidth: on && owned ? 3 * k : 0, borderColor: '#ECBE47',
@@ -90,7 +96,7 @@ export function CharacterDetail({ id }: { id: CharId }) {
               <Image source={it.src} style={{ width: 54 * k, height: 54 * k, opacity: usable ? 1 : 0.55 }} contentFit="contain" transition={0} />
             )}
             <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: (it.label[lang].length > 14 ? 9.5 : it.label[lang].length > 12 ? 10.5 : 12) * k, lineHeight: 16 * k, color: C.brownMid, includeFontPadding: false }}>{it.label[lang]}</Text>
-            {it.unlock === 'paid' ? <PriceTag k={k} text={t('shop')} /> : it.unlock === 'mission' ? <PriceTag k={k} text={t('mission')} green /> : null}
+            {usable ? null : it.unlock === 'paid' ? <PriceTag k={k} text={t('shop')} /> : it.unlock === 'mission' ? <PriceTag k={k} text={t('mission')} green /> : null}
             {/* bonus: skins = faster effect-bar refill, weapons = shield against rival effects */}
             {it.bonus > 0 ? (
               <View style={{ position: 'absolute', top: 6 * k, [isRTL ? 'right' : 'left']: 6 * k, flexDirection: row, alignItems: 'center', gap: 2 * k, backgroundColor: kind === 'skin' ? '#F6D470' : '#7FC3E8', borderRadius: 7 * k, paddingHorizontal: 4 * k }}>
@@ -212,10 +218,10 @@ export function CharacterDetail({ id }: { id: CharId }) {
             <Text style={{ fontFamily: heavyFont, fontSize: 16 * k, color: '#fff' }}>{t('shop')}</Text>
           </View>
         ) : (
-          <View style={{ alignItems: 'center', gap: 6 * k }}>
+          <Pressable accessibilityRole="button" onPress={() => setInfo({ kind: 'char', look: '', paid: false })} style={{ alignItems: 'center', gap: 6 * k }}>
             <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: 20 * k, color: C.brownMid }}>{t('lockedMission')}</Text>
             <ProgressBar k={k} value={(player.progress[id] ?? 0) / (c.unlock.kind === 'mission' ? c.unlock.steps : 1)} width={120} />
-          </View>
+          </Pressable>
         )}
       </View>
 
@@ -234,6 +240,7 @@ export function CharacterDetail({ id }: { id: CharId }) {
       </View>
 
       <TopBar k={k} title={name} />
+      {info ? <MissionSheet k={k} id={id} info={info} onClose={() => setInfo(null)} /> : null}
       <NameSheet k={k} open={naming} initial={st.name ?? ''} onClose={() => setNaming(false)} onSave={(n) => { update(id, { name: n }); setNaming(false); }} />
     </View>
   );

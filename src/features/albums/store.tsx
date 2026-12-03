@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useWallet } from '@/features/game/wallet';
+import { track } from '@/features/quests/bus';
 import { ALL_PHOTOS, PHOTO_BY_ID, REPEAT_SPARKS, finishSparks, pieceCount, repeatChance, type PhotoDef } from './data';
 
 /** got: pieces won per photo; placed: pieces put on the board; done: finished photos whose Sparks were collected */
@@ -100,6 +101,7 @@ export function AlbumsProvider({ children }: { children: ReactNode }) {
       const s = ref.current;
       if (!(s.got[photo] ?? []).includes(index) || (s.placed[photo] ?? []).includes(index)) return;
       commit({ ...s, placed: { ...s.placed, [photo]: [...(s.placed[photo] ?? []), index] } });
+      track({ t: 'piece' });
     },
     [commit],
   );
@@ -110,6 +112,7 @@ export function AlbumsProvider({ children }: { children: ReactNode }) {
       const p = PHOTO_BY_ID[photo];
       if (!p || s.done.includes(photo) || (s.placed[photo]?.length ?? 0) < pieceCount(p)) return 0;
       commit({ ...s, done: [...s.done, photo] });
+      track({ t: 'photo' });
       const n = finishSparks(p);
       addSparks(n);
       return n;

@@ -1,5 +1,6 @@
 import { rollBoxPieces } from '@/features/albums/data';
 import type { GameId } from '@/features/games/ids';
+import { track } from '@/features/quests/bus';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
@@ -93,6 +94,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const spendHelper = useCallback(
     (h: HelperId) => {
       if (wallet.helpers[h] <= 0) return false;
+      track({ t: 'helper' });
       change((w) => ({ ...w, helpers: { ...w.helpers, [h]: Math.max(0, w.helpers[h] - 1) } }));
       return true;
     },
@@ -106,12 +108,14 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     return earned;
   }, [wallet, change]);
   const claimBox = useCallback(
-    (p: BoxPrize) =>
+    (p: BoxPrize) => {
+      track({ t: 'box' });
       change((w) => ({
         ...w,
         sparks: w.sparks + p.sparks,
         helpers: Object.fromEntries(ALL_HELPERS.map((h) => [h, w.helpers[h] + (p.helpers[h] ?? 0)])) as Record<HelperId, number>,
-      })),
+      }));
+    },
     [change],
   );
   const value = useMemo(() => ({ wallet, spendHelper, addHelper, addSparks, countGame, claimBox }), [wallet, spendHelper, addHelper, addSparks, countGame, claimBox]);

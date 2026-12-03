@@ -1,3 +1,4 @@
+import { track } from '@/features/quests/bus';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -114,6 +115,7 @@ function FreeRun({ best }: { best: number }) {
     if (final > savedBest) addScore(final - savedBest);
     advance();
     setDrops(final >= RUN_PIECE_MIN ? grant(freePieces()) : []);
+    track({ t: 'free', game: 'sky-tower' });
     if (countGame('sky-tower')) { const prize = rollBox(SKY_HELPERS); setOver({ kind: 'box', prize, drops: grant(prize.pieces) }); return; }
     setOver({ kind: 'end' });
   };

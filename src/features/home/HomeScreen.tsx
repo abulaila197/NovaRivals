@@ -12,6 +12,7 @@ import { SparksPill } from '@/components/SparksPill';
 import { LangButton } from '@/components/LangButton';
 import { STAMP_W, StampButton } from '@/components/StampButton';
 import { CHAR_BY_ID } from '@/features/characters/data';
+import { useQuests } from '@/features/quests/store';
 import { useAlbums } from '@/features/albums/store';
 import { usePlayer } from '@/features/characters/store';
 import { SettingsSheet } from '@/features/game/ui';
@@ -39,6 +40,7 @@ const STAMPS = {
 const OPEN: Partial<Record<keyof typeof STAMPS, () => void>> = {
   characters: () => router.push('/characters'),
   albums: () => router.push('/albums'),
+  quests: () => router.push('/quests'),
 };
 
 
@@ -159,6 +161,8 @@ export function HomeScreen() {
   const endSideSt = useAnimatedStyle(() => ({ opacity: Math.min(1, uiSide.value), transform: [{ translateX: (1 - uiSide.value) * 30 * k }] }));
 
   const { waiting } = useAlbums();
+  const { claimable } = useQuests();
+  const badgeOf = (key: string) => (key === 'albums' ? waiting : key === 'quests' ? claimable : undefined);
   const leftStamps = [
     { key: 'characters' as const, label: t('characters') },
     { key: 'quests' as const, label: t('quests') },
@@ -208,12 +212,12 @@ export function HomeScreen() {
         {/* side stamps */}
         <Animated.View style={[s.side, { top: 226 * k + midY, left: sideX, gap: 18 * k }, startSideSt]}>
           {startCol.map((b) => (
-            <StampButton key={b.key} k={k} source={STAMPS[b.key]} label={b.label} onPress={OPEN[b.key]} badge={b.key === 'albums' ? waiting : undefined} />
+            <StampButton key={b.key} k={k} source={STAMPS[b.key]} label={b.label} onPress={OPEN[b.key]} badge={badgeOf(b.key)} />
           ))}
         </Animated.View>
         <Animated.View style={[s.side, { top: 226 * k + midY, right: sideX, gap: 18 * k }, endSideSt]}>
           {endCol.map((b) => (
-            <StampButton key={b.key} k={k} source={STAMPS[b.key]} label={b.label} onPress={OPEN[b.key]} badge={b.key === 'albums' ? waiting : undefined} />
+            <StampButton key={b.key} k={k} source={STAMPS[b.key]} label={b.label} onPress={OPEN[b.key]} badge={badgeOf(b.key)} />
           ))}
         </Animated.View>
 
