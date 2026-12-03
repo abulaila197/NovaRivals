@@ -43,7 +43,7 @@ const STEPS: Record<CheerGame, [number, number, number]> = {
 };
 /** two comments never come closer than this */
 const GAP_MS = 1800;
-const SHOW_MS = 1000;
+const SHOW_MS = 900;
 
 export type Cheer = { id: number; text: string; tier: 0 | 1 | 2 };
 
@@ -89,16 +89,13 @@ export function useCheer(game: CheerGame) {
   };
 }
 
-const COLOR = ['#FFC93C', '#FFB220', '#FF9124'];
-
-/** the comment over the board: put it inside the board's box (it places itself across the middle) */
+/** the comment over the board, in Crystal Rush's original look (Yazan 2026-12-03): one size, gold, soft brown shadow */
 export function CheerPop({ cheer, k, top }: { cheer: Cheer | null; k: number; top: number }) {
   const { titleFont } = useI18n();
   if (!cheer) return null;
-  const size = [28, 32, 38][cheer.tier];
   return (
     <Animated.View key={cheer.id} entering={ZoomIn.springify().damping(9)} exiting={FadeOut.duration(200)} pointerEvents="none" style={{ position: 'absolute', zIndex: 9, top, left: 0, right: 0, alignItems: 'center' }}>
-      <Text numberOfLines={1} style={{ fontFamily: titleFont, fontSize: size * k, lineHeight: size * 1.45 * k, color: COLOR[cheer.tier], textShadowColor: 'rgba(58,30,16,0.95)', textShadowOffset: { width: 0, height: 2 * k }, textShadowRadius: 3 * k }}>{cheer.text}</Text>
+      <Text numberOfLines={1} style={{ fontFamily: titleFont, fontSize: 34 * k, lineHeight: 48 * k, color: '#FFD23F', textShadowColor: 'rgba(58,30,16,0.8)', textShadowOffset: { width: 0, height: 2 * k }, textShadowRadius: 5 * k }}>{cheer.text}</Text>
     </Animated.View>
   );
 }
