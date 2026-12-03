@@ -27,6 +27,5 @@ export const CREW_ROUTE: GameDef<RouteLevel> = {
   Tutorial: RouteTutorial,
   doneKey: 'rtDone',
   CardArt: RouteCardArt,
-  // placeholder until the Flow card art comes in
   cardBg: require('../../../assets/images/crew-route-card.webp'),
 };
