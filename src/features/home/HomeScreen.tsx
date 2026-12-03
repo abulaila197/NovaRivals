@@ -41,6 +41,7 @@ const OPEN: Partial<Record<keyof typeof STAMPS, () => void>> = {
   characters: () => router.push('/characters'),
   albums: () => router.push('/albums'),
   quests: () => router.push('/quests'),
+  shop: () => router.push('/shop'),
 };
 
 
@@ -202,7 +203,7 @@ export function HomeScreen() {
 
         {/* top row: Sparks + settings */}
         <Animated.View style={[s.topRow, { top: topY, left: 18 * k, right: 18 * k, flexDirection: isRTL ? 'row-reverse' : 'row' }, topSt]}>
-          <SparksPill value={85} max={100} k={k} />
+          <SparksPill k={k} />
           <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', gap: 10 * k }}>
             <LangButton k={k} />
             <SettingsButton k={k} onPress={() => setSettings(true)} />

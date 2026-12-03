@@ -5,7 +5,7 @@ import Animated, { FadeOut, ZoomIn, useAnimatedStyle, useSharedValue, withRepeat
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FACES } from '@/features/characters/faces';
 import { GameHeader, hudMidY, HEARTS, useTopY } from '@/features/game/GameHeader';
-import { AdBadge, AdStub, BigButton, HeartIcon, Sheet, SheetTitle } from '@/features/game/ui';
+import { AdBadge, AdBreak, BigButton, HeartIcon, Sheet, SheetTitle } from '@/features/game/ui';
 import { roundScore } from '@/features/games/progress';
 import type { BaseLevel, GameDef } from '@/features/games/types';
 import { say } from '@/features/rivals/chats';
@@ -386,8 +386,8 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
           <BigButton k={k} tone="cream" label={t('continue')} onPress={() => { setSheet(null); nextRound(resultsRef.current); }} />
         </Sheet>
       ) : null}
-      {sheet === 'replayAd' ? <AdStub k={k} onDone={replayRound} /> : null}
-      {sheet === 'ad' ? <AdStub k={k} onDone={() => { play('heart'); setHearts(1); setSheet(null); }} /> : null}
+      {sheet === 'replayAd' ? <AdBreak k={k} onDone={(ok) => (ok ? replayRound() : setSheet('lost'))} /> : null}
+      {sheet === 'ad' ? <AdBreak k={k} onDone={(ok) => { if (!ok) { setSheet('hearts'); return; } play('heart'); setHearts(1); setSheet(null); }} /> : null}
 
       {paused ? (
         <PauseSheet

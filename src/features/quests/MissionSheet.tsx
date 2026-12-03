@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { CHAR_BY_ID, type CharId } from '@/features/characters/data';
@@ -60,7 +61,7 @@ export function MissionSheet({ k, id, info, onClose }: { k: number; id: CharId; 
     title = look?.label[lang] ?? t('mission');
     const list = kind === 'skin' ? missionSkins(id) : missionWeapons(id);
     const lc = save.looks[id]?.[kind];
-    if (info.paid) body = note(t('inShop'));
+    if (info.paid) body = <BigButton k={k} tone="yellow" label={t('openShop')} onPress={() => { onClose(); router.push('/shop?tab=skins' as never); }} />;
     else if (!owned) body = note(t('unlockCharFirst'));
     else if (!lc?.m || list[lc.i] !== info.look) {
       const prev = list[list.indexOf(info.look) - 1];

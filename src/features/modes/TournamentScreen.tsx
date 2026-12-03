@@ -9,6 +9,7 @@ import { FACES } from '@/features/characters/faces';
 import type { GameDef } from '@/features/games/types';
 import { BigButton } from '@/features/game/ui';
 import { useWallet } from '@/features/game/wallet';
+import { useSparks } from '@/features/game/sparks';
 import { say } from '@/features/rivals/chats';
 import { featuredRival, type Rival } from '@/features/rivals/rival';
 import { play } from '@/features/sound';
@@ -38,6 +39,7 @@ export function TournamentScreen({ game, tier }: { game: GameDef<any>; tier: Tie
   const { k, W, H } = useFrame();
   const insets = useSafeAreaInsets();
   const { t, lang, titleFont } = useI18n();
+  const { pay } = useSparks();
   const you = useYou();
   const { addSparks } = useWallet();
   const [modes, ok] = useModes(game.id);
@@ -105,7 +107,7 @@ export function TournamentScreen({ game, tier }: { game: GameDef<any>; tier: Tie
         {finished ? (
           <BigButton k={k} tone="yellow" label={t('continue')} onPress={() => setView('end')} />
         ) : opp ? (
-          <BigButton k={k} label={`${t('play')}: ${opp.name[lang]}`} icon={<Image source={FACES[opp.char]} style={{ width: 34 * k, height: 34 * k }} contentFit="contain" />} onPress={() => setView('match')} />
+          <BigButton k={k} label={`${t('play')}: ${opp.name[lang]}`} icon={<Image source={FACES[opp.char]} style={{ width: 34 * k, height: 34 * k }} contentFit="contain" />} onPress={() => pay(() => setView('match'))} />
         ) : null}
       </View>
       {view === 'faceoff' ? <FaceOff k={k} W={W} H={H} sides={sides} youIndex={0} title={title} onDone={() => setView('hello')} /> : null}

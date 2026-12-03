@@ -9,6 +9,8 @@ import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
 import { DropsRow } from '@/features/albums/DropsRow';
 import type { Drop } from '@/features/albums/store';
+import { privacyChoicesNeeded, showPrivacyChoices, showRewarded } from '@/lib/ads';
+import { useShop } from '@/features/shop/store';
 import { ALL_HELPERS, type BoxPrize, type HelperId } from './wallet';
 
 export const HELPER_ART: Record<HelperId, number> = {
@@ -139,19 +141,34 @@ export function BarLoader({ k, ms }: { k: number; ms: number }) {
 }
 
 /**
- * Stand-in for a rewarded ad until AdMob is connected: a short card with a line loader, then the reward.
- * TODO(ads): swap for the real AdMob rewarded ad.
+ * Plays one rewarded ad (AdMob on phones; a short pretend ad on the web build). A line loader shows while it loads.
+ * onDone(true) only when the ad was watched to the end, so the reward is given only then; closed early = false.
+ * When no ad can load, the player is told so and onDone(false) follows their OK.
  */
-export function AdStub({ k, onDone }: { k: number; onDone: (ok: boolean) => void }) {
+export function AdBreak({ k, onDone }: { k: number; onDone: (ok: boolean) => void }) {
   const { t } = useI18n();
+  const [none, setNone] = useState(false);
   useEffect(() => {
-    const id = setTimeout(() => onDone(true), 1800);
-    return () => clearTimeout(id);
+    let live = true;
+    showRewarded().then((r) => {
+      if (!live) return;
+      if (r === 'none') setNone(true);
+      else onDone(r === 'earned');
+    });
+    return () => { live = false; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (none) {
+    return (
+      <Sheet k={k} onClose={() => onDone(false)}>
+        <SheetTitle k={k}>{t('noAdTitle')}</SheetTitle>
+        <BigButton k={k} tone="cream" label={t('ok')} onPress={() => onDone(false)} />
+      </Sheet>
+    );
+  }
   return (
     <Sheet k={k}>
       <SheetTitle k={k}>{t('adPlaying')}</SheetTitle>
-      <BarLoader k={k} ms={1800} />
+      <BarLoader k={k} ms={2200} />
     </Sheet>
   );
 }
@@ -176,14 +193,42 @@ export function usePrefs() {
 
 /** Settings: sound, vibration and character chats on/off. */
 export function SettingsSheet({ k, onClose }: { k: number; onClose: () => void }) {
-  const { t } = useI18n();
+  const { t, heavyFont, lang } = useI18n();
   const p = usePrefs();
+  const shop = useShop();
+  const [note, setNote] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const restore = async () => {
+    if (busy) return;
+    setBusy(true);
+    const o = await shop.restore();
+    setBusy(false);
+    setNote(!shop.live ? t('storeOff') : !o ? t('buyError') : o.ids.length || o.unlimited ? t('restored') : t('restoreNone'));
+  };
+  const link = (label: string, onPress: () => void) => (
+    <Pressable accessibilityRole="button" onPress={onPress} style={{ alignSelf: 'center', paddingVertical: 2 * k }}>
+      <Text style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 25 : 21) * k, color: C.brownMid, textDecorationLine: 'underline' }}>{label}</Text>
+    </Pressable>
+  );
+  if (note) {
+    return (
+      <Sheet k={k} onClose={() => setNote(null)}>
+        <SheetTitle k={k}>{note}</SheetTitle>
+        <BigButton k={k} tone="cream" label={t('ok')} onPress={() => setNote(null)} />
+      </Sheet>
+    );
+  }
   return (
     <Sheet k={k} onClose={onClose}>
       <SheetTitle k={k}>{t('settings')}</SheetTitle>
       <Toggle k={k} label={t('sound')} on={p.sound} onPress={() => { setPrefs({ sound: !p.sound }); if (!p.sound) setTimeout(() => play('tap'), 30); }} />
       <Toggle k={k} label={t('vibration')} on={p.vibrate} onPress={() => setPrefs({ vibrate: !p.vibrate })} />
       <Toggle k={k} label={t('chats')} on={p.chat} onPress={() => setPrefs({ chat: !p.chat })} />
+      <View style={{ gap: 4 * k }}>
+        {link(t('restore'), restore)}
+        {/* only where the law asks for it (EEA / UK): the player can change their ad consent */}
+        {privacyChoicesNeeded() ? link(t('privacyChoices'), () => { showPrivacyChoices(); }) : null}
+      </View>
       <BigButton k={k} tone="cream" label={t('close')} onPress={onClose} />
     </Sheet>
   );

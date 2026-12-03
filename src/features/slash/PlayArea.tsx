@@ -4,7 +4,7 @@ import { Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import Animated, { FadeIn, FadeOut, ZoomIn } from 'react-native-reanimated';
 import { HelperButton } from '@/features/game/helpers';
-import { AdBadge, AdStub, BigButton, HELPER_ART, Sheet, SheetTitle } from '@/features/game/ui';
+import { AdBadge, AdBreak, BigButton, HELPER_ART, Sheet, SheetTitle } from '@/features/game/ui';
 import { useWallet, type HelperId } from '@/features/game/wallet';
 import type { GamePlayProps } from '@/features/games/types';
 import { useYou } from '@/features/versus/you';
@@ -80,7 +80,7 @@ export function useSlashHelpers(engine: Engine, onUsed: (h: HelperId) => void) {
         <BigButton k={k} tone="cream" label={t('close')} onPress={() => setSheet(null)} />
       </Sheet>
     ) : sheet?.kind === 'ad' ? (
-      <AdStub k={k} onDone={() => { const h = sheet.h; setSheet(null); if (run(h)) onUsed(h); else addHelper(h, 1); }} />
+      <AdBreak k={k} onDone={(ok) => { const h = sheet.h; setSheet(null); if (!ok) return; if (run(h)) onUsed(h); else addHelper(h, 1); }} />
     ) : null;
   return { wallet, press, sheet, sheetEl, toast, shield, setShield };
 }

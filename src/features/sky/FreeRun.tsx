@@ -5,7 +5,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GameHeader, HEARTS, useTopY } from '@/features/game/GameHeader';
-import { AdBadge, AdStub, BigButton, BoxSheet, HeartIcon, Sheet, SheetTitle } from '@/features/game/ui';
+import { useSparks } from '@/features/game/sparks';
+import { AdBadge, AdBreak, BigButton, BoxSheet, HeartIcon, Sheet, SheetTitle } from '@/features/game/ui';
 import { rollBox, useWallet, type BoxPrize } from '@/features/game/wallet';
 import { freePieces, RUN_PIECE_MIN } from '@/features/albums/data';
 import { DropsRow } from '@/features/albums/DropsRow';
@@ -132,7 +133,9 @@ function FreeRun({ best }: { best: number }) {
       }
     }
   };
-  const again = () => {
+  // a new run is a new game: it costs Sparks (Yazan 2026-12-03)
+  const { pay } = useSparks();
+  const again = () => pay(() => {
     continued.current = false;
     heartsRef.current = HEARTS;
     setHearts(HEARTS);
@@ -140,7 +143,7 @@ function FreeRun({ best }: { best: number }) {
     startBest.current = Math.max(startBest.current, engine.best);
     setOver(null);
     setRun((r) => r + 1);
-  };
+  });
 
   const running = !paused && !over && !helpers.sheet && !cast && !talk;
   // a rival effect locks your helpers and power (it changes the climb itself)
@@ -191,7 +194,7 @@ function FreeRun({ best }: { best: number }) {
         </Sheet>
       ) : null}
       {/* one ad continue per run: all 3 hearts back */}
-      {over?.kind === 'ad' ? <AdStub k={k} onDone={() => { continued.current = true; play('heart'); heartsRef.current = HEARTS; setHearts(HEARTS); setOver(null); }} /> : null}
+      {over?.kind === 'ad' ? <AdBreak k={k} onDone={(ok) => { if (!ok) { setOver({ kind: 'out' }); return; } continued.current = true; play('heart'); heartsRef.current = HEARTS; setHearts(HEARTS); setOver(null); }} /> : null}
       {over?.kind === 'end' ? (
         <Sheet k={k}>
           <SheetTitle k={k}>{ch ? (score > ch.p ? t('chWin') : t('chLoseScore').replace('{name}', ch.name)) : newBest ? t('msNewBest') : t('msRunOver')}</SheetTitle>

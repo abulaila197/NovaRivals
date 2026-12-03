@@ -1,5 +1,6 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
+import { useSparks } from '@/features/game/sparks';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TopBar } from '@/components/TopBar';
@@ -37,7 +38,8 @@ export function FreePlayScreen() {
 function FreeCard({ k, game, label }: { k: number; game: GameDef<any>; label: string }) {
   const { score } = useGameProgress(game.id);
   const { W } = useFrame();
-  return <GameCard game={game} side={<ScorePill k={cardScale(k, W)} label={label} value={score} />} onPress={() => router.push(game.route as never)} />;
+  const { pay } = useSparks();
+  return <GameCard game={game} side={<ScorePill k={cardScale(k, W)} label={label} value={score} />} onPress={() => pay(() => router.push(game.route as never))} />;
 }
 
 function ScorePill({ k, label, value }: { k: number; label: string; value: number }) {
