@@ -145,7 +145,12 @@ export function runPower(id: PowerId, c: Ctx, pods: number[]): PowerResult {
       const r = busiestLine(c, false), col = busiestLine(c, true);
       return { fix: w.filter((i) => Math.floor(i / n) === r || i % n === col) };
     }
-    case 'mind': return { fix: [...w].sort((a, b) => tapsToSolve(g, c.o[b], b) * 4 + bits(g.sol[b]) - (tapsToSolve(g, c.o[a], a) * 4 + bits(g.sol[a]))).slice(0, 3) };
+    case 'mind': {
+      // 4 stars: turns the 6 hardest tiles right, then reads the next 3 near the power and shows their taps
+      const fix = [...w].sort((a, b) => tapsToSolve(g, c.o[b], b) * 4 + bits(g.sol[b]) - (tapsToSolve(g, c.o[a], a) * 4 + bits(g.sol[a]))).slice(0, 6);
+      const done = new Set(fix);
+      return { fix, marks: fr.filter((i) => !done.has(i)).slice(0, 3).map((i) => ({ i, taps: tapsToSolve(g, c.o[i], i) })) };
+    }
     case 'warp': {
       const { on } = powerOf(g, c.o);
       const dark = pickRandom(pods.filter((p) => !on[p]), 2, c.rand);
