@@ -45,8 +45,8 @@
       [
         "react-native-google-mobile-ads",
         {
-          "androidAppId": "ca-app-pub-3940256099942544~3347511713",
-          "iosAppId": "ca-app-pub-3940256099942544~1458002511",
+          "androidAppId": "ca-app-pub-3390074715930067~2722913283",
+          "iosAppId": "ca-app-pub-3390074715930067~1334469139",
           "delayAppMeasurementInit": true,
           "userTrackingUsageDescription": "This lets us show you ads that fit you better. Ads keep Nova Rivals free."
         }
