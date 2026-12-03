@@ -177,7 +177,7 @@ def B():
     s['toggle_on'] = mix((0, pulse(784, 0.05, amp=0.3)), (0.06, pulse(1175, 0.07, amp=0.3)))
     s['toggle_off'] = mix((0, pulse(1175, 0.05, amp=0.3)), (0.06, pulse(784, 0.07, amp=0.3)))
     t = t_(2.2)
-    ph = np.cumsum(110 + 6 * np.sin(2 * np.pi * 0.5 * t)) / SR
+    ph = np.cumsum((220 if SOFT['on'] else 110) + 6 * np.sin(2 * np.pi * 0.5 * t)) / SR
     hum = lowpass(np.where(ph % 1 < 0.5, 1.0, -1.0), 500) * 0.12
     sweep = np.zeros_like(t)
     for st in (0.1, 0.8, 1.5):
@@ -217,18 +217,53 @@ def B():
     return {k: echo(v, 90, 0.18, 2) for k, v in s.items()}
 
 
+# v3 (Yazan 2026-12-03): sounds that went too deep for a phone speaker keep a higher pitch
+B2_PITCH = {'land': 1.5, 'error': 1.0, 'round_lose': 1.0}
+
+
 def B2():
     SOFT['on'] = True
     try:
-        return {k: lowpass(v, SOFT['cut']) for k, v in B().items()}
+        out = B()
+        for k, pitch in B2_PITCH.items():
+            SOFT['pitch'] = pitch
+            out[k] = B()[k]
+        SOFT['pitch'] = 0.5
+        return {k: lowpass(v, SOFT['cut']) for k, v in out.items()}
     finally:
         SOFT['on'] = False
+        SOFT['pitch'] = 0.5
+
+
+def phone_loudness(x):
+    """loudness as a phone speaker plays it: cut below ~350 Hz, loudest 50 ms window (RMS, dB)"""
+    X = np.fft.rfft(x)
+    f = np.fft.rfftfreq(len(x), 1 / SR)
+    X *= 1 / np.sqrt(1 + (350 / np.maximum(f, 1)) ** 4)
+    y = np.fft.irfft(X, len(x))
+    n = int(0.05 * SR)
+    r = max(np.sqrt(np.mean(y[i : i + n] ** 2)) for i in range(0, max(1, len(y) - n), n // 2))
+    return 20 * np.log10(r + 1e-9)
+
+
+def match(sounds, target_db):
+    """every sound to the same phone loudness; peaks stay under 0.9"""
+    out = {}
+    for k, x in sounds.items():
+        x = np.asarray(x, dtype=float)
+        x = x * 10 ** ((target_db - phone_loudness(x)) / 20)
+        peak = np.max(np.abs(x))
+        if peak > 0.9:
+            x = x / peak * 0.9  # never clip: a deep sound may end a little under the target
+        out[k] = x
+    return out
 
 
 def save(path, x, level=0.7):
     x = fade_out(np.asarray(x, dtype=float))
-    peak = np.max(np.abs(x)) or 1
-    x = x / peak * level  # same loudness for every sound, soft (no clipping)
+    if level is not None:
+        peak = np.max(np.abs(x)) or 1
+        x = x / peak * level  # peak level (first previews); None = already loudness-matched
     data = (x * 32767).astype('<i2').tobytes()
     with wave.open(path, 'wb') as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes(data)
@@ -236,9 +271,13 @@ def save(path, x, level=0.7):
 
 if __name__ == '__main__':
     out = sys.argv[1]
-    # b2 = the chosen style: half the loudness of the first preview
-    for name, fn, level in (('a', A, 0.7), ('b', B, 0.7), ('b2', B2, 0.35)):
+    sets = {'a': (A(), 0.7), 'b': (B(), 0.7), 'b2': (B2(), 0.35)}
+    # b3 = the chosen style (Retro radar, soft): 70% of the first preview's loudness, every sound matched on a
+    # phone speaker. Target = median phone loudness of v1 (peak 0.7) minus 3 dB (70%).
+    v1 = [phone_loudness(np.asarray(x) / (np.max(np.abs(x)) or 1) * 0.7) for x in sets['b'][0].values()]
+    sets['b3'] = (match(B2(), float(np.median(v1)) + 20 * np.log10(0.7)), None)
+    for name, (sounds, level) in sets.items():
         os.makedirs(f'{out}/{name}', exist_ok=True)
-        for k, v in fn().items():
+        for k, v in sounds.items():
             save(f'{out}/{name}/{k}.wav', v, level)
     print('ok')
