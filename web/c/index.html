@@ -1,7 +1,7 @@
 <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Baloo+Bhaijaan+2:wght@600;800&family=Lilita+One&display=swap" rel="stylesheet"><link rel="stylesheet" href="/style.css"><link rel="icon" href="/img/logo.webp"><title>Nova Rivals challenge</title><meta name="description" content="A friend challenged you in Nova Rivals."></head>
 <body><a id="lang" class="lang" href="#"></a><main>
 <img class="logo" src="/img/logo.webp" alt="Nova Rivals">
-<div class="card"><img id="art" class="art" src="/img/moon-camp-card.webp" alt=""><div class="pad">
+<div class="card"><img id="art" class="art" src="/img/games/moon-camp.webp" alt=""><div class="pad">
 <p id="who" class="muted"></p>
 <h1 id="game"></h1>
 <p id="what" class="muted"></p>
@@ -24,7 +24,7 @@ NR.text(T);NR.socials('soc');NR.stores();NR.switcher();
 var el=NR.el;el('noapp').textContent=t.noapp;el('open').textContent=t.open;
 function clock(s){s=Math.max(0,Math.round(+s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
 if(!G[g]){el('game').textContent=t.bad;el('open').style.display='none';return;}
-el('art').src='/img/'+g+'-card.webp';
+el('art').src='/img/games/'+g+'.webp';
 el('who').textContent=t.who.replace('{name}',name);
 el('game').textContent=G[g][L==='ar'?1:0];
 var board=q.has('l');

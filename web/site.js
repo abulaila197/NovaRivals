@@ -31,5 +31,11 @@ var NR = (function () {
     s.href = location.pathname + '?' + u.toString();
     s.textContent = other === 'ar' ? 'عربي' : 'English';
   }
-  return { lang: lang, q: q, PLAY: PLAY, APPSTORE: APPSTORE, el: el, text: text, socials: socials, stores: stores, switcher: switcher };
+  // the games, in the app's order (Yazan 2026-12-03)
+  var GAMES = [['moon-camp', 'Moon Camp', 'مخيم القمر'], ['meteor-slash', 'Meteor Slash', 'قطع النيازك'], ['power-grid', 'Power Grid', 'شبكة الطاقة'], ['sky-tower', 'Sky Tower', 'برج السحاب'], ['star-links', 'Star Links', 'رابط النجوم'], ['crystal-rush', 'Crystal Rush', 'عالم الكريستال'], ['fuel-up', 'Fuel Up', 'وقود الصاروخ'], ['crew-route', 'Crew Route', 'رحلة الطاقم']];
+  function games(id) {
+    var box = el(id); if (!box) return;
+    box.innerHTML = GAMES.map(function (g) { return '<div class="game"><img src="/img/games/' + g[0] + '.webp" alt="" loading="lazy"><span>' + (lang === 'ar' ? g[2] : g[1]) + '</span></div>'; }).join('');
+  }
+  return { lang: lang, games: games, GAMES: GAMES, q: q, PLAY: PLAY, APPSTORE: APPSTORE, el: el, text: text, socials: socials, stores: stores, switcher: switcher };
 })();
