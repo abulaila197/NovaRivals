@@ -3,13 +3,16 @@
     "name": "Nova Rivals",
     "slug": "nova-rivals",
     "scheme": "novarivals",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "backgroundColor": "#000000",
     "ios": {
       "bundleIdentifier": "com.Novagames.NovaRivals",
-      "supportsTablet": true
+      "supportsTablet": true,
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.novagames.novarivals",
@@ -20,7 +23,11 @@
         "backgroundColor": "#3A1E10"
       },
       "permissions": [
-        "com.google.android.gms.permission.AD_ID"
+        "com.google.android.gms.permission.AD_ID",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
       ]
     },
     "web": {
@@ -48,13 +55,29 @@
           "androidAppId": "ca-app-pub-3390074715930067~2722913283",
           "iosAppId": "ca-app-pub-3390074715930067~1334469139",
           "delayAppMeasurementInit": true,
-          "userTrackingUsageDescription": "This lets us show you ads that fit you better. Ads keep Nova Rivals free."
+          "userTrackingUsageDescription": "This lets us show you ads that fit you better. Ads keep Nova Rivals free.",
+          "skAdNetworkItems": [
+            "cstr6suwn9.skadnetwork"
+          ]
+        }
+      ],
+      [
+        "expo-tracking-transparency",
+        {
+          "userTrackingPermission": "This lets us show you ads that fit you better. Ads keep Nova Rivals free."
         }
       ]
     ],
     "experiments": {
       "typedRoutes": false
     },
-    "icon": "./assets/images/icon.png"
+    "icon": "./assets/images/icon.png",
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "bad6d2a7-2a37-4c47-af86-9f82a5eb9bc3"
+      }
+    },
+    "owner": "mednova"
   }
 }
