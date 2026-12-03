@@ -1,11 +1,24 @@
 import { Platform } from 'react-native';
 import mobileAds, { AdEventType, AdsConsent, AdsConsentPrivacyOptionsRequirementStatus, MaxAdContentRating, RewardedAd, RewardedAdEventType, TestIds } from 'react-native-google-mobile-ads';
+import { getTrackingPermissionsAsync, requestTrackingPermissionsAsync } from 'expo-tracking-transparency';
 import { AD_UNITS } from './keys';
 
 /**
  * AdMob rewarded ads (Yazan 2026-12-03: only ads the player chooses to watch, no interstitials).
  * Google's consent form (UMP) is gathered first; ads are only requested once consent allows it.
+ * On iPhone, Apple's "Allow tracking?" prompt follows, once, before the SDK starts (App Privacy says ads track).
  */
+
+/** iPhone only: ask Apple's tracking question once; any answer is fine, ads still play without tracking */
+async function askTracking(): Promise<void> {
+  if (Platform.OS !== 'ios') return;
+  try {
+    const now = await getTrackingPermissionsAsync();
+    if (now.status === 'undetermined' && now.canAskAgain) await requestTrackingPermissionsAsync();
+  } catch {
+    // older iOS without the prompt: nothing to ask
+  }
+}
 const unit = () => {
   const real = Platform.OS === 'ios' ? AD_UNITS.ios : AD_UNITS.android;
   return __DEV__ || !real ? TestIds.REWARDED : real;
@@ -26,6 +39,7 @@ export function initAds(): Promise<void> {
       } catch {
         // no consent service (offline): ads are tried again on the next start
       }
+      await askTracking();
       try {
         // the app is rated 13+ (Yazan 2026-12-03): keep ads to Teen content and below
         await mobileAds().setRequestConfiguration({ maxAdContentRating: MaxAdContentRating.T });

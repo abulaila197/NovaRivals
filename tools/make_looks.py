@@ -50,7 +50,7 @@ for cid in ORDER:
         _, n, slug = f.split('-', 2)
         p = f'assets/characters/skins/{cid}-s{n}.webp'; w, h = Image.open(ROOT + '/' + p).size
         paid = slug == PAID.get(cid)
-        un = f"unlock: 'paid', price: '2 $', bonus: {PAID_SKIN_BONUS}" if paid else f"unlock: 'mission', bonus: {SKIN_BONUS[i]}"
+        un = f"unlock: 'paid', price: '$1.99', bonus: {PAID_SKIN_BONUS}" if paid else f"unlock: 'mission', bonus: {SKIN_BONUS[i]}"
         ts.append(f"    {{ id: 's{n}', label: {{ en: {json.dumps(en(slug))}, ar: {json.dumps(AR[slug], ensure_ascii=False)} }}, src: require('../../../{p}'), w: {w}, h: {h}, {un} }},")
     ts.append("  ], weapons: [")
     for n in (1, 2, 3):

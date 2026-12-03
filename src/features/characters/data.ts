@@ -41,8 +41,8 @@ export const CHARACTERS: CharDef[] = [
   { id: 'cortex', stars: 4, w: 482, h: 661, name: { en: 'Cortex', ar: 'كورتكس' }, full: require('../../../assets/characters/full/cortex.webp'), stamp: require('../../../assets/characters/stamps/cortex.webp'), grey: require('../../../assets/characters/stamps-grey/cortex.webp'), head: 13, feet: 658, mult: 1, unlock: { kind: 'mission', steps: 8 } },
   { id: 'zenith', stars: 4, w: 639, h: 705, name: { en: 'Zenith', ar: 'زينيث' }, full: require('../../../assets/characters/full/zenith.webp'), stamp: require('../../../assets/characters/stamps/zenith.webp'), grey: require('../../../assets/characters/stamps-grey/zenith.webp'), head: 20, feet: 705, mult: 1, unlock: { kind: 'mission', steps: 8 } },
   { id: 'argo', stars: 5, w: 531, h: 681, name: { en: 'Argo', ar: 'آرغو' }, full: require('../../../assets/characters/full/argo.webp'), stamp: require('../../../assets/characters/stamps/argo.webp'), grey: require('../../../assets/characters/stamps-grey/argo.webp'), head: 12, feet: 676, mult: 1, unlock: { kind: 'mission', steps: 10 } },
-  { id: 'sovereign', stars: 5, w: 534, h: 756, name: { en: 'Sovereign', ar: 'سوفرين' }, full: require('../../../assets/characters/full/sovereign.webp'), stamp: require('../../../assets/characters/stamps/sovereign.webp'), grey: require('../../../assets/characters/stamps-grey/sovereign.webp'), head: 129, feet: 762, mult: 1, unlock: { kind: 'paid', price: '5 $' } },
-  { id: 'halo', stars: 5, w: 666, h: 835, name: { en: 'Halo', ar: 'هالو' }, full: require('../../../assets/characters/full/halo.webp'), stamp: require('../../../assets/characters/stamps/halo.webp'), grey: require('../../../assets/characters/stamps-grey/halo.webp'), head: 100, feet: 835, mult: 1.12, unlock: { kind: 'paid', price: '5 $' } },
+  { id: 'sovereign', stars: 5, w: 534, h: 756, name: { en: 'Sovereign', ar: 'سوفرين' }, full: require('../../../assets/characters/full/sovereign.webp'), stamp: require('../../../assets/characters/stamps/sovereign.webp'), grey: require('../../../assets/characters/stamps-grey/sovereign.webp'), head: 129, feet: 762, mult: 1, unlock: { kind: 'paid', price: '$4.99' } },
+  { id: 'halo', stars: 5, w: 666, h: 835, name: { en: 'Halo', ar: 'هالو' }, full: require('../../../assets/characters/full/halo.webp'), stamp: require('../../../assets/characters/stamps/halo.webp'), grey: require('../../../assets/characters/stamps-grey/halo.webp'), head: 100, feet: 835, mult: 1.12, unlock: { kind: 'paid', price: '$4.99' } },
 ];
 
 export const CHAR_BY_ID = Object.fromEntries(CHARACTERS.map((c) => [c.id, c])) as Record<CharId, CharDef>;
@@ -69,7 +69,7 @@ export function effectTimeBonus(id: CharId) {
 export const BASE_RECHARGE_MIN = 15;
 export const SET_RECHARGE_CUT_MIN = 2;
 export const FULL_SET_RECHARGE_MIN = 5;
-export const SPARKS_SUB_PRICE = '3 $';
+export const SPARKS_SUB_PRICE = '$2.99';
 /** star ranks whose characters are all owned */
 export function completedSets(owned: Iterable<CharId>) {
   const have = new Set(owned);

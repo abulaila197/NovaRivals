@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Linking, Pressable, Text, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming, ZoomIn, type SharedValue } from 'react-native-reanimated';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { getPrefs, onPrefs, play, setPrefs, type Prefs } from '@/features/sound';
@@ -11,6 +11,7 @@ import { DropsRow } from '@/features/albums/DropsRow';
 import type { Drop } from '@/features/albums/store';
 import { privacyChoicesNeeded, showPrivacyChoices, showRewarded } from '@/lib/ads';
 import { useShop } from '@/features/shop/store';
+import { SITE } from '@/features/social/links';
 import { ALL_HELPERS, type BoxPrize, type HelperId } from './wallet';
 
 export const HELPER_ART: Record<HelperId, number> = {
@@ -193,7 +194,7 @@ export function usePrefs() {
 
 /** Settings: sound, vibration and character chats on/off. */
 export function SettingsSheet({ k, onClose }: { k: number; onClose: () => void }) {
-  const { t, heavyFont, lang } = useI18n();
+  const { t, heavyFont, lang, isRTL } = useI18n();
   const p = usePrefs();
   const shop = useShop();
   const [note, setNote] = useState<string | null>(null);
@@ -228,6 +229,10 @@ export function SettingsSheet({ k, onClose }: { k: number; onClose: () => void }
         {link(t('restore'), restore)}
         {/* only where the law asks for it (EEA / UK): the player can change their ad consent */}
         {privacyChoicesNeeded() ? link(t('privacyChoices'), () => { showPrivacyChoices(); }) : null}
+        <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', justifyContent: 'center', gap: 18 * k }}>
+          {link(t('termsLink'), () => { Linking.openURL(`${SITE}/terms/`).catch(() => {}); })}
+          {link(t('privacyLink'), () => { Linking.openURL(`${SITE}/privacy/`).catch(() => {}); })}
+        </View>
       </View>
       <BigButton k={k} tone="cream" label={t('close')} onPress={onClose} />
     </Sheet>

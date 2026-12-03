@@ -16,10 +16,10 @@ export const UNLIMITED_ID = 'nr_unlimited_monthly';
 export const charProductId = (c: CharId) => `nr_char_${c}`;
 export const skinProductId = (c: CharId, look: string) => `nr_skin_${c}_${look}`;
 
-export const CHAR_PRODUCTS: Product[] = CHARACTERS.filter((c) => c.unlock.kind === 'paid').map((c) => ({ id: charProductId(c.id), kind: 'char', char: c.id, fallback: '$5' }));
+export const CHAR_PRODUCTS: Product[] = CHARACTERS.filter((c) => c.unlock.kind === 'paid').map((c) => ({ id: charProductId(c.id), kind: 'char', char: c.id, fallback: '$4.99' }));
 export const SKIN_PRODUCTS: Product[] = CHARACTERS.flatMap((c) =>
-  (LOOKS[c.id]?.skins ?? []).filter((l) => l.unlock === 'paid').map((l): Product => ({ id: skinProductId(c.id, l.id), kind: 'skin', char: c.id, look: l.id, fallback: '$2' })),
+  (LOOKS[c.id]?.skins ?? []).filter((l) => l.unlock === 'paid').map((l): Product => ({ id: skinProductId(c.id, l.id), kind: 'skin', char: c.id, look: l.id, fallback: '$1.99' })),
 );
-export const SUB_PRODUCT: Product = { id: UNLIMITED_ID, kind: 'sub', fallback: '$3' };
+export const SUB_PRODUCT: Product = { id: UNLIMITED_ID, kind: 'sub', fallback: '$2.99' };
 export const ONE_TIME_IDS = [...CHAR_PRODUCTS, ...SKIN_PRODUCTS].map((p) => p.id);
 export const PRODUCT_BY_ID: Record<string, Product> = Object.fromEntries([...CHAR_PRODUCTS, ...SKIN_PRODUCTS, SUB_PRODUCT].map((p) => [p.id, p]));
