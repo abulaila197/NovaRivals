@@ -123,22 +123,39 @@ def A():
 
 
 # ---------- style B: retro radar ----------
+# B2 (Yazan 2026-12-03: Retro radar, much quieter and less sharp): one octave lower, rounded wave instead of a
+# square, nothing above ~1.5 kHz, soft starts
+SOFT = {'on': False, 'pitch': 0.5, 'cut': 1500, 'a': 0.012}
+
+
+def wave_(ph, duty):
+    if SOFT['on']:
+        return np.tanh(1.6 * np.sin(2 * np.pi * ph)) / np.tanh(1.6)
+    return np.where(ph % 1 < duty, 1.0, -1.0)
+
+
 def pulse(f, d, duty=0.35, amp=0.5, cut=3000, a=0.003, dk=None):
     t = t_(d)
-    x = np.where((f * t) % 1 < duty, 1.0, -1.0)
+    if SOFT['on']:
+        f, cut, a = f * SOFT['pitch'], min(cut, SOFT['cut']), max(a, SOFT['a'])
+    x = wave_(f * t, duty)
     return lowpass(x, cut) * env(len(t), a, dk or d, 4) * amp
 
 
 def sweep_sq(f0, f1, d, amp=0.4, cut=2600, duty=0.4):
     t = t_(d)
+    if SOFT['on']:
+        f0, f1, cut = f0 * SOFT['pitch'], f1 * SOFT['pitch'], min(cut, SOFT['cut'])
     f = f0 * (f1 / f0) ** (t / d)
     ph = np.cumsum(f) / SR
-    x = np.where(ph % 1 < duty, 1.0, -1.0)
+    x = wave_(ph, duty)
     return lowpass(x, cut) * np.sin(np.pi * t / d) ** 0.7 * amp
 
 
 def ping(f, d=0.6, amp=0.5):
     t = t_(d)
+    if SOFT['on']:
+        f = f * SOFT['pitch']
     x = np.sin(2 * np.pi * f * t) * np.exp(-6 * t / d) + 0.3 * np.sin(2 * np.pi * f * 2 * t) * np.exp(-12 * t / d)
     return x * amp
 
@@ -200,10 +217,18 @@ def B():
     return {k: echo(v, 90, 0.18, 2) for k, v in s.items()}
 
 
-def save(path, x):
+def B2():
+    SOFT['on'] = True
+    try:
+        return {k: lowpass(v, SOFT['cut']) for k, v in B().items()}
+    finally:
+        SOFT['on'] = False
+
+
+def save(path, x, level=0.7):
     x = fade_out(np.asarray(x, dtype=float))
     peak = np.max(np.abs(x)) or 1
-    x = x / peak * 0.7  # same loudness for every sound, soft (no clipping)
+    x = x / peak * level  # same loudness for every sound, soft (no clipping)
     data = (x * 32767).astype('<i2').tobytes()
     with wave.open(path, 'wb') as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes(data)
@@ -211,8 +236,9 @@ def save(path, x):
 
 if __name__ == '__main__':
     out = sys.argv[1]
-    for name, fn in (('a', A), ('b', B)):
+    # b2 = the chosen style: half the loudness of the first preview
+    for name, fn, level in (('a', A, 0.7), ('b', B, 0.7), ('b2', B2, 0.35)):
         os.makedirs(f'{out}/{name}', exist_ok=True)
         for k, v in fn().items():
-            save(f'{out}/{name}/{k}.wav', v)
+            save(f'{out}/{name}/{k}.wav', v, level)
     print('ok')
