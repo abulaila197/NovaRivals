@@ -9,7 +9,7 @@ export const LOOKS: Record<string, CharLooks> = {
     { id: 's1', label: { en: "Bunny", ar: "الأرنب" }, src: require('../../../assets/characters/skins/bibo-s1.webp'), w: 651, h: 856, unlock: 'mission', bonus: 10 },
     { id: 's2', label: { en: "Knight", ar: "الفارس" }, src: require('../../../assets/characters/skins/bibo-s2.webp'), w: 716, h: 855, unlock: 'mission', bonus: 20 },
     { id: 's3', label: { en: "Ice Cream", ar: "الآيس كريم" }, src: require('../../../assets/characters/skins/bibo-s3.webp'), w: 737, h: 863, unlock: 'mission', bonus: 30 },
-    { id: 's4', label: { en: "Little Chef", ar: "الطاهي" }, src: require('../../../assets/characters/skins/bibo-s4.webp'), w: 689, h: 872, unlock: 'paid', price: '2 $', bonus: 50 },
+    { id: 's4', label: { en: "Little Chef", ar: "الطاهي" }, src: require('../../../assets/characters/skins/bibo-s4.webp'), w: 689, h: 872, unlock: 'paid', price: '$1.99', bonus: 50 },
   ], weapons: [
     { id: 'w1', label: { en: 'Weapon 1', ar: 'سلاح 1' }, src: require('../../../assets/characters/looks/bibo-w1.webp'), w: 270, h: 671, unlock: 'mission', bonus: 10 },
     { id: 'w2', label: { en: 'Weapon 2', ar: 'سلاح 2' }, src: require('../../../assets/characters/looks/bibo-w2.webp'), w: 294, h: 671, unlock: 'mission', bonus: 20 },
@@ -69,7 +69,7 @@ export const LOOKS: Record<string, CharLooks> = {
     { id: 's1', label: { en: "Sumo", ar: "السومو" }, src: require('../../../assets/characters/skins/bulwark-s1.webp'), w: 811, h: 862, unlock: 'mission', bonus: 10 },
     { id: 's3', label: { en: "Teddy Bear", ar: "الدبدوب" }, src: require('../../../assets/characters/skins/bulwark-s3.webp'), w: 793, h: 855, unlock: 'mission', bonus: 20 },
     { id: 's4', label: { en: "Football", ar: "لاعب الكرة" }, src: require('../../../assets/characters/skins/bulwark-s4.webp'), w: 846, h: 831, unlock: 'mission', bonus: 30 },
-    { id: 's2', label: { en: "Samurai", ar: "الساموراي" }, src: require('../../../assets/characters/skins/bulwark-s2.webp'), w: 750, h: 893, unlock: 'paid', price: '2 $', bonus: 50 },
+    { id: 's2', label: { en: "Samurai", ar: "الساموراي" }, src: require('../../../assets/characters/skins/bulwark-s2.webp'), w: 750, h: 893, unlock: 'paid', price: '$1.99', bonus: 50 },
   ], weapons: [
     { id: 'w1', label: { en: 'Weapon 1', ar: 'سلاح 1' }, src: require('../../../assets/characters/looks/bulwark-w1.webp'), w: 212, h: 631, unlock: 'mission', bonus: 10 },
     { id: 'w2', label: { en: 'Weapon 2', ar: 'سلاح 2' }, src: require('../../../assets/characters/looks/bulwark-w2.webp'), w: 414, h: 631, unlock: 'mission', bonus: 20 },
@@ -79,7 +79,7 @@ export const LOOKS: Record<string, CharLooks> = {
     { id: 's1', label: { en: "Ninja", ar: "النينجا" }, src: require('../../../assets/characters/skins/vex-s1.webp'), w: 418, h: 786, unlock: 'mission', bonus: 10 },
     { id: 's2', label: { en: "Ballerina", ar: "راقصة الباليه" }, src: require('../../../assets/characters/skins/vex-s2.webp'), w: 470, h: 913, unlock: 'mission', bonus: 20 },
     { id: 's3', label: { en: "Crystal Mage", ar: "ساحر الكريستال" }, src: require('../../../assets/characters/skins/vex-s3.webp'), w: 580, h: 812, unlock: 'mission', bonus: 30 },
-    { id: 's4', label: { en: "Garden Fairy", ar: "الجنية" }, src: require('../../../assets/characters/skins/vex-s4.webp'), w: 541, h: 811, unlock: 'paid', price: '2 $', bonus: 50 },
+    { id: 's4', label: { en: "Garden Fairy", ar: "الجنية" }, src: require('../../../assets/characters/skins/vex-s4.webp'), w: 541, h: 811, unlock: 'paid', price: '$1.99', bonus: 50 },
   ], weapons: [
     { id: 'w1', label: { en: 'Weapon 1', ar: 'سلاح 1' }, src: require('../../../assets/characters/looks/vex-w1.webp'), w: 156, h: 632, unlock: 'mission', bonus: 10 },
     { id: 'w2', label: { en: 'Weapon 2', ar: 'سلاح 2' }, src: require('../../../assets/characters/looks/vex-w2.webp'), w: 94, h: 632, unlock: 'mission', bonus: 20 },
@@ -89,7 +89,7 @@ export const LOOKS: Record<string, CharLooks> = {
     { id: 's1', label: { en: "Weather Reporter", ar: "مذيع الطقس" }, src: require('../../../assets/characters/skins/nimbus-s1.webp'), w: 586, h: 809, unlock: 'mission', bonus: 10 },
     { id: 's2', label: { en: "Rainy Day", ar: "يوم ممطر" }, src: require('../../../assets/characters/skins/nimbus-s2.webp'), w: 740, h: 920, unlock: 'mission', bonus: 20 },
     { id: 's4', label: { en: "Snowman", ar: "رجل الثلج" }, src: require('../../../assets/characters/skins/nimbus-s4.webp'), w: 632, h: 902, unlock: 'mission', bonus: 30 },
-    { id: 's3', label: { en: "Sky Knight", ar: "فارس السماء" }, src: require('../../../assets/characters/skins/nimbus-s3.webp'), w: 575, h: 914, unlock: 'paid', price: '2 $', bonus: 50 },
+    { id: 's3', label: { en: "Sky Knight", ar: "فارس السماء" }, src: require('../../../assets/characters/skins/nimbus-s3.webp'), w: 575, h: 914, unlock: 'paid', price: '$1.99', bonus: 50 },
   ], weapons: [
     { id: 'w1', label: { en: 'Weapon 1', ar: 'سلاح 1' }, src: require('../../../assets/characters/looks/nimbus-w1.webp'), w: 169, h: 629, unlock: 'mission', bonus: 10 },
     { id: 'w2', label: { en: 'Weapon 2', ar: 'سلاح 2' }, src: require('../../../assets/characters/looks/nimbus-w2.webp'), w: 237, h: 629, unlock: 'mission', bonus: 20 },
@@ -99,7 +99,7 @@ export const LOOKS: Record<string, CharLooks> = {
     { id: 's1', label: { en: "Firefighter", ar: "الإطفائي" }, src: require('../../../assets/characters/skins/ember-s1.webp'), w: 611, h: 856, unlock: 'mission', bonus: 10 },
     { id: 's3', label: { en: "Grumpy Cat", ar: "القط الغاضب" }, src: require('../../../assets/characters/skins/ember-s3.webp'), w: 542, h: 815, unlock: 'mission', bonus: 20 },
     { id: 's4', label: { en: "Grumpy Chef", ar: "الطاهي الغاضب" }, src: require('../../../assets/characters/skins/ember-s4.webp'), w: 550, h: 925, unlock: 'mission', bonus: 30 },
-    { id: 's2', label: { en: "Volcano Knight", ar: "فارس البركان" }, src: require('../../../assets/characters/skins/ember-s2.webp'), w: 509, h: 837, unlock: 'paid', price: '2 $', bonus: 50 },
+    { id: 's2', label: { en: "Volcano Knight", ar: "فارس البركان" }, src: require('../../../assets/characters/skins/ember-s2.webp'), w: 509, h: 837, unlock: 'paid', price: '$1.99', bonus: 50 },
   ], weapons: [
     { id: 'w1', label: { en: 'Weapon 1', ar: 'سلاح 1' }, src: require('../../../assets/characters/looks/ember-w1.webp'), w: 119, h: 635, unlock: 'mission', bonus: 10 },
     { id: 'w2', label: { en: 'Weapon 2', ar: 'سلاح 2' }, src: require('../../../assets/characters/looks/ember-w2.webp'), w: 394, h: 635, unlock: 'mission', bonus: 20 },
@@ -109,7 +109,7 @@ export const LOOKS: Record<string, CharLooks> = {
     { id: 's1', label: { en: "Detective", ar: "المحقق" }, src: require('../../../assets/characters/skins/cortex-s1.webp'), w: 640, h: 815, unlock: 'mission', bonus: 10 },
     { id: 's2', label: { en: "Mad Scientist", ar: "العالم المجنون" }, src: require('../../../assets/characters/skins/cortex-s2.webp'), w: 520, h: 779, unlock: 'mission', bonus: 20 },
     { id: 's3', label: { en: "Tourist Dad", ar: "الأب السائح" }, src: require('../../../assets/characters/skins/cortex-s3.webp'), w: 563, h: 776, unlock: 'mission', bonus: 30 },
-    { id: 's4', label: { en: "Magician", ar: "الساحر" }, src: require('../../../assets/characters/skins/cortex-s4.webp'), w: 784, h: 765, unlock: 'paid', price: '2 $', bonus: 50 },
+    { id: 's4', label: { en: "Magician", ar: "الساحر" }, src: require('../../../assets/characters/skins/cortex-s4.webp'), w: 784, h: 765, unlock: 'paid', price: '$1.99', bonus: 50 },
   ], weapons: [
     { id: 'w1', label: { en: 'Weapon 1', ar: 'سلاح 1' }, src: require('../../../assets/characters/looks/cortex-w1.webp'), w: 122, h: 596, unlock: 'mission', bonus: 10 },
     { id: 'w2', label: { en: 'Weapon 2', ar: 'سلاح 2' }, src: require('../../../assets/characters/looks/cortex-w2.webp'), w: 73, h: 596, unlock: 'mission', bonus: 20 },
@@ -119,7 +119,7 @@ export const LOOKS: Record<string, CharLooks> = {
     { id: 's1', label: { en: "Pilot", ar: "الطيار" }, src: require('../../../assets/characters/skins/zenith-s1.webp'), w: 589, h: 742, unlock: 'mission', bonus: 10 },
     { id: 's3', label: { en: "Chicken", ar: "الدجاجة" }, src: require('../../../assets/characters/skins/zenith-s3.webp'), w: 687, h: 829, unlock: 'mission', bonus: 20 },
     { id: 's4', label: { en: "Space Explorer", ar: "مستكشف الفضاء" }, src: require('../../../assets/characters/skins/zenith-s4.webp'), w: 612, h: 760, unlock: 'mission', bonus: 30 },
-    { id: 's2', label: { en: "Rock Star", ar: "نجم الروك" }, src: require('../../../assets/characters/skins/zenith-s2.webp'), w: 690, h: 738, unlock: 'paid', price: '2 $', bonus: 50 },
+    { id: 's2', label: { en: "Rock Star", ar: "نجم الروك" }, src: require('../../../assets/characters/skins/zenith-s2.webp'), w: 690, h: 738, unlock: 'paid', price: '$1.99', bonus: 50 },
   ], weapons: [
     { id: 'w1', label: { en: 'Weapon 1', ar: 'سلاح 1' }, src: require('../../../assets/characters/looks/zenith-w1.webp'), w: 159, h: 592, unlock: 'mission', bonus: 10 },
     { id: 'w2', label: { en: 'Weapon 2', ar: 'سلاح 2' }, src: require('../../../assets/characters/looks/zenith-w2.webp'), w: 213, h: 592, unlock: 'mission', bonus: 20 },
@@ -129,7 +129,7 @@ export const LOOKS: Record<string, CharLooks> = {
     { id: 's2', label: { en: "Pizza", ar: "البيتزا" }, src: require('../../../assets/characters/skins/argo-s2.webp'), w: 751, h: 859, unlock: 'mission', bonus: 10 },
     { id: 's3', label: { en: "Shadow Hood", ar: "قلنسوة الظل" }, src: require('../../../assets/characters/skins/argo-s3.webp'), w: 557, h: 843, unlock: 'mission', bonus: 20 },
     { id: 's4', label: { en: "Cyber Hacker", ar: "الهاكر" }, src: require('../../../assets/characters/skins/argo-s4.webp'), w: 519, h: 846, unlock: 'mission', bonus: 30 },
-    { id: 's1', label: { en: "Admiral", ar: "الأدميرال" }, src: require('../../../assets/characters/skins/argo-s1.webp'), w: 520, h: 883, unlock: 'paid', price: '2 $', bonus: 50 },
+    { id: 's1', label: { en: "Admiral", ar: "الأدميرال" }, src: require('../../../assets/characters/skins/argo-s1.webp'), w: 520, h: 883, unlock: 'paid', price: '$1.99', bonus: 50 },
   ], weapons: [
     { id: 'w1', label: { en: 'Weapon 1', ar: 'سلاح 1' }, src: require('../../../assets/characters/looks/argo-w1.webp'), w: 115, h: 634, unlock: 'mission', bonus: 10 },
     { id: 'w2', label: { en: 'Weapon 2', ar: 'سلاح 2' }, src: require('../../../assets/characters/looks/argo-w2.webp'), w: 104, h: 634, unlock: 'mission', bonus: 20 },
