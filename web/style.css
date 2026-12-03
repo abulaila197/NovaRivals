@@ -5,10 +5,10 @@ body[dir=rtl]{font-family:"Baloo Bhaijaan 2","Baloo 2",system-ui,sans-serif}
 main{max-width:520px;margin:0 auto;padding:20px 16px 40px}
 .logo{display:block;width:140px;margin:8px auto 4px}
 .card{background:var(--cream);border-radius:22px;box-shadow:0 6px 0 #D9C3A0,0 14px 28px rgba(58,30,16,.15);overflow:hidden;margin:16px 0}
-.card img.art{width:100%;display:block;aspect-ratio:16/9;object-fit:cover}
+.card img.art{width:100%;display:block;aspect-ratio:704/454;object-fit:cover}
 .pad{padding:16px 18px 20px;text-align:center}
 h1{font-family:"Lilita One","Baloo 2",sans-serif;font-weight:400;font-size:30px;margin:6px 0}
-body[dir=rtl] h1{font-family:"Baloo Bhaijaan 2",sans-serif;font-weight:800}
+body[dir=rtl] h1{font-family:"Baloo Bhaijaan 2",sans-serif;font-weight:800;font-size:25px}
 h2{font-size:20px;margin:22px 0 6px}
 p{font-size:17px;line-height:1.55;margin:6px 0}
 .big{font-family:"Lilita One",sans-serif;font-size:56px;line-height:1;margin:8px 0;color:var(--brown)}
@@ -24,3 +24,8 @@ footer a{color:var(--mid);margin:0 8px}
 .lang{position:absolute;top:14px;inset-inline-end:16px;font:800 15px "Baloo 2",sans-serif;color:var(--mid);text-decoration:none;background:var(--cream);padding:4px 12px;border-radius:12px}
 .doc{text-align:start}
 .doc p,.doc li{font-size:16px}
+.games{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}
+.game{background:var(--cream);border-radius:18px;overflow:hidden;box-shadow:0 4px 0 #D9C3A0,0 10px 20px rgba(58,30,16,.12)}
+.game img{display:block;width:100%;aspect-ratio:704/454;object-fit:cover}
+.game span{display:block;padding:6px 10px 8px;font:400 17px "Lilita One",sans-serif;text-align:center}
+body[dir=rtl] .game span{font:800 17px "Baloo Bhaijaan 2",sans-serif}
