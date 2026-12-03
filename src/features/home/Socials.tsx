@@ -42,7 +42,7 @@ function Glyph({ id, s, fg, bg }: { id: Id; s: number; fg: string; bg: string })
  * Each icon in its own brand colour (Yazan 2026-12-02).
  */
 export function Socials({ k, bottom }: { k: number; bottom: number }) {
-  const d = 38 * k;
+  const d = Math.max(30, 32 * k);
   const { addSparks } = useWallet();
   // pages already visited (no gift left); null = not read yet (no badges until then)
   const [got, setGot] = useState<Id[] | null>(null);
@@ -72,7 +72,7 @@ export function Socials({ k, bottom }: { k: number; bottom: number }) {
     Linking.openURL(LINKS[id]).catch(() => {});
   };
   return (
-    <View style={{ position: 'absolute', left: 0, right: 0, bottom, flexDirection: 'row', justifyContent: 'center', gap: 14 * k }}>
+    <View style={{ position: 'absolute', left: 0, right: 0, bottom, flexDirection: 'row', justifyContent: 'center', gap: 16 * k }}>
       {ORDER.map((id) => {
         const bg = BRAND[id];
         const gift = !!got && !got.includes(id);
@@ -81,9 +81,9 @@ export function Socials({ k, bottom }: { k: number; bottom: number }) {
             <Pressable accessibilityRole="link" accessibilityLabel={id} onPress={() => open(id)}
               style={({ pressed }) => ({ width: d, height: d, borderRadius: d / 2, backgroundColor: bg, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.92 : 1 }],
                 shadowColor: '#5A3418', shadowOpacity: 0.18, shadowRadius: 4 * k, shadowOffset: { width: 0, height: 2 * k }, elevation: 2 })}>
-              <Glyph id={id} s={20 * k} fg="#FFFFFF" bg={bg} />
+              <Glyph id={id} s={d * 0.5} fg="#FFFFFF" bg={bg} />
             </Pressable>
-            {gift ? <GiftBadge k={k} /> : null}
+            {gift ? <GiftBadge k={k} d={d} /> : null}
             {pop?.id === id ? (
               <Animated.View key={pop.at} entering={ZoomIn.springify().damping(9)} exiting={FadeOut.duration(200)} pointerEvents="none" style={{ position: 'absolute', bottom: d + 6 * k, left: -30 * k, right: -30 * k, alignItems: 'center' }}>
                 <SparkAmount k={k} n={FOLLOW_GIFT} size={16} />
@@ -114,11 +114,18 @@ function SparkAmount({ k, n, size }: { k: number; n: number; size: number }) {
   );
 }
 
-/** the gift still waiting on an icon: a small "+10 bolt" tag on its top corner */
-function GiftBadge({ k }: { k: number }) {
+/**
+ * the gift still waiting on an icon: a compact "+10 bolt" tag centred on the icon's top edge, no wider than the icon
+ * (Yazan 2026-12-03). Its text never drops under 9 px so it stays readable on the smallest phones.
+ */
+function GiftBadge({ k, d }: { k: number; d: number }) {
+  const fs = Math.max(9, 9 * k);
   return (
-    <View pointerEvents="none" style={{ position: 'absolute', top: -9 * k, right: -12 * k }}>
-      <SparkAmount k={k} n={FOLLOW_GIFT} size={10} />
+    <View pointerEvents="none" style={{ position: 'absolute', top: -fs * 0.75, left: 0, right: 0, alignItems: 'center' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 1, maxWidth: d + 4, backgroundColor: C.brownDark, borderRadius: fs, paddingHorizontal: fs * 0.4, borderWidth: 1.5, borderColor: '#FFF8EC' }}>
+        <Text style={{ fontFamily: F.title, fontSize: fs, lineHeight: fs * 1.3, color: '#FFFFFF' }}>+{FOLLOW_GIFT}</Text>
+        <Svg width={fs * 0.62} height={fs * 0.78} viewBox="0 0 16 18"><Path d="M9 0 1 10h6l-1 8 9-11H9z" fill={C.spark} /></Svg>
+      </View>
     </View>
   );
 }
