@@ -24,6 +24,7 @@ import { setModes, useModes, type CoopRun } from './store';
 import { PIECES } from '@/features/albums/data';
 import { DropsRow } from '@/features/albums/DropsRow';
 import { useAlbums, type Drop } from '@/features/albums/store';
+import { track } from '@/features/quests/bus';
 
 const BACKDROP = require('../../../assets/images/backdrop.webp');
 
@@ -98,6 +99,7 @@ function CoopRunView({ game: def, you, mate, board }: { game: GameDef<any>; you:
     if (phaseRef.current === 'over') return;
     phaseRef.current = 'over';
     setPhase('over');
+    track({ t: 'coop', game: def.id, clear: all });
     // clearing every game is the Co-op win: puzzle pieces (Yazan 2026-12-03: 2 per rival-mode win)
     if (all) setDrops(grant(PIECES.rivalWin));
     play(all ? 'win' : 'wrong');

@@ -13,6 +13,7 @@ import { say } from '@/features/rivals/chats';
 import { featuredRival, type Rival } from '@/features/rivals/rival';
 import { play } from '@/features/sound';
 import { Bubble, OpeningChat, useChatOn } from '@/features/versus/Chat';
+import { track } from '@/features/quests/bus';
 import { Match } from '@/features/versus/Match';
 import { roundWins } from '@/features/versus/ResultCinematic';
 import { useYou } from '@/features/versus/you';
@@ -77,6 +78,7 @@ export function TournamentScreen({ game, tier }: { game: GameDef<any>; tier: Tie
         replayWithAd
         onQuit={() => setView('hub')}
         onDone={(r) => {
+          track({ t: 'match', game: game.id, mode: 'tournament', tier, win: r.youWin, hits: r.hits, clean: r.clean, sweep: r.youWin && roundWins(r.rounds).rival === 0 });
           let next = playTourStage(game, T, roundWins(r.rounds));
           // knocked out: the rest of the bracket plays out
           while (next.out && next.stages[next.stage].length > 1) next = playTourStage(game, next, null);
@@ -120,6 +122,7 @@ export function TournamentScreen({ game, tier }: { game: GameDef<any>; tier: Tie
             const champ = T.stages[T.stage][0];
             const inFinal = (T.stages[2] ?? []).includes(-1);
             if (!T.rewarded) {
+              track({ t: 'tour', game: game.id, tier, result: champ === -1 ? 'champion' : inFinal ? 'final' : 'out' });
               if (champ === -1) { addSparks(PRIZE.champion); winTier(game.id, 'tournament', tier); } else if (inFinal) addSparks(PRIZE.final);
             }
             put(undefined);

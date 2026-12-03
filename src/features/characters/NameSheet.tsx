@@ -32,7 +32,7 @@ export function NameSheet({ k, open, initial, onSave, onClose }: { k: number; op
               autoFocus
               returnKeyType="done"
               onSubmitEditing={() => name && onSave(name)}
-              style={{ flex: 1, height: 48 * k, borderRadius: 14 * k, backgroundColor: '#F3E5CC', paddingHorizontal: 14 * k, fontFamily: heavyFont, fontSize: 18 * k, color: C.brownDark, textAlign: isRTL ? 'right' : 'left' }}
+              style={{ flex: 1, minWidth: 0, height: 48 * k, borderRadius: 14 * k, backgroundColor: '#F3E5CC', paddingHorizontal: 14 * k, fontFamily: heavyFont, fontSize: 18 * k, color: C.brownDark, textAlign: isRTL ? 'right' : 'left' }}
             />
             <Pressable accessibilityRole="button" accessibilityLabel={t('randomName')} onPress={roll}
               style={({ pressed }) => ({ width: 48 * k, height: 48 * k, borderRadius: 14 * k, backgroundColor: '#F6D470', alignItems: 'center', justifyContent: 'center', boxShadow: `0px ${3 * k}px 0px #B88B26`, transform: [{ translateY: pressed ? 2 * k : 0 }] })}>

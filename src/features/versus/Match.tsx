@@ -25,6 +25,7 @@ import { CutIn, OpeningChat } from './Chat';
 import { ResultCinematic, roundWins, type RoundResult } from './ResultCinematic';
 import { PIECES } from '@/features/albums/data';
 import { useAlbums, type Drop } from '@/features/albums/store';
+import { track } from '@/features/quests/bus';
 
 const BACKDROP = require('../../../assets/images/backdrop.webp');
 const CUT_MS = 1500;
@@ -32,7 +33,8 @@ const CUT_MS = 1500;
 const SHOT_MOOD = process.env.EXPO_PUBLIC_SHOTS === '1' ? ((globalThis as { __nrMood?: Mood }).__nrMood ?? null) : null;
 const TICK = 100;
 
-export type MatchResult = { rounds: RoundResult[]; youWin: boolean; youTotal: number; rivalTotal: number };
+/** hits: rival effects that landed on you; clean: no mistakes in any round (both for missions) */
+export type MatchResult = { rounds: RoundResult[]; youWin: boolean; youTotal: number; rivalTotal: number; hits: number; clean: boolean };
 
 type Props = {
   /** the game being played: its boards, rules and its own rival formula */
@@ -93,6 +95,8 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
   // hidden rival clock for this round: it follows its plan step by step
   const clock = useRef({ you: 0, rival: 0, youBar: 0, rivalBar: 0, frozenUntil: 0, lockUntil: 0, lockT: 0, fullFor: 0, lastCast: -99, mistakes: 0, placed: 0, best: 0, delay: 0, step: 0, mood: null as Mood });
   const plan = useRef<Plan>({ steps: [], total: 1 });
+  // for missions: rival effects that hit you and mistakes over the whole match
+  const tally = useRef({ hits: 0, mistakes: 0 });
   // your clean time for the brain: play time minus time lost to effects, long pauses capped
   const timer = useRef(new SolveTimer(f.speed));
   const playT = () => clock.current.you - clock.current.lockT;
@@ -170,6 +174,7 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
         c.rivalBar = 0;
         c.fullFor = 0;
         c.lastCast = c.you;
+        tally.current.hits += 1;
         const ms = Math.max(1500, effectMs(rival, you));
         c.lockUntil = now + CUT_MS + ms;
         setCast({ who: 'rival', line: say(rival, 'taunt', lang), at: Date.now() });
@@ -189,6 +194,7 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
     const now = gc.now();
     if (phase !== 'play' || c.youBar < 1 || now < c.lockUntil || busy) return;
     c.youBar = 0;
+    track({ t: 'cast', game: game.id });
     const ms = effectMs(you, rival);
     c.lockUntil = now + CUT_MS;
     setCast({ who: 'you', line: say(you, 'taunt', lang), at: Date.now() });
@@ -202,6 +208,7 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
     if (finished.current) return;
     finished.current = true;
     const c = clock.current;
+    tally.current.mistakes += c.mistakes;
     const youSec = gaveUp || !youFirst ? null : c.you;
     // your speed teaches the brain (time lost to effects does not count)
     const learn = youSec !== null ? timer.current.learnable(playT()) : null;
@@ -264,7 +271,7 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
     }
     gc.clear();
     recordMatch(game, rival, false, P);
-    onDone({ rounds: all, youWin: false, youTotal: all.reduce((a, r) => a + r.you.score, 0), rivalTotal: all.reduce((a, r) => a + r.rival.score, 0) });
+    onDone({ rounds: all, youWin: false, youTotal: all.reduce((a, r) => a + r.you.score, 0), rivalTotal: all.reduce((a, r) => a + r.rival.score, 0), hits: tally.current.hits, clean: false });
   };
   const replayRound = () => {
     replayed.current.add(round);
@@ -395,7 +402,7 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
       ) : null}
       {phase === 'chat' ? <OpeningChat k={k} W={W} H={H} rival={rival} y={boardTop + 30 * k} onDone={() => setPhase('intro')} /> : null}
       {phase === 'result' ? (
-        <ResultCinematic k={k} W={W} H={H} you={you} rival={rival} rounds={results} endLine={talk ? endLine : undefined} drops={drops} onContinue={() => { recordMatch(game, rival, youWin, P); onDone({ rounds: results, youWin, youTotal, rivalTotal }); }} />
+        <ResultCinematic k={k} W={W} H={H} you={you} rival={rival} rounds={results} endLine={talk ? endLine : undefined} drops={drops} onContinue={() => { recordMatch(game, rival, youWin, P); onDone({ rounds: results, youWin, youTotal, rivalTotal, hits: tally.current.hits, clean: tally.current.mistakes === 0 }); }} />
       ) : null}
     </View>
   );

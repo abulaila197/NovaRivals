@@ -1,3 +1,4 @@
+import { track } from '@/features/quests/bus';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -191,7 +192,7 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
           solvedRef.current = true; setCast(null); setFx(null); setIntroTalk(false);
           // level 1 of the first open: Bibo joins you (name it), then Moon Camp goes on at level 2
           if (intro) { setTimeout(() => { advance(); router.replace('/first'); }, 900); return; }
-          boxDue.current = countGame(game.id); setDrops(grant(freePieces())); setTimeout(() => setOverlay({ kind: 'win' }), 650); }}
+          track({ t: 'free', game: game.id }); boxDue.current = countGame(game.id); setDrops(grant(freePieces())); setTimeout(() => setOverlay({ kind: 'win' }), 650); }}
         onAction={(a) => {
           timer.current.act(clock.now(), a.helper);
           if (a.kind === 'restart') timer.current.restarted();

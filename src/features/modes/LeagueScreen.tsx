@@ -12,6 +12,8 @@ import { say } from '@/features/rivals/chats';
 import { featuredRival, type Rival } from '@/features/rivals/rival';
 import { play } from '@/features/sound';
 import { Bubble, OpeningChat, useChatOn } from '@/features/versus/Chat';
+import { roundWins } from '@/features/versus/ResultCinematic';
+import { track } from '@/features/quests/bus';
 import { Match } from '@/features/versus/Match';
 import { useYou } from '@/features/versus/you';
 import { useI18n } from '@/i18n';
@@ -93,6 +95,7 @@ export function LeagueScreen({ game, tier }: { game: GameDef<any>; tier: Tier })
         ctx={{ target: tf.target, tierIdx: tierIndex(tier), stars: tf.stars, newMode: !modes.firsts.league && L.day === 0 }}
         onQuit={() => setView('hub')}
         onDone={(r) => {
+          track({ t: 'match', game: game.id, mode: 'league', tier, win: r.youWin, hits: r.hits, clean: r.clean, sweep: r.youWin && roundWins(r.rounds).rival === 0 });
           const next = playLeagueDay(game, L, r.youWin, r.youTotal, r.rivalTotal);
           setModes(game.id, (m) => ({ ...m, leagues: { ...m.leagues, [tier]: next }, firsts: next.done ? { ...m.firsts, league: true } : m.firsts }));
           setView(next.done ? 'end' : 'hub');
@@ -140,6 +143,7 @@ export function LeagueScreen({ game, tier }: { game: GameDef<any>; tier: Tier })
           unlocked={place === 0 && !L.rewarded && nextTier ? tierTitle('league', nextTier, lang) : undefined}
           onClose={() => {
             if (!L.rewarded) {
+              track({ t: 'league', game: game.id, tier, place });
               if (place < PRIZE.length) { addSparks(PRIZE[place]); play('box'); }
               // 1st place opens the next tier (Yazan 2026-11-28)
               if (place === 0) winTier(game.id, 'league', tier);
