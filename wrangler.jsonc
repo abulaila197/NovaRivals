@@ -1,6 +1,0 @@
-// Cloudflare Worker for the Nova Rivals web page (Yazan 2026-12-03): serves the web/ folder as a static site.
-{
-  "name": "novarivals",
-  "compatibility_date": "2026-11-01",
-  "assets": { "directory": "./web" }
-}
