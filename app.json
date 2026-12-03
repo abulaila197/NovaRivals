@@ -66,6 +66,15 @@
         {
           "userTrackingPermission": "This lets us show you ads that fit you better. Ads keep Nova Rivals free."
         }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true
+          }
+        }
       ]
     ],
     "experiments": {
