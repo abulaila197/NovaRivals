@@ -153,7 +153,12 @@ export function HomeScreen() {
   }));
   // the shine: a window that sweeps across, holding a white copy of the logo that stays in place
   const bandW = logoW * 0.3;
-  const shineX = (v: number) => -bandW + v * (logoW + bandW);
+  // runs on the UI thread inside the animated styles below, so it must be a worklet (2026-12-04: without it the
+  // phone app closed at start; the web build runs everything on one thread and never showed it)
+  const shineX = (v: number) => {
+    'worklet';
+    return -bandW + v * (logoW + bandW);
+  };
   const bandSt = useAnimatedStyle(() => ({ opacity: shine.value > 0 && shine.value < 1 ? 1 : 0, transform: [{ translateX: shineX(shine.value) }] }));
   const bandInnerSt = useAnimatedStyle(() => ({ transform: [{ translateX: -shineX(shine.value) }] }));
   const topSt = useAnimatedStyle(() => ({ opacity: uiTop.value, transform: [{ translateY: (uiTop.value - 1) * 14 * k }] }));
