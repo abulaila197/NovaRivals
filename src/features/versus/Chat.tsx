@@ -1,7 +1,8 @@
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import Animated, { Easing, FadeIn, FadeInDown, FadeOut, LinearTransition, SlideInLeft, SlideInRight, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
+import { appear, disappear } from '@/theme/motion';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { BigButton, usePrefs } from '@/features/game/ui';
 import { fill, pickTalk, type Talk, type TalkReply } from '@/features/rivals/chats';
@@ -57,16 +58,16 @@ export function CutIn({ k, W, side, fromEnd, line, y }: { k: number; W: number; 
   const x = useSharedValue(onRight ? w : -w);
   useEffect(() => {
     play('tap');
-    x.value = withSequence(withTiming(0, { duration: 260, easing: Easing.out(Easing.back(1.4)) }), withDelay(1000, withTiming(onRight ? w * 1.2 : -w * 1.2, { duration: 240, easing: Easing.in(Easing.quad) })));
+    x.value = withSequence(withTiming(0, { duration: 260, easing: Easing.out(Easing.cubic) }), withDelay(1000, withTiming(onRight ? w * 1.2 : -w * 1.2, { duration: 240, easing: Easing.in(Easing.quad) })));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const st = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
   return (
     <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 60, overflow: 'hidden' }}>
-      <Animated.View entering={FadeIn.duration(120)} exiting={FadeOut.duration(200)} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(58,30,16,0.28)' }} />
+      <Animated.View entering={appear()} exiting={disappear()} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(58,30,16,0.28)' }} />
       <Animated.View style={[{ position: 'absolute', top: y, [onRight ? 'right' : 'left']: -10 * k, width: w, height: h }, st]}>
         <Image source={art.src} style={{ width: w, height: h }} contentFit="contain" transition={0} />
       </Animated.View>
-      <Animated.View entering={FadeInDown.delay(180).duration(200)} exiting={FadeOut.duration(150)} style={{ position: 'absolute', top: y - 10 * k, [onRight ? 'right' : 'left']: w * 0.55, maxWidth: W - w * 0.55 - 20 * k }}>
+      <Animated.View entering={appear(180)} exiting={disappear()} style={{ position: 'absolute', top: y - 10 * k, [onRight ? 'right' : 'left']: w * 0.55, maxWidth: W - w * 0.55 - 20 * k }}>
         <Bubble k={k} text={line} name={side.name[lang]} tail={onRight !== isRTL ? 'end' : 'start'} maxW={W * 0.6} />
       </Animated.View>
     </View>
@@ -106,25 +107,25 @@ export function OpeningChat({ k, W, H, rival, onDone, y, say, force }: { k: numb
     : [];
   if (!chatOn) return null;
   return (
-    <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(200)} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(58,30,16,0.55)', zIndex: 80, overflow: 'hidden' }}>
-      <Animated.View entering={(onRight ? SlideInRight : SlideInLeft).springify().damping(15)} style={{ position: 'absolute', top, [onRight ? 'right' : 'left']: -10 * k, width: w, height: h }}>
+    <Animated.View entering={appear()} exiting={disappear()} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(58,30,16,0.55)', zIndex: 80, overflow: 'hidden' }}>
+      <Animated.View entering={appear()} style={{ position: 'absolute', top, [onRight ? 'right' : 'left']: -10 * k, width: w, height: h }}>
         <Image source={art.src} style={{ width: w, height: h }} contentFit="contain" transition={0} />
       </Animated.View>
       <View style={{ position: 'absolute', top: top - 10 * k, left: 16 * k, right: 16 * k, gap: 12 * k }}>
         {shown.map((b, i) => (
-          <Animated.View key={first + i} entering={FadeInDown.delay(first + i === 0 ? 250 : 0)} layout={LinearTransition.duration(220)} style={b.who === 'them' ? { alignSelf: onRight ? 'flex-end' : 'flex-start', [onRight ? 'marginRight' : 'marginLeft']: w * 0.55 - 16 * k } : { alignSelf: onRight ? 'flex-start' : 'flex-end' }}>
+          <Animated.View key={first + i} entering={appear(first + i === 0 ? 250 : 0)} style={b.who === 'them' ? { alignSelf: onRight ? 'flex-end' : 'flex-start', [onRight ? 'marginRight' : 'marginLeft']: w * 0.55 - 16 * k } : { alignSelf: onRight ? 'flex-start' : 'flex-end' }}>
             <Bubble force={force} k={k} text={b.text} name={b.who === 'them' ? rival.name[lang] : undefined} tail={b.who === 'them' ? (onRight !== isRTL ? 'end' : 'start') : 'none'} maxW={b.who === 'them' ? Math.min(W * 0.62, W - w * 0.55 - 20 * k) : W * 0.6} />
           </Animated.View>
         ))}
       </View>
       <View style={{ position: 'absolute', bottom: Math.max(28 * k, H * 0.06), left: 24 * k, right: 24 * k, gap: 10 * k }}>
         {stage === 'go' ? (
-          <Animated.View entering={FadeIn.delay(400)}>
+          <Animated.View entering={appear(400)}>
             <BigButton k={k} label={t('go')} onPress={onDone} />
           </Animated.View>
         ) : (
           options.map((o, i) => (
-            <Animated.View key={`${stage}-${i}`} entering={FadeInDown.delay(250 + i * 90)}>
+            <Animated.View key={`${stage}-${i}`} entering={appear(250 + i * 90)}>
               <ReplyButton k={k} text={o.label} onPress={o.go} />
             </Animated.View>
           ))

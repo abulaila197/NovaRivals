@@ -1,7 +1,8 @@
 import { Image } from 'expo-image';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
-import Animated, { Easing, FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withRepeat, withTiming, ZoomIn } from 'react-native-reanimated';
+import { appear, disappear } from '@/theme/motion';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { CHAR_BY_ID } from '@/features/characters/data';
 import { HelperButton } from '@/features/game/helpers';
@@ -469,7 +470,7 @@ export function RoutePlayArea(props: RoutePlayProps) {
                 <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: slot * 0.5, lineHeight: slot * 0.62, color: '#B9A07F' }}>?</Text>
               </View>
             ) : j < reached ? (
-              <Animated.View entering={ZoomIn.springify().damping(10)} style={{ width: slot, height: slot, marginHorizontal: 1.5 * k, borderRadius: slot, backgroundColor: lighten(CHAR_COLOR[f], 0.55), alignItems: 'center', justifyContent: 'center' }}>
+              <Animated.View entering={appear()} style={{ width: slot, height: slot, marginHorizontal: 1.5 * k, borderRadius: slot, backgroundColor: lighten(CHAR_COLOR[f], 0.55), alignItems: 'center', justifyContent: 'center' }}>
                 <Image source={CHAR_BY_ID[f].stamp} style={{ width: slot * 0.96, height: slot * 0.96 }} contentFit="contain" transition={0} />
               </Animated.View>
             ) : j === reached ? (
@@ -508,7 +509,7 @@ export function RoutePlayArea(props: RoutePlayProps) {
         </BoardFx>
         <CheerPop cheer={cheers.cheer} k={k} top={boardSize * 0.4} />
         {toast ? (
-          <Animated.View key={toast.id} entering={FadeIn.duration(150)} exiting={FadeOut.duration(200)} pointerEvents="none" style={{ position: 'absolute', zIndex: 8, top: -10 * k, alignSelf: 'center', maxWidth: boardSize - 16 * k, backgroundColor: C.brownMid, borderRadius: 14 * k, paddingHorizontal: 14 * k, paddingVertical: 5 * k }}>
+          <Animated.View key={toast.id} entering={appear()} exiting={disappear()} pointerEvents="none" style={{ position: 'absolute', zIndex: 8, top: -10 * k, alignSelf: 'center', maxWidth: boardSize - 16 * k, backgroundColor: C.brownMid, borderRadius: 14 * k, paddingHorizontal: 14 * k, paddingVertical: 5 * k }}>
             <Text numberOfLines={2} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: C.cream, textAlign: 'center' }}>{toast.text}</Text>
           </Animated.View>
         ) : null}
@@ -563,7 +564,7 @@ function HexChip({ k, S, char, text, font, isRTL, lang }: { k: number; S: number
   useEffect(() => { p.value = withRepeat(withTiming(1, { duration: 600, easing: Easing.inOut(Easing.sin) }), -1, true); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const st = useAnimatedStyle(() => ({ opacity: 0.8 + p.value * 0.2, transform: [{ translateX: (p.value - 0.5) * 6 * k }] }));
   return (
-    <Animated.View entering={ZoomIn.springify().damping(12)} pointerEvents="none" style={[{ position: 'absolute', bottom: -16 * k, alignSelf: 'center', left: S * 0.12, right: S * 0.12, height: 34 * k, borderRadius: 17 * k, backgroundColor: char === 'vex' ? '#6B4A2A' : '#2E6F9E', flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'center', gap: 6 * k, borderWidth: 2 * k, borderColor: '#FFFFFF' }, st]}>
+    <Animated.View entering={appear()} pointerEvents="none" style={[{ position: 'absolute', bottom: -16 * k, alignSelf: 'center', left: S * 0.12, right: S * 0.12, height: 34 * k, borderRadius: 17 * k, backgroundColor: char === 'vex' ? '#6B4A2A' : '#2E6F9E', flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'center', gap: 6 * k, borderWidth: 2 * k, borderColor: '#FFFFFF' }, st]}>
       <Image source={CHAR_BY_ID[char].stamp} style={{ width: 26 * k, height: 26 * k }} contentFit="contain" />
       <Text numberOfLines={1} style={{ fontFamily: font, fontSize: 14 * k, lineHeight: (lang === 'ar' ? 24 : 19) * k, color: '#FFFFFF' }}>{text}</Text>
     </Animated.View>
@@ -576,7 +577,7 @@ function Feathers({ k, S, half }: { k: number; S: number; half: 'top' | 'left' }
   const h = half === 'top' ? S / 2 : S;
   const r = rng(7);
   return (
-    <Animated.View entering={FadeIn.duration(250)} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: w, height: h, borderTopLeftRadius: 22 * k, borderTopRightRadius: half === 'top' ? 22 * k : 0, borderBottomLeftRadius: half === 'left' ? 22 * k : 0, backgroundColor: 'rgba(255,250,244,0.92)', overflow: 'hidden' }}>
+    <Animated.View entering={appear()} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: w, height: h, borderTopLeftRadius: 22 * k, borderTopRightRadius: half === 'top' ? 22 * k : 0, borderBottomLeftRadius: half === 'left' ? 22 * k : 0, backgroundColor: 'rgba(255,250,244,0.92)', overflow: 'hidden' }}>
       <Svg width={w} height={h}>
         {Array.from({ length: 22 }, (_, j) => {
           const x = r() * w, y = r() * h, s = (10 + r() * 14) * k, a = r() * 360;

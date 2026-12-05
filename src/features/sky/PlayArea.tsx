@@ -1,7 +1,8 @@
 import { Image } from 'expo-image';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withRepeat, withTiming, ZoomIn } from 'react-native-reanimated';
+import { appear, disappear } from '@/theme/motion';
+import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
 import type { CharId } from '@/features/characters/data';
 import { HUD_GAP, HUD_HEARTS_W, HUD_PILL_W } from '@/features/game/GameHeader';
@@ -114,7 +115,7 @@ export function SkyToast({ k, W, y, toast }: { k: number; W: number; y: number; 
   const { heavyFont, lang } = useI18n();
   if (!toast) return null;
   return (
-    <Animated.View key={toast.id} entering={FadeIn.duration(150)} exiting={FadeOut.duration(200)} pointerEvents="none" style={{ position: 'absolute', top: y, left: 24 * k, right: 24 * k, alignItems: 'center' }}>
+    <Animated.View key={toast.id} entering={appear()} exiting={disappear()} pointerEvents="none" style={{ position: 'absolute', top: y, left: 24 * k, right: 24 * k, alignItems: 'center' }}>
       <View style={{ maxWidth: W - 48 * k, backgroundColor: C.brownMid, borderRadius: 14 * k, paddingHorizontal: 14 * k, paddingVertical: 5 * k }}>
         <Text numberOfLines={2} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: C.cream, textAlign: 'center' }}>{toast.text}</Text>
       </View>
@@ -187,7 +188,7 @@ export function PowerBanner({ k, W, y, char, name }: { k: number; W: number; y: 
   const { titleFont } = useI18n();
   const L = POWER_LOOK[POWER_OF[char]];
   return (
-    <Animated.View entering={ZoomIn.springify().damping(10)} exiting={FadeOut.duration(200)} pointerEvents="none" style={{ position: 'absolute', top: y, left: 0, width: W, alignItems: 'center' }}>
+    <Animated.View entering={appear()} exiting={disappear()} pointerEvents="none" style={{ position: 'absolute', top: y, left: 0, width: W, alignItems: 'center' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 * k, backgroundColor: C.cream, borderRadius: 30 * k, paddingLeft: 6 * k, paddingRight: 16 * k, paddingVertical: 5 * k, borderWidth: 3 * k, borderColor: L.b === '#FFFFFF' ? L.a : L.b }}>
         <Image source={STAMP[char]} style={{ width: 40 * k, height: 40 * k, borderRadius: 20 * k }} contentFit="cover" transition={0} />
         <Text numberOfLines={1} style={{ fontFamily: titleFont, fontSize: 22 * k, lineHeight: 32 * k, color: C.brownDark }}>{name}</Text>

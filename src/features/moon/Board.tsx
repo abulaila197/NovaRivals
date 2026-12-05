@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { memo, useEffect, useRef } from 'react';
 import { View, type GestureResponderEvent } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import type { CharId } from '@/features/characters/data';
 import { HEART, RED } from '@/features/game/ui';
@@ -140,7 +140,7 @@ const Tile = memo(function Tile({ k, size, color, mark, face }: { k: number; siz
 
 function XMark({ size }: { size: number }) {
   const sc = useSharedValue(0.4);
-  useEffect(() => { sc.value = withSpring(1, { damping: 12, stiffness: 420 }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { sc.value = withTiming(1, { duration: 220, easing: Easing.out(Easing.cubic) }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const st = useAnimatedStyle(() => ({ transform: [{ scale: sc.value }] }));
   const w = size * 0.56;
   return (
@@ -154,7 +154,7 @@ function XMark({ size }: { size: number }) {
 
 function FaceIn({ size, face }: { size: number; face: CharId }) {
   const sc = useSharedValue(0.3);
-  useEffect(() => { sc.value = withSpring(1, { damping: 9, stiffness: 260 }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { sc.value = withTiming(1, { duration: 220, easing: Easing.out(Easing.cubic) }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const st = useAnimatedStyle(() => ({ transform: [{ scale: sc.value }] }));
   return (
     <Animated.View style={[{ position: 'absolute', width: size * 1.04, height: size * 1.04 }, st]}>
@@ -175,7 +175,7 @@ function MistakeFx({ k, size, x, y, face, color }: { k: number; size: number; x:
   const split = useSharedValue(0);
   const hop = useSharedValue(0);
   useEffect(() => {
-    sc.value = withSequence(withSpring(1, { damping: 10, stiffness: 300 }), withDelay(330, withTiming(0.2, { duration: 220, easing: Easing.in(Easing.quad) })));
+    sc.value = withSequence(withTiming(1, { duration: 220, easing: Easing.out(Easing.cubic) }), withDelay(330, withTiming(0.2, { duration: 220, easing: Easing.in(Easing.quad) })));
     sh.value = withDelay(150, withSequence(...[1, -1, 0.8, -0.8, 0.4, 0].map((v) => withTiming(v, { duration: 55 }))));
     op.value = withDelay(560, withTiming(0, { duration: 200 }));
     hop.value = withSequence(withTiming(1, { duration: 120 }), withDelay(480, withTiming(0, { duration: 220 })));

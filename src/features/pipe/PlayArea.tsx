@@ -1,7 +1,8 @@
 import { Image } from 'expo-image';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
-import Animated, { FadeIn, FadeOut, ZoomIn } from 'react-native-reanimated';
+import { appear, disappear } from '@/theme/motion';
+import Animated from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { CHAR_BY_ID, type CharId } from '@/features/characters/data';
 import { FACES } from '@/features/characters/faces';
@@ -438,7 +439,7 @@ export function PipePlayArea(props: PipePlayProps) {
         <View style={{ flex: 1, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'center', gap: 4 * k }}>
           {level.pods.map((p, j) =>
             on[p] && !noGlow ? (
-              <Animated.View key={`f${j}`} entering={ZoomIn.springify().damping(10)} style={{ width: slot, height: slot, borderRadius: slot, backgroundColor: '#FFE7A8', alignItems: 'center', justifyContent: 'center', boxShadow: `0px 0px 0px ${2 * k}px #FFFFFF, 0px 0px ${8 * k}px #FFB400` }}>
+              <Animated.View key={`f${j}`} entering={appear()} style={{ width: slot, height: slot, borderRadius: slot, backgroundColor: '#FFE7A8', alignItems: 'center', justifyContent: 'center', boxShadow: `0px 0px 0px ${2 * k}px #FFFFFF, 0px 0px ${8 * k}px #FFB400` }}>
                 <Image source={FACES[level.faces[j]]} style={{ width: slot * 0.92, height: slot * 0.92 }} contentFit="contain" transition={0} />
               </Animated.View>
             ) : (
@@ -466,7 +467,7 @@ export function PipePlayArea(props: PipePlayProps) {
         </BoardFx>
         <CheerPop cheer={cheers.cheer} k={k} top={boardSize * 0.4} />
         {toast ? (
-          <Animated.View key={toast.id} entering={FadeIn.duration(150)} exiting={FadeOut.duration(200)} pointerEvents="none" style={{ position: 'absolute', zIndex: 8, top: -8 * k, alignSelf: 'center', maxWidth: boardSize - 16 * k, backgroundColor: C.brownMid, borderRadius: 14 * k, paddingHorizontal: 14 * k, paddingVertical: 5 * k }}>
+          <Animated.View key={toast.id} entering={appear()} exiting={disappear()} pointerEvents="none" style={{ position: 'absolute', zIndex: 8, top: -8 * k, alignSelf: 'center', maxWidth: boardSize - 16 * k, backgroundColor: C.brownMid, borderRadius: 14 * k, paddingHorizontal: 14 * k, paddingVertical: 5 * k }}>
             <Text numberOfLines={2} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: C.cream, textAlign: 'center' }}>{toast.text}</Text>
           </Animated.View>
         ) : null}
@@ -510,7 +511,7 @@ function Feathers({ k, S, half }: { k: number; S: number; half: 'top' | 'left' }
   const h = half === 'top' ? S / 2 : S;
   const r = rng(7);
   return (
-    <Animated.View entering={FadeIn.duration(250)} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: w, height: h, borderTopLeftRadius: 22 * k, borderTopRightRadius: half === 'top' ? 22 * k : 0, borderBottomLeftRadius: half === 'left' ? 22 * k : 0, backgroundColor: 'rgba(255,250,244,0.9)', overflow: 'hidden' }}>
+    <Animated.View entering={appear()} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: w, height: h, borderTopLeftRadius: 22 * k, borderTopRightRadius: half === 'top' ? 22 * k : 0, borderBottomLeftRadius: half === 'left' ? 22 * k : 0, backgroundColor: 'rgba(255,250,244,0.9)', overflow: 'hidden' }}>
       <Svg width={w} height={h}>
         {Array.from({ length: 22 }, (_, j) => {
           const x = r() * w, y = r() * h, s = (10 + r() * 14) * k, a = r() * 360;

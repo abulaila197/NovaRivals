@@ -3,13 +3,15 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { ZoomIn } from 'react-native-reanimated';
+import { appear } from '@/theme/motion';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { CharId } from '@/features/characters/data';
 import { FACES } from '@/features/characters/faces';
 import { usePlayer } from '@/features/characters/store';
 import { GameHeader, HEARTS, useTopY } from '@/features/game/GameHeader';
 import { AdBadge, AdBreak, BigButton, BoxSheet, HeartIcon, Sheet, SheetTitle } from '@/features/game/ui';
+import { BackToGames } from '@/features/game/ui';
 import { rollBox, useWallet, type BoxPrize } from '@/features/game/wallet';
 import { useSparks } from '@/features/game/sparks';
 import { freePieces } from '@/features/albums/data';
@@ -216,6 +218,7 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
           </View>
           <BigButton k={k} tone="yellow" label={t('heartForAd')} icon={<AdBadge k={k} />} onPress={() => setOverlay({ kind: 'ad' })} />
           <BigButton k={k} tone="cream" label={t('restart')} onPress={restart} />
+          <BackToGames k={k} />
         </Sheet>
       ) : null}
       {overlay?.kind === 'rankDrop' && rankMove ? (
@@ -223,6 +226,7 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
           <SheetTitle k={k}>{t('restart')}</SheetTitle>
           <RankPill k={k} rank={rankMove.to} from={rankMove.from} />
           <BigButton k={k} label={t('go')} onPress={() => setOverlay(null)} />
+          <BackToGames k={k} />
         </Sheet>
       ) : null}
       {overlay?.kind === 'ad' ? <AdBreak k={k} onDone={(ok) => { if (!ok) { setOverlay({ kind: 'hearts' }); return; } play('heart'); setHearts(1); setOverlay(null); }} /> : null}
@@ -231,7 +235,7 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
           <SheetTitle k={k}>{t(game.doneKey)}</SheetTitle>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 4 * k }}>
             {lv.faces.map((f: CharId, i: number) => (
-              <Animated.View key={f} entering={ZoomIn.delay(80 + i * 70).springify().damping(10)}>
+              <Animated.View key={f} entering={appear(80 + i * 70)}>
                 <Image source={FACES[f]} style={{ width: 44 * k, height: 44 * k }} contentFit="contain" />
               </Animated.View>
             ))}
@@ -244,6 +248,7 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
             onShare={() => kit.shareCard({ game, line: t('shareLevel').replace('{n}', String(lv.number)), big: clockText(lastSecs.current) })}
             onChallenge={() => kit.shareChallenge({ g: game.id, name: kit.you.name[lang], l: level, t: lastSecs.current }, game)}
           />
+          <BackToGames k={k} />
         </Sheet>
       ) : null}
       {paused ? <PauseSheet k={k} howTo={game.Tutorial} askQuit={askQuit} onContinue={() => { setPaused(false); setAskQuit(false); }} onRestart={restartFromPause} onQuit={() => (router.canGoBack() ? router.back() : router.replace('/'))} /> : null}

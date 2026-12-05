@@ -1,7 +1,8 @@
 import { Image } from 'expo-image';
 import { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
-import Animated, { FadeIn, FadeOut, ZoomIn } from 'react-native-reanimated';
+import { appear, disappear } from '@/theme/motion';
+import Animated from 'react-native-reanimated';
 import { FACES } from '@/features/characters/faces';
 import { HelperButton } from '@/features/game/helpers';
 import { AdBadge, AdBreak, BigButton, HELPER_ART, Sheet, SheetTitle } from '@/features/game/ui';
@@ -294,7 +295,7 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
       <View style={{ position: 'absolute', top: y0, left: (W - rowW) / 2, width: rowW, height: rowH, borderRadius: rowH / 2, backgroundColor: C.cream, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'center', gap: 5 * k, boxShadow: `0px ${3 * k}px ${10 * k}px ${C.shadow}` }}>
         {level.faces.map((f, j) =>
           linked[j] ? (
-            <Animated.View key={`f${j}`} entering={ZoomIn.springify().damping(10)} style={{ width: slot, height: slot, borderRadius: slot, backgroundColor: inner(level.colors[j]), alignItems: 'center', justifyContent: 'center', boxShadow: `0px 0px 0px ${2 * k}px #FFFFFF, 0px 0px ${8 * k}px ${level.colors[j]}` }}>
+            <Animated.View key={`f${j}`} entering={appear()} style={{ width: slot, height: slot, borderRadius: slot, backgroundColor: inner(level.colors[j]), alignItems: 'center', justifyContent: 'center', boxShadow: `0px 0px 0px ${2 * k}px #FFFFFF, 0px 0px ${8 * k}px ${level.colors[j]}` }}>
               <Image source={FACES[f]} style={{ width: slot * 0.92, height: slot * 0.92 }} contentFit="contain" transition={0} />
             </Animated.View>
           ) : (
@@ -323,11 +324,11 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
           <GlowRing key={`g${c}`} k={k} x={pad + (c % n) * tile} y={pad + Math.floor(c / n) * tile} size={tile} />
         ))}
         {scanFx ? scanFx.cells.map((c) => (
-          <Animated.View key={`s${scanFx.id}-${c}`} entering={FadeIn.duration(160)} exiting={FadeOut.duration(250)} pointerEvents="none" style={{ position: 'absolute', zIndex: 4, left: pad + (c % n) * tile, top: pad + Math.floor(c / n) * tile, width: tile, height: tile, borderRadius: tile * 0.22, borderWidth: 2.5 * k, borderColor: '#FFFFFF', backgroundColor: 'rgba(255,255,255,0.3)', boxShadow: `0px 0px ${8 * k}px rgba(255,255,255,0.9)` }} />
+          <Animated.View key={`s${scanFx.id}-${c}`} entering={appear()} exiting={disappear()} pointerEvents="none" style={{ position: 'absolute', zIndex: 4, left: pad + (c % n) * tile, top: pad + Math.floor(c / n) * tile, width: tile, height: tile, borderRadius: tile * 0.22, borderWidth: 2.5 * k, borderColor: '#FFFFFF', backgroundColor: 'rgba(255,255,255,0.3)', boxShadow: `0px 0px ${8 * k}px rgba(255,255,255,0.9)` }} />
         )) : null}
         <CheerPop cheer={cheers.cheer} k={k} top={boardSize * 0.4} />
         {toast ? (
-          <Animated.View key={toast.id} entering={FadeIn.duration(150)} exiting={FadeOut.duration(200)} pointerEvents="none" style={{ position: 'absolute', zIndex: 8, bottom: boardSize - 10 * k, alignSelf: 'center', maxWidth: boardSize - 16 * k, backgroundColor: C.brownMid, borderRadius: 14 * k, paddingHorizontal: 14 * k, paddingVertical: 5 * k }}>
+          <Animated.View key={toast.id} entering={appear()} exiting={disappear()} pointerEvents="none" style={{ position: 'absolute', zIndex: 8, bottom: boardSize - 10 * k, alignSelf: 'center', maxWidth: boardSize - 16 * k, backgroundColor: C.brownMid, borderRadius: 14 * k, paddingHorizontal: 14 * k, paddingVertical: 5 * k }}>
             <Text numberOfLines={2} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: C.cream, textAlign: 'center' }}>{toast.text}</Text>
           </Animated.View>
         ) : null}
@@ -366,5 +367,5 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
 
 /** Tutorial: a ring around the faces of the trail to draw now. */
 function GlowRing({ k, x, y, size }: { k: number; x: number; y: number; size: number }) {
-  return <Animated.View entering={FadeIn} pointerEvents="none" style={{ position: 'absolute', zIndex: 5, left: x - 3 * k, top: y - 3 * k, width: size + 6 * k, height: size + 6 * k, borderRadius: size, borderWidth: 3.5 * k, borderColor: '#FFB400', boxShadow: `0px 0px ${12 * k}px rgba(255,180,0,0.9)` }} />;
+  return <Animated.View entering={appear()} pointerEvents="none" style={{ position: 'absolute', zIndex: 5, left: x - 3 * k, top: y - 3 * k, width: size + 6 * k, height: size + 6 * k, borderRadius: size, borderWidth: 3.5 * k, borderColor: '#FFB400', boxShadow: `0px 0px ${12 * k}px rgba(255,180,0,0.9)` }} />;
 }

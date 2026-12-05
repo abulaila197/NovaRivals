@@ -3,7 +3,8 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Animated, { Easing, FadeInDown, FadeOut, interpolate, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
+import { appear, disappear } from '@/theme/motion';
+import Animated, { Easing, interpolate, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ModeButton } from '@/components/ModeButton';
@@ -84,11 +85,11 @@ export function HomeScreen() {
   const glide = useProgress(run, T.glide, T.glideDur, EASE.inOut, skip);
   const uiTop = useProgress(run, T.ui, 420, EASE.out, skip);
   const uiHero = useProgress(run, T.ui + 80, 560, EASE.out, skip);
-  const uiSide = useProgress(run, T.ui + 180, 480, EASE.back, skip);
-  const uiM0 = useProgress(run, T.ui + 240, 460, EASE.back, skip);
-  const uiM1 = useProgress(run, T.ui + 310, 460, EASE.back, skip);
-  const uiM2 = useProgress(run, T.ui + 380, 460, EASE.back, skip);
-  const uiM3 = useProgress(run, T.ui + 450, 460, EASE.back, skip);
+  const uiSide = useProgress(run, T.ui + 180, 480, EASE.out, skip);
+  const uiM0 = useProgress(run, T.ui + 240, 460, EASE.out, skip);
+  const uiM1 = useProgress(run, T.ui + 310, 460, EASE.out, skip);
+  const uiM2 = useProgress(run, T.ui + 380, 460, EASE.out, skip);
+  const uiM3 = useProgress(run, T.ui + 450, 460, EASE.out, skip);
   const uiModes = [uiM0, uiM1, uiM2, uiM3];
   const [done, setDone] = useState(false);
   const [settings, setSettings] = useState(false);
@@ -161,10 +162,10 @@ export function HomeScreen() {
   };
   const bandSt = useAnimatedStyle(() => ({ opacity: shine.value > 0 && shine.value < 1 ? 1 : 0, transform: [{ translateX: shineX(shine.value) }] }));
   const bandInnerSt = useAnimatedStyle(() => ({ transform: [{ translateX: -shineX(shine.value) }] }));
-  const topSt = useAnimatedStyle(() => ({ opacity: uiTop.value, transform: [{ translateY: (uiTop.value - 1) * 14 * k }] }));
-  const heroSt = useAnimatedStyle(() => ({ opacity: uiHero.value, transform: [{ translateY: (1 - uiHero.value) * 40 * k }, { scale: 0.96 + 0.04 * uiHero.value }] }));
-  const startSideSt = useAnimatedStyle(() => ({ opacity: Math.min(1, uiSide.value), transform: [{ translateX: (uiSide.value - 1) * 30 * k }] }));
-  const endSideSt = useAnimatedStyle(() => ({ opacity: Math.min(1, uiSide.value), transform: [{ translateX: (1 - uiSide.value) * 30 * k }] }));
+  const topSt = useAnimatedStyle(() => ({ opacity: uiTop.value }));
+  const heroSt = useAnimatedStyle(() => ({ opacity: uiHero.value }));
+  const startSideSt = useAnimatedStyle(() => ({ opacity: Math.min(1, uiSide.value) }));
+  const endSideSt = useAnimatedStyle(() => ({ opacity: Math.min(1, uiSide.value) }));
 
   const { waiting } = useAlbums();
   const { claimable } = useQuests();
@@ -230,7 +231,7 @@ export function HomeScreen() {
         {/* mode buttons */}
         <View style={[s.modes, { bottom: bottomY, left: (colW - btnW) / 2, width: btnW, gap: 10 * k }]}>
           {lockNote ? (
-            <Animated.View key={lockNote} entering={FadeInDown.duration(180)} exiting={FadeOut.duration(200)} style={{ position: 'absolute', bottom: '100%', left: 0, right: 0, alignItems: 'center', marginBottom: 10 * k }}>
+            <Animated.View key={lockNote} entering={appear()} exiting={disappear()} style={{ position: 'absolute', bottom: '100%', left: 0, right: 0, alignItems: 'center', marginBottom: 10 * k }}>
               <View style={{ backgroundColor: 'rgba(58,30,16,0.88)', borderRadius: 14 * k, paddingHorizontal: 14 * k, paddingVertical: 6 * k }}>
                 <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: (lang === 'ar' ? 24 : 20) * k, color: '#FFF8EC' }}>{t('modesLocked')}</Text>
               </View>
@@ -254,7 +255,7 @@ export function HomeScreen() {
 }
 
 function ModeRise({ p, k, children }: { p: SharedValue<number>; k: number; children: ReactNode }) {
-  const st = useAnimatedStyle(() => ({ opacity: Math.min(1, p.value), transform: [{ translateY: (1 - p.value) * 36 * k }] }));
+  const st = useAnimatedStyle(() => ({ opacity: Math.min(1, p.value) }));
   return <Animated.View style={st}>{children}</Animated.View>;
 }
 

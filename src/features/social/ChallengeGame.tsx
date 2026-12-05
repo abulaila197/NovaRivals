@@ -2,11 +2,13 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Animated, { ZoomIn } from 'react-native-reanimated';
+import { appear } from '@/theme/motion';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GameHeader, HEARTS, useTopY } from '@/features/game/GameHeader';
 import { useSparks } from '@/features/game/sparks';
 import { AdBadge, AdBreak, BigButton, HeartIcon, Sheet, SheetTitle } from '@/features/game/ui';
+import { BackToGames } from '@/features/game/ui';
 import { PauseSheet, useAutoPause, useGameClock } from '@/features/games/pause';
 import { GAMES } from '@/features/games/registry';
 import type { BaseLevel } from '@/features/games/types';
@@ -76,13 +78,14 @@ export function ChallengeGame({ ch }: { ch: Extract<Challenge, { l: number }> })
           </View>
           <BigButton k={k} tone="yellow" label={t('heartForAd')} icon={<AdBadge k={k} />} onPress={() => setOver({ kind: 'ad' })} />
           <BigButton k={k} tone="cream" label={t('chTryAgain')} onPress={again} />
+          <BackToGames k={k} />
         </Sheet>
       ) : null}
       {over?.kind === 'ad' ? <AdBreak k={k} onDone={(ok) => { if (!ok) { setOver({ kind: 'hearts' }); return; } play('heart'); setHearts(1); setOver(null); }} /> : null}
       {over?.kind === 'done' ? (
         <Sheet k={k}>
           <SheetTitle k={k}>{won ? t('chWin') : t('chLose').replace('{name}', ch.name)}</SheetTitle>
-          <Animated.View entering={ZoomIn.springify().damping(10)} style={{ alignItems: 'center' }}>
+          <Animated.View entering={appear()} style={{ alignItems: 'center' }}>
             <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 54 * k, lineHeight: 62 * k, color: won ? '#E08A1E' : C.brownDark }}>{clockText(over.secs)}</Text>
             <Text style={{ fontFamily: heavyFont, fontSize: 16 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: C.brownSoft }}>{t('chTarget').replace('{name}', ch.name).replace('{time}', clockText(ch.t))}</Text>
           </Animated.View>
@@ -92,7 +95,7 @@ export function ChallengeGame({ ch }: { ch: Extract<Challenge, { l: number }> })
             onShare={() => kit.shareCard({ game, line: t('shareLevel').replace('{n}', String(lv.number)), big: clockText(over.secs) })}
             onChallenge={() => kit.shareChallenge({ g: ch.g, name: kit.you.name[lang], l: ch.l, t: over.secs }, game)}
           />
-          <BigButton k={k} tone="cream" label={t('close')} onPress={leave} />
+          <BackToGames k={k} />
         </Sheet>
       ) : null}
       {paused ? <PauseSheet k={k} howTo={game.Tutorial} askQuit={askQuit} onContinue={() => { setPaused(false); setAskQuit(false); }} onRestart={again} onQuit={leave} /> : null}

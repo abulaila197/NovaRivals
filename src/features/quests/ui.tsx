@@ -2,7 +2,8 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import Animated, { FadeInUp, FadeOutUp, ZoomIn } from 'react-native-reanimated';
+import { appear, disappear } from '@/theme/motion';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { CHAR_BY_ID, type CharId } from '@/features/characters/data';
@@ -138,7 +139,7 @@ export function CharUnlockedSheet({ k, id, onName }: { k: number; id: CharId; on
   return (
     <Sheet k={k}>
       <SheetTitle k={k}>{t('charUnlocked')}</SheetTitle>
-      <Animated.View entering={ZoomIn.springify().damping(9)} style={{ alignItems: 'center', height: h }}>
+      <Animated.View entering={appear()} style={{ alignItems: 'center', height: h }}>
         <Image source={c.full} style={{ height: h, width: (c.w / c.h) * h }} contentFit="contain" />
       </Animated.View>
       <Text numberOfLines={1} style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 26 * k, lineHeight: 34 * k, color: C.brownDark, textAlign: 'center' }}>{c.name[lang]}</Text>
@@ -157,7 +158,7 @@ export function LookUnlockedSheet({ k, char, kind, look, onWear, onClose }: { k:
   return (
     <Sheet k={k} onClose={onClose}>
       <SheetTitle k={k}>{kind === 'skin' ? t('newSkin') : t('newWeapon')}</SheetTitle>
-      <Animated.View entering={ZoomIn.springify().damping(9)} style={{ alignItems: 'center', height: h }}>
+      <Animated.View entering={appear()} style={{ alignItems: 'center', height: h }}>
         <Image source={it.src} style={{ height: h, width: Math.min(260 * k, (it.w / it.h) * h) }} contentFit="contain" />
       </Animated.View>
       <Text numberOfLines={1} style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 22 * k, lineHeight: 30 * k, color: C.brownDark, textAlign: 'center' }}>{`${CHAR_BY_ID[char].name[lang]} · ${it.label[lang]}`}</Text>
@@ -184,7 +185,7 @@ export function QuestBanner() {
   if (!shown || !lastDone) return null;
   const label = lastDone.target.type === 'daily' ? t('dailyDone') : lastDone.target.type === 'chain' ? t('stepDone') : t('missionDone');
   return (
-    <Animated.View key={shown} entering={FadeInUp.duration(220)} exiting={FadeOutUp.duration(200)} pointerEvents="box-none"
+    <Animated.View key={shown} entering={appear()} exiting={disappear()} pointerEvents="box-none"
       style={{ position: 'absolute', top: Math.max(10 * k, insets.top + 4 * k), left: 0, right: 0, alignItems: 'center', zIndex: 300 }}>
       <Pressable accessibilityRole="button" onPress={() => { setShown(null); router.push('/quests'); }}
         style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8 * k, backgroundColor: C.cream, borderRadius: 18 * k, paddingHorizontal: 16 * k, paddingVertical: 8 * k, borderWidth: 2 * k, borderColor: '#ECBE47', boxShadow: `0px ${6 * k}px ${16 * k}px rgba(58,30,16,0.22)` }}>

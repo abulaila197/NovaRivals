@@ -1,7 +1,8 @@
 import { Image } from 'expo-image';
 import { memo, useEffect } from 'react';
 import { Pressable, View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming, ZoomIn } from 'react-native-reanimated';
+import { appear } from '@/theme/motion';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, G, Line, Path, Rect } from 'react-native-svg';
 import { CHAR_BY_ID, type CharId } from '@/features/characters/data';
 import { bits } from './model';
@@ -171,7 +172,7 @@ const Tile = memo(function Tile({ i, T, x, y, v, onTap, onLong }: { i: number; T
         {v.core ? <Core T={T} /> : null}
         {v.pod ? (
           v.on ? (
-            <Animated.View key="on" entering={ZoomIn.springify().damping(9)} style={[box, { alignItems: 'center', justifyContent: 'center' }]} pointerEvents="none">
+            <Animated.View key="on" entering={appear()} style={[box, { alignItems: 'center', justifyContent: 'center' }]} pointerEvents="none">
               <Image source={CHAR_BY_ID[v.pod].stamp} style={{ width: T * 0.84, height: T * 0.84 }} contentFit="contain" transition={0} />
             </Animated.View>
           ) : (
@@ -326,7 +327,7 @@ function Ring({ T, kind, taps }: { T: number; kind: 'scan' | 'hint' | 'guide' | 
 function Wall({ k, y, w, h }: { k: number; y: number; w: number; h: number }) {
   const n = Math.max(3, Math.round(w / (h * 1.3)));
   return (
-    <Animated.View entering={ZoomIn.springify().damping(12)} style={{ position: 'absolute', left: 0, top: y, width: w, height: h, flexDirection: 'row', backgroundColor: 'rgba(90,52,32,0.35)' }}>
+    <Animated.View entering={appear()} style={{ position: 'absolute', left: 0, top: y, width: w, height: h, flexDirection: 'row', backgroundColor: 'rgba(90,52,32,0.35)' }}>
       {Array.from({ length: n }, (_, j) => (
         <View key={j} style={{ flex: 1, margin: 2 * k, borderRadius: 6 * k, backgroundColor: '#A08A74', borderBottomWidth: 4 * k, borderColor: '#7B6650' }} />
       ))}

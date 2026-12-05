@@ -2,11 +2,13 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Animated, { Easing, FadeIn, FadeInDown, FadeOut, useAnimatedStyle, useSharedValue, withDelay, withTiming, ZoomIn } from 'react-native-reanimated';
+import { appear, disappear } from '@/theme/motion';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FACES } from '@/features/characters/faces';
 import { GameHeader, HEARTS, hudMidY, useTopY } from '@/features/game/GameHeader';
 import { AdBadge, AdBreak, BigButton, HeartIcon, Sheet, SheetTitle } from '@/features/game/ui';
+import { BackToGames } from '@/features/game/ui';
 import { useAppActive } from '@/features/games/playClock';
 import { PauseSheet, useAutoPause } from '@/features/games/pause';
 import type { BaseLevel, GameDef } from '@/features/games/types';
@@ -174,7 +176,7 @@ function CoopRunView({ game: def, you, mate, board }: { game: GameDef<any>; you:
       </View>
       {!def.fullScreen ? area : null}
       {phase === 'between' ? (
-        <Animated.View entering={ZoomIn.springify().damping(10)} exiting={FadeOut} pointerEvents="none" style={{ position: 'absolute', top: H * 0.42, left: 0, right: 0, alignItems: 'center', zIndex: 40 }}>
+        <Animated.View entering={appear()} exiting={disappear()} pointerEvents="none" style={{ position: 'absolute', top: H * 0.42, left: 0, right: 0, alignItems: 'center', zIndex: 40 }}>
           <View style={{ backgroundColor: C.cream, borderRadius: 22 * k, paddingHorizontal: 26 * k, paddingVertical: 8 * k, boxShadow: `0px ${5 * k}px 0px #D9C3A0` }}>
             <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 30 * k, lineHeight: 38 * k, color: C.brownDark }}>{t('cleared')}</Text>
           </View>
@@ -188,6 +190,7 @@ function CoopRunView({ game: def, you, mate, board }: { game: GameDef<any>; you:
           </View>
           <BigButton k={k} tone="yellow" label={t('heartForAd')} icon={<AdBadge k={k} />} onPress={() => setSheet('ad')} />
           <BigButton k={k} tone="cream" label={t('giveUp')} onPress={() => { setSheet(null); endRun(false); }} />
+          <BackToGames k={k} onPress={() => { setSheet(null); endRun(false); }} />
         </Sheet>
       ) : null}
       {sheet === 'ad' ? <AdBreak k={k} onDone={(ok) => { if (!ok) { setSheet('hearts'); return; } play('heart'); setHearts(1); setSheet(null); }} /> : null}
@@ -239,11 +242,11 @@ function CoopEnd({ k, W, H, games, mate, line, score, cleared, board, drops }: {
   const mineAt = board.findIndex((r) => r.mine);
   const shown = board.slice(0, 8);
   return (
-    <Animated.View entering={FadeIn} style={{ position: 'absolute', top: 0, left: 0, width: W, height: H, backgroundColor: 'rgba(58,30,16,0.72)', alignItems: 'center', paddingTop: Math.max(40 * k, insets.top + 20 * k), paddingHorizontal: 20 * k, gap: 12 * k, zIndex: 90 }}>
-      <Animated.Text entering={ZoomIn.springify().damping(8)} style={{ fontFamily: titleFont, fontSize: 34 * k, lineHeight: (lang === 'ar' ? 52 : 42) * k, color: '#FFD23F' }}>{cleared >= games ? t('cleared') : t('timeUp')}</Animated.Text>
+    <Animated.View entering={appear()} style={{ position: 'absolute', top: 0, left: 0, width: W, height: H, backgroundColor: 'rgba(58,30,16,0.72)', alignItems: 'center', paddingTop: Math.max(40 * k, insets.top + 20 * k), paddingHorizontal: 20 * k, gap: 12 * k, zIndex: 90 }}>
+      <Animated.Text entering={appear()} style={{ fontFamily: titleFont, fontSize: 34 * k, lineHeight: (lang === 'ar' ? 52 : 42) * k, color: '#FFD23F' }}>{cleared >= games ? t('cleared') : t('timeUp')}</Animated.Text>
       <Text style={{ fontFamily: heavyFont, fontSize: 18 * k, color: '#FFF8EC' }}>{`${t('teamScore')}: ${score}`}</Text>
       {chatOn ? (
-        <Animated.View entering={FadeInDown.delay(300)} style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 * k, alignSelf: 'stretch' }}>
+        <Animated.View entering={appear(300)} style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 * k, alignSelf: 'stretch' }}>
           <Image source={FACES[mate.char]} style={{ width: 56 * k, height: 56 * k }} contentFit="contain" />
           <View style={{ flex: 1 }}><Bubble k={k} text={line} name={mate.name[lang]} tail="none" maxW={W - 110 * k} /></View>
         </Animated.View>

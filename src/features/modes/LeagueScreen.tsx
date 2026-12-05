@@ -1,7 +1,8 @@
 import { Image } from 'expo-image';
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Animated, { Easing, FadeIn, FadeInDown, useAnimatedStyle, useSharedValue, withDelay, withTiming, ZoomIn } from 'react-native-reanimated';
+import { appear } from '@/theme/motion';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TopBar } from '@/components/TopBar';
 import { FACES } from '@/features/characters/faces';
@@ -180,7 +181,7 @@ function TableRowView({ k, w, h, gap, from, to, side, isYou, pts, wl, isRTL, you
       <Image source={FACES[side.char]} style={{ width: 40 * k, height: 40 * k }} contentFit="contain" transition={0} />
       <Text numberOfLines={1} style={{ flex: 1, fontFamily: heavyFont, fontSize: 17 * k, lineHeight: (lang === 'ar' ? 28 : 22) * k, color: C.brownDark, textAlign: isRTL ? 'right' : 'left' }}>{isYou ? youLabel : side.name[lang]}</Text>
       {moved ? (
-        <Animated.Text entering={ZoomIn.delay(1150)} style={{ fontFamily: 'Baloo2_800ExtraBold', fontSize: 14 * k, color: to < from ? '#4F9A3A' : '#C0573F' }}>{to < from ? `▲${from - to}` : `▼${to - from}`}</Animated.Text>
+        <Animated.Text entering={appear(1150)} style={{ fontFamily: 'Baloo2_800ExtraBold', fontSize: 14 * k, color: to < from ? '#4F9A3A' : '#C0573F' }}>{to < from ? `▲${from - to}` : `▼${to - from}`}</Animated.Text>
       ) : null}
       <Text style={{ fontFamily: 'Baloo2_700Bold', fontSize: 14 * k, color: C.brownSoft, width: 34 * k, textAlign: 'center' }}>{wl}</Text>
       <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 20 * k, color: C.brownDark, width: 34 * k, textAlign: 'center' }}>{pts}</Text>
@@ -195,18 +196,18 @@ function LeagueEnd({ k, W, H, L, place, unlocked, onClose, speaker }: { k: numbe
   const [line] = useState(() => say(speaker, place === 0 ? 'lose' : 'win', lang));
   useEffect(() => { play(place === 0 ? 'win' : 'heart'); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <Animated.View entering={FadeIn} style={{ position: 'absolute', top: 0, left: 0, width: W, height: H, backgroundColor: 'rgba(58,30,16,0.6)', alignItems: 'center', justifyContent: 'center', padding: 24 * k, gap: 18 * k, zIndex: 90 }}>
-      <Animated.Text entering={ZoomIn.springify().damping(8)} style={{ fontFamily: titleFont, fontSize: 40 * k, lineHeight: (lang === 'ar' ? 60 : 48) * k, color: '#FFD23F', textShadowColor: '#3A1E10', textShadowOffset: { width: 0, height: 3 }, textShadowRadius: 0 }}>
+    <Animated.View entering={appear()} style={{ position: 'absolute', top: 0, left: 0, width: W, height: H, backgroundColor: 'rgba(58,30,16,0.6)', alignItems: 'center', justifyContent: 'center', padding: 24 * k, gap: 18 * k, zIndex: 90 }}>
+      <Animated.Text entering={appear()} style={{ fontFamily: titleFont, fontSize: 40 * k, lineHeight: (lang === 'ar' ? 60 : 48) * k, color: '#FFD23F', textShadowColor: '#3A1E10', textShadowOffset: { width: 0, height: 3 }, textShadowRadius: 0 }}>
         {place === 0 ? t('champion') : `#${place + 1}`}
       </Animated.Text>
       {chatOn ? (
-        <Animated.View entering={FadeInDown.delay(400)} style={{ alignItems: 'center', gap: 10 * k }}>
+        <Animated.View entering={appear(400)} style={{ alignItems: 'center', gap: 10 * k }}>
           <Image source={FACES[speaker.char]} style={{ width: 72 * k, height: 72 * k }} contentFit="contain" />
           <Bubble k={k} text={line} name={speaker.name[lang]} tail="none" maxW={W - 48 * k} />
         </Animated.View>
       ) : null}
       {unlocked ? <Unlocked k={k} text={`${unlocked} ${t('unlocked')}`} /> : null}
-      <Animated.View entering={FadeIn.delay(900)} style={{ alignSelf: 'stretch' }}>
+      <Animated.View entering={appear(900)} style={{ alignSelf: 'stretch' }}>
         <BigButton k={k} tone="yellow" label={t('continue')} onPress={onClose} />
       </Animated.View>
     </Animated.View>

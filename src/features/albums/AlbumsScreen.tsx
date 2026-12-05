@@ -57,12 +57,12 @@ function PhotoTile({ k, photo, w, state, placed, waiting }: { k: number; photo: 
       <View style={{ width: w, height: h, borderRadius: 12 * k, padding: 3 * k, backgroundColor: C.cream, boxShadow: `0px ${2 * k}px ${8 * k}px ${C.shadow}` }}>
         <View style={{ flex: 1, borderRadius: 9 * k, overflow: 'hidden' }}>
           {state === 'done' ? (
-            <Image source={photo.src} style={{ flex: 1 }} contentFit="cover" transition={0} />
+            <Image source={photo.thumb} style={{ flex: 1 }} contentFit="cover" transition={0} />
           ) : state === 'open' ? (
             <Board photo={photo} width={w - 6 * k} placed={placed} />
           ) : (
             <>
-              <Image source={photo.src} style={{ flex: 1 }} contentFit="cover" blurRadius={18} transition={0} />
+              <Image source={photo.blur} style={{ flex: 1 }} contentFit="cover" transition={0} />
               <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(243,229,204,0.55)', alignItems: 'center', justifyContent: 'center', gap: 6 * k }}>
                 <LockBadge k={k} size={30} />
                 <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 13 * k, lineHeight: (ar ? 22 : 18) * k, color: C.brownMid }}>{t('albumPieces').replace('{n}', String(total))}</Text>

@@ -1,7 +1,8 @@
 import { Image } from 'expo-image';
 import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Text, View, type GestureResponderEvent } from 'react-native';
-import Animated, { FadeOut, useAnimatedStyle, useSharedValue, ZoomIn, type SharedValue } from 'react-native-reanimated';
+import { appear, disappear } from '@/theme/motion';
+import Animated, { useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
 import type { CharId } from '@/features/characters/data';
 import { feetOf } from './feet';
@@ -184,7 +185,7 @@ export function Field({ engine, W, H, oy, k, char, running, canSteer, fx, onEven
           {Array.from({ length: NPA }, (_, i) => <PartSlot key={`q${i}`} i={i} sv={sv} sc={sc} offX={offX} H={H} />)}
           <DangerEdge sv={sv} W={W} H={H} />
           {pops.map((p) => (
-            <Animated.View key={p.id} entering={ZoomIn.springify().damping(9)} exiting={FadeOut.duration(120)} style={{ position: 'absolute', left: Math.max(8 * k, Math.min(W - 248 * k, p.x - 120 * k)), top: Math.max(oy + 4 * k, Math.min(H - 160 * k, p.y - 30 * k)), width: 240 * k, alignItems: 'center' }}>
+            <Animated.View key={p.id} entering={appear()} exiting={disappear()} style={{ position: 'absolute', left: Math.max(8 * k, Math.min(W - 248 * k, p.x - 120 * k)), top: Math.max(oy + 4 * k, Math.min(H - 160 * k, p.y - 30 * k)), width: 240 * k, alignItems: 'center' }}>
               <Text numberOfLines={1} style={{ fontFamily: titleFont, fontSize: (p.big ? 34 : 26) * k, lineHeight: (p.big ? 48 : 38) * k, color: TONE[p.tone], textShadowColor: 'rgba(58,30,16,0.85)', textShadowOffset: { width: 0, height: 2 * k }, textShadowRadius: 3 * k }}>{p.text}</Text>
             </Animated.View>
           ))}

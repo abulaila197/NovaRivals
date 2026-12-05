@@ -1,7 +1,8 @@
 import { Image } from 'expo-image';
 import { memo, useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming, ZoomIn } from 'react-native-reanimated';
+import { appear } from '@/theme/motion';
+import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { ClipPath, Defs, Ellipse, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { FACES } from '@/features/characters/faces';
 import { CAP, mix, type FuelLevel, type Tube } from './levels';
@@ -280,7 +281,7 @@ function TubeSpot({ k, sl, up, hidden, glow, shakeAt, onPress, face, faceColor, 
         {children}
       </Animated.View>
       {face ? (
-        <Animated.View entering={ZoomIn.springify().damping(9)} pointerEvents="none" style={{ position: 'absolute', left: sl.x + sl.w / 2 - fs / 2 - 2, top: sl.y - sl.w * 0.36 - fs / 2 - 2, width: fs + 4, height: fs + 4, borderRadius: fs, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
+        <Animated.View entering={appear()} pointerEvents="none" style={{ position: 'absolute', left: sl.x + sl.w / 2 - fs / 2 - 2, top: sl.y - sl.w * 0.36 - fs / 2 - 2, width: fs + 4, height: fs + 4, borderRadius: fs, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
           <View style={{ width: fs, height: fs, borderRadius: fs, backgroundColor: mix(faceColor, 0.55), alignItems: 'center', justifyContent: 'center' }}>
             <Image source={FACES[face as keyof typeof FACES]} style={{ width: fs * 0.92, height: fs * 0.92 }} contentFit="contain" transition={0} />
           </View>

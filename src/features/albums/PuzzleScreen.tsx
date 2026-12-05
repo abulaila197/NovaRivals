@@ -3,7 +3,8 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withSpring, withTiming, ZoomIn } from 'react-native-reanimated';
+import { appear } from '@/theme/motion';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -53,8 +54,8 @@ function TrayPiece({ photo, slot, bs, rest, target, tol, lift, onPlace, onMiss }
         x.value = withTiming(target.x - cx, { duration: 110 });
         y.value = withTiming(target.y - cy, { duration: 110 }, (done) => { if (done) scheduleOnRN(onPlace, index); });
       } else {
-        x.value = withSpring(0, { damping: 15 });
-        y.value = withSpring(0, { damping: 15 });
+        x.value = withTiming(0, { duration: 220, easing: Easing.out(Easing.cubic) });
+        y.value = withTiming(0, { duration: 220, easing: Easing.out(Easing.cubic) });
         sc.value = withTiming(rest, { duration: 180 });
         up.value = 0;
         scheduleOnRN(onMiss);
@@ -160,7 +161,7 @@ export function PuzzleScreen({ photo }: { photo: PhotoDef }) {
       </View>
 
       {full ? (
-        <Animated.View entering={FadeIn.delay(200)} style={{ position: 'absolute', left: trayX, width: trayW, top: trayY + 20 * k, gap: 12 * k }}>
+        <Animated.View entering={appear(200)} style={{ position: 'absolute', left: trayX, width: trayW, top: trayY + 20 * k, gap: 12 * k }}>
           <BigButton k={k} tone="cream" label={t('share')} onPress={() => share(photo)} />
           <BigButton k={k} label={t('cardHolder')} onPress={toHolder} />
         </Animated.View>
@@ -186,7 +187,7 @@ export function PuzzleScreen({ photo }: { photo: PhotoDef }) {
       {sheet === 'finish' ? (
         <Sheet k={k}>
           <SheetTitle k={k}>{t('photoDone')}</SheetTitle>
-          <Animated.View entering={ZoomIn.delay(120).springify().damping(11)} style={{ alignSelf: 'center', padding: 5 * k, backgroundColor: '#FFFFFF', borderRadius: 12 * k, boxShadow: `0px ${4 * k}px ${12 * k}px ${C.shadow}` }}>
+          <Animated.View entering={appear(120)} style={{ alignSelf: 'center', padding: 5 * k, backgroundColor: '#FFFFFF', borderRadius: 12 * k, boxShadow: `0px ${4 * k}px ${12 * k}px ${C.shadow}` }}>
             <Image source={photo.src} style={{ width: 132 * k, height: (132 * k) / PHOTO_AR, borderRadius: 8 * k }} contentFit="cover" transition={0} />
           </Animated.View>
           <BigButton k={k} tone="yellow" label={`${t('collect')}  +${finishSparks(photo)}`} icon={<SparkBolt k={k} />} onPress={() => { const n = claim(photo.id); play('box'); setPaid(n); setSheet('paid'); }} />
@@ -195,7 +196,7 @@ export function PuzzleScreen({ photo }: { photo: PhotoDef }) {
       {sheet === 'paid' ? (
         <Sheet k={k} onClose={() => setSheet(null)}>
           <SheetTitle k={k}>{t('photoDone')}</SheetTitle>
-          <Animated.View entering={ZoomIn.springify().damping(10)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 * k }}>
+          <Animated.View entering={appear()} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 * k }}>
             <SparkBolt k={k} size={40} />
             <Text style={{ fontFamily: titleFont, fontSize: 34 * k, lineHeight: 42 * k, color: C.brownDark }}>{`+${paid}`}</Text>
           </Animated.View>

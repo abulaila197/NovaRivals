@@ -1,7 +1,8 @@
 import { Image } from 'expo-image';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import Animated, { FadeIn, SlideInLeft, SlideInRight } from 'react-native-reanimated';
+import { appear } from '@/theme/motion';
+import Animated from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { BigButton } from '@/features/game/ui';
 import { play } from '@/features/sound';
@@ -104,11 +105,11 @@ export function CardHolder({ k, W, top, height, photos }: { k: number; W: number
   return (
     <View style={{ position: 'absolute', top, left: 0, width: W, height, alignItems: 'center', gap: 12 * k }}>
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-        <Animated.View key={photo.id} entering={(dir > 0 ? SlideInRight : SlideInLeft).springify().damping(16)}>
+        <Animated.View key={photo.id} entering={appear()}>
           <GlassCard photo={photo} photoW={photoW} />
         </Animated.View>
       </View>
-      <Animated.View key={`n${photo.id}`} entering={FadeIn.duration(200)} style={{ alignItems: 'center' }}>
+      <Animated.View key={`n${photo.id}`} entering={appear()} style={{ alignItems: 'center' }}>
         <Text numberOfLines={1} style={{ fontFamily: titleFont, fontSize: 26 * k, lineHeight: (ar ? 42 : 34) * k, color: C.brownDark }}>{photo.name[lang]}</Text>
         {album ? <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: (ar ? 24 : 20) * k, color: C.brownSoft }}>{album.name[lang]}</Text> : null}
       </Animated.View>

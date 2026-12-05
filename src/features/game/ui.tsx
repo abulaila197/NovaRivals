@@ -3,7 +3,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Linking, Pressable, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
-import Animated, { cancelAnimation, Easing, FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming, ZoomIn, type SharedValue } from 'react-native-reanimated';
+import { appear, disappear } from '@/theme/motion';
+import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { getPrefs, onPrefs, play, setPrefs, type Prefs } from '@/features/sound';
 import { useI18n } from '@/i18n';
@@ -40,8 +41,8 @@ export function HeartIcon({ k, on, size = 30 }: { k: number; on: boolean; size?:
   const sc = useSharedValue(1);
   const [was, setWas] = useState(on);
   useEffect(() => {
-    if (was && !on) sc.value = withSequence(withTiming(1.35, { duration: 120 }), withTiming(0.9, { duration: 180 }), withSpring(1));
-    if (!was && on) sc.value = withSequence(withTiming(0.6, { duration: 0 }), withSpring(1, { damping: 7 }));
+    if (was && !on) sc.value = withSequence(withTiming(1.35, { duration: 120 }), withTiming(0.9, { duration: 180 }), withTiming(1, { duration: 220, easing: Easing.out(Easing.cubic) }));
+    if (!was && on) sc.value = withSequence(withTiming(0.6, { duration: 0 }), withTiming(1, { duration: 220, easing: Easing.out(Easing.cubic) }));
     setWas(on);
   }, [on]); // eslint-disable-line react-hooks/exhaustive-deps
   const st = useAnimatedStyle(() => ({ transform: [{ scale: sc.value }] }));
@@ -114,13 +115,20 @@ export function AdBadge({ k }: { k: number }) {
   );
 }
 
+/** Leave to the mode's games page (Yazan 2026-12-05: every result pop-up needs a way out, e.g. when out of Sparks). */
+export const leaveToGames = () => (router.canGoBack() ? router.back() : router.replace('/'));
+export function BackToGames({ k, onPress }: { k: number; onPress?: () => void }) {
+  const { t } = useI18n();
+  return <BigButton k={k} tone="cream" label={t('backToGames')} onPress={() => { if (onPress) onPress(); leaveToGames(); }} />;
+}
+
 /** Dimmed screen with a cream card in the middle. */
 export function Sheet({ k, children, onClose }: { k: number; children: ReactNode; onClose?: () => void }) {
   useEffect(() => { play('sheetOpen'); return () => play('sheetClose'); }, []);
   return (
-    <Animated.View entering={FadeIn.duration(160)} exiting={FadeOut.duration(140)} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(58,30,16,0.45)', alignItems: 'center', justifyContent: 'center', zIndex: 100 }}>
+    <Animated.View entering={appear()} exiting={disappear()} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(58,30,16,0.45)', alignItems: 'center', justifyContent: 'center', zIndex: 100 }}>
       <Pressable style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} onPress={onClose} accessible={false} />
-      <Animated.View entering={ZoomIn.springify().damping(14)} style={{ width: Math.min(330 * k, 460), backgroundColor: C.cream, borderRadius: 26 * k, padding: 22 * k, gap: 16 * k, boxShadow: `0px ${10 * k}px ${30 * k}px rgba(58,30,16,0.25)` }}>
+      <Animated.View entering={appear()} style={{ width: Math.min(330 * k, 460), backgroundColor: C.cream, borderRadius: 26 * k, padding: 22 * k, gap: 16 * k, boxShadow: `0px ${10 * k}px ${30 * k}px rgba(58,30,16,0.25)` }}>
         {children}
       </Animated.View>
     </Animated.View>
@@ -285,8 +293,8 @@ function Spark({ k, burst, a, d }: { k: number; burst: SharedValue<number>; a: n
 /** A reward that flies out of the chest into its spot, one after another. */
 function RewardOut({ k, i, children }: { k: number; i: number; children: ReactNode }) {
   const p = useSharedValue(0);
-  useEffect(() => { p.value = withDelay(i * 120, withSpring(1, { damping: 11, stiffness: 140 })); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const st = useAnimatedStyle(() => ({ opacity: Math.min(1, p.value * 2), transform: [{ translateY: (1 - p.value) * -96 * k }, { scale: 0.3 + 0.7 * p.value }] }));
+  useEffect(() => { p.value = withDelay(i * 120, withTiming(1, { duration: 220, easing: Easing.out(Easing.cubic) })); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const st = useAnimatedStyle(() => ({ opacity: p.value }));
   return <Animated.View style={[{ alignItems: 'center', width: 64 * k }, st]}>{children}</Animated.View>;
 }
 
@@ -310,7 +318,7 @@ export function BoxSheet({ k, prize, drops = [], onCollect }: { k: number; prize
     wig.value = withRepeat(withSequence(withTiming(-5, { duration: 90 }), withTiming(5, { duration: 90 }), withTiming(-3, { duration: 80 }), withTiming(0, { duration: 80 }), withDelay(900, withTiming(0, { duration: 1 }))), -1);
     pulse.value = withRepeat(withTiming(1, { duration: 900, easing: Easing.inOut(Easing.quad) }), -1, true);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const st = useAnimatedStyle(() => ({ transform: [{ translateY: hop.value * -26 * k }, { rotate: `${wig.value}deg` }, { scaleX: sqX.value }, { scaleY: sqY.value }] }));
+  const st = useAnimatedStyle(() => ({ transform: [{ rotate: `${wig.value}deg` }] }));
   const glowSt = useAnimatedStyle(() => ({ opacity: 0.35 + pulse.value * 0.25 + glow.value * 0.4, transform: [{ scale: 0.62 + pulse.value * 0.06 + glow.value * 0.42 }] }));
   const doOpen = () => {
     if (started) return;
@@ -319,10 +327,10 @@ export function BoxSheet({ k, prize, drops = [], onCollect }: { k: number; prize
     cancelAnimation(wig);
     cancelAnimation(pulse);
     // squash (0.12 s), then hop with the lock shaking (0.2 s), pop open at the top, then land
-    sqX.value = withSequence(withTiming(1.08, { duration: 120 }), withTiming(0.96, { duration: 200 }), withSpring(1, { damping: 7 }));
-    sqY.value = withSequence(withTiming(0.88, { duration: 120 }), withTiming(1.06, { duration: 200 }), withSpring(1, { damping: 7 }));
+    sqX.value = withSequence(withTiming(1.08, { duration: 120 }), withTiming(0.96, { duration: 200 }), withTiming(1, { duration: 220, easing: Easing.out(Easing.cubic) }));
+    sqY.value = withSequence(withTiming(0.88, { duration: 120 }), withTiming(1.06, { duration: 200 }), withTiming(1, { duration: 220, easing: Easing.out(Easing.cubic) }));
     wig.value = withDelay(120, withSequence(withTiming(-5, { duration: 50 }), withTiming(5, { duration: 50 }), withTiming(-4, { duration: 50 }), withTiming(0, { duration: 50 })));
-    hop.value = withDelay(120, withSequence(withTiming(1, { duration: 200, easing: Easing.out(Easing.quad) }), withSpring(0, { damping: 9 })));
+    hop.value = withDelay(120, withSequence(withTiming(1, { duration: 200, easing: Easing.out(Easing.quad) }), withTiming(0, { duration: 220, easing: Easing.out(Easing.cubic) })));
     setTimeout(() => {
       setOpen(true);
       glow.value = withTiming(1, { duration: 380 });
@@ -364,8 +372,8 @@ export function BoxSheet({ k, prize, drops = [], onCollect }: { k: number; prize
           ))}
         </View>
       ) : null}
-      {shown && drops.length ? <Animated.View entering={FadeIn.delay(items.length * 120 + 150)}><DropsRow k={k} drops={drops} /></Animated.View> : null}
-      {shown ? <Animated.View entering={FadeIn.delay(items.length * 120 + 250)}><BigButton k={k} label={t('collect')} onPress={onCollect} /></Animated.View> : <BigButton k={k} tone="yellow" label={t('open')} onPress={doOpen} />}
+      {shown && drops.length ? <Animated.View entering={appear(items.length * 120 + 150)}><DropsRow k={k} drops={drops} /></Animated.View> : null}
+      {shown ? <Animated.View entering={appear(items.length * 120 + 250)}><BigButton k={k} label={t('collect')} onPress={onCollect} /></Animated.View> : <BigButton k={k} tone="yellow" label={t('open')} onPress={doOpen} />}
     </Sheet>
   );
 }

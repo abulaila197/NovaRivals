@@ -6,7 +6,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useEffect, type ReactNode } from 'react';
 import { Platform, Text, useWindowDimensions, View, type TextStyle } from 'react-native';
-import Animated, { Easing, FadeIn, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { appear } from '@/theme/motion';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GAME_LIST } from '@/features/games/registry';
@@ -178,12 +179,12 @@ export function ModeLoading({ mode }: { mode: ModeKey }) {
   const barW = Math.min(W * 0.56, 240 * k);
   return (
     <View style={{ flex: 1, backgroundColor: '#1B1A2E', overflow: 'hidden' }}>
-      <Animated.View entering={FadeIn.duration(400)} style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }, artSt]}>
+      <Animated.View entering={appear()} style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }, artSt]}>
         <Image source={page.art} style={{ width: '100%', height: '100%' }} contentFit="cover" contentPosition="center" />
       </Animated.View>
       <View style={{ position: 'absolute', top: insets.top + 40 * k, left: 16 * k, right: 16 * k, alignItems: 'center' }}>
         {fontReady || fontErr ? (
-          <Animated.View entering={FadeIn.delay(150).duration(400)} style={{ alignSelf: 'stretch', alignItems: 'center' }}>
+          <Animated.View entering={appear(150)} style={{ alignSelf: 'stretch', alignItems: 'center' }}>
             <Text style={{ fontFamily: heavyFont, fontSize: (ar ? 13 : 12) * k, lineHeight: (ar ? 22 : 18) * k, letterSpacing: ar ? 0 : 4 * k, color: look.kicker, textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 4 * k, textShadowOffset: { width: 0, height: 1 } }}>{t('appKicker')}</Text>
             <Title text={t(page.label)} look={look} k={k} ar={ar} />
           </Animated.View>

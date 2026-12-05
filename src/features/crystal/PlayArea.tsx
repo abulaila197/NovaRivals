@@ -2,7 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Image } from 'expo-image';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import Animated, { FadeIn, FadeOut, SlideInLeft, SlideOutRight, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming, ZoomIn } from 'react-native-reanimated';
+import { appear, disappear } from '@/theme/motion';
+import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { CHAR_BY_ID, type CharId } from '@/features/characters/data';
 import { FACES } from '@/features/characters/faces';
@@ -379,7 +380,7 @@ export function CrystalPlayArea(props: CrystalPlayProps) {
             {left[gi] > 0 ? (
               <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 19 * k, lineHeight: 26 * k, color: C.brownDark }}>{left[gi]}</Text>
             ) : (
-              <Animated.View entering={ZoomIn.springify().damping(10)}>
+              <Animated.View entering={appear()}>
                 <Svg width={20 * k} height={20 * k} viewBox="0 0 24 24"><Circle cx={12} cy={12} r={11} fill="#3FA65A" /><Path d="M6.5 12.5l3.5 3.5 7.5-8" stroke="#FFFFFF" strokeWidth={3} fill="none" strokeLinecap="round" strokeLinejoin="round" /></Svg>
               </Animated.View>
             )}
@@ -401,7 +402,7 @@ export function CrystalPlayArea(props: CrystalPlayProps) {
           <CheerPop cheer={cheers.cheer} k={k} top={boardSize * 0.4} />
         </CrystalBoard>
         {toast ? (
-          <Animated.View key={toast.id} entering={FadeIn.duration(150)} exiting={FadeOut.duration(200)} pointerEvents="none" style={{ position: 'absolute', zIndex: 8, top: -8 * k, alignSelf: 'center', maxWidth: boardSize - 16 * k, backgroundColor: C.brownMid, borderRadius: 14 * k, paddingHorizontal: 14 * k, paddingVertical: 5 * k }}>
+          <Animated.View key={toast.id} entering={appear()} exiting={disappear()} pointerEvents="none" style={{ position: 'absolute', zIndex: 8, top: -8 * k, alignSelf: 'center', maxWidth: boardSize - 16 * k, backgroundColor: C.brownMid, borderRadius: 14 * k, paddingHorizontal: 14 * k, paddingVertical: 5 * k }}>
             <Text numberOfLines={2} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: C.cream, textAlign: 'center' }}>{toast.text}</Text>
           </Animated.View>
         ) : null}
@@ -468,7 +469,7 @@ export function PowerButton({ k, char, fill, label, onPress, pulse, dim }: { k: 
 /** the power's banner: your face and the power's name sweep across the board */
 export function PowerBanner({ k, size, char, name, font, isRTL }: { k: number; size: number; char: CharId; name: string; font: string; isRTL: boolean }) {
   return (
-    <Animated.View entering={SlideInLeft.duration(260)} exiting={SlideOutRight.duration(220)} pointerEvents="none" style={{ position: 'absolute', top: size * 0.36, left: 0, width: size, height: 74 * k, justifyContent: 'center', alignItems: 'center' }}>
+    <Animated.View entering={appear()} exiting={disappear()} pointerEvents="none" style={{ position: 'absolute', top: size * 0.36, left: 0, width: size, height: 74 * k, justifyContent: 'center', alignItems: 'center' }}>
       <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 * k, backgroundColor: 'rgba(58,30,16,0.9)', borderRadius: 37 * k, paddingHorizontal: 18 * k, height: 70 * k, borderWidth: 3 * k, borderColor: '#F6B73C' }}>
         <Image source={FACES[char]} style={{ width: 56 * k, height: 56 * k }} contentFit="contain" transition={0} />
         <Text numberOfLines={1} style={{ fontFamily: font, fontSize: 22 * k, lineHeight: 32 * k, color: '#FFE9B8' }}>{name}</Text>

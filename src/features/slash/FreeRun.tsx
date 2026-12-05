@@ -3,11 +3,13 @@ import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Animated, { ZoomIn } from 'react-native-reanimated';
+import { appear } from '@/theme/motion';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GameHeader, HEARTS, useTopY } from '@/features/game/GameHeader';
 import { useSparks } from '@/features/game/sparks';
 import { AdBadge, AdBreak, BigButton, BoxSheet, HeartIcon, Sheet, SheetTitle } from '@/features/game/ui';
+import { BackToGames } from '@/features/game/ui';
 import { rollBox, useWallet, type BoxPrize } from '@/features/game/wallet';
 import { freePieces, RUN_PIECE_MIN } from '@/features/albums/data';
 import { DropsRow } from '@/features/albums/DropsRow';
@@ -199,6 +201,7 @@ function FreeRun({ best }: { best: number }) {
           </View>
           <BigButton k={k} tone="yellow" label={t('msKeepGoing')} icon={<AdBadge k={k} />} onPress={() => setOver({ kind: 'ad' })} />
           <BigButton k={k} tone="cream" label={t('msRunOver')} onPress={endRun} />
+          <BackToGames k={k} />
         </Sheet>
       ) : null}
       {/* one ad continue per run: all 3 hearts back */}
@@ -206,7 +209,7 @@ function FreeRun({ best }: { best: number }) {
       {over?.kind === 'end' ? (
         <Sheet k={k}>
           <SheetTitle k={k}>{ch ? (score > ch.p ? t('chWin') : t('chLoseScore').replace('{name}', ch.name)) : newBest ? t('msNewBest') : t('msRunOver')}</SheetTitle>
-          <Animated.View entering={ZoomIn.springify().damping(10)} style={{ alignItems: 'center' }}>
+          <Animated.View entering={appear()} style={{ alignItems: 'center' }}>
             <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 54 * k, lineHeight: 62 * k, color: newBest ? '#E08A1E' : C.brownDark }}>{score.toLocaleString('en-US')}</Text>
             <Text style={{ fontFamily: heavyFont, fontSize: 16 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: C.brownSoft }}>{`${t('best')} ${bestNow.toLocaleString('en-US')}`}</Text>
           </Animated.View>
@@ -217,7 +220,7 @@ function FreeRun({ best }: { best: number }) {
             onShare={() => kit.shareCard({ game: GAMES['meteor-slash'], line: t('best') + ' ' + bestNow.toLocaleString('en-US'), big: score.toLocaleString('en-US') })}
             onChallenge={() => kit.shareChallenge({ g: 'meteor-slash', name: kit.you.name[lang], s: seed, p: score }, GAMES['meteor-slash'])}
           />
-          <BigButton k={k} tone="cream" label={t('close')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+          <BackToGames k={k} />
         </Sheet>
       ) : null}
       {over?.kind === 'box' ? <BoxSheet k={k} prize={over.prize} drops={over.drops} onCollect={() => { claimBox(over.prize); setOver({ kind: 'end' }); }} /> : null}

@@ -2,7 +2,8 @@ import { Image } from 'expo-image';
 import { useEffect, useRef, useState } from 'react';
 import { BoardFx, type BoardEffect } from '@/features/rivals/effects';
 import { Text, View } from 'react-native';
-import Animated, { FadeIn, FadeOut, ZoomIn } from 'react-native-reanimated';
+import { appear, disappear } from '@/theme/motion';
+import Animated from 'react-native-reanimated';
 import { FACES } from '@/features/characters/faces';
 import { AdBadge, AdBreak, BigButton, HELPER_ART, Sheet, SheetTitle } from '@/features/game/ui';
 import { HELPERS, useWallet, type HelperId } from '@/features/game/wallet';
@@ -261,7 +262,7 @@ export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, 
       <View style={{ position: 'absolute', top: y0, left: (W - rowW) / 2, width: rowW, height: rowH, borderRadius: rowH / 2, backgroundColor: C.cream, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'center', gap: 5 * k, boxShadow: `0px ${3 * k}px ${10 * k}px ${C.shadow}` }}>
         {Array.from({ length: n }, (_, i) =>
           i < order.length ? (
-            <Animated.View key={`f${i}-${order[i]}`} entering={ZoomIn.springify().damping(10)} style={{ width: slot, height: slot }}>
+            <Animated.View key={`f${i}-${order[i]}`} entering={appear()} style={{ width: slot, height: slot }}>
               <Image source={FACES[level.faces[order[i]]]} style={{ width: slot, height: slot }} contentFit="contain" transition={0} />
             </Animated.View>
           ) : (
@@ -280,13 +281,13 @@ export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, 
         )) : null}
         {guide?.place && marks[guide.place[0]][guide.place[1]] !== 2 ? <HintRing k={k} x={pad + guide.place[1] * (tile + gap)} y={pad + guide.place[0] * (tile + gap)} size={tile} /> : null}
         {scanFx ? scanFx.from.map(([r, c]) => (
-          <Animated.View key={`g${scanFx.id}-${r}-${c}`} entering={FadeIn.duration(180)} exiting={FadeOut.duration(250)} pointerEvents="none" style={{ position: 'absolute', zIndex: 4, left: pad + c * (tile + gap), top: pad + r * (tile + gap), width: tile, height: tile, borderRadius: tile * 0.22, borderWidth: 2.5 * k, borderColor: '#FFFFFF', backgroundColor: 'rgba(255,255,255,0.28)', boxShadow: `0px 0px ${8 * k}px rgba(255,255,255,0.9)` }} />
+          <Animated.View key={`g${scanFx.id}-${r}-${c}`} entering={appear()} exiting={disappear()} pointerEvents="none" style={{ position: 'absolute', zIndex: 4, left: pad + c * (tile + gap), top: pad + r * (tile + gap), width: tile, height: tile, borderRadius: tile * 0.22, borderWidth: 2.5 * k, borderColor: '#FFFFFF', backgroundColor: 'rgba(255,255,255,0.28)', boxShadow: `0px 0px ${8 * k}px rgba(255,255,255,0.9)` }} />
         )) : null}
         {scanFx?.place ? <HintRing key={`p${scanFx.id}`} k={k} x={pad + scanFx.place[1] * (tile + gap)} y={pad + scanFx.place[0] * (tile + gap)} size={tile} /> : null}
         {hint ? <HintRing k={k} x={pad + hint.c * (tile + gap)} y={pad + hint.r * (tile + gap)} size={tile} /> : null}
         <CheerPop cheer={cheers.cheer} k={k} top={boardSize * 0.4} />
         {toast ? (
-          <Animated.View key={toast.id} entering={FadeIn.duration(150)} exiting={FadeOut.duration(200)} pointerEvents="none" style={{ position: 'absolute', zIndex: 8, bottom: boardSize - 10 * k, alignSelf: 'center', maxWidth: boardSize - 16 * k, backgroundColor: C.brownMid, borderRadius: 14 * k, paddingHorizontal: 14 * k, paddingVertical: 5 * k }}>
+          <Animated.View key={toast.id} entering={appear()} exiting={disappear()} pointerEvents="none" style={{ position: 'absolute', zIndex: 8, bottom: boardSize - 10 * k, alignSelf: 'center', maxWidth: boardSize - 16 * k, backgroundColor: C.brownMid, borderRadius: 14 * k, paddingHorizontal: 14 * k, paddingVertical: 5 * k }}>
             <Text numberOfLines={2} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: C.cream, textAlign: 'center' }}>{toast.text}</Text>
           </Animated.View>
         ) : null}

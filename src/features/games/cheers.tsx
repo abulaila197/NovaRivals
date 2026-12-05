@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Text } from 'react-native';
-import Animated, { FadeOut, ZoomIn } from 'react-native-reanimated';
+import { appear, disappear } from '@/theme/motion';
+import Animated from 'react-native-reanimated';
 import { useI18n } from '@/i18n';
 import type { Lang } from '@/i18n/strings';
 
@@ -94,7 +95,7 @@ export function CheerPop({ cheer, k, top }: { cheer: Cheer | null; k: number; to
   const { titleFont } = useI18n();
   if (!cheer) return null;
   return (
-    <Animated.View key={cheer.id} entering={ZoomIn.springify().damping(9)} exiting={FadeOut.duration(200)} pointerEvents="none" style={{ position: 'absolute', zIndex: 9, top, left: 0, right: 0, alignItems: 'center' }}>
+    <Animated.View key={cheer.id} entering={appear()} exiting={disappear()} pointerEvents="none" style={{ position: 'absolute', zIndex: 9, top, left: 0, right: 0, alignItems: 'center' }}>
       <Text numberOfLines={1} style={{ fontFamily: titleFont, fontSize: 34 * k, lineHeight: 48 * k, color: '#FFD23F', textShadowColor: 'rgba(58,30,16,0.8)', textShadowOffset: { width: 0, height: 2 * k }, textShadowRadius: 5 * k }}>{cheer.text}</Text>
     </Animated.View>
   );

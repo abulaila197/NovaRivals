@@ -1,7 +1,8 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+import { appear } from '@/theme/motion';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { TopBar } from '@/components/TopBar';
@@ -49,7 +50,7 @@ export function TiersScreen({ mode, game }: { mode: ModeId; game: GameDef<any> }
           const won = i < open - 1;
           const prog = progress(tier);
           return (
-            <Animated.View key={tier} entering={FadeInDown.delay(i * 60)}>
+            <Animated.View key={tier} entering={appear()}>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={tierTitle(mode, tier, lang)}

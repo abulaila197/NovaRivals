@@ -1,4 +1,5 @@
 import { CHAR_BY_ID, type CharId } from '@/features/characters/data';
+import { THUMBS } from './thumbs';
 import { STRINGS } from '@/i18n/strings';
 
 /**
@@ -12,6 +13,9 @@ export type PhotoDef = {
   /** the photo's title: a character, a game, or the rivals it shows */
   name: Name;
   src: number;
+  /** small copy (tiles, board and pieces on screen) and pre-blurred copy (locked tile): tools/album_thumbs.py */
+  thumb: number;
+  blur: number;
   /** jigsaw grid: columns x rows */
   cols: number;
   rows: number;
@@ -37,7 +41,7 @@ const sizes = (...counts: number[]): [number, number][] => counts.map((n) => GRI
 type Entry = [string, Name, number];
 const album = (id: string, name: Name, grids: [number, number][], entries: Entry[]): AlbumDef => {
   if (grids.length !== entries.length) throw new Error(`album ${id}: ${entries.length} photos but ${grids.length} sizes`);
-  return { id, name, photos: entries.map(([pid, title, src], i) => ({ id: `${id}-${pid}`, name: title, src, cols: grids[i][0], rows: grids[i][1] })) };
+  return { id, name, photos: entries.map(([pid, title, src], i) => ({ id: `${id}-${pid}`, name: title, src, ...THUMBS[`${id}/${pid}`], cols: grids[i][0], rows: grids[i][1] })) };
 };
 
 /**

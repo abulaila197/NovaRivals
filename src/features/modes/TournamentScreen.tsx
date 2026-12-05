@@ -1,7 +1,8 @@
 import { Image } from 'expo-image';
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Animated, { Easing, FadeIn, FadeInDown, useAnimatedStyle, useSharedValue, withDelay, withTiming, ZoomIn } from 'react-native-reanimated';
+import { appear } from '@/theme/motion';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { TopBar } from '@/components/TopBar';
@@ -214,7 +215,7 @@ function ScorePill({ k, x, y, a, b, flip, vertical, you, fresh }: { k: number; x
   );
   return (
     <Animated.View
-      entering={fresh ? ZoomIn.delay(950).springify().damping(10) : undefined}
+      entering={fresh ? appear(950) : undefined}
       style={{ position: 'absolute', left: x - w / 2, top: y - hh / 2, width: w, height: hh, borderRadius: 12 * k, backgroundColor: you ? '#FFD23F' : '#FFF6E6', borderWidth: 2 * k, borderColor: you ? '#B88B26' : '#C9A27A', flexDirection: vertical ? 'column' : 'row', alignItems: 'center', justifyContent: 'center', gap: 3 * k, direction: 'ltr', boxShadow: `0px ${2 * k}px ${4 * k}px ${C.shadow}` }}
     >
       {num(l, l > r)}
@@ -237,7 +238,7 @@ function Slot({ k, x, y, fx, fy, face, side, isYou, lost, champion, delay, anima
     <Animated.View style={[{ position: 'absolute', left: x - size / 2 - 4 * k, top: y - size / 2 - 4 * k, width: size + 8 * k, height: size + 8 * k, borderRadius: size, backgroundColor: isYou ? '#FFD23F' : C.cream, alignItems: 'center', justifyContent: 'center', opacity: lost ? 0.35 : 1, boxShadow: `0px ${2 * k}px ${6 * k}px ${C.shadow}` }, st]}>
       <Image source={FACES[side.char]} style={{ width: size, height: size }} contentFit="contain" transition={0} />
       {champion ? (
-        <Animated.View entering={ZoomIn.delay(900).springify().damping(8)} style={{ position: 'absolute', top: -size * 0.32, right: -size * 0.22, transform: [{ rotate: '22deg' }] }}>
+        <Animated.View entering={appear(900)} style={{ position: 'absolute', top: -size * 0.32, right: -size * 0.22, transform: [{ rotate: '22deg' }] }}>
           <Svg width={size * 0.7} height={size * 0.5} viewBox="0 0 44 32"><Path d="M3 28 L6 8 L15 17 L22 3 L29 17 L38 8 L41 28 Z" fill="#FFD23F" stroke="#B88B26" strokeWidth={2.5} strokeLinejoin="round" /></Svg>
         </Animated.View>
       ) : null}
@@ -254,18 +255,18 @@ function TourEnd({ k, W, H, T, unlocked, onClose, speaker }: { k: number; W: num
   const [line] = useState(() => say(speaker, youWon ? 'lose' : 'win', lang));
   useEffect(() => { play(youWon ? 'win' : 'heart'); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <Animated.View entering={FadeIn} style={{ position: 'absolute', top: 0, left: 0, width: W, height: H, backgroundColor: 'rgba(58,30,16,0.6)', alignItems: 'center', justifyContent: 'center', padding: 24 * k, gap: 18 * k, zIndex: 90 }}>
-      <Animated.Text entering={ZoomIn.springify().damping(8)} style={{ fontFamily: titleFont, fontSize: 40 * k, lineHeight: (lang === 'ar' ? 60 : 48) * k, color: '#FFD23F', textShadowColor: '#3A1E10', textShadowOffset: { width: 0, height: 3 }, textShadowRadius: 0 }}>
+    <Animated.View entering={appear()} style={{ position: 'absolute', top: 0, left: 0, width: W, height: H, backgroundColor: 'rgba(58,30,16,0.6)', alignItems: 'center', justifyContent: 'center', padding: 24 * k, gap: 18 * k, zIndex: 90 }}>
+      <Animated.Text entering={appear()} style={{ fontFamily: titleFont, fontSize: 40 * k, lineHeight: (lang === 'ar' ? 60 : 48) * k, color: '#FFD23F', textShadowColor: '#3A1E10', textShadowOffset: { width: 0, height: 3 }, textShadowRadius: 0 }}>
         {youWon ? t('champion') : t('knockedOut')}
       </Animated.Text>
       {chatOn ? (
-        <Animated.View entering={FadeInDown.delay(400)} style={{ alignItems: 'center', gap: 10 * k }}>
+        <Animated.View entering={appear(400)} style={{ alignItems: 'center', gap: 10 * k }}>
           <Image source={FACES[speaker.char]} style={{ width: 72 * k, height: 72 * k }} contentFit="contain" />
           <Bubble k={k} text={line} name={speaker.name[lang]} tail="none" maxW={W - 48 * k} />
         </Animated.View>
       ) : null}
       {unlocked ? <Unlocked k={k} text={`${unlocked} ${t('unlocked')}`} /> : null}
-      <Animated.View entering={FadeIn.delay(900)} style={{ alignSelf: 'stretch' }}>
+      <Animated.View entering={appear(900)} style={{ alignSelf: 'stretch' }}>
         <BigButton k={k} tone="yellow" label={t('playAgain')} onPress={onClose} />
       </Animated.View>
     </Animated.View>

@@ -2,7 +2,8 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Text, View, type GestureResponderEvent } from 'react-native';
-import Animated, { FadeOut, useAnimatedProps, useAnimatedStyle, useSharedValue, ZoomIn, type SharedValue } from 'react-native-reanimated';
+import { appear, disappear } from '@/theme/motion';
+import Animated, { useAnimatedProps, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import Svg, { Ellipse, G, Path } from 'react-native-svg';
 import { BoardFx, type BoardEffect } from '@/features/rivals/effects';
 import { CheerPop, useCheer } from '@/features/games/cheers';
@@ -151,7 +152,7 @@ export function Field({ engine, W, H, oy, k, blade, running, canCut, fx, onEvent
           {blade.tip ? <Tip sv={sv} R={R} blade={blade} /> : null}
           <Laser sv={sv} W={W} H={zoneH} k={k} />
           {pops.map((p) => (
-            <Animated.View key={p.id} entering={ZoomIn.springify().damping(9)} exiting={FadeOut.duration(250)} style={{ position: 'absolute', left: Math.max(8 * k, Math.min(W - 228 * k, p.x - 110 * k)), top: Math.max(4 * k, p.y - 24 * k), width: 220 * k, alignItems: 'center' }}>
+            <Animated.View key={p.id} entering={appear()} exiting={disappear()} style={{ position: 'absolute', left: Math.max(8 * k, Math.min(W - 228 * k, p.x - 110 * k)), top: Math.max(4 * k, p.y - 24 * k), width: 220 * k, alignItems: 'center' }}>
               <Text numberOfLines={1} style={{ fontFamily: titleFont, fontSize: (p.big ? 30 : 22) * k, lineHeight: (p.big ? 44 : 32) * k, color: TONE[p.tone], textShadowColor: 'rgba(58,30,16,0.75)', textShadowOffset: { width: 0, height: 2 * k }, textShadowRadius: 4 * k }}>{p.text}</Text>
             </Animated.View>
           ))}

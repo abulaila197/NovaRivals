@@ -1,11 +1,13 @@
 import { Image } from 'expo-image';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeOut, ZoomIn, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import { appear, disappear } from '@/theme/motion';
+import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FACES } from '@/features/characters/faces';
 import { GameHeader, hudMidY, HEARTS, useTopY } from '@/features/game/GameHeader';
 import { AdBadge, AdBreak, BigButton, HeartIcon, Sheet, SheetTitle } from '@/features/game/ui';
+import { BackToGames } from '@/features/game/ui';
 import { roundScore } from '@/features/games/progress';
 import type { BaseLevel, GameDef } from '@/features/games/types';
 import { say } from '@/features/rivals/chats';
@@ -262,6 +264,7 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
     setPaused(false);
   };
   /** Pause > Quit or the back arrow (confirmed; Yazan 2026-12-02: a loss outside free play): the match is given up and counts as a loss; the rounds left go to the rival. */
+  const finishMatch = () => { recordMatch(game, rival, youWin, P); onDone({ rounds: results, youWin, youTotal, rivalTotal, hits: tally.current.hits, clean: tally.current.mistakes === 0 }); };
   const forfeit = () => {
     setPaused(false);
     const need = Math.floor(levels.length / 2) + 1;
@@ -359,12 +362,12 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
       {lv && !game.fullScreen ? area : null}
 
       {phase === 'intro' ? (
-        <Animated.View entering={ZoomIn.springify().damping(10)} exiting={FadeOut} pointerEvents="none" style={{ position: 'absolute', top: boardTop + 60 * k, left: 0, right: 0, alignItems: 'center', zIndex: 40 }}>
+        <Animated.View entering={appear()} exiting={disappear()} pointerEvents="none" style={{ position: 'absolute', top: boardTop + 60 * k, left: 0, right: 0, alignItems: 'center', zIndex: 40 }}>
           <Banner k={k} text={`${t('round')} ${round + 1}`} />
         </Animated.View>
       ) : null}
       {phase === 'end' ? (
-        <Animated.View entering={ZoomIn.springify().damping(10)} exiting={FadeOut} pointerEvents="none" style={{ position: 'absolute', top: boardTop + 60 * k, left: 0, right: 0, alignItems: 'center', zIndex: 40 }}>
+        <Animated.View entering={appear()} exiting={disappear()} pointerEvents="none" style={{ position: 'absolute', top: boardTop + 60 * k, left: 0, right: 0, alignItems: 'center', zIndex: 40 }}>
           <Banner k={k} text={endText} />
         </Animated.View>
       ) : null}
@@ -379,6 +382,7 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
           </View>
           <BigButton k={k} tone="yellow" label={t('heartForAd')} icon={<AdBadge k={k} />} onPress={() => setSheet('ad')} />
           <BigButton k={k} tone="cream" label={t('giveUp')} onPress={() => finishRound(false, true)} />
+          <BackToGames k={k} onPress={forfeit} />
         </Sheet>
       ) : null}
       {sheet === 'lost' ? (
@@ -386,6 +390,7 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
           <SheetTitle k={k}>{`${t('roundLost')} ${round + 1}`}</SheetTitle>
           <BigButton k={k} tone="yellow" label={t('replayRound')} icon={<AdBadge k={k} />} onPress={() => setSheet('replayAd')} />
           <BigButton k={k} tone="cream" label={t('continue')} onPress={() => { setSheet(null); nextRound(resultsRef.current); }} />
+          <BackToGames k={k} onPress={forfeit} />
         </Sheet>
       ) : null}
       {sheet === 'replayAd' ? <AdBreak k={k} onDone={(ok) => (ok ? replayRound() : setSheet('lost'))} /> : null}
@@ -404,7 +409,7 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
       ) : null}
       {phase === 'chat' ? <OpeningChat k={k} W={W} H={H} rival={rival} y={boardTop + 30 * k} onDone={() => setPhase('intro')} /> : null}
       {phase === 'result' ? (
-        <ResultCinematic k={k} W={W} H={H} you={you} rival={rival} rounds={results} endLine={talk ? endLine : undefined} drops={drops} onContinue={() => { recordMatch(game, rival, youWin, P); onDone({ rounds: results, youWin, youTotal, rivalTotal, hits: tally.current.hits, clean: tally.current.mistakes === 0 }); }} />
+        <ResultCinematic k={k} W={W} H={H} you={you} rival={rival} rounds={results} endLine={talk ? endLine : undefined} drops={drops} onContinue={finishMatch} onLeave={finishMatch} />
       ) : null}
     </View>
   );

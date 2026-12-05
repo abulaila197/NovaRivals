@@ -81,7 +81,14 @@ function AppShell({ loaded }: { loaded: boolean }) {
           {loaded ? (
             <BootDone.Provider value={go}>
               <View style={{ flex: 1 }}>
-                <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: '#F3E5CC' } }} />
+                {/* freezeOnBlur (as in MedNova): pages under the open one stop redrawing, so Sparks ticks and game timers no
+                    longer redraw home and the mode pages behind a game (2026-12-05: lag going back to home). The mode
+                    pages replace their loading page with no cross-fade, so home never shows between them. */}
+                <Stack screenOptions={{ headerShown: false, animation: 'fade', freezeOnBlur: true, contentStyle: { backgroundColor: '#F3E5CC' } }}>
+                  {['free', 'league/index', 'tournament/index', 'coop/index'].map((name) => (
+                    <Stack.Screen key={name} name={name} options={{ animation: 'none' }} />
+                  ))}
+                </Stack>
               </View>
             </BootDone.Provider>
           ) : null}

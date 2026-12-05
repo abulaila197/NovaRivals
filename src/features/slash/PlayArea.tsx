@@ -2,7 +2,8 @@ import { Image } from 'expo-image';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import Animated, { FadeIn, FadeOut, ZoomIn } from 'react-native-reanimated';
+import { appear, disappear } from '@/theme/motion';
+import Animated from 'react-native-reanimated';
 import { HelperButton } from '@/features/game/helpers';
 import { AdBadge, AdBreak, BigButton, HELPER_ART, Sheet, SheetTitle } from '@/features/game/ui';
 import { useWallet, type HelperId } from '@/features/game/wallet';
@@ -91,12 +92,12 @@ export function SlashHud({ k, W, y, toast, shield }: { k: number; W: number; y: 
   return (
     <>
       {shield ? (
-        <Animated.View entering={ZoomIn.springify().damping(10)} exiting={FadeOut} pointerEvents="none" style={{ position: 'absolute', top: y, right: 14 * k, width: 40 * k, height: 40 * k, borderRadius: 20 * k, backgroundColor: 'rgba(191,230,255,0.9)', alignItems: 'center', justifyContent: 'center', boxShadow: `0px 0px ${12 * k}px #4FB3E8` }}>
+        <Animated.View entering={appear()} exiting={disappear()} pointerEvents="none" style={{ position: 'absolute', top: y, right: 14 * k, width: 40 * k, height: 40 * k, borderRadius: 20 * k, backgroundColor: 'rgba(191,230,255,0.9)', alignItems: 'center', justifyContent: 'center', boxShadow: `0px 0px ${12 * k}px #4FB3E8` }}>
           <Image source={HELPER_ART.shield} style={{ width: 32 * k, height: 32 * k }} contentFit="contain" transition={0} />
         </Animated.View>
       ) : null}
       {toast ? (
-        <Animated.View key={toast.id} entering={FadeIn.duration(150)} exiting={FadeOut.duration(200)} pointerEvents="none" style={{ position: 'absolute', top: y + 48 * k, alignSelf: 'center', left: 24 * k, right: 24 * k, alignItems: 'center' }}>
+        <Animated.View key={toast.id} entering={appear()} exiting={disappear()} pointerEvents="none" style={{ position: 'absolute', top: y + 48 * k, alignSelf: 'center', left: 24 * k, right: 24 * k, alignItems: 'center' }}>
           <View style={{ maxWidth: W - 48 * k, backgroundColor: C.brownMid, borderRadius: 14 * k, paddingHorizontal: 14 * k, paddingVertical: 5 * k }}>
             <Text numberOfLines={2} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: C.cream, textAlign: 'center' }}>{toast.text}</Text>
           </View>
