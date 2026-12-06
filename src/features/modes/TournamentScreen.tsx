@@ -64,7 +64,7 @@ export function TournamentScreen({ game, tier }: { game: GameDef<any>; tier: Tie
   const sides: Rival[] = useMemo(() => (T ? [you, ...T.rivals] : []), [T, you]);
   const oppIdx = T ? tourOpponent(T) : null;
   const opp = T && oppIdx !== null ? T.rivals[oppIdx] : null;
-  const boards = useMemo(() => (T ? matchBoards(game, tf.sizes, 1 + T.stage * 2) : []), [T?.stage, view === 'match']); // eslint-disable-line react-hooks/exhaustive-deps
+  const boards = useMemo(() => (T ? matchBoards(game, tf.sizes, 1 + T.stage * 2, tierIndex(tier)) : []), [T?.stage, view === 'match']); // eslint-disable-line react-hooks/exhaustive-deps
   const helloRival = useMemo(() => (T ? featuredRival(T.rivals, !!T.first, game.firstChar) : null), [T?.rivals]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!ok || !T) return <View style={s.root} />;

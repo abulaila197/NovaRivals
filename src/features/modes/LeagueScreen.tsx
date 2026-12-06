@@ -72,7 +72,7 @@ export function LeagueScreen({ game, tier }: { game: GameDef<any>; tier: Tier })
     if (!pair) return null;
     return L.rivals[pair[0] === -1 ? pair[1] : pair[0]];
   }, [L]);
-  const boards = useMemo(() => (L ? matchBoards(game, tf.sizes, L.day) : []), [L?.day, view === 'match']); // eslint-disable-line react-hooks/exhaustive-deps
+  const boards = useMemo(() => (L ? matchBoards(game, tf.sizes, L.day, tierIndex(tier)) : []), [L?.day, view === 'match']); // eslint-disable-line react-hooks/exhaustive-deps
   const helloRival = useMemo(() => (L ? featuredRival(L.rivals, !!L.first, game.firstChar) : null), [L?.rivals]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // once the rank change has played, it is not played again

@@ -6,6 +6,7 @@ import Svg, { Path } from 'react-native-svg';
 import type { CharId } from '@/features/characters/data';
 import { HEART, RED } from '@/features/game/ui';
 import { FACES } from '@/features/characters/faces';
+import { StampPop } from '@/features/game/StampPop';
 import { line, type Cell, type Mark } from './logic';
 
 /** Web only: a quick double tap must not select (highlight) the tile. */
@@ -153,13 +154,12 @@ function XMark({ size }: { size: number }) {
 }
 
 function FaceIn({ size, face }: { size: number; face: CharId }) {
-  const sc = useSharedValue(0.3);
-  useEffect(() => { sc.value = withTiming(1, { duration: 220, easing: Easing.out(Easing.cubic) }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const st = useAnimatedStyle(() => ({ transform: [{ scale: sc.value }] }));
   return (
-    <Animated.View style={[{ position: 'absolute', width: size * 1.04, height: size * 1.04 }, st]}>
-      <Image source={FACES[face]} style={{ width: '100%', height: '100%' }} contentFit="contain" transition={0} />
-    </Animated.View>
+    <View style={{ position: 'absolute', width: size * 1.04, height: size * 1.04 }}>
+      <StampPop size={size * 1.04}>
+        <Image source={FACES[face]} style={{ width: '100%', height: '100%' }} contentFit="contain" transition={0} />
+      </StampPop>
+    </View>
   );
 }
 

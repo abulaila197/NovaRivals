@@ -1,10 +1,11 @@
 import type { CharId } from '@/features/characters/data';
 
 /**
- * 500 Fuel Up boards made offline (tools/fuel-up/make.py): 4 to 12 colours in a mixed order, 4 layers per capsule,
- * 2 empty capsules. Each entry is "<capsules> <best> <pours>": capsules bottom to top, one letter per layer
+ * 500 Fuel Up boards made offline (tools/fuel-up/make2.py): 4 to 12 colours in a mixed order, 4 layers per capsule,
+ * 1 or 2 empty capsules. Each entry is "<capsules> <best> <pours> <H|N>": capsules bottom to top, one letter per layer
  * (a = colour 0), joined by '.'; best = pours in the solution the maker found; pours = 2 base-36 characters each
- * (from, to). The app never searches for a solution while a level loads.
+ * (from, to); H = a hard board (a player who pours without planning gets stuck at least 75% of the time; Yazan
+ * 2026-12-06: at least half from level 16 on). The app never searches for a solution while a level loads.
  */
 const RAW: string[] = require('../../../assets/levels/fuel-up.json');
 export const LEVEL_COUNT = RAW.length;
@@ -72,7 +73,7 @@ export function parseLevel(raw: string, number: number, seed: number, mixUp = 0,
   let sol: Pour[] = [];
   for (let i = 0; i + 1 < (pours ?? '').length; i += 2) sol.push([parseInt(pours[i], 36), parseInt(pours[i + 1], 36)]);
   if (mixUp) {
-    // the filled capsules change places (the 2 empty ones stay last), the pours follow them
+    // the filled capsules change places (the empty ones stay last), the pours follow them
     const r = rng(mixUp * 104729 + 7);
     const full = tubes.map((_, i) => i).filter((i) => tubes[i].length);
     const order = [...shuffle(full, r), ...tubes.map((_, i) => i).filter((i) => !tubes[i].length)];
@@ -97,14 +98,17 @@ export function getLevel(index: number): FuelLevel {
   return parseLevel(RAW[i], index + 1, index * 7919 + 31, round);
 }
 
-/** Boards for rival games: picked from the 500 by colour count, capsules mixed and fresh faces. */
-const byColours: Record<number, number[]> = {};
+/** Boards for rival games: picked from the 500 by colour count (hard or normal), capsules mixed and fresh faces. */
+const byColours: Record<number, { hard: number[]; normal: number[] }> = {};
 RAW.forEach((g, i) => {
   const n = Math.max(...[...g.split(' ')[0].replace(/\./g, '')].map((ch) => ch.charCodeAt(0) - 96));
-  (byColours[n] ??= []).push(i);
+  const b = (byColours[n] ??= { hard: [], normal: [] });
+  (g.split(' ')[3] === 'H' ? b.hard : b.normal).push(i);
 });
-export function boardOfSize(n: number, salt: number): FuelLevel {
-  const list = byColours[n] ?? byColours[Math.min(12, Math.max(4, n))] ?? byColours[5];
+export function boardOfSize(n: number, salt: number, hard?: number): FuelLevel {
+  const b = byColours[n] ?? byColours[Math.min(12, Math.max(4, n))] ?? byColours[5];
+  const want = hard === undefined ? null : Math.random() < hard;
+  const list = want === null ? [...b.hard, ...b.normal] : (want ? b.hard : b.normal).length ? (want ? b.hard : b.normal) : [...b.hard, ...b.normal];
   const i = list[Math.abs(Math.floor(salt * 7919 + Date.now() / 1000)) % list.length];
   return getLevel(i + LEVEL_COUNT * (1 + (Math.abs(Math.floor(salt)) % 7)));
 }

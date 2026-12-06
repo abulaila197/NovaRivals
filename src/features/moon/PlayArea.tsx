@@ -14,8 +14,10 @@ import { useI18n } from '@/i18n';
 import type { StringKey } from '@/i18n/strings';
 import { C } from '@/theme/colors';
 import { GuideGlow, HelperButton, HintRing } from '@/features/game/helpers';
+import { RowGlow, StampPop } from '@/features/game/StampPop';
 import { Board, type Mistake } from './Board';
 import type { Level } from './levels';
+import { EraseFx } from './EraseFx';
 import { scan, wrongXs, type Cell, type Mark, type ScanKind } from './logic';
 
 const blank = (n: number): Mark[][] => Array.from({ length: n }, () => new Array<Mark>(n).fill(0));
@@ -80,6 +82,8 @@ export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, 
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
   /** Scan helper: the tiles its rule comes from glow, and a tile to place on pulses, while the reason shows. */
   const [scanFx, setScanFx] = useState<{ id: number; from: Cell[]; place?: Cell } | null>(null);
+  /** Fix helper: the eraser rubbing out the wrong X it removed. */
+  const [eraseFx, setEraseFx] = useState<{ id: number; cell: Cell } | null>(null);
   const marksRef = useRef(marks);
   marksRef.current = marks;
   const orderRef = useRef(order);
@@ -187,6 +191,9 @@ export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, 
       if (!wrong.length) { showToast(t('noWrongX')); return false; }
       const [r, c] = wrong[Math.floor(Math.random() * wrong.length)];
       edit((mm) => { mm[r][c] = 0; });
+      const id = Date.now();
+      setEraseFx({ id, cell: [r, c] });
+      setTimeout(() => setEraseFx((f) => (f && f.id === id ? null : f)), 1400);
       play('helper');
       return true;
     }
@@ -263,13 +270,14 @@ export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, 
       <View style={{ position: 'absolute', top: y0, left: (W - rowW) / 2, width: rowW, height: rowH, borderRadius: rowH / 2, backgroundColor: C.cream, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'center', gap: 5 * k, boxShadow: `0px ${3 * k}px ${10 * k}px ${C.shadow}` }}>
         {Array.from({ length: n }, (_, i) =>
           i < order.length ? (
-            <Animated.View key={`f${i}-${order[i]}`} entering={appear()} style={{ width: slot, height: slot }}>
+            <StampPop key={`f${i}-${order[i]}`} size={slot} delay={250} sparks={4} ring>
               <Image source={FACES[level.faces[order[i]]]} style={{ width: slot, height: slot }} contentFit="contain" transition={0} />
-            </Animated.View>
+            </StampPop>
           ) : (
             <View key={`d${i}`} style={{ width: slot * 0.82, height: slot * 0.82, marginHorizontal: slot * 0.09, borderRadius: slot, backgroundColor: '#E8D3B6' }} />
           ),
         )}
+        {order.length >= n ? <RowGlow key={`g${level.number}`} radius={rowH / 2} delay={500} /> : null}
       </View>
 
       {/* board */}
@@ -284,6 +292,7 @@ export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, 
         {scanFx ? scanFx.from.map(([r, c]) => (
           <Animated.View key={`g${scanFx.id}-${r}-${c}`} entering={appear()} exiting={disappear()} pointerEvents="none" style={{ position: 'absolute', zIndex: 4, left: pad + c * (tile + gap), top: pad + r * (tile + gap), width: tile, height: tile, borderRadius: tile * 0.22, borderWidth: 2.5 * k, borderColor: '#FFFFFF', backgroundColor: 'rgba(255,255,255,0.28)', boxShadow: `0px 0px ${8 * k}px rgba(255,255,255,0.9)` }} />
         )) : null}
+        {eraseFx ? <EraseFx key={eraseFx.id} k={k} x={pad + eraseFx.cell[1] * (tile + gap)} y={pad + eraseFx.cell[0] * (tile + gap)} size={tile} /> : null}
         {scanFx?.place ? <HintRing key={`p${scanFx.id}`} k={k} x={pad + scanFx.place[1] * (tile + gap)} y={pad + scanFx.place[0] * (tile + gap)} size={tile} /> : null}
         {hint ? <HintRing k={k} x={pad + hint.c * (tile + gap)} y={pad + hint.r * (tile + gap)} size={tile} /> : null}
         <CheerPop cheer={cheers.cheer} k={k} top={boardSize * 0.4} />

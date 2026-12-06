@@ -1,12 +1,17 @@
 import type { CharId } from '@/features/characters/data';
 
 /**
- * 500 Moon Camp boards made offline (tools/moon-camp/): sizes 5x5 to 10x10 in a mixed order, each checked by two
- * different solvers to have exactly one solution, every cell in a sector, and no board repeated even when turned or
- * flipped. Each entry is "<n*n sector digits>|<solution column per row>".
+ * 500 Moon Camp boards made offline (tools/moon-camp/gen3.py + order3.py): sizes 5x5 to 10x10 in a mixed order, each
+ * checked by two different solvers to have exactly one solution, every cell in a sector, and no board repeated even
+ * when turned or flipped. Each entry is "<n*n sector digits>|<solution column per row>|<grade>": grade 1-3 = the
+ * simple rules, 4 = the group rule, 5 = needs trying a tile. 4 and 5 are the hard boards (Yazan 2026-12-06: at least
+ * half from level 21 on).
  */
 const RAW: string[] = require('../../../assets/levels/moon-camp.json');
 export const LEVEL_COUNT = RAW.length;
+/** grade of a board (1-5) by its 0-based index in the list */
+export const gradeOf = (i: number) => Number(RAW[((i % LEVEL_COUNT) + LEVEL_COUNT) % LEVEL_COUNT].split('|')[2] ?? 3);
+const isHard = (i: number) => gradeOf(i) >= 4;
 
 /** Sector colours (vivid tiles on the white board card). */
 export const SECTOR_COLORS = ['#3FBFB8', '#9A72D0', '#6FAE4F', '#F0A030', '#5FA3E0', '#E66E4A', '#A9713D', '#E38CC6', '#D4B52E', '#7F8EA8'];
@@ -82,15 +87,18 @@ export function parseLevel(raw: string, number: number, seed: number, turn = 0, 
   return { number, n, reg, sol, colors, faces };
 }
 
-/** Boards for rival games: picked from the 500 by size, as a turned + recoloured copy (so it does not look like the
- * free-play board). */
-const bySize: Record<number, number[]> = {};
+/** Boards for rival games: picked from the 500 by size (hard or normal), as a turned + recoloured copy (so it does
+ * not look like the free-play board). */
+const bySize: Record<number, { hard: number[]; normal: number[] }> = {};
 for (let i = 0; i < LEVEL_COUNT; i++) {
   const n = getLevel(i).n;
-  (bySize[n] ??= []).push(i);
+  const b = (bySize[n] ??= { hard: [], normal: [] });
+  (isHard(i) ? b.hard : b.normal).push(i);
 }
-export function boardOfSize(n: number, salt: number): Level {
-  const list = bySize[n] ?? bySize[7];
+export function boardOfSize(n: number, salt: number, hard?: number): Level {
+  const b = bySize[n] ?? bySize[7];
+  const want = hard === undefined ? null : Math.random() < hard;
+  const list = want === null ? [...b.hard, ...b.normal] : (want ? b.hard : b.normal).length ? (want ? b.hard : b.normal) : [...b.hard, ...b.normal];
   const i = list[Math.abs(Math.floor(salt * 7919 + Date.now() / 1000)) % list.length];
   return getLevel(i + LEVEL_COUNT * (1 + (Math.abs(Math.floor(salt)) % 7)));
 }

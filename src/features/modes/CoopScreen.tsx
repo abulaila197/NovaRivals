@@ -23,6 +23,7 @@ import { useYou } from '@/features/versus/you';
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
 import { useFrame } from '@/theme/scale';
+import { HARD_BY_COOP_GAME } from './pool';
 import { setModes, useModes, type CoopRun } from './store';
 import { PIECES } from '@/features/albums/data';
 import { DropsRow } from '@/features/albums/DropsRow';
@@ -61,7 +62,7 @@ function CoopRunView({ game: def, you, mate, board }: { game: GameDef<any>; you:
   const phaseRef = useRef<string>('hello');
   const [hearts, setHearts] = useState(HEARTS);
   const [score, setScore] = useState(0);
-  const levels: BaseLevel[] = useMemo(() => SIZES.map((n, i) => def.boardOfSize(n, i * 31 + Math.random() * 999)), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const levels: BaseLevel[] = useMemo(() => SIZES.map((n, i) => def.boardOfSize(n, i * 31 + Math.random() * 999, HARD_BY_COOP_GAME[Math.min(i, HARD_BY_COOP_GAME.length - 1)])), []); // eslint-disable-line react-hooks/exhaustive-deps
   const helpEvery = coopHelpEvery(def, mate);
   // rival system: each countdown is set from your speed so a normal team clears the run about 60% of the time
   const limitFor = (i: number) => coopLimit(def, def.profile(levels[i]), def.pieces(levels[i]), helpEvery, def.formula.coop.clear[i]);

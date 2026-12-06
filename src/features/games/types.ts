@@ -74,7 +74,9 @@ export type GameDef<L extends BaseLevel = BaseLevel> = {
   levelCount: number;
   getLevel: (index: number) => L;
   /** a board of size n for rival modes, turned/recoloured so it does not look like the free-play one */
-  boardOfSize: (n: number, salt: number) => L;
+  /** a board of size n for rival modes; `hard` (0..1, games with graded boards) = the chance it is one of the hard
+   * boards (Yazan 2026-12-06: more hard boards in higher leagues) */
+  boardOfSize: (n: number, salt: number, hard?: number) => L;
   profile: (l: L) => BoardProfile;
   /** pieces on a board (faces / trails): what the chase and Co-op count */
   pieces: (l: L) => number;

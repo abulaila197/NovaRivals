@@ -6,6 +6,7 @@ import { appear, disappear } from '@/theme/motion';
 import Animated from 'react-native-reanimated';
 import { FACES } from '@/features/characters/faces';
 import { HelperButton } from '@/features/game/helpers';
+import { RowGlow, StampPop } from '@/features/game/StampPop';
 import { AdBadge, AdBreak, BigButton, HELPER_ART, Sheet, SheetTitle } from '@/features/game/ui';
 import { useWallet, type HelperId } from '@/features/game/wallet';
 import type { GamePlayProps } from '@/features/games/types';
@@ -356,13 +357,16 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
       <View style={{ position: 'absolute', top: y0, left: (W - rowW) / 2, width: rowW, height: rowH, borderRadius: rowH / 2, backgroundColor: C.cream, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'center', gap: 5 * k, boxShadow: `0px ${3 * k}px ${10 * k}px ${C.shadow}` }}>
         {level.faces.map((f, j) =>
           doneColours.includes(j) && !anim ? (
-            <Animated.View key={`f${j}`} entering={appear()} style={{ width: slot, height: slot, borderRadius: slot, backgroundColor: mix(level.colors[j], 0.55), alignItems: 'center', justifyContent: 'center', boxShadow: `0px 0px 0px ${2 * k}px #FFFFFF, 0px 0px ${8 * k}px ${level.colors[j]}` }}>
-              <Image source={FACES[f]} style={{ width: slot * 0.92, height: slot * 0.92 }} contentFit="contain" transition={0} />
-            </Animated.View>
+            <StampPop key={`f${j}`} size={slot} delay={250} sparks={4} ring>
+              <View style={{ width: slot, height: slot, borderRadius: slot, backgroundColor: mix(level.colors[j], 0.55), alignItems: 'center', justifyContent: 'center', boxShadow: `0px 0px 0px ${2 * k}px #FFFFFF, 0px 0px ${8 * k}px ${level.colors[j]}` }}>
+                <Image source={FACES[f]} style={{ width: slot * 0.92, height: slot * 0.92 }} contentFit="contain" transition={0} />
+              </View>
+            </StampPop>
           ) : (
             <View key={`d${j}`} style={{ width: slot * 0.82, height: slot * 0.82, marginHorizontal: slot * 0.09, borderRadius: slot, backgroundColor: '#E8D3B6' }} />
           ),
         )}
+        {level.faces.length && doneColours.length >= level.faces.length && !anim ? <RowGlow key={`g${level.number}`} radius={rowH / 2} delay={500} /> : null}
       </View>
 
       {/* board */}

@@ -1,33 +1,34 @@
 import { Image } from 'expo-image';
 import { memo, useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { appear } from '@/theme/motion';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { ClipPath, Defs, Ellipse, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { FACES } from '@/features/characters/faces';
+import { StampPop } from '@/features/game/StampPop';
 import { CAP, mix, type FuelLevel, type Tube } from './levels';
 import { isFull, type Tubes } from './model';
 
 /**
- * Fuel Up board (approved look: fuel capsules v5 + pour motion v2, Yazan 2026-12-02). Cream capsules with brass bands,
- * orange fins and a dark window; the fuel layers are the v1 liquid (soft side shading, a lighter top surface), no
- * shine strip, no tick marks. A full capsule gets its character's face on top. Pouring: the capsule flies so its lip
- * is over the target, tilts, the fuel surface stays level and the TOP colour reaches the lip and pours first.
+ * Fuel Up board. The rocket is Yazan's Flow picture (2026-12-06: red + cream toy rocket, open gold rim, big black
+ * window; one 26 KB webp shared by every rocket); the fuel is drawn by code inside its window: the v1 liquid (soft side
+ * shading, a lighter top surface). A full rocket gets its character's face above it. Pouring: the rocket flies so its
+ * rim is over the target, tilts, the fuel surface stays level and the TOP colour reaches the rim and pours first.
  */
 
 const BG = '#F6EBD9';
-const HULL = '#F7EEE0';
-const LINE = '#9C7A5A';
-const BAND = '#E8C98F';
-const FIN = '#D9774A';
-const FIN_LINE = '#9C4E2C';
-export const WINDOW = '#2E2140';
+export const WINDOW = '#1F1F1F';
+
+/** The rocket picture: 256 x 829 px, its body (without fins) is x 24..231, its window x 61.5..193.8, y 154.5..742. */
+const ROCKET = require('../../../assets/images/fuel/rocket.webp');
+const ART = { w: 256, h: 829, bodyX: 24, bodyW: 207, winX: 61.5, winW: 132.3, winY: 154.5, winH: 587.5 };
+/** The picture's box for a rocket whose body is w wide, centred on the body (fins hang over the sides). */
+const artBox = (w: number) => { const s = w / ART.bodyW; return { iw: ART.w * s, ih: ART.h * s }; };
 
 export const boardPad = (k: number) => 9 * k;
 
 export type Slot = { x: number; y: number; w: number; h: number };
 
-/** Where each capsule sits on a square board of side S (1 row up to 7 capsules, then 2 rows). */
+/** Where each rocket sits on a square board of side S (1 row up to 7 capsules, then 2 rows). */
 export function layoutTubes(S: number, count: number, k: number): Slot[] {
   const pad = boardPad(k);
   const inner = S - pad * 2;
@@ -49,17 +50,22 @@ export function layoutTubes(S: number, count: number, k: number): Slot[] {
   return out;
 }
 
-/** Capsule parts, in the capsule's own coordinates (0,0 = its top-left). */
-const geo = (w: number, h: number) => {
-  const cap = w * 0.3;
-  const bot = w * 0.3;
-  const wx = w * 0.1;
-  const ww = w * 0.8;
-  const wy = cap;
-  const wh = h - cap - bot;
-  const hin = wh * 0.92;
-  return { cap, bot, wx, ww, wy, wh, rr: ww * 0.42, hin, L: hin / CAP };
+/** Window and fuel sizes, in the rocket's own coordinates (0,0 = its top-left, w = body width, h = 4w). */
+const geo = (w: number, _h: number) => {
+  const s = w / ART.bodyW;
+  const wx = (ART.winX - ART.bodyX) * s;
+  const ww = ART.winW * s;
+  const wy = ART.winY * s;
+  const wh = ART.winH * s;
+  const hin = wh * 0.94;
+  return { wx, ww, wy, wh, rr: ww / 2, hin, L: hin / CAP };
 };
+
+/** The rocket picture under a rocket centred at (cx, cy), turned ang degrees (fuel is drawn over it). */
+function RocketArt({ cx, cy, w, ang = 0 }: { cx: number; cy: number; w: number; ang?: number }) {
+  const { iw, ih } = artBox(w);
+  return <Image source={ROCKET} pointerEvents="none" style={{ position: 'absolute', left: cx - iw / 2, top: cy - ih / 2, width: iw, height: ih, transform: [{ rotate: `${ang}deg` }] }} contentFit="fill" transition={0} />;
+}
 
 /** fuel as runs: colour + amount in layers (amounts can be part layers while pouring) */
 export type Run = { c: number; v: number };
@@ -94,17 +100,15 @@ function levelFor(poly: Pt[], want: number) {
 }
 
 /**
- * One capsule drawn at centre (cx, cy), tilted `ang` degrees, with its fuel. The fuel surface stays flat; the colours
+ * The fuel of one rocket centred at (cx, cy), tilted `ang` degrees (the picture is drawn under it by RocketArt). The fuel surface stays flat; the colours
  * keep their order along the capsule (bottom colour at the closed end, top colour toward the lip).
  */
-function capsuleParts(id: string, cx: number, cy: number, ang: number, w: number, h: number, runs: Run[], colors: string[], finK = 0.22) {
+function fuelParts(id: string, cx: number, cy: number, ang: number, w: number, h: number, runs: Run[], colors: string[]) {
   const g = geo(w, h);
   const rad = (ang * Math.PI) / 180;
   const co = Math.cos(rad), si = Math.sin(rad);
   const P = (lx: number, ly: number): Pt => { const x = lx - w / 2, y = ly - h / 2; return [cx + x * co - y * si, cy + x * si + y * co]; };
   const tf = `translate(${cx} ${cy}) rotate(${ang}) translate(${-w / 2} ${-h / 2})`;
-  const fy = h - g.bot - h * 0.14;
-  const fw = w * finK;
   const poly: Pt[] = [P(g.wx, g.wy), P(g.wx + g.ww, g.wy), P(g.wx + g.ww, g.wy + g.wh), P(g.wx, g.wy + g.wh)];
   const total = runs.reduce((a, r) => a + r.v, 0);
   const Lp = P(g.wx, 0), Rp = P(g.wx + g.ww, 0);
@@ -145,32 +149,22 @@ function capsuleParts(id: string, cx: number, cy: number, ang: number, w: number
           </LinearGradient>
         ))}
       </Defs>
-      <G transform={tf}>
-        <Rect x={1.5} y={2.5} width={w} height={h} rx={w * 0.42} fill="#5A3420" opacity={0.12} />
-        <Path d={`M2 ${fy} L${-fw} ${h - 2} L2 ${h - g.bot * 0.6} Z`} fill={FIN} stroke={FIN_LINE} strokeWidth={1.5} strokeLinejoin="round" />
-        <Path d={`M${w - 2} ${fy} L${w + fw} ${h - 2} L${w - 2} ${h - g.bot * 0.6} Z`} fill={FIN} stroke={FIN_LINE} strokeWidth={1.5} strokeLinejoin="round" />
-        <Rect x={0} y={0} width={w} height={h} rx={w * 0.42} fill={HULL} stroke={LINE} strokeWidth={Math.max(1.4, w * 0.045)} />
-        <Rect x={g.wx} y={g.wy} width={g.ww} height={g.wh} rx={g.rr} fill={WINDOW} />
-      </G>
       {fuel.map((f) => <Path key={f.key} d={f.d} fill={`url(#${id}g${f.c.slice(1)})`} clipPath={`url(#${id}w)`} />)}
       {surface ? <Ellipse cx={cx} cy={surface.y} rx={g.ww / 2} ry={Math.max(2, g.ww * 0.09)} fill={mix(surface.c, 0.35)} clipPath={`url(#${id}w)`} /> : null}
-      <G transform={tf}>
-        <Rect x={g.wx} y={g.wy} width={g.ww} height={g.wh} rx={g.rr} fill="none" stroke={LINE} strokeWidth={Math.max(1.2, w * 0.036)} />
-        <Rect x={w * 0.06} y={g.cap * 0.28} width={w * 0.88} height={g.cap * 0.38} rx={g.cap * 0.19} fill={BAND} stroke={LINE} strokeWidth={Math.max(1, w * 0.028)} />
-        <Rect x={w * 0.06} y={h - g.bot * 0.72} width={w * 0.88} height={g.bot * 0.38} rx={g.bot * 0.19} fill={BAND} stroke={LINE} strokeWidth={Math.max(1, w * 0.028)} />
-      </G>
     </G>
   );
 }
 
-/** A capsule standing in its place (its own small canvas). Redraws only when its fuel changes. */
-const Capsule = memo(function Capsule({ id, w, h, runsKey, colors, finK }: { id: string; w: number; h: number; runsKey: string; colors: string[]; finK: number }) {
+/** A rocket standing in its place: the picture, then its fuel on a small canvas. Redraws only when its fuel changes. */
+const Capsule = memo(function Capsule({ id, w, h, runsKey, colors }: { id: string; w: number; h: number; runsKey: string; colors: string[] }) {
   const runs: Run[] = runsKey ? runsKey.split(',').map((x) => { const [c, v] = x.split(':'); return { c: Number(c), v: Number(v) }; }) : [];
-  const fw = w * finK;
   return (
-    <Svg width={w + fw * 2 + 4} height={h + 4} style={{ position: 'absolute', left: -fw - 2, top: -2 }} pointerEvents="none">
-      <G transform={`translate(${fw + 2} 2)`}>{capsuleParts(id, w / 2, h / 2, 0, w, h, runs, colors, finK)}</G>
-    </Svg>
+    <>
+      <RocketArt cx={w / 2} cy={h / 2} w={w} />
+      <Svg width={w} height={h} style={{ position: 'absolute', left: 0, top: 0 }} pointerEvents="none">
+        {fuelParts(id, w / 2, h / 2, 0, w, h, runs, colors)}
+      </Svg>
+    </>
   );
 });
 const runsKeyOf = (runs: Run[]) => runs.filter((r) => r.v > 1e-3).map((r) => `${r.c}:${Math.round(r.v * 1000) / 1000}`).join(',');
@@ -203,7 +197,6 @@ export function Board({ k, size, level, tubes, selected, anim, onAnimEnd, glow, 
   const [uid] = useState(() => `fu${++boardCount}`);
   const slots = layoutTubes(S, tubes.length, k);
   const w = slots[0]?.w ?? 40;
-  const finK = Math.min(0.22, ((slots[1]?.x ?? S) - (slots[0]?.x ?? 0) - w) / w / 2 + 0.06);
   // pour animation: one frame per screen refresh while a pour plays
   const [now, setNow] = useState(0);
   const raf = useRef<number | null>(null);
@@ -253,11 +246,11 @@ export function Board({ k, size, level, tubes, selected, anim, onAnimEnd, glow, 
             face={full ? level.faces[shown[i][0]] : null}
             faceColor={full ? level.colors[shown[i][0]] : ''}
           >
-            <Capsule id={`${uid}t${i}`} w={sl.w} h={sl.h} runsKey={runsKeyOf(runsNow[i])} colors={level.colors} finK={finK} />
+            <Capsule id={`${uid}t${i}`} w={sl.w} h={sl.h} runsKey={runsKeyOf(runsNow[i])} colors={level.colors} />
           </TubeSpot>
         );
       })}
-      {anim && p < 1 ? <Flying uid={uid} k={k} S={S} slots={slots} anim={anim} p={p} runs={runsNow[anim.a]} colors={level.colors} finK={finK} lifted={-0.4 * w} /> : null}
+      {anim && p < 1 ? <Flying uid={uid} k={k} S={S} slots={slots} anim={anim} p={p} runs={runsNow[anim.a]} colors={level.colors} lifted={-0.4 * w} /> : null}
     </View>
   );
 }
@@ -281,11 +274,15 @@ function TubeSpot({ k, sl, up, hidden, glow, shakeAt, onPress, face, faceColor, 
         {children}
       </Animated.View>
       {face ? (
-        <Animated.View entering={appear()} pointerEvents="none" style={{ position: 'absolute', left: sl.x + sl.w / 2 - fs / 2 - 2, top: sl.y - sl.w * 0.36 - fs / 2 - 2, width: fs + 4, height: fs + 4, borderRadius: fs, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
-          <View style={{ width: fs, height: fs, borderRadius: fs, backgroundColor: mix(faceColor, 0.55), alignItems: 'center', justifyContent: 'center' }}>
-            <Image source={FACES[face as keyof typeof FACES]} style={{ width: fs * 0.92, height: fs * 0.92 }} contentFit="contain" transition={0} />
-          </View>
-        </Animated.View>
+        <View pointerEvents="none" style={{ position: 'absolute', left: sl.x + sl.w / 2 - fs / 2 - 2, top: sl.y - sl.w * 0.36 - fs / 2 - 2 }}>
+          <StampPop size={fs + 4}>
+            <View style={{ width: fs + 4, height: fs + 4, borderRadius: fs, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ width: fs, height: fs, borderRadius: fs, backgroundColor: mix(faceColor, 0.55), alignItems: 'center', justifyContent: 'center' }}>
+                <Image source={FACES[face as keyof typeof FACES]} style={{ width: fs * 0.92, height: fs * 0.92 }} contentFit="contain" transition={0} />
+              </View>
+            </View>
+          </StampPop>
+        </View>
       ) : null}
       <Pressable accessibilityRole="button" onPress={onPress} style={{ position: 'absolute', left: sl.x - sl.w * 0.15, top: sl.y - sl.w * 0.5, width: sl.w * 1.3, height: sl.h + sl.w * 0.5 }} />
     </>
@@ -293,7 +290,7 @@ function TubeSpot({ k, sl, up, hidden, glow, shakeAt, onPress, face, faceColor, 
 }
 
 /** The capsule that is pouring: flies over the target, tilts, pours, flies back. Drawn over the whole board. */
-function Flying({ uid, k, S, slots, anim, p, runs, colors, finK, lifted }: { uid: string; k: number; S: number; slots: Slot[]; anim: PourAnim; p: number; runs: Run[]; colors: string[]; finK: number; lifted: number }) {
+function Flying({ uid, k, S, slots, anim, p, runs, colors, lifted }: { uid: string; k: number; S: number; slots: Slot[]; anim: PourAnim; p: number; runs: Run[]; colors: string[]; lifted: number }) {
   const sa = slots[anim.a], sb = slots[anim.b];
   const { w, h } = sa;
   const g = geo(w, h);
@@ -336,10 +333,13 @@ function Flying({ uid, k, S, slots, anim, p, runs, colors, finK, lifted }: { uid
     );
   }
   return (
-    <Svg width={S} height={S} style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible' }} pointerEvents="none">
-      {stream}
-      {capsuleParts(`${uid}fly`, cx, cy, ang, w, h, runs, colors, finK)}
-    </Svg>
+    <>
+      <RocketArt cx={cx} cy={cy} w={w} ang={ang} />
+      <Svg width={S} height={S} style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible' }} pointerEvents="none">
+        {stream}
+        {fuelParts(`${uid}fly`, cx, cy, ang, w, h, runs, colors)}
+      </Svg>
+    </>
   );
 }
 
@@ -347,7 +347,7 @@ function Flying({ uid, k, S, slots, anim, p, runs, colors, finK, lifted }: { uid
 export function MiniCapsule({ id, w, tube, colors }: { id: string; w: number; tube: Tube; colors: string[] }) {
   return (
     <View style={{ width: w, height: w * 4 }}>
-      <Capsule id={id} w={w} h={w * 4} runsKey={runsKeyOf(runsOf(tube))} colors={colors} finK={0.22} />
+      <Capsule id={id} w={w} h={w * 4} runsKey={runsKeyOf(runsOf(tube))} colors={colors} />
     </View>
   );
 }
