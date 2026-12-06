@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Text } from '@/components/AppText';
+import { HolyHalf } from '@/features/rivals/stays';
 import { appear, disappear } from '@/theme/motion';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
@@ -505,7 +506,7 @@ export function RoutePlayArea(props: RoutePlayProps) {
             onMove={onMove}
             onUp={onUp}
           />
-          {hexOn?.id === 'featherStorm' ? <Feathers k={k} S={boardSize} half={hexOn.half ?? 'top'} /> : null}
+          {hexOn?.id === 'featherStorm' ? <HolyHalf k={k} S={boardSize} half={hexOn.half ?? 'top'} /> : null}
           {hexOn?.id === 'starryNight' || hexOn?.id === 'snowDrift' ? <HexChip k={k} S={boardSize} char={hexOn.id === 'starryNight' ? 'vex' : 'nimbus'} text={t(hexOn.id === 'starryNight' ? 'rtMirrorOn' : 'rtWindOn')} font={heavyFont} isRTL={isRTL} lang={lang} /> : null}
         </BoardFx>
         <CheerPop cheer={cheers.cheer} k={k} top={boardSize * 0.4} />
@@ -572,19 +573,3 @@ function HexChip({ k, S, char, text, font, isRTL, lang }: { k: number; S: number
   );
 }
 
-/** Halo's feathers that stay: half the board under a soft drift of white feathers */
-function Feathers({ k, S, half }: { k: number; S: number; half: 'top' | 'left' }) {
-  const w = half === 'left' ? S / 2 : S;
-  const h = half === 'top' ? S / 2 : S;
-  const r = rng(7);
-  return (
-    <Animated.View entering={appear()} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: w, height: h, borderTopLeftRadius: 22 * k, borderTopRightRadius: half === 'top' ? 22 * k : 0, borderBottomLeftRadius: half === 'left' ? 22 * k : 0, backgroundColor: 'rgba(255,250,244,0.92)', overflow: 'hidden' }}>
-      <Svg width={w} height={h}>
-        {Array.from({ length: 22 }, (_, j) => {
-          const x = r() * w, y = r() * h, s = (10 + r() * 14) * k, a = r() * 360;
-          return <Path key={j} d={`M0 ${-s} C${s * 0.5} ${-s * 0.4} ${s * 0.4} ${s * 0.5} 0 ${s} C${-s * 0.4} ${s * 0.5} ${-s * 0.5} ${-s * 0.4} 0 ${-s}Z`} fill="#F1E6F7" stroke="#D9C7E8" strokeWidth={1.2} transform={`translate(${x} ${y}) rotate(${a})`} />;
-        })}
-      </Svg>
-    </Animated.View>
-  );
-}

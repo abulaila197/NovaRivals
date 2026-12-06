@@ -1,9 +1,10 @@
 import { Image } from 'expo-image';
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import { View, type GestureResponderEvent } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, G, Line, Path, Rect } from 'react-native-svg';
 import { CHAR_BY_ID, type CharId } from '@/features/characters/data';
+import { BrickStrip, GearMark, MiniCurtains, PaintEdge } from '@/features/rivals/stays';
 import { CHAR_COLOR, lighten } from '@/features/star/levels';
 import { DX, DY, type Rules } from './model';
 
@@ -117,13 +118,12 @@ export function Board({ k, size, rules, faces, line, reached, marks, rings, wave
         <Svg width={inn} height={inn}>
           <Tints line={line.join(',')} cols={colOf.join(',')} n={n} T={T} />
           <Grid n={n} T={T} inn={inn} k={k} />
-          {marks.closedRow !== null && marks.closedRow !== undefined ? <Rect x={0} y={marks.closedRow * T} width={inn} height={T} fill="#7B6650" opacity={0.35} /> : null}
           <Arrows rules={rules} T={T} line={line} />
           <Legs line={line.join(',')} cols={colOf.join(',')} n={n} T={T} w={w} />
           <Walls rules={rules} T={T} k={k} />
-          {(marks.tape ?? []).map(([c, d], j) => <TapeBar key={`t${j}`} c={c} d={d} n={n} T={T} />)}
+          {(marks.tape ?? []).map(([c, d], j) => <PaintEdge key={`t${j}`} c={c} d={d} n={n} T={T} j={j} DX={DX} DY={DY} />)}
         </Svg>
-        {marks.closedRow !== null && marks.closedRow !== undefined ? <Stones k={k} y={marks.closedRow * T} w={inn} h={T} /> : null}
+        {marks.closedRow !== null && marks.closedRow !== undefined ? <BrickStrip y={marks.closedRow * T} w={inn} h={T} /> : null}
         {/* the line's end: a white dot in the leg's colour */}
         <View style={{ position: 'absolute', left: cx(head) - w * 0.62, top: cy(head) - w * 0.62, width: w * 1.24, height: w * 1.24, borderRadius: w, backgroundColor: '#FFFFFF', borderWidth: Math.max(2.5, w * 0.2), borderColor: colOf[colOf.length - 1] }} />
         {/* the characters */}
@@ -132,9 +132,9 @@ export function Board({ k, size, rules, faces, line, reached, marks, rings, wave
           return <Stop key={`s${c}`} x={cx(c)} y={cy(c)} r={T * 0.42} face={shown} on={j < reached} k={k} />;
         })}
         {(marks.bubbles ?? []).map((c) => <Bubble key={`b${c}`} x={(c % n) * T} y={Math.floor(c / n) * T} T={T} />)}
-        {(marks.bolts ?? []).map(([c, left]) => <Bolt key={`o${c}`} x={(c % n) * T} y={Math.floor(c / n) * T} T={T} loose={left < 2} />)}
+        {(marks.bolts ?? []).map(([c, left]) => <GearMark key={`o${c}`} x={(c % n) * T} y={Math.floor(c / n) * T} T={T} loose={left < 2} />)}
         {(marks.ice ?? []).map((c) => <Ice key={`i${c}`} x={(c % n) * T} y={Math.floor(c / n) * T} T={T} />)}
-        {marks.disco?.length ? <Disco cells={marks.disco} n={n} T={T} /> : null}
+        {marks.disco?.length ? <MiniCurtains cells={marks.disco} n={n} T={T} /> : null}
         {marks.dark ? <Dark inn={inn} x={cx(head)} y={cy(head)} r={T * 1.7} /> : null}
         {wave ? line.map((c, j) => <WaveCell key={`w${wave}-${c}`} x={(c % n) * T} y={Math.floor(c / n) * T} T={T} delay={j * Math.min(35, 1400 / line.length)} />) : null}
         {rings?.scan?.map((c) => <Ring key={`rs${c}`} x={(c % n) * T} y={Math.floor(c / n) * T} T={T} color="#E8454F" />)}
@@ -211,18 +211,6 @@ function Arrows({ rules, T, line }: { rules: Rules; T: number; line: number[] })
 }
 
 /** Kit's caution tape over a cell side */
-function TapeBar({ c, d, n, T }: { c: number; d: number; n: number; T: number }) {
-  const x = c % n, y = Math.floor(c / n);
-  const mx = (x + 0.5 + DX[d] * 0.5) * T, my = (y + 0.5 + DY[d] * 0.5) * T;
-  const ang = d === 1 || d === 3 ? 90 : 0;
-  const L = T * 1.05, H = T * 0.2;
-  return (
-    <G transform={`translate(${mx} ${my}) rotate(${ang})`}>
-      <Rect x={-L / 2} y={-H / 2} width={L} height={H} fill="#F7C948" stroke="#3A1E10" strokeWidth={1} />
-      {Array.from({ length: 5 }, (_, j) => <Path key={j} d={`M${-L / 2 + j * (L / 5)} ${H / 2} L${-L / 2 + j * (L / 5) + H} ${-H / 2} L${-L / 2 + j * (L / 5) + H * 1.7} ${-H / 2} L${-L / 2 + j * (L / 5) + H * 0.7} ${H / 2}Z`} fill="#3A1E10" />)}
-    </G>
-  );
-}
 
 /** a character on the board: a circle of its colour, grey stamp until reached, full colour after */
 const Stop = memo(function Stop({ x, y, r, face, on, k }: { x: number; y: number; r: number; face: CharId; on: boolean; k: number }) {
@@ -250,46 +238,12 @@ function Bubble({ x, y, T }: { x: number; y: number; T: number }) {
     </Animated.View>
   );
 }
-function Bolt({ x, y, T, loose }: { x: number; y: number; T: number; loose: boolean }) {
-  return (
-    <View style={{ position: 'absolute', left: x, top: y, width: T, height: T, transform: [{ rotate: loose ? '28deg' : '0deg' }] }}>
-      <Svg width={T} height={T} viewBox="0 0 100 100">
-        <Path d="M30 22 L70 22 L86 50 L70 78 L30 78 L14 50 Z" fill="#9AA3AD" stroke="#5E6670" strokeWidth={5} />
-        <Circle cx={50} cy={50} r={15} fill="#C9D0D7" stroke="#5E6670" strokeWidth={4} />
-        <Line x1={40} y1={50} x2={60} y2={50} stroke="#5E6670" strokeWidth={6} strokeLinecap="round" />
-        {loose ? <Path d="M18 20 L30 30 M82 80 L70 70" stroke="#E8A13A" strokeWidth={5} strokeLinecap="round" /> : null}
-      </Svg>
-    </View>
-  );
-}
 function Ice({ x, y, T }: { x: number; y: number; T: number }) {
   return (
     <Svg width={T} height={T} viewBox="0 0 100 100" style={{ position: 'absolute', left: x, top: y }}>
       <Rect x={5} y={5} width={90} height={90} rx={14} fill="#BDE9FF" opacity={0.85} stroke="#FFFFFF" strokeWidth={4} />
       <Path d="M20 30 L40 18 M60 82 L84 64 M70 20 L84 34" stroke="#FFFFFF" strokeWidth={5} strokeLinecap="round" />
     </Svg>
-  );
-}
-/** Bulwark's closed row: stone blocks */
-function Stones({ k, y, w, h }: { k: number; y: number; w: number; h: number }) {
-  const n = Math.max(3, Math.round(w / (h * 1.3)));
-  return (
-    <View style={{ position: 'absolute', left: 0, top: y, width: w, height: h, flexDirection: 'row', backgroundColor: 'rgba(90,52,32,0.3)' }}>
-      {Array.from({ length: n }, (_, j) => <View key={j} style={{ flex: 1, margin: 2 * k, borderRadius: 6 * k, backgroundColor: '#A08A74', borderBottomWidth: 4 * k, borderColor: '#7B6650', opacity: 0.92 }} />)}
-    </View>
-  );
-}
-const DISCO = ['#FF5DA2', '#FFB400', '#4FC8FF', '#8E5BD6', '#3FBF5A', '#F28A2E'];
-/** Zenith's disco lights: cells flash colours so you cannot tell what is empty */
-function Disco({ cells, n, T }: { cells: number[]; n: number; T: number }) {
-  const [tick, setTick] = useState(0);
-  useEffect(() => { const id = setInterval(() => setTick((x) => x + 1), 260); return () => clearInterval(id); }, []);
-  return (
-    <>
-      {cells.map((c, j) => (
-        <View key={c} style={{ position: 'absolute', left: (c % n) * T, top: Math.floor(c / n) * T, width: T, height: T, backgroundColor: DISCO[(j * 5 + tick * ((j % 3) + 1)) % DISCO.length], opacity: 0.95 }} />
-      ))}
-    </>
   );
 }
 /** Sovereign's dark: the board is dark except a soft light round the line's end */

@@ -224,7 +224,7 @@ function Pixelate({ S, u, ms, colorAt }: FX & { colorAt: (x: number, y: number) 
 
 /** Sprocket: a wall of big gears rolls over the board and turns, hiding it, then rolls off. 7 gears, each one view
  * turning on the UI thread. */
-const gearPath = (teeth: number) => {
+export const gearPath = (teeth: number) => {
   let d = '';
   for (let i = 0; i < teeth * 2; i++) {
     const a0 = (i / (teeth * 2)) * Math.PI * 2, a1 = ((i + 1) / (teeth * 2)) * Math.PI * 2;
@@ -268,7 +268,7 @@ function Gear({ g, S, spin }: { g: (typeof GEARS)[number]; S: number; spin: Shar
 }
 
 /** Kit: big paint splats slap onto the board one after another and cover it, then fade. */
-const SPLAT = 'M50 8 C58 8 60 22 68 20 C78 17 84 8 90 16 C96 24 82 32 86 40 C90 48 99 50 96 60 C93 70 80 64 76 72 C72 80 82 92 72 96 C62 100 58 86 50 88 C42 90 38 100 28 96 C18 92 26 80 22 72 C18 64 4 70 3 60 C2 50 14 48 14 40 C14 32 2 26 9 17 C16 8 24 20 32 19 C40 18 42 8 50 8 Z';
+export const SPLAT = 'M50 8 C58 8 60 22 68 20 C78 17 84 8 90 16 C96 24 82 32 86 40 C90 48 99 50 96 60 C93 70 80 64 76 72 C72 80 82 92 72 96 C62 100 58 86 50 88 C42 90 38 100 28 96 C18 92 26 80 22 72 C18 64 4 70 3 60 C2 50 14 48 14 40 C14 32 2 26 9 17 C16 8 24 20 32 19 C40 18 42 8 50 8 Z';
 const SPLATS = [
   { x: 0.28, y: 0.3, z: 0.75, c: '#E8574A', rot: 10 }, { x: 0.74, y: 0.26, z: 0.7, c: '#F2B33D', rot: -30 },
   { x: 0.5, y: 0.6, z: 0.85, c: '#3FA7D6', rot: 45 }, { x: 0.22, y: 0.78, z: 0.68, c: '#6CC04A', rot: -15 },

@@ -7,7 +7,8 @@ import Animated, { useAnimatedStyle, useSharedValue, type SharedValue } from 're
 import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
 import type { CharId } from '@/features/characters/data';
 import { feetOf } from './feet';
-import { BoardFx, type BoardEffect } from '@/features/rivals/effects';
+import { BoardFx, gearPath, SPLAT, type BoardEffect } from '@/features/rivals/effects';
+import { GEAR, PAINT } from '@/features/rivals/stays';
 import { CheerPop, useCheer } from '@/features/games/cheers';
 import { useI18n } from '@/i18n';
 import { NBO, ND, NPA, NPL, POWER_IDS, type Engine, type EngineEvent, type Snap, type Tone } from './engine';
@@ -315,7 +316,12 @@ const PlatSlot = memo(function PlatSlot({ i, look, sv, sc, offX, H }: { i: numbe
       ) : null}
       {kind === 'break' || kind === 'once' ? <Animated.View style={[{ position: 'absolute', left: -2 * sc, right: -2 * sc, top: -2 * sc, height: h + 4 * sc, borderRadius: r + 2 * sc, borderWidth: 3 * sc, borderColor: '#5EE6C8', boxShadow: `0px 0px ${10 * sc}px #5EE6C8` }, visor]} /> : null}
       <Animated.View style={[{ position: 'absolute', left: -4 * sc, right: -4 * sc, top: -3 * sc, height: h + 6 * sc, borderRadius: 4 * sc, overflow: 'hidden', flexDirection: 'row', transform: [{ rotate: '-4deg' }] }, tape]}>
-        {Array.from({ length: 14 }, (_, c) => <View key={c} style={{ flex: 1, backgroundColor: c % 2 ? '#1E1E1E' : '#FFD23F' }} />)}
+        {/* Kit's paint (Yazan 2026-12-06: what stays looks like the effect's picture): splats glued over the plank */}
+        {PAINT.slice(0, 4).map((c, j) => (
+          <Svg key={j} width="25%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" style={{ marginHorizontal: -3 * sc }}>
+            <Path d={SPLAT} fill={c} />
+          </Svg>
+        ))}
       </Animated.View>
       {num ? <Text style={{ position: 'absolute', left: 0, right: 0, top: h + 2 * sc, textAlign: 'center', fontFamily: 'LilitaOne_400Regular', fontSize: 22 * sc, lineHeight: 28 * sc, color: BROWN }}>{num}</Text> : null}
     </Animated.View>
@@ -346,6 +352,7 @@ const DroneSlot = memo(function DroneSlot({ i, sv, sc, offX, H }: { i: number; s
   );
 });
 
+const GEAR_D = gearPath(8);
 const BoltSlot = memo(function BoltSlot({ i, sv, sc, offX, H }: { i: number; sv: SharedValue<Snap>; sc: number; offX: number; H: number }) {
   const st = useAnimatedStyle(() => {
     const b = sv.value.bo;
@@ -354,9 +361,9 @@ const BoltSlot = memo(function BoltSlot({ i, sv, sc, offX, H }: { i: number; sv:
   });
   return (
     <Animated.View style={[{ position: 'absolute', left: 0, top: 0 }, st]}>
-      <Svg width={24 * sc} height={32 * sc} viewBox="0 0 24 32">
-        <Path d="M9 2 h6 v4 h4 v4 h-4 v16 l-3 4 l-3 -4 v-16 h-4 v-4 h4 z" fill="#C9D1DC" stroke={BROWN} strokeWidth={1.8} strokeLinejoin="round" />
-        <Rect x={4} y={6} width={16} height={4} fill="#F5B62E" stroke={BROWN} strokeWidth={1.4} />
+      {/* Sprocket's falling gears (his picture is gears) */}
+      <Svg width={26 * sc} height={26 * sc} viewBox="0 0 100 100" style={{ marginTop: 3 * sc, marginLeft: -1 * sc }}>
+        <Path d={GEAR_D} fill={GEAR.gold} fillRule="evenodd" stroke={GEAR.line} strokeWidth={5} strokeLinejoin="round" />
       </Svg>
     </Animated.View>
   );

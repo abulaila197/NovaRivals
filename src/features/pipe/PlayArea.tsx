@@ -2,9 +2,9 @@ import { Image } from 'expo-image';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Text } from '@/components/AppText';
+import { HolyHalf } from '@/features/rivals/stays';
 import { appear, disappear } from '@/theme/motion';
 import Animated from 'react-native-reanimated';
-import Svg, { Path } from 'react-native-svg';
 import { CHAR_BY_ID, type CharId } from '@/features/characters/data';
 import { FACES } from '@/features/characters/faces';
 import { PowerBanner, PowerButton } from '@/features/crystal/PlayArea';
@@ -463,7 +463,7 @@ export function PipePlayArea(props: PipePlayProps) {
             <Board k={k} size={boardSize} n={g.n} wrap={g.wrap} tiles={tiles} wallRow={hexOn?.row ?? null} onTap={tap} onLong={longPress} />
           </View>
           {hexOn?.id === 'blackout' ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: boardSize, height: boardSize, borderRadius: 22 * k, backgroundColor: 'rgba(10,8,30,0.62)' }} /> : null}
-          {hexOn?.id === 'featherStorm' ? <Feathers k={k} S={boardSize} half={hexOn.half ?? 'top'} /> : null}
+          {hexOn?.id === 'featherStorm' ? <HolyHalf k={k} S={boardSize} half={hexOn.half ?? 'top'} /> : null}
           {banner ? <PowerBanner key={banner.id} k={k} size={boardSize} char={banner.char} name={`${CHAR_BY_ID[banner.char].name[lang]}: ${t(POWER_KEY[POWER_OF[banner.char]])}`} font={titleFont} isRTL={isRTL} /> : null}
         </BoardFx>
         <CheerPop cheer={cheers.cheer} k={k} top={boardSize * 0.4} />
@@ -506,19 +506,3 @@ export function PipePlayArea(props: PipePlayProps) {
   );
 }
 
-/** Halo's feathers that stay: half the board under a soft drift of white feathers */
-function Feathers({ k, S, half }: { k: number; S: number; half: 'top' | 'left' }) {
-  const w = half === 'left' ? S / 2 : S;
-  const h = half === 'top' ? S / 2 : S;
-  const r = rng(7);
-  return (
-    <Animated.View entering={appear()} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: w, height: h, borderTopLeftRadius: 22 * k, borderTopRightRadius: half === 'top' ? 22 * k : 0, borderBottomLeftRadius: half === 'left' ? 22 * k : 0, backgroundColor: 'rgba(255,250,244,0.9)', overflow: 'hidden' }}>
-      <Svg width={w} height={h}>
-        {Array.from({ length: 22 }, (_, j) => {
-          const x = r() * w, y = r() * h, s = (10 + r() * 14) * k, a = r() * 360;
-          return <Path key={j} d={`M0 ${-s} C${s * 0.5} ${-s * 0.4} ${s * 0.4} ${s * 0.5} 0 ${s} C${-s * 0.4} ${s * 0.5} ${-s * 0.5} ${-s * 0.4} 0 ${-s}Z`} fill="#F1E6F7" stroke="#D9C7E8" strokeWidth={1.2} transform={`translate(${x} ${y}) rotate(${a})`} />;
-        })}
-      </Svg>
-    </Animated.View>
-  );
-}
