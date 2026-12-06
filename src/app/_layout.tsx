@@ -27,7 +27,7 @@ import { I18nProvider } from '@/i18n';
 SplashScreen.preventAutoHideAsync().catch(() => {});
 SplashScreen.setOptions({ fade: false });
 /** The NOVA splash stays up at least this long so it is seen even on a fast start. */
-const SPLASH_MIN_MS = 1200;
+const SPLASH_MIN_MS = 2200; // +1 s (Yazan 2026-12-06)
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
