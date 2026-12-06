@@ -4,6 +4,7 @@ import { View, type GestureResponderEvent } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Line, Polyline, Rect } from 'react-native-svg';
 import { FACES } from '@/features/characters/faces';
+import { StampPop } from '@/features/game/StampPop';
 import { type StarLevel } from './levels';
 import type { Paths } from './model';
 
@@ -23,6 +24,8 @@ type Props = {
   paths: Paths;
   /** trail being drawn and its end tile (a soft halo under the finger) */
   head: { k: number; cell: number } | null;
+  /** pairs linked now: their faces get the stamp motion */
+  linked?: boolean[];
   /** every pair is linked but tiles are still empty: they pulse (no text, Yazan 2026-11-28 plan point 5) */
   pulseEmpty: boolean;
   locked?: boolean;
@@ -33,10 +36,11 @@ type Props = {
 
 /**
  * Star Links board (approved look B, Yazan 2026-11-28): one joined cream grid with thin lines on a white rounded card.
- * Each pair of faces sits in circles of its character's colour (inside: a light shade of it). Trails are thick
- * rounded lines in that colour with a soft glow, and the tiles they cover take a faint tint of it.
+ * Each pair of faces sits on a full circle of its character's colour. Trails are thick rounded lines in that colour, and
+ * the tiles they cover take one even, solid tint of it drawn over the grid lines, so a trail that folds back and forth
+ * reads as one smooth band (Yazan 2026-12-06: no halo, no light cuts between parallel strands).
  */
-export function Board({ k, size, level, paths, head, pulseEmpty, locked, onDown, onMove, onUp }: Props) {
+export function Board({ k, size, level, paths, linked, head, pulseEmpty, locked, onDown, onMove, onUp }: Props) {
   const { n } = level;
   const pad = boardPad(k, n);
   const inn = size - pad * 2;
@@ -91,9 +95,9 @@ export function Board({ k, size, level, paths, head, pulseEmpty, locked, onDown,
     >
       <View pointerEvents="none" style={{ width: inn, height: inn, borderRadius: 12 * k, overflow: 'hidden', backgroundColor: GRID_BG }}>
         <Svg width={inn} height={inn}>
-          {/* tiles a trail covers take a faint tint of its colour */}
-          <Tints own={owner.join(',')} n={n} t={t} colors={level.colors} />
           <Grid n={n} t={t} inn={inn} k={k} />
+          {/* tiles a trail covers take an even tint of its colour, over the grid lines */}
+          <Tints own={owner.join(',')} n={n} t={t} colors={level.colors} />
           {head ? <Circle cx={cx(head.cell)} cy={cy(head.cell)} r={t * 0.62} fill={level.colors[head.k]} opacity={0.25} /> : null}
           {paths.map((p, j) =>
             p.length > 1 ? (
@@ -103,17 +107,25 @@ export function Board({ k, size, level, paths, head, pulseEmpty, locked, onDown,
         </Svg>
         {head ? <FingerTail bind={finger} x={cx(head.cell)} y={cy(head.cell)} t={t} w={w} inn={inn} color={level.colors[head.k]} /> : null}
         {pulseEmpty ? owner.map((o, i) => (o < 0 && !faceAt.has(i) ? <EmptyPulse key={`e${i}`} x={(i % n) * t} y={Math.floor(i / n) * t} t={t} /> : null)) : null}
-        {/* the faces: a circle of the character's colour, a light shade inside, the face on top */}
+        {/* the faces on a full circle of the character's colour; a linked pair's faces pop like Moon Camp's stamps */}
         {[...faceAt.entries()].map(([i, j]) => (
-          <Face key={`f${i}`} x={cx(i)} y={cy(i)} r={t * 0.44} color={level.colors[j]} face={FACES[level.faces[j]]} />
+          <Face key={`f${i}-${linked?.[j] ? 1 : 0}`} x={cx(i)} y={cy(i)} r={t * 0.44} color={level.colors[j]} face={FACES[level.faces[j]]} pop={!!linked?.[j]} />
         ))}
       </View>
     </View>
   );
 }
 
+/** The solid tile colour under a trail: 16% of the trail's colour over the grid's cream. */
+const tintOf = (c: string) => {
+  const h = (x: string, i: number) => parseInt(x.slice(1 + i * 2, 3 + i * 2), 16);
+  return `#${[0, 1, 2].map((i) => Math.round(h(GRID_BG, i) + (h(c, i) - h(GRID_BG, i)) * 0.16).toString(16).padStart(2, '0')).join('')}`;
+};
+
 const Tints = memo(function Tints({ own, n, t, colors }: { own: string; n: number; t: number; colors: string[] }) {
-  return <>{own.split(',').map((v, i) => (v !== '-1' ? <Rect key={`t${i}`} x={(i % n) * t} y={Math.floor(i / n) * t} width={t} height={t} fill={colors[+v]} opacity={0.16} /> : null))}</>;
+  const fill = colors.map(tintOf);
+  // a hair bigger than the tile so neighbours of the same colour meet without a seam
+  return <>{own.split(',').map((v, i) => (v !== '-1' ? <Rect key={`t${i}`} x={(i % n) * t - 0.5} y={Math.floor(i / n) * t - 0.5} width={t + 1} height={t + 1} fill={fill[+v]} /> : null))}</>;
 });
 
 const Grid = memo(function Grid({ n, t, inn, k }: { n: number; t: number; inn: number; k: number }) {
@@ -150,21 +162,17 @@ function FingerTail({ bind, x, y, t, w, inn, color }: { bind: { current: ((p: { 
 
 const Trail = memo(function Trail({ pts, color, w }: { pts: string; color: string; w: number }) {
   return (
-    <>
-      <Polyline points={pts} fill="none" stroke={color} strokeWidth={w * 1.7} strokeLinecap="round" strokeLinejoin="round" opacity={0.22} />
-      <Polyline points={pts} fill="none" stroke={color} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />
-    </>
+    <Polyline points={pts} fill="none" stroke={color} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />
   );
 });
 
-const Face = memo(function Face({ x, y, r, color, face }: { x: number; y: number; r: number; color: string; face: number }) {
-  return (
-    <View style={{ position: 'absolute', left: x - r, top: y - r, width: r * 2, height: r * 2, borderRadius: r, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}>
-      <View style={{ width: r * 1.6, height: r * 1.6, borderRadius: r, backgroundColor: color, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-        <Image source={face} style={{ width: r * 1.6, height: r * 1.6 }} contentFit="contain" transition={0} />
-      </View>
+const Face = memo(function Face({ x, y, r, color, face, pop }: { x: number; y: number; r: number; color: string; face: number; pop: boolean }) {
+  const disc = (
+    <View style={{ width: r * 2, height: r * 2, borderRadius: r, backgroundColor: color, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+      <Image source={face} style={{ width: r * 1.6, height: r * 1.6 }} contentFit="contain" transition={0} />
     </View>
   );
+  return <View style={{ position: 'absolute', left: x - r, top: y - r }}>{pop ? <StampPop size={r * 2} sparks={4}>{disc}</StampPop> : disc}</View>;
 });
 
 function EmptyPulse({ x, y, t }: { x: number; y: number; t: number }) {

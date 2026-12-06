@@ -1,9 +1,10 @@
 import { Image } from 'expo-image';
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Text } from '@/components/AppText';
 import { appear, disappear } from '@/theme/motion';
 import Animated from 'react-native-reanimated';
+import { RowGlow, StampPop } from '@/features/game/StampPop';
 import { FACES } from '@/features/characters/faces';
 import { HelperButton } from '@/features/game/helpers';
 import { AdBadge, AdBreak, BigButton, HELPER_ART, Sheet, SheetTitle } from '@/features/game/ui';
@@ -120,7 +121,6 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
     dragRef.current = d;
     setDrag(d);
     play('tap');
-    buzz('light');
   };
   const onMove = (cell: number) => {
     const d = dragRef.current;
@@ -130,8 +130,9 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
     dragRef.current = nd;
     setDrag(nd);
     const grew = nd.cur.length > d.cur.length;
+    // vibration only when a pair links (and on the win), never on each tile (Yazan 2026-12-06: too much buzz)
     if (grew && isLinked(level, nd.cur, nd.k)) { play('linkBlip'); buzz('medium'); cheers.good(); }
-    else { play('step'); buzz('light'); }
+    else play('step');
     onAction?.({ kind: 'draw' });
   };
   const onUp = () => {
@@ -292,18 +293,8 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
 
   return (
     <>
-      {/* face row: a pair's face lights up (in its colour) when the pair is linked */}
-      <View style={{ position: 'absolute', top: y0, left: (W - rowW) / 2, width: rowW, height: rowH, borderRadius: rowH / 2, backgroundColor: C.cream, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'center', gap: 5 * k, boxShadow: `0px ${3 * k}px ${10 * k}px ${C.shadow}` }}>
-        {level.faces.map((f, j) =>
-          linked[j] ? (
-            <Animated.View key={`f${j}`} entering={appear()} style={{ width: slot, height: slot, borderRadius: slot, backgroundColor: level.colors[j], alignItems: 'center', justifyContent: 'center', boxShadow: `0px 0px 0px ${2 * k}px #FFFFFF, 0px 0px ${8 * k}px ${level.colors[j]}` }}>
-              <Image source={FACES[f]} style={{ width: slot * 0.92, height: slot * 0.92 }} contentFit="contain" transition={0} />
-            </Animated.View>
-          ) : (
-            <View key={`d${j}`} style={{ width: slot * 0.82, height: slot * 0.82, marginHorizontal: slot * 0.09, borderRadius: slot, backgroundColor: '#E8D3B6' }} />
-          ),
-        )}
-      </View>
+      {/* face row: a pair's face pops in (in its colour) when the pair is linked; only redraws when that changes */}
+      <FaceRow k={k} level={level} linkedKey={linked.map((v) => (v ? 1 : 0)).join('')} top={y0} left={(W - rowW) / 2} rowW={rowW} rowH={rowH} slot={slot} isRTL={isRTL} />
 
       {/* board */}
       <View style={{ position: 'absolute', top: y0 + rowH + gapV, left: (W - boardSize) / 2 }}>
@@ -313,6 +304,7 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
           size={boardSize}
           level={level}
           paths={shown}
+          linked={linked}
           head={drag ? { k: drag.k, cell: drag.cur[drag.cur.length - 1] } : null}
           pulseEmpty={allLinked && !drag && own.some((o) => o < 0) && !solved}
           locked={locked || !!sheet || solved}
@@ -370,3 +362,23 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
 function GlowRing({ k, x, y, size }: { k: number; x: number; y: number; size: number }) {
   return <Animated.View entering={appear()} pointerEvents="none" style={{ position: 'absolute', zIndex: 5, left: x - 3 * k, top: y - 3 * k, width: size + 6 * k, height: size + 6 * k, borderRadius: size, borderWidth: 3.5 * k, borderColor: '#FFB400', boxShadow: `0px 0px ${12 * k}px rgba(255,180,0,0.9)` }} />;
 }
+
+/** The face row over the board (memo: dragging a trail does not redraw it unless a pair links or unlinks). */
+const FaceRow = memo(function FaceRow({ k, level, linkedKey, top, left, rowW, rowH, slot, isRTL }: { k: number; level: StarLevel; linkedKey: string; top: number; left: number; rowW: number; rowH: number; slot: number; isRTL: boolean }) {
+  return (
+    <View style={{ position: 'absolute', top, left, width: rowW, height: rowH, borderRadius: rowH / 2, backgroundColor: C.cream, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'center', gap: 5 * k, boxShadow: `0px ${3 * k}px ${10 * k}px ${C.shadow}` }}>
+      {level.faces.map((f, j) =>
+        linkedKey[j] === '1' ? (
+          <StampPop key={`f${j}`} size={slot} delay={250} sparks={4} ring>
+            <View style={{ width: slot, height: slot, borderRadius: slot, backgroundColor: level.colors[j], alignItems: 'center', justifyContent: 'center', boxShadow: `0px 0px 0px ${2 * k}px #FFFFFF` }}>
+              <Image source={FACES[f]} style={{ width: slot * 0.92, height: slot * 0.92 }} contentFit="contain" transition={0} />
+            </View>
+          </StampPop>
+        ) : (
+          <View key={`d${j}`} style={{ width: slot * 0.82, height: slot * 0.82, marginHorizontal: slot * 0.09, borderRadius: slot, backgroundColor: '#E8D3B6' }} />
+        ),
+      )}
+      {!linkedKey.includes('0') ? <RowGlow key={`g${level.number}`} radius={rowH / 2} delay={500} /> : null}
+    </View>
+  );
+});
