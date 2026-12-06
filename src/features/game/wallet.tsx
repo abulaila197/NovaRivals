@@ -45,9 +45,10 @@ const START: Wallet = { sparks: SPARKS_MAX, helpers: { reveal: 1, fix: 1, scan: 
 export const BOX_EVERY = 10;
 /** ...but the very first box ever comes after 5 games of one game (Yazan 2026-12-03) */
 export const FIRST_BOX_EVERY = 5;
-/** Each helper on its own: 0 / 1 / 2 / 3 at 20 / 40 / 25 / 15 % (same odds for all 3), at most 4 helpers per box. */
-const HELPER_ODDS = [20, 40, 25, 15];
-const BOX_HELPER_CAP = 4;
+/** Each helper on its own: 0 / 1 / 2 at 35 / 45 / 20 % (same odds for all 3), at most 2 helpers per box in all
+ * (Yazan 2026-12-06: fewer helpers per chest). */
+const HELPER_ODDS = [35, 45, 20];
+const BOX_HELPER_CAP = 2;
 /** Sparks 10 / 15 / 20 / 25 at 40 / 30 / 20 / 10 %. */
 const SPARK_ODDS: [number, number][] = [[10, 40], [15, 30], [20, 20], [25, 10]];
 
@@ -63,7 +64,7 @@ function pick(weights: number[], r = Math.random()) {
 
 /**
  * Rolls one box with the helpers of the game it was earned in. Helpers are rolled in a random order, and each roll is
- * cut to the room left under the cap of 4.
+ * cut to the room left under the cap of 2.
  */
 export function rollBox(set: HelperId[] = HELPERS): BoxPrize {
   const order = [...set].sort(() => Math.random() - 0.5);
