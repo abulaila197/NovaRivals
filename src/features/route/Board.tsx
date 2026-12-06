@@ -4,6 +4,7 @@ import { View, type GestureResponderEvent } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, G, Line, Path, Rect } from 'react-native-svg';
 import { CHAR_BY_ID, type CharId } from '@/features/characters/data';
+import { FACES } from '@/features/characters/faces';
 import { BrickStrip, GearMark, MiniCurtains, PaintEdge } from '@/features/rivals/stays';
 import { CHAR_COLOR, lighten } from '@/features/star/levels';
 import { DX, DY, type Rules } from './model';
@@ -219,8 +220,8 @@ const Stop = memo(function Stop({ x, y, r, face, on, k }: { x: number; y: number
   useEffect(() => { if (on) pop.value = withSequence(withTiming(1.22, { duration: 120 }), withTiming(1, { duration: 220, easing: Easing.out(Easing.back(2)) })); }, [on]); // eslint-disable-line react-hooks/exhaustive-deps
   const st = useAnimatedStyle(() => ({ transform: [{ scale: pop.value }] }));
   return (
-    <Animated.View style={[{ position: 'absolute', left: x - r, top: y - r, width: r * 2, height: r * 2, borderRadius: r, backgroundColor: '#FFFFFF', borderWidth: Math.max(2, r * (on ? 0.16 : 0.1)), borderColor: on ? col : lighten(col, 0.35), alignItems: 'center', justifyContent: 'center', boxShadow: on ? `0px 0px ${6 * k}px ${col}` : undefined }, st]}>
-      <Image source={on ? CHAR_BY_ID[face].stamp : CHAR_BY_ID[face].grey} style={{ width: r * 1.62, height: r * 1.62 }} contentFit="contain" transition={0} />
+    <Animated.View style={[{ position: 'absolute', left: x - r, top: y - r, width: r * 2, height: r * 2, borderRadius: r, backgroundColor: on ? col : '#FFFFFF', borderWidth: Math.max(2, r * (on ? 0.16 : 0.1)), borderColor: on ? col : lighten(col, 0.35), alignItems: 'center', justifyContent: 'center', boxShadow: on ? `0px 0px ${6 * k}px ${col}` : undefined }, st]}>
+      <Image source={on ? FACES[face] : CHAR_BY_ID[face].grey} style={{ width: r * 1.62, height: r * 1.62 }} contentFit="contain" transition={0} />
     </Animated.View>
   );
 });

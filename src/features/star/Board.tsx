@@ -4,7 +4,7 @@ import { View, type GestureResponderEvent } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Line, Polyline, Rect } from 'react-native-svg';
 import { FACES } from '@/features/characters/faces';
-import { inner, type StarLevel } from './levels';
+import { type StarLevel } from './levels';
 import type { Paths } from './model';
 
 /** Web only: dragging must not select text. */
@@ -160,7 +160,7 @@ const Trail = memo(function Trail({ pts, color, w }: { pts: string; color: strin
 const Face = memo(function Face({ x, y, r, color, face }: { x: number; y: number; r: number; color: string; face: number }) {
   return (
     <View style={{ position: 'absolute', left: x - r, top: y - r, width: r * 2, height: r * 2, borderRadius: r, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}>
-      <View style={{ width: r * 1.6, height: r * 1.6, borderRadius: r, backgroundColor: inner(color), alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+      <View style={{ width: r * 1.6, height: r * 1.6, borderRadius: r, backgroundColor: color, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
         <Image source={face} style={{ width: r * 1.6, height: r * 1.6 }} contentFit="contain" transition={0} />
       </View>
     </View>

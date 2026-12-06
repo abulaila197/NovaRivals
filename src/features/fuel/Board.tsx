@@ -277,7 +277,7 @@ function TubeSpot({ k, sl, up, hidden, glow, shakeAt, onPress, face, faceColor, 
         <View pointerEvents="none" style={{ position: 'absolute', left: sl.x + sl.w / 2 - fs / 2 - 2, top: sl.y - sl.w * 0.36 - fs / 2 - 2 }}>
           <StampPop size={fs + 4}>
             <View style={{ width: fs + 4, height: fs + 4, borderRadius: fs, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
-              <View style={{ width: fs, height: fs, borderRadius: fs, backgroundColor: mix(faceColor, 0.55), alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ width: fs, height: fs, borderRadius: fs, backgroundColor: faceColor, alignItems: 'center', justifyContent: 'center' }}>
                 <Image source={FACES[face as keyof typeof FACES]} style={{ width: fs * 0.92, height: fs * 0.92 }} contentFit="contain" transition={0} />
               </View>
             </View>

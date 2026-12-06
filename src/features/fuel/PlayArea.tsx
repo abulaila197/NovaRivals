@@ -16,7 +16,7 @@ import { buzz, play } from '@/features/sound';
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
 import { Board, boardPad, layoutTubes, WINDOW, type PourAnim } from './Board';
-import { CAP, mix, type FuelLevel, type Pour } from './levels';
+import { CAP, type FuelLevel, type Pour } from './levels';
 import { canPour, freePours, fullColours, isFull, isSolved, pour, pourAmount, runCount, solveFrom, type Tubes } from './model';
 
 /** Fuel Up's helpers (Yazan 2026-12-02). */
@@ -358,7 +358,7 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
         {level.faces.map((f, j) =>
           doneColours.includes(j) && !anim ? (
             <StampPop key={`f${j}`} size={slot} delay={250} sparks={4} ring>
-              <View style={{ width: slot, height: slot, borderRadius: slot, backgroundColor: mix(level.colors[j], 0.55), alignItems: 'center', justifyContent: 'center', boxShadow: `0px 0px 0px ${2 * k}px #FFFFFF, 0px 0px ${8 * k}px ${level.colors[j]}` }}>
+              <View style={{ width: slot, height: slot, borderRadius: slot, backgroundColor: level.colors[j], alignItems: 'center', justifyContent: 'center', boxShadow: `0px 0px 0px ${2 * k}px #FFFFFF, 0px 0px ${8 * k}px ${level.colors[j]}` }}>
                 <Image source={FACES[f]} style={{ width: slot * 0.92, height: slot * 0.92 }} contentFit="contain" transition={0} />
               </View>
             </StampPop>

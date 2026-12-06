@@ -16,7 +16,7 @@ import type { StringKey } from '@/i18n/strings';
 import { C } from '@/theme/colors';
 import { BoardFx } from '@/features/rivals/effects';
 import { Board, boardPad } from './Board';
-import { inner, nbrs, type StarLevel } from './levels';
+import { nbrs, type StarLevel } from './levels';
 import type { Rule } from './logic';
 import { solveOrder } from './order';
 import { compose, empty, endDrag, faceOwner, fixWrong, isCorrect, isLinked, isSolved, moveDrag, owners, placeAnswer, startDrag, type Drag, type Paths } from './model';
@@ -283,7 +283,7 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
     if (c < 0 || r < 0 || c >= n || r >= n) return '#FFFFFF';
     const dx = (x - pad) / tile - c - 0.5, dy = (y - pad) / tile - r - 0.5;
     const f = faces.get(r * n + c);
-    if (f !== undefined) { const d = Math.hypot(dx, dy); if (d < 0.34) return inner(level.colors[f]); if (d < 0.46) return level.colors[f]; }
+    if (f !== undefined) { const d = Math.hypot(dx, dy); if (d < 0.46) return level.colors[f]; }
     const o = own[r * n + c];
     if (o < 0) return '#F6EBD7';
     return Math.min(Math.abs(dx), Math.abs(dy)) < 0.2 ? level.colors[o] : mixHex(level.colors[o], '#F6EBD7', 0.82);
@@ -296,7 +296,7 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
       <View style={{ position: 'absolute', top: y0, left: (W - rowW) / 2, width: rowW, height: rowH, borderRadius: rowH / 2, backgroundColor: C.cream, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'center', gap: 5 * k, boxShadow: `0px ${3 * k}px ${10 * k}px ${C.shadow}` }}>
         {level.faces.map((f, j) =>
           linked[j] ? (
-            <Animated.View key={`f${j}`} entering={appear()} style={{ width: slot, height: slot, borderRadius: slot, backgroundColor: inner(level.colors[j]), alignItems: 'center', justifyContent: 'center', boxShadow: `0px 0px 0px ${2 * k}px #FFFFFF, 0px 0px ${8 * k}px ${level.colors[j]}` }}>
+            <Animated.View key={`f${j}`} entering={appear()} style={{ width: slot, height: slot, borderRadius: slot, backgroundColor: level.colors[j], alignItems: 'center', justifyContent: 'center', boxShadow: `0px 0px 0px ${2 * k}px #FFFFFF, 0px 0px ${8 * k}px ${level.colors[j]}` }}>
               <Image source={FACES[f]} style={{ width: slot * 0.92, height: slot * 0.92 }} contentFit="contain" transition={0} />
             </Animated.View>
           ) : (

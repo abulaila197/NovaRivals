@@ -1,3 +1,4 @@
+import { FACES } from '@/features/characters/faces';
 import { Image } from 'expo-image';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
@@ -472,8 +473,8 @@ export function RoutePlayArea(props: RoutePlayProps) {
                 <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: slot * 0.5, lineHeight: slot * 0.62, color: '#B9A07F' }}>?</Text>
               </View>
             ) : j < reached ? (
-              <Animated.View entering={appear()} style={{ width: slot, height: slot, marginHorizontal: 1.5 * k, borderRadius: slot, backgroundColor: lighten(CHAR_COLOR[f], 0.55), alignItems: 'center', justifyContent: 'center' }}>
-                <Image source={CHAR_BY_ID[f].stamp} style={{ width: slot * 0.96, height: slot * 0.96 }} contentFit="contain" transition={0} />
+              <Animated.View entering={appear()} style={{ width: slot, height: slot, marginHorizontal: 1.5 * k, borderRadius: slot, backgroundColor: CHAR_COLOR[f], alignItems: 'center', justifyContent: 'center' }}>
+                <Image source={FACES[f]} style={{ width: slot * 0.86, height: slot * 0.86 }} contentFit="contain" transition={0} />
               </Animated.View>
             ) : j === reached ? (
               <NextFace k={k} slot={slot} face={f} />
