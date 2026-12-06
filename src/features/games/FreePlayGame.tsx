@@ -22,7 +22,7 @@ import { useI18n } from '@/i18n';
 import { useFrame } from '@/theme/scale';
 import { cutInLine, say } from '@/features/rivals/chats';
 import { effectMs, effectOf, makeRivals, type Rival } from '@/features/rivals/rival';
-import { CutIn, OpeningChat } from '@/features/versus/Chat';
+import { CutIn, OpeningChat, WarmArt } from '@/features/versus/Chat';
 import { useYou } from '@/features/versus/you';
 import { recordSolve } from '@/features/rivals/brain';
 import { SolveTimer } from '@/features/rivals/solveTime';
@@ -208,8 +208,9 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
         }}
         onOutOfHearts={() => setOverlay({ kind: 'hearts' })}
       />
-      {cast && caster ? <CutIn key={cast.at} k={k} W={W} side={caster} fromEnd line={cast.line} y={areaTop + 110 * k} /> : null}
-      {introTalk && caster ? <OpeningChat force={intro} k={k} W={W} H={H} rival={caster} say={talkLine} y={areaTop + 110 * k} onDone={() => setIntroTalk(false)} /> : null}
+      <WarmArt k={k} sides={[caster]} />
+      {cast && caster ? <CutIn key={cast.at} k={k} W={W} side={caster} fromEnd line={cast.line} /> : null}
+      {introTalk && caster ? <OpeningChat force={intro} k={k} W={W} H={H} rival={caster} say={talkLine} onDone={() => setIntroTalk(false)} /> : null}
       {overlay?.kind === 'hearts' ? (
         <Sheet k={k}>
           <SheetTitle k={k}>{t('outOfHearts')}</SheetTitle>

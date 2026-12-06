@@ -209,7 +209,7 @@ function CoopRunView({ game: def, you, mate, board }: { game: GameDef<any>; you:
           onQuit={() => { setPaused(false); setSheet(null); endRun(false); }}
         />
       ) : null}
-      {phase === 'hello' ? <OpeningChat k={k} W={W} H={H} rival={mate} say={hello} y={H * 0.3} onDone={() => { phaseRef.current = 'play'; setPhase('play'); }} /> : null}
+      {phase === 'hello' ? <OpeningChat k={k} W={W} H={H} rival={mate} say={hello} onDone={() => { phaseRef.current = 'play'; setPhase('play'); }} /> : null}
       {phase === 'over' && savedBoard ? <CoopEnd k={k} W={W} H={H} games={SIZES.length} mate={mate} line={bye} score={score} cleared={cleared} board={savedBoard} drops={drops} /> : null}
     </View>
   );

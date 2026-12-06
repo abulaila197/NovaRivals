@@ -19,6 +19,7 @@ import { PlayerProvider } from '@/features/characters/store';
 import { WalletProvider } from '@/features/game/wallet';
 import { QuestsProvider } from '@/features/quests/store';
 import { SparksProvider } from '@/features/game/sparks';
+import { Reminders } from '@/features/game/Reminders';
 import { ShopProvider } from '@/features/shop/store';
 import { initAds } from '@/lib/ads';
 import { QuestBanner } from '@/features/quests/ui';
@@ -78,6 +79,7 @@ function AppShell({ loaded }: { loaded: boolean }) {
         <QuestsProvider>
         <SparksProvider>
           <StatusBar style="dark" />
+          <Reminders />
           {loaded ? (
             <BootDone.Provider value={go}>
               <View style={{ flex: 1 }}>

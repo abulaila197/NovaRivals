@@ -82,17 +82,21 @@ export function powerOf(g: Grid, o: number[]) {
   return { on, bv, bh };
 }
 
-/** every tile has power and no pipe end points at nothing */
+/**
+ * Solved (Yazan 2026-12-06): every crew pod has power and no powered pipe end points at nothing. Tiles the power never
+ * reaches may stay as they are (a board can be finished without using every spare tile).
+ */
 export function isSolved(g: Grid, o: number[]) {
   const { on } = powerOf(g, o);
+  for (const p of podsOf(g)) if (!on[p]) return false;
   for (let i = 0; i < g.n * g.n; i++) {
-    if (g.kind[i] === 'rock') continue;
-    if (!on[i]) return false;
+    if (g.kind[i] !== 'pipe' || !on[i]) continue;
     const m = maskNow(g, o, i);
     for (let d = 0; d < 4; d++) {
       if (!(m & (1 << d))) continue;
       const j = nb(g, i, d);
       if (j < 0 || g.kind[j] === 'rock') return false;
+      if (g.kind[j] === 'bridge') continue;
       if (!(maskNow(g, o, j) & (1 << opp(d)))) return false;
     }
   }

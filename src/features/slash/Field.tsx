@@ -72,7 +72,9 @@ export function Field({ engine, W, H, oy, k, blade, running, canCut, fx, onEvent
   const live = useRef({ running, canCut, onEvents, W, k });
   live.current = { running, canCut, onEvents, W, k };
   const zoneH = H - oy;
-  useEffect(() => { engine.resize(W, zoneH, k); }, [W, zoneH, k]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { engine.resize(W, zoneH, k); }, [engine, W, zoneH, k]);
+  // Play again hands in a new engine: the field stays mounted (no rebuild = no lag, Yazan 2026-12-06), only its words and swipe clear
+  useEffect(() => { setPops([]); placed.current = []; pts.value = []; }, [engine]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { engine.blade = blade; }, [engine, blade]);
   // screenshot builds only: the test driver reads where the meteors are
   useEffect(() => { if (process.env.EXPO_PUBLIC_SHOTS === '1') (globalThis as { __slash?: unknown }).__slash = { engine, oy, offX: 0 }; }, [engine, oy]);

@@ -50,8 +50,8 @@ export type SoundName = keyof typeof SOURCES;
 
 const KEY = 'nr.prefs.v1';
 /** chat: character chats (opening talks, cut-in lines, end lines); players who find them annoying can switch them off. */
-export type Prefs = { sound: boolean; vibrate: boolean; chat: boolean };
-let prefs: Prefs = { sound: true, vibrate: true, chat: true };
+export type Prefs = { sound: boolean; vibrate: boolean; chat: boolean; notify: boolean };
+let prefs: Prefs = { sound: true, vibrate: true, chat: true, notify: true };
 const listeners = new Set<(p: Prefs) => void>();
 AsyncStorage.getItem(KEY)
   .then((v) => { if (v) { prefs = { ...prefs, ...(JSON.parse(v) as Partial<Prefs>) }; listeners.forEach((l) => l(prefs)); } })

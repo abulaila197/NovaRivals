@@ -629,7 +629,8 @@ export class Engine {
     // the character: squash right after landing, stretch when rising fast, spin on a long combo bounce
     const since = this.t - this.landedAt;
     const sq = since < 0.12 ? 0.22 * (1 - since / 0.12) : 0;
-    const st = this.lift ? 0.12 : clamp(this.vy / 9000, -0.08, 0.14);
+    // riding the rocket (or any lift) keeps the true shape: the stretch made the character look thin (Yazan 2026-12-06)
+    const st = this.lift ? 0 : clamp(this.vy / 9000, -0.08, 0.14);
     const blink = this.t < this.safeUntil ? (Math.floor(this.t * 12) % 2 ? 0.35 : 1) : 1;
     const ch = [this.x, this.y, 1 + sq * 0.8 - st * 0.5, 1 - sq + st, this.face, this.spin > 0 ? (1 - this.spin) * Math.PI * 2 * this.face : 0, blink, this.t < this.stunUntil || this.t < this.knockUntil ? 1 : 0];
     const pw = [

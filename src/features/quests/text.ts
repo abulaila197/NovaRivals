@@ -36,6 +36,9 @@ export function missionText(m: Mission, lang: Lang, t: (k: StringKey) => string)
       case 'pieces': return `ركّب ${n} قطع في الألبومات`;
       case 'box': return many('افتح صندوق مكافأة', 'افتح {n} صناديق مكافأة');
       case 'helper': return many('استخدم مساعدة', 'استخدم {n} مساعدات');
+      case 'invite': return many('ابعت اللعبة لصاحبك', 'ابعت اللعبة لـ{n} من صحابك');
+      case 'chSend': return many('ابعت تحدي لصاحبك', 'ابعت {n} تحديات لصحابك');
+      case 'chWin': return many('اغلب تحدي واحد من صحابك', 'اغلب {n} تحديات من صحابك');
     }
   }
   const inG = g ? ` in ${g}` : '';
@@ -61,5 +64,8 @@ export function missionText(m: Mission, lang: Lang, t: (k: StringKey) => string)
     case 'pieces': return `Place ${n} album pieces`;
     case 'box': return n === 1 ? 'Open a reward box' : `Open ${n} reward boxes`;
     case 'helper': return n === 1 ? 'Use a helper' : `Use ${n} helpers`;
+    case 'invite': return n === 1 ? 'Invite a friend to Nova Rivals' : `Invite ${n} friends to Nova Rivals`;
+    case 'chSend': return n === 1 ? 'Send a friend a challenge' : `Send friends ${n} challenges`;
+    case 'chWin': return n === 1 ? "Beat a friend's challenge" : `Beat ${n} of your friends' challenges`;
   }
 }

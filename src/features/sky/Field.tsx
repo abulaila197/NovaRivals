@@ -57,9 +57,12 @@ const HERO_AR: Record<CharId, number> = {
 const TONE: Record<Tone, string> = { plain: '#FFF3DE', combo: '#F0624D', gold: '#F5B62E', bad: '#FF6A5A', power: '#6FC6FF', heart: '#FF8FA8', shield: '#BFE6FF' };
 type Pop = { id: number; key: string; text: string; x: number; y: number; tone: Tone; big?: boolean };
 
-/** screen scale: the tower fills a phone's width; on a tablet it grows a little and the walls fill the rest */
+/**
+ * screen scale: the tower fills a phone's width; on a tablet it grows until about 700 points of the climb fill the
+ * height (Yazan 2026-12-06: the tablet tower was narrow and the climber small), and the walls fill the rest
+ */
 export function towerScale(W: number, H: number, k: number) {
-  return Math.min(W / WORLD_W, Math.max(k, Math.min(k * 1.35, H / 760)));
+  return Math.min(W / WORLD_W, Math.max(k, H / 700));
 }
 
 export type FieldProps = {
@@ -89,7 +92,9 @@ export function Field({ engine, W, H, oy, k, char, running, canSteer, fx, onEven
   live.current = { running, canSteer, onEvents };
   const sc = towerScale(W, H, k);
   const offX = (W - WORLD_W * sc) / 2;
-  useEffect(() => { engine.resize(H / sc); }, [H, sc]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { engine.resize(H / sc); }, [engine, H, sc]);
+  // Play again hands in a new engine: the field stays mounted (no rebuild = no lag, Yazan 2026-12-06), only its words clear
+  useEffect(() => { setPops([]); }, [engine]);
   useEffect(() => { if (process.env.EXPO_PUBLIC_SHOTS === '1') (globalThis as { __sky?: unknown }).__sky = { engine }; }, [engine]);
 
   useEffect(() => {

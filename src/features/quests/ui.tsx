@@ -18,6 +18,7 @@ import { C } from '@/theme/colors';
 import { useFrame } from '@/theme/scale';
 import { DAILY_SPARKS, type Mission } from './data';
 import { isDone, useQuests, type LookKind, type Target } from './store';
+import { shareInvite } from '@/features/social/invite';
 import { missionText } from './text';
 
 /** where a mission's Play button goes: the game or mode the task is about */
@@ -28,6 +29,8 @@ export function missionRoute(m: Mission): string {
     case 'tourFinal': case 'tourWin': return g ? `/tournament/${g}` : '/tournament';
     case 'coop': return g ? `/coop/${g}` : '/coop';
     case 'photo': case 'pieces': return '/albums';
+    // a challenge is sent from any Free play result (Challenge button); a friend's challenge opens from their link
+    case 'chSend': case 'chWin': return '/free';
     default: return g ? `/league/${g}` : '/league';
   }
 }
@@ -122,7 +125,9 @@ export function MissionBody({ k, m, w, target, onChange, onClaim, claimLabel, no
           <SmallButton k={k} tone="yellow" label={claimLabel ?? t('claim')} onPress={() => { play('box'); onClaim(); }} />
         ) : (
           <>
-            <SmallButton k={k} label={t('play')} onPress={() => { play('tap'); const r = missionRoute(m); if (startsGame(m, r)) pay(() => router.push(r as never)); else router.push(r as never); }} />
+            {m.kind === 'invite'
+              ? <SmallButton k={k} label={t('invite')} onPress={() => { play('tap'); shareInvite(t); }} />
+              : <SmallButton k={k} label={t('play')} onPress={() => { play('tap'); const r = missionRoute(m); if (startsGame(m, r)) pay(() => router.push(r as never)); else router.push(r as never); }} />}
             {!noChange ? <ChangeButton k={k} target={target} onAsk={onChange} /> : null}
           </>
         )}

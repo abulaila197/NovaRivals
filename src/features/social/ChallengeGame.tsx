@@ -1,6 +1,7 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { track } from '@/features/quests/bus';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '@/components/AppText';
 import { appear } from '@/theme/motion';
@@ -51,6 +52,8 @@ export function ChallengeGame({ ch }: { ch: Extract<Challenge, { l: number }> })
   const { pay } = useSparks();
   const again = () => pay(() => { setHearts(HEARTS); setOver(null); setPaused(false); start.current = gc.now(); setAttempt((a) => a + 1); });
   const won = over?.kind === 'done' && over.secs < ch.t;
+  // a friend's challenge beaten counts for the challenge missions (once per win)
+  useEffect(() => { if (won) track({ t: 'chWin' }); }, [won]);
 
   return (
     <View style={s.root}>

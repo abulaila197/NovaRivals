@@ -13,6 +13,7 @@ import { useYou } from '@/features/versus/you';
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
 import { F } from '@/theme/fonts';
+import { track } from '@/features/quests/bus';
 import { challengeUrl, clockText, type Challenge } from './links';
 
 const LOGO = require('../../../assets/images/logo.webp');
@@ -88,7 +89,10 @@ export function useShareKit() {
       .replace('{name}', c.name)
       .replace('{game}', t(game.label))
       .replace('{url}', url);
-    try { await Share.share(Platform.OS === 'ios' ? { message: msg } : { message: msg, title: t('challenge') }); } catch { /* closed */ }
+    try {
+      const r = await Share.share(Platform.OS === 'ios' ? { message: msg } : { message: msg, title: t('challenge') });
+      if (r.action === Share.sharedAction) track({ t: 'chSend' });
+    } catch { /* closed */ }
   };
 
   const host = card ? (

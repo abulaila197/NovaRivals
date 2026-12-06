@@ -21,7 +21,7 @@ import { recordSolve } from '@/features/rivals/brain';
 import { cutInLine, say } from '@/features/rivals/chats';
 import { effectMs, effectOf, makeRivals, type Rival } from '@/features/rivals/rival';
 import { play } from '@/features/sound';
-import { CutIn, OpeningChat } from '@/features/versus/Chat';
+import { CutIn, OpeningChat, WarmArt } from '@/features/versus/Chat';
 import { SolveTimer } from '@/features/rivals/solveTime';
 import { useYou } from '@/features/versus/you';
 import { parseChallenge } from '@/features/social/links';
@@ -130,6 +130,7 @@ function FreeRun({ best }: { best: number }) {
     advance();
     setDrops(final >= RUN_PIECE_MIN ? grant(freePieces()) : []);
     track({ t: 'free', game: 'meteor-slash' });
+    if (ch && final > ch.p) track({ t: 'chWin' });
     if (countGame('meteor-slash')) { const prize = rollBox(SLASH_HELPERS); setOver({ kind: 'box', prize, drops: grant(prize.pieces) }); return; }
     setOver({ kind: 'end' });
   };
@@ -168,7 +169,6 @@ function FreeRun({ best }: { best: number }) {
     <View style={s.root}>
       <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
       <Field
-        key={run}
         engine={engine}
         W={W}
         H={H}
@@ -195,8 +195,9 @@ function FreeRun({ best }: { best: number }) {
       </Field>
       <GameHeader k={k} title={t('meteorSlash')} onBack={() => { setAskQuit(true); setPaused(true); }} onPause={() => { if (!over) setPaused(true); }} />
 
-      {cast && caster ? <CutIn key={cast.at} k={k} W={W} side={caster} fromEnd line={cast.line} y={zoneTop + 110 * k} /> : null}
-      {talk && caster ? <OpeningChat k={k} W={W} H={H} rival={caster} say={talk} y={zoneTop + 110 * k} onDone={() => setTalk(null)} /> : null}
+      <WarmArt k={k} sides={[caster]} />
+      {cast && caster ? <CutIn key={cast.at} k={k} W={W} side={caster} fromEnd line={cast.line} /> : null}
+      {talk && caster ? <OpeningChat k={k} W={W} H={H} rival={caster} say={talk} onDone={() => setTalk(null)} /> : null}
 
       {over?.kind === 'end' ? (
         <Sheet k={k}>

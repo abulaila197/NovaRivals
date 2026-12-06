@@ -24,7 +24,7 @@ import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
 import { useFrame } from '@/theme/scale';
 import { fmtTime } from './art';
-import { CutIn, OpeningChat } from './Chat';
+import { CutIn, OpeningChat, WarmArt } from './Chat';
 import { ResultCinematic, roundWins, type RoundResult } from './ResultCinematic';
 import { PIECES } from '@/features/albums/data';
 import { useAlbums, type Drop } from '@/features/albums/store';
@@ -414,7 +414,8 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
         </Animated.View>
       ) : null}
 
-      {cast ? <CutIn key={cast.at} k={k} W={W} side={cast.who === 'you' ? you : rival} fromEnd={cast.who === 'rival'} line={cast.line} y={boardTop + 30 * k} /> : null}
+      <WarmArt k={k} sides={[you, rival]} />
+      {cast ? <CutIn key={cast.at} k={k} W={W} side={cast.who === 'you' ? you : rival} fromEnd={cast.who === 'rival'} line={cast.line} /> : null}
 
       {sheet === 'hearts' ? (
         <Sheet k={k}>
@@ -449,7 +450,7 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
           onQuit={forfeit}
         />
       ) : null}
-      {phase === 'chat' ? <OpeningChat k={k} W={W} H={H} rival={rival} y={boardTop + 30 * k} onDone={() => setPhase('intro')} /> : null}
+      {phase === 'chat' ? <OpeningChat k={k} W={W} H={H} rival={rival} onDone={() => setPhase('intro')} /> : null}
       {phase === 'result' ? (
         <ResultCinematic k={k} W={W} H={H} you={you} rival={rival} rounds={results} endLine={talk ? endLine : undefined} drops={drops} onContinue={finishMatch} onLeave={finishMatch} />
       ) : null}

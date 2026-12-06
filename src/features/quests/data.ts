@@ -26,12 +26,17 @@ export type QEvent =
   | { t: 'photo' }
   | { t: 'piece' }
   | { t: 'box' }
-  | { t: 'helper' };
+  | { t: 'helper' }
+  // friends (Yazan 2026-12-06): counted from what the player does (an invite or a challenge shared, a friend's challenge beaten)
+  | { t: 'invite' }
+  | { t: 'chSend' }
+  | { t: 'chWin' };
 export type Tracked = QEvent & { char: CharId };
 
 export type Kind =
   | 'free' | 'variety' | 'win' | 'sweep' | 'clean' | 'hitWin' | 'hitWin2' | 'streak' | 'cast'
-  | 'leagueTop3' | 'leagueWin' | 'tourFinal' | 'tourWin' | 'coop' | 'photo' | 'pieces' | 'box' | 'helper';
+  | 'leagueTop3' | 'leagueWin' | 'tourFinal' | 'tourWin' | 'coop' | 'photo' | 'pieces' | 'box' | 'helper'
+  | 'invite' | 'chSend' | 'chWin';
 
 /** One running mission. `have` counts up to `n`; `seen` = games already counted (variety); `run` = current win run (streak). */
 export type Mission = { kind: Kind; n: number; game?: GameId; tier?: Tier; band: number; have: number; seen?: GameId[]; seed: number };
@@ -71,6 +76,9 @@ export function step(m: Mission, e: QEvent): Mission {
     case 'pieces': return e.t === 'piece' ? add() : m;
     case 'box': return e.t === 'box' ? add() : m;
     case 'helper': return e.t === 'helper' ? add() : m;
+    case 'invite': return e.t === 'invite' ? add() : m;
+    case 'chSend': return e.t === 'chSend' ? add() : m;
+    case 'chWin': return e.t === 'chWin' ? add() : m;
   }
 }
 
@@ -97,6 +105,7 @@ export const BANDS: Record<number, Tpl[]> = {
     { kind: 'cast', n: 3, c: true },
     { kind: 'box', n: 1 },
     { kind: 'helper', n: 3 },
+    { kind: 'invite', n: 1 },
   ],
   3: [
     { kind: 'win', n: 3, g: true, c: true },
@@ -107,6 +116,7 @@ export const BANDS: Record<number, Tpl[]> = {
     { kind: 'cast', n: 5, g: true, c: true },
     { kind: 'free', n: 10, g: true, c: true },
     { kind: 'variety', n: 5 },
+    { kind: 'chSend', n: 2 },
   ],
   4: [
     { kind: 'leagueWin', n: 1, g: true },
@@ -116,6 +126,7 @@ export const BANDS: Record<number, Tpl[]> = {
     { kind: 'win', n: 6, c: true },
     { kind: 'coop', n: 2, c: true },
     { kind: 'box', n: 2 },
+    { kind: 'chWin', n: 1 },
   ],
   5: [
     { kind: 'win', n: 4, tier: 'silver', c: true },
@@ -142,7 +153,7 @@ export const BANDS: Record<number, Tpl[]> = {
 };
 
 /** Skin missions: play and attack. Weapon missions: defence (winning while hit, clean play, runs of wins). */
-const SKIN_KINDS: Kind[] = ['free', 'variety', 'win', 'sweep', 'cast', 'leagueTop3', 'leagueWin', 'tourFinal', 'tourWin', 'coop', 'photo', 'box'];
+const SKIN_KINDS: Kind[] = ['free', 'variety', 'win', 'sweep', 'cast', 'leagueTop3', 'leagueWin', 'tourFinal', 'tourWin', 'coop', 'photo', 'box', 'invite', 'chSend', 'chWin'];
 const DEFENCE: Kind[] = ['hitWin', 'hitWin2', 'clean', 'streak'];
 /** the last weapon of a 4-5★ character may also ask for a Gold title */
 const weaponKinds = (band: number): Kind[] => (band >= 6 ? [...DEFENCE, 'tourWin', 'leagueWin'] : DEFENCE);
@@ -248,9 +259,9 @@ export function lookMission(id: CharId, kind: 'skin' | 'weapon', i: number, prev
 /** Daily quests: small (5 Sparks each, Yazan 2026-12-03), easy -> a little harder. No rival tasks before the rival modes open. */
 export const DAILY_SPARKS = 5;
 const DAILY_POOLS: Tpl[][] = [
-  [{ kind: 'free', n: 3 }, { kind: 'helper', n: 1 }, { kind: 'pieces', n: 3 }, { kind: 'variety', n: 2 }],
-  [{ kind: 'free', n: 4, g: true }, { kind: 'variety', n: 3 }, { kind: 'win', n: 1 }, { kind: 'cast', n: 2 }, { kind: 'helper', n: 2 }],
-  [{ kind: 'win', n: 2 }, { kind: 'win', n: 1, g: true }, { kind: 'coop', n: 1 }, { kind: 'cast', n: 4 }, { kind: 'free', n: 8 }, { kind: 'pieces', n: 8 }],
+  [{ kind: 'free', n: 3 }, { kind: 'helper', n: 1 }, { kind: 'pieces', n: 3 }, { kind: 'variety', n: 2 }, { kind: 'invite', n: 1 }],
+  [{ kind: 'free', n: 4, g: true }, { kind: 'variety', n: 3 }, { kind: 'win', n: 1 }, { kind: 'cast', n: 2 }, { kind: 'helper', n: 2 }, { kind: 'chSend', n: 1 }],
+  [{ kind: 'win', n: 2 }, { kind: 'win', n: 1, g: true }, { kind: 'coop', n: 1 }, { kind: 'cast', n: 4 }, { kind: 'free', n: 8 }, { kind: 'pieces', n: 8 }, { kind: 'chWin', n: 1 }],
 ];
 export function dailyMission(day: string, slot: number, modesOpen: boolean, avoid: Kind[], reroll = 0): Mission {
   return makeMission({ band: slot + 1, pool: DAILY_POOLS[slot], seed: hash(`daily:${day}:${slot}:${reroll}`), avoid, noRivals: !modesOpen });

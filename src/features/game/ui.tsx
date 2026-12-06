@@ -14,6 +14,8 @@ import { DropsRow } from '@/features/albums/DropsRow';
 import type { Drop } from '@/features/albums/store';
 import { privacyChoicesNeeded, showPrivacyChoices, showRewarded } from '@/lib/ads';
 import { useShop } from '@/features/shop/store';
+import { shareInvite } from '@/features/social/invite';
+import { askNotify, notifyAvailable } from '@/lib/notify';
 import { SITE } from '@/features/social/links';
 import { ADMIN_TAPS, adminFlags, checkCode } from '@/features/admin/gate';
 import { ALL_HELPERS, type BoxPrize, type HelperId } from './wallet';
@@ -256,7 +258,9 @@ export function SettingsSheet({ k, onClose }: { k: number; onClose: () => void }
       <Toggle k={k} label={t('sound')} on={p.sound} onPress={() => { setPrefs({ sound: !p.sound }); if (!p.sound) setTimeout(() => play('toggleOn'), 30); }} />
       <Toggle k={k} label={t('vibration')} on={p.vibrate} onPress={() => setPrefs({ vibrate: !p.vibrate })} />
       <Toggle k={k} label={t('chats')} on={p.chat} onPress={() => setPrefs({ chat: !p.chat })} />
+      {notifyAvailable() ? <Toggle k={k} label={t('reminders')} on={p.notify} onPress={() => { const on = !p.notify; setPrefs({ notify: on }); if (on) askNotify(); }} /> : null}
       <View style={{ gap: 4 * k }}>
+        {link(t('invite'), () => { shareInvite(t); })}
         {link(t('restore'), restore)}
         {/* only where the law asks for it (EEA / UK): the player can change their ad consent */}
         {privacyChoicesNeeded() ? link(t('privacyChoices'), () => { showPrivacyChoices(); }) : null}
