@@ -53,6 +53,12 @@ export type GamePlayProps<L extends BaseLevel> = {
   mate?: CharId;
   /** Free play: no power button (powers are for rival modes only, Yazan 2026-12-03) */
   noPower?: boolean;
+  /** a timed match round (GameDef.timed): the rival's points now, shown beside yours */
+  rivalScore?: number;
+  /** a timed match round: seconds left on the match's clock (the board ends the round at 0 with onTimeUp) */
+  timeLeft?: number;
+  /** a timed match round: the clock ran out, with your final points */
+  onTimeUp?: (score: number) => void;
 };
 
 /**
@@ -93,6 +99,9 @@ export type GameDef<L extends BaseLevel = BaseLevel> = {
   cardBg: number;
   /** the card picture's average colour, shown for the moment before the picture is drawn (never a dark flash) */
   cardTint: string;
+  /** optional: match rounds last this many seconds and the most points wins (Meteor Slash, Yazan 2026-12-06); the
+   * match runs the clock (timeLeft), the board ends the round with onTimeUp; the rival's points = the target x its share of its plan */
+  timed?: number;
   /** optional: the play area fills the whole screen behind the header and strip (Meteor Slash); modes draw it first */
   fullScreen?: boolean;
   /** optional: the Free play card shows this label beside the saved score (Meteor Slash: best score) */

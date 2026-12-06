@@ -19,7 +19,7 @@ for n,inner in INNER.items():
 # the app's webps
 import glob
 DST=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../assets/images/slash')
-names={'rock-coral','rock-mint','rock-violet','rock-sky','rock-pink','rock-orange','gold','ice','fire','swarm','heart','mine','core','iron-0','iron-1','iron-2'}
+names={'rock-coral','rock-mint','rock-violet','rock-sky','rock-pink','rock-orange','gold','ice','fire','swarm','frenzy','heart','mine','core','iron-0','iron-1','iron-2'}
 for f in glob.glob(f'{O}/*.png'):
     n=os.path.basename(f)[:-4]
     base=n.rsplit('-',1)[0] if n.endswith(('-top','-bot')) else n

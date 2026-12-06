@@ -174,7 +174,8 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
       // has waited a while (1-star rivals cast at once). Spaced out, never right before it finishes (game's formula).
       if (c.rivalBar >= 1 && !frozen) c.fullFor += dt;
       const goodMoment = stars <= 1 || youProg > at.faces || at.prog > f.bar.late || c.fullFor >= f.bar.waitS;
-      if (c.rivalBar >= 1 && !frozen && now > c.lockUntil && goodMoment && c.you - c.lastCast >= f.bar.gapS && pl.total - c.rival > f.bar.endS) {
+      const leftS = game.timed ? game.timed - c.you : pl.total - c.rival;
+      if (c.rivalBar >= 1 && !frozen && now > c.lockUntil && goodMoment && c.you - c.lastCast >= f.bar.gapS && leftS > f.bar.endS) {
         c.rivalBar = 0;
         c.fullFor = 0;
         c.lastCast = c.you;
@@ -187,8 +188,8 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
         gc.after(CUT_MS, () => { setCast(null); setFx({ id: effectOf(rival), ms, until: gc.now() + ms, key: Date.now() }); });
         gc.after(CUT_MS + ms, () => setFx(null));
       }
-      // the rival finishes first: round over
-      if (c.rival >= pl.total) finishRound(false);
+      // the rival finishes first: round over (a timed round ends on the board's clock instead)
+      if (!game.timed && c.rival >= pl.total) finishRound(false);
       setFrame((f) => f + 1);
     }, TICK);
     return () => clearInterval(id);
@@ -208,6 +209,42 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
     gc.after(CUT_MS, () => { setCast(null); clock.current.frozenUntil = gc.now() + ms; });
   };
 
+  /** a timed round: the rival's points now (its plan covers the target; past its end it keeps the same pace) */
+  const rivalPts = () => {
+    const c = clock.current;
+    const pl = plan.current;
+    const tgt = game.pieces(lv);
+    return Math.round(c.rival >= pl.total ? (tgt * c.rival) / pl.total : tgt * planAt(pl, c.rival).faces);
+  };
+  /** a timed round is over: the most points wins (a tie goes to you) */
+  const finishTimed = (score: number) => {
+    if (finished.current) return;
+    finished.current = true;
+    const c = clock.current;
+    tally.current.mistakes += c.mistakes;
+    const rp = rivalPts();
+    const youWon = score >= rp;
+    // your pace teaches the brain: the time you would take to reach the board's target at this pace
+    const tgt = game.pieces(lv);
+    const lt = timer.current.learnable(playT());
+    if (lt !== null && score >= tgt * (f.speed.learnLost?.minProg ?? 0.3)) recordSolve(game, (lt * tgt) / score, game.profile(lv));
+    const secs = game.timed ?? c.you;
+    const res: RoundResult = { you: { sec: youWon ? secs : null, score }, rival: { sec: secs, score: rp } };
+    if (youWon) play('win'); else { play('roundLose'); buzz('error'); }
+    setEndText(youWon ? t('youWonRound') : `${rival.name[lang]} ${t('wonRound')}`);
+    setFx(null);
+    setCast(null);
+    setSheet(null);
+    const all = [...resultsRef.current, res];
+    resultsRef.current = all;
+    setResults(all);
+    setPhase('end');
+    setTimeout(() => {
+      finished.current = false;
+      if (!youWon && replayWithAd && !replayed.current.has(round)) { setSheet('lost'); return; }
+      nextRound(all);
+    }, 1500);
+  };
   const finished = useRef(false);
   const finishRound = (youFirst: boolean, gaveUp = false) => {
     if (finished.current) return;
@@ -329,6 +366,9 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
           paused={busy}
           boardFx={fx ? { id: fx.id, ms: fx.ms, at: fx.key } : null}
           onSolved={() => finishRound(true)}
+          rivalScore={game.timed ? rivalPts() : undefined}
+          timeLeft={game.timed && phase === 'play' ? Math.max(0, game.timed - c.you) : undefined}
+          onTimeUp={game.timed ? finishTimed : undefined}
           onOutOfHearts={() => setSheet('hearts')}
           onBusy={setBoardBusy}
           onAction={(a) => {
@@ -355,7 +395,8 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
       <View style={{ position: 'absolute', top: stripTop, left: 16 * k, right: 16 * k, height: stripH, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <SideChip k={k} side={you} bar={c.youBar} ready={c.youBar >= 1 && !locked} onPress={youCast} label={t('you')} />
         <View style={{ alignItems: 'center' }}>
-          <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 22 * k, lineHeight: 28 * k, color: C.brownDark }}>{fmtTime(c.you)}</Text>
+          {/* a timed round counts down (red in the final rush) */}
+          <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 22 * k, lineHeight: 28 * k, color: game.timed && game.timed - c.you <= 10 ? '#E5484D' : C.brownDark }}>{fmtTime(game.timed ? Math.max(0, Math.ceil(game.timed - c.you)) : c.you)}</Text>
         </View>
         <SideChip k={k} side={rival} bar={c.rivalBar} end frozen={frozen} frozenMs={frozen ? c.frozenUntil - now : 0} effect={effectOf(you)} mood={phase === 'play' ? (SHOT_MOOD ?? c.mood) : null} />
       </View>

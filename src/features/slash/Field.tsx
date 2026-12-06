@@ -1,23 +1,29 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
-import { View, type GestureResponderEvent } from 'react-native';
+import { View } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { scheduleOnRN } from 'react-native-worklets';
 import { Text } from '@/components/AppText';
 import { appear, disappear } from '@/theme/motion';
-import Animated, { useAnimatedProps, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedProps, useAnimatedStyle, useFrameCallback, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import Svg, { Ellipse, G, Path } from 'react-native-svg';
 import { BoardFx, type BoardEffect } from '@/features/rivals/effects';
 import { CheerPop, useCheer } from '@/features/games/cheers';
 import { useI18n } from '@/i18n';
 import { BLADE_ART, type Blade } from './blades';
-import { NB, NBIT, NBOOM, NCUT, NH, NP, NS, SPRITE_K, type Engine, type EngineEvent, type SlotLook, type Snap, type Tone } from './engine';
+import { NB, NBIT, NBOOM, NCUT, NH, NP, NS, SPRITE_K, TRAIL_S, type Engine, type EngineEvent, type SlotLook, type Snap, type Tone } from './engine';
 import { SPRITES } from './sprites';
 
 /**
  * Meteor Slash's field: the whole screen is the play space (Yazan 2026-12-02: no board, like the big slicing games).
  * The engine runs on the JS thread every frame and hands a snapshot of numbers to the UI thread; a fixed pool of
- * views (bodies, halves, sparks, splats, blade bits) only moves, so nothing mounts while you play. `oy` is where the
- * meteors' space starts (under the HUD); meteors still fly behind the HUD above it.
+ * views (bodies, halves, sparks, splats, blade bits) only moves, so nothing mounts while you play, and an empty slot
+ * runs no animation at all. `oy` is where the meteors' space starts (under the HUD); meteors still fly behind it.
+ *
+ * Lag fix (Yazan 2026-12-06: "the slash is very behind"): the finger is read by a gesture on the UI thread, and the
+ * swipe ribbon is drawn there from the finger's own points, so it never waits for the JS thread; the engine gets the
+ * same points to cut with. Only while a rival effect bends the blade (Static's lag, Kit's tape) does the engine draw it.
  */
 const APath = Animated.createAnimatedComponent(Path);
 /** web: a swipe never selects the pictures */
@@ -25,7 +31,7 @@ const NO_SELECT = { userSelect: 'none' } as object;
 const EMPTY: Snap = { b: new Array(NB * 8).fill(0), h: new Array(NH * 4).fill(0), p: new Array(NP * 4).fill(0), pc: new Array(NP).fill('#FFFFFF'), s: new Array(NS * 5).fill(0), bo: new Array(NBOOM * 4).fill(-1), tr: [], tip: [0, 0, 0], bi: new Array(NBIT * 5).fill(0), cf: new Array(NCUT * 4).fill(-1), lz: [0, 0, 0, 0, 0], sx: 0, sy: 0, slow: 0, fire: 0 };
 
 const TONE: Record<Tone, string> = {
-  plain: '#FFFFFF', combo: '#FFD23F', gold: '#FFD23F', bad: '#FF6A5A', ice: '#BFEFFF', fire: '#FFB13B', swarm: '#F4B8FF', core: '#FFE08A', blitz: '#7FF0C0', shield: '#BFE6FF', heart: '#FF8FA8',
+  plain: '#FFFFFF', combo: '#FFD23F', gold: '#FFD23F', bad: '#FF6A5A', crit: '#FF4FD8', rush: '#FFB13B', ice: '#BFEFFF', fire: '#FFB13B', swarm: '#F4B8FF', core: '#FFE08A', blitz: '#7FF0C0', shield: '#BFE6FF', heart: '#FF8FA8',
 };
 type Pop = { id: number; text: string; x: number; y: number; tone: Tone; big?: boolean };
 
@@ -52,6 +58,13 @@ export function Field({ engine, W, H, oy, k, blade, running, canCut, fx, onEvent
   const cheersRef = useRef(cheers);
   cheersRef.current = cheers;
   const sv = useSharedValue<Snap>(EMPTY);
+  // the swipe on the UI thread: points x, y, time (s), and the flags the JS frame sets
+  const pts = useSharedValue<number[]>([]);
+  const touching = useSharedValue(0);
+  const uiOn = useSharedValue(true);
+  const mirror = useSharedValue(false);
+  const cutOk = useSharedValue(false);
+  const clock = useSharedValue(0);
   const [, setVer] = useState(0);
   const [pops, setPops] = useState<Pop[]>([]);
   const popId = useRef(1);
@@ -72,6 +85,14 @@ export function Field({ engine, W, H, oy, k, blade, running, canCut, fx, onEvent
       last = ts;
       const L = live.current;
       if (L.running) engine.step(dt);
+      // the UI thread draws the swipe unless an effect bends it (lag / walls); a mirrored blade it mirrors itself
+      const ui = engine.hex !== 'lag' && engine.hex !== 'wall';
+      engine.uiTrail = ui;
+      if (uiOn.value !== ui) uiOn.value = ui;
+      const mir = engine.hex === 'mirror';
+      if (mirror.value !== mir) mirror.value = mir;
+      const ok = L.canCut && L.running;
+      if (cutOk.value !== ok) cutOk.value = ok;
       sv.value = engine.snap();
       if (engine.dirty) { engine.dirty = false; setVer((v) => v + 1); }
       const ev = engine.drain();
@@ -103,18 +124,55 @@ export function Field({ engine, W, H, oy, k, blade, running, canCut, fx, onEvent
     return () => clearTimeout(id);
   }, [pops]);
 
-  // swipes (the field's own coordinates: every child ignores touches)
-  const touch = (e: GestureResponderEvent, phase: 'start' | 'move' | 'end') => {
-    const { locationX, locationY } = e.nativeEvent;
-    // the touch layer is the effects' square (S x S), the field sits in it at (offX, offY)
-    engine.touchAt(locationX - offX, locationY - offY - oy, phase, live.current.canCut && live.current.running);
-  };
+  // swipes (the field's own coordinates: every child ignores touches). The touch layer is the effects' square (S x S),
+  // the field sits in it at (offX, offY).
+  const touchJS = (x: number, y: number, phase: 'start' | 'move' | 'end') => engine.touchAt(x, y, phase, live.current.canCut && live.current.running);
 
   const R = engine.R;
   const shake = useAnimatedStyle(() => ({ transform: [{ translateX: sv.value.sx }, { translateY: sv.value.sy }] }));
   const S = Math.max(W, H);
   const offX = (S - W) / 2;
   const offY = (S - H) / 2;
+  // the old end of the swipe fades on the UI thread's own clock
+  useFrameCallback(() => {
+    const t = Date.now() / 1000;
+    clock.value = t;
+    const p = pts.value;
+    if (p.length && p[2] < t - TRAIL_S) {
+      let i = 0;
+      while (i < p.length && p[i + 2] < t - TRAIL_S) i += 3;
+      pts.value = p.slice(i);
+    }
+  });
+  const point = (x: number, y: number) => {
+    'worklet';
+    if (!uiOn.value || !cutOk.value) return;
+    const p = pts.value.slice();
+    p.push(mirror.value ? W - x : x, y, Date.now() / 1000);
+    pts.value = p;
+  };
+  const pan = Gesture.Pan()
+    .minDistance(0)
+    .maxPointers(1)
+    .shouldCancelWhenOutside(false)
+    .onBegin((e) => {
+      const x = e.x - offX;
+      const y = e.y - offY - oy;
+      touching.value = 1;
+      pts.value = [];
+      point(x, y);
+      scheduleOnRN(touchJS, x, y, 'start');
+    })
+    .onUpdate((e) => {
+      const x = e.x - offX;
+      const y = e.y - offY - oy;
+      point(x, y);
+      scheduleOnRN(touchJS, x, y, 'move');
+    })
+    .onFinalize((e) => {
+      touching.value = 0;
+      scheduleOnRN(touchJS, e.x - offX, e.y - offY - oy, 'end');
+    });
 
   const world = (
     <View pointerEvents="none" style={{ position: 'absolute', left: offX, top: offY, width: W, height: H }}>
@@ -132,16 +190,8 @@ export function Field({ engine, W, H, oy, k, blade, running, canCut, fx, onEvent
     <View style={[{ position: 'absolute', left: 0, top: 0, width: W, height: H, overflow: 'hidden' }, NO_SELECT]}>
       {/* the slow (ice / slow-mo / Star Core) and fire (x2) tints */}
       <Tints sv={sv} />
-      <View
-        style={{ position: 'absolute', left: -offX, top: -offY, width: S, height: S }}
-        onStartShouldSetResponder={() => true}
-        onMoveShouldSetResponder={() => true}
-        onResponderTerminationRequest={() => false}
-        onResponderGrant={(e) => touch(e, 'start')}
-        onResponderMove={(e) => touch(e, 'move')}
-        onResponderRelease={(e) => touch(e, 'end')}
-        onResponderTerminate={(e) => touch(e, 'end')}
-      >
+      <GestureDetector gesture={pan}>
+      <View style={{ position: 'absolute', left: -offX, top: -offY, width: S, height: S }}>
         <BoardFx fx={fx ?? null} S={S} radius={0} grid={{ n: 6, pad: 0, tile: S / 6, gap: 0 }} unit={(Math.min(W, 520) / 340) * 1.05} colorAt={(x, y) => engine.colorAt(x - offX, y - offY - oy)}>
           {world}
         </BoardFx>
@@ -149,8 +199,10 @@ export function Field({ engine, W, H, oy, k, blade, running, canCut, fx, onEvent
         <View pointerEvents="none" style={{ position: 'absolute', left: offX, top: offY + oy, width: W, height: zoneH }}>
           {Array.from({ length: NCUT }, (_, i) => <CutSlot key={`c${i}`} i={i} sv={sv} R={R} blade={blade} />)}
           <Trail sv={sv} W={W} H={zoneH} blade={blade} />
+          <UiTrail pts={pts} clock={clock} on={uiOn} W={W} H={zoneH} R={R} blade={blade} />
           {Array.from({ length: NBIT }, (_, i) => <BitSlot key={`t${i}`} i={i} sv={sv} blade={blade} />)}
           {blade.tip ? <Tip sv={sv} R={R} blade={blade} /> : null}
+          {blade.tip ? <UiTip pts={pts} touching={touching} on={uiOn} R={R} blade={blade} /> : null}
           <Laser sv={sv} W={W} H={zoneH} k={k} />
           {pops.map((p) => (
             <Animated.View key={p.id} entering={appear()} exiting={disappear()} style={{ position: 'absolute', left: Math.max(8 * k, Math.min(W - 228 * k, p.x - 110 * k)), top: Math.max(4 * k, p.y - 24 * k), width: 220 * k, alignItems: 'center' }}>
@@ -159,6 +211,7 @@ export function Field({ engine, W, H, oy, k, blade, running, canCut, fx, onEvent
           ))}
         </View>
       </View>
+      </GestureDetector>
       <CheerPop cheer={cheers.cheer} k={k} top={oy + H * 0.16} />
       {children}
     </View>
@@ -169,7 +222,11 @@ export function Field({ engine, W, H, oy, k, blade, running, canCut, fx, onEvent
 
 const box = (R: number) => R * SPRITE_K;
 
-const BodySlot = memo(function BodySlot({ i, look, sv, R }: { i: number; look: SlotLook; sv: SharedValue<Snap>; R: number }) {
+// an empty slot renders nothing and runs no animation (only live slots cost a frame)
+const BodySlot = memo(function BodySlot(p: { i: number; look: SlotLook; sv: SharedValue<Snap>; R: number }) {
+  return p.look ? <BodyLive {...p} look={p.look} /> : null;
+});
+function BodyLive({ i, look, sv, R }: { i: number; look: NonNullable<SlotLook>; sv: SharedValue<Snap>; R: number }) {
   const B = box(R);
   const LB = R * 4;
   const body = useAnimatedStyle(() => {
@@ -185,7 +242,6 @@ const BodySlot = memo(function BodySlot({ i, look, sv, R }: { i: number; look: S
     return { opacity: b[j + 3] && len > 2 ? b[j + 6] : 0, transform: [{ translateX: b[j] - LB / 2 }, { translateY: b[j + 1] - R * 0.5 }, { rotate: `${b[j + 4]}rad` }, { translateX: len / 2 }, { scaleX: Math.max(0.01, len / LB) }] };
   });
   const light = useAnimatedStyle(() => ({ opacity: sv.value.b[i * 8 + 7] }));
-  if (!look) return null;
   const isMine = look.sprite === 'mine';
   return (
     <>
@@ -204,9 +260,12 @@ const BodySlot = memo(function BodySlot({ i, look, sv, R }: { i: number; look: S
       </Animated.View>
     </>
   );
-});
+}
 
-const HalfSlot = memo(function HalfSlot({ i, look, sv, R }: { i: number; look: SlotLook; sv: SharedValue<Snap>; R: number }) {
+const HalfSlot = memo(function HalfSlot(p: { i: number; look: SlotLook; sv: SharedValue<Snap>; R: number }) {
+  return p.look && SPRITES[p.look.sprite] ? <HalfLive {...p} look={p.look} /> : null;
+});
+function HalfLive({ i, look, sv, R }: { i: number; look: NonNullable<SlotLook>; sv: SharedValue<Snap>; R: number }) {
   const B = box(R);
   const st = useAnimatedStyle(() => {
     const h = sv.value.h;
@@ -214,22 +273,23 @@ const HalfSlot = memo(function HalfSlot({ i, look, sv, R }: { i: number; look: S
     const v = h[j + 3];
     return { opacity: v ? Math.min(1, v / (R * 0.5)) : 0, transform: [{ translateX: h[j] - B / 2 }, { translateY: h[j + 1] - B / 2 }, { rotate: `${h[j + 2]}rad` }, { scale: v ? Math.max(0.6, v / R) : 0.01 }] };
   });
-  if (!look || !SPRITES[look.sprite]) return null;
   return (
     <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: B, height: B }, st]}>
       <Image source={SPRITES[look.sprite]} style={{ width: B, height: B }} contentFit="contain" transition={0} />
     </Animated.View>
   );
-});
+}
 
-const SplatSlot = memo(function SplatSlot({ i, look, sv, R }: { i: number; look: SlotLook; sv: SharedValue<Snap>; R: number }) {
+const SplatSlot = memo(function SplatSlot(p: { i: number; look: SlotLook; sv: SharedValue<Snap>; R: number }) {
+  return p.look ? <SplatLive {...p} look={p.look} /> : null;
+});
+function SplatLive({ i, look, sv, R }: { i: number; look: NonNullable<SlotLook>; sv: SharedValue<Snap>; R: number }) {
   const B = box(R) * 1.1;
   const st = useAnimatedStyle(() => {
     const s = sv.value.s;
     const j = i * 5;
     return { opacity: s[j + 4], transform: [{ translateX: s[j] - B / 2 }, { translateY: s[j + 1] - B / 2 }, { rotate: `${s[j + 2]}rad` }, { scale: Math.max(0.01, s[j + 3]) }] };
   });
-  if (!look) return null;
   return (
     <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: B, height: B }, st]}>
       <Svg width={B} height={B} viewBox="-128 -128 256 256">
@@ -239,7 +299,7 @@ const SplatSlot = memo(function SplatSlot({ i, look, sv, R }: { i: number; look:
       </Svg>
     </Animated.View>
   );
-});
+}
 
 /** the 3 splat shapes (the same drawing as tools/meteor-slash/sprites.html, in its 256 box) */
 const SPLAT = [0, 1, 2].map((v) => {
@@ -328,6 +388,62 @@ function Tip({ sv, R, blade }: { sv: SharedValue<Snap>; R: number; blade: Blade 
   const st = useAnimatedStyle(() => {
     const p = sv.value.tip;
     return { opacity: p[2], transform: [{ translateX: p[0] - B / 2 }, { translateY: p[1] - B / 2 }] };
+  });
+  return (
+    <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: B, height: B }, st]}>
+      <Image source={BLADE_ART[`tip-${blade.id}`]} style={{ width: B, height: B }} contentFit="contain" transition={0} />
+    </Animated.View>
+  );
+}
+
+/**
+ * The swipe ribbon from the finger's own points (UI thread): one tapered band per blade layer, thin at the old end and
+ * wide at the finger (the same drawing as the engine's trailPaths, which is used only while an effect bends the blade).
+ */
+function ribbon(p: number[], now: number, base: number, lw: number, off: number, u: number) {
+  'worklet';
+  const n = p.length / 3;
+  if (n < 2) return 'M0 0';
+  let L = '';
+  const Rr: string[] = [];
+  for (let i = 0; i < n; i++) {
+    const a = Math.max(0, i - 1) * 3;
+    const c = Math.min(n - 1, i + 1) * 3;
+    const dx = p[c] - p[a];
+    const dy = p[c + 1] - p[a + 1];
+    const l = Math.hypot(dx, dy) || 1;
+    const nx = -dy / l;
+    const ny = dx / l;
+    const wf = Math.pow((i + 1) / n, 0.65) * Math.min(1, (TRAIL_S - (now - p[i * 3 + 2])) / 0.05 + 0.3);
+    const w = base * lw * Math.max(0, wf);
+    const o = off * u * (0.4 + 0.6 * ((i + 1) / n));
+    const cx = p[i * 3] + nx * o;
+    const cy = p[i * 3 + 1] + ny * o;
+    L += `${i ? 'L' : 'M'}${(cx + nx * w).toFixed(1)} ${(cy + ny * w).toFixed(1)}`;
+    Rr.push(`${(cx - nx * w).toFixed(1)} ${(cy - ny * w).toFixed(1)}`);
+  }
+  return `${L}L${Rr.reverse().join('L')}Z`;
+}
+function UiLayer({ pts, clock, on, base, w, off, u, c, o }: { pts: SharedValue<number[]>; clock: SharedValue<number>; on: SharedValue<boolean>; base: number; w: number; off: number; u: number; c: string; o: number }) {
+  const ap = useAnimatedProps(() => ({ d: on.value ? ribbon(pts.value, clock.value, base, w, off, u) : 'M0 0' }));
+  return <APath animatedProps={ap} fill={c} fillOpacity={o} />;
+}
+function UiTrail({ pts, clock, on, W, H, R, blade }: { pts: SharedValue<number[]>; clock: SharedValue<number>; on: SharedValue<boolean>; W: number; H: number; R: number; blade: Blade }) {
+  const u = R / 34;
+  const base = (blade.base ?? 7) * u;
+  return (
+    <Svg width={W} height={H} style={{ position: 'absolute', left: 0, top: 0 }}>
+      {blade.layers.map((l, i) => <UiLayer key={`${blade.id}${i}`} pts={pts} clock={clock} on={on} base={base} w={l.w} off={l.off ?? 0} u={u} c={l.c} o={l.o ?? 1} />)}
+    </Svg>
+  );
+}
+function UiTip({ pts, touching, on, R, blade }: { pts: SharedValue<number[]>; touching: SharedValue<number>; on: SharedValue<boolean>; R: number; blade: Blade }) {
+  const B = 96 * (R / 34);
+  const st = useAnimatedStyle(() => {
+    const p = pts.value;
+    const n = p.length;
+    if (!on.value || !touching.value || n < 9) return { opacity: 0 };
+    return { opacity: 1, transform: [{ translateX: p[n - 3] - B / 2 }, { translateY: p[n - 2] - B / 2 }] };
   });
   return (
     <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: B, height: B }, st]}>

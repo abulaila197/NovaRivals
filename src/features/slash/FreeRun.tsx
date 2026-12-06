@@ -7,9 +7,9 @@ import { Text } from '@/components/AppText';
 import { appear } from '@/theme/motion';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { GameHeader, HEARTS, useTopY } from '@/features/game/GameHeader';
+import { GameHeader, hudMidY, useTopY } from '@/features/game/GameHeader';
 import { useSparks } from '@/features/game/sparks';
-import { AdBadge, AdBreak, BigButton, BoxSheet, HeartIcon, Sheet, SheetTitle } from '@/features/game/ui';
+import { BigButton, BoxSheet, Sheet, SheetTitle } from '@/features/game/ui';
 import { BackToGames } from '@/features/game/ui';
 import { rollBox, useWallet, type BoxPrize } from '@/features/game/wallet';
 import { freePieces, RUN_PIECE_MIN } from '@/features/albums/data';
@@ -39,13 +39,15 @@ import { slashProfile } from './profile';
 import { HelperRow, SLASH_HELPERS, SlashHud, soundOf, useSlashHelpers } from './PlayArea';
 import { Script } from './script';
 import { SlashTutorial } from './Tutorial';
+import { RUN_S } from './tune';
+import { fmtTime } from '@/features/versus/art';
 
 const BACKDROP = require('../../../assets/images/backdrop.webp');
 /** the game's own first character breaks into the first run, this many seconds in (like level 1 of the other games) */
 const FIRST_CUT_IN_S = 24;
 
-/** Free play: an endless run (Yazan 2026-12-02: no levels, score + best score; a mine costs 1 of 3 hearts; out of
- * hearts, one ad continue per run). The run gets harder as it goes (tune.ts dFree). */
+/** Free play: a 60 s run (Yazan 2026-12-06, like the big slicing games' arcade mode: no levels, score + best score;
+ * a mine costs 10 points, the heart comet adds 5 s, the last 10 s are the final rush). It gets harder as it goes. */
 export function SlashFreePlay() {
   const { taught, setTaught, score: best, level } = useGameProgress('meteor-slash');
   if (level === null) return <View style={{ flex: 1, backgroundColor: '#F3E5CC' }} />;
@@ -53,7 +55,7 @@ export function SlashFreePlay() {
   return <FreeRun best={best} />;
 }
 
-type Over = null | { kind: 'out' } | { kind: 'ad' } | { kind: 'end' } | { kind: 'box'; prize: BoxPrize; drops: Drop[] };
+type Over = null | { kind: 'end' } | { kind: 'box'; prize: BoxPrize; drops: Drop[] };
 
 function FreeRun({ best }: { best: number }) {
   const { k, W, H } = useFrame();
@@ -73,16 +75,19 @@ function FreeRun({ best }: { best: number }) {
   const [run, setRun] = useState(0);
   // a challenge plays the friend's run (same seed) every time; otherwise each run is new
   const seed = useMemo(() => (ch ? ch.s : (Date.now() ^ (run * 0x9e3779b9)) >>> 0), [run]); // eslint-disable-line react-hooks/exhaustive-deps
-  const engine = useMemo(() => new Engine(new Script(seed, { kind: 'free' }), W, H, k, seed), [run]); // eslint-disable-line react-hooks/exhaustive-deps
+  const engine = useMemo(() => { const e = new Engine(new Script(seed, { kind: 'free' }), W, H, k, seed); e.setClock(RUN_S); return e; }, [run]); // eslint-disable-line react-hooks/exhaustive-deps
   // the rival system learns your speed from Free play too: the time of your last point on this run's own meteors
   const timer = useRef(new SolveTimer(SLASH_FORMULA.speed));
   const lastPoint = useRef(0);
   useEffect(() => { timer.current.reset(); lastPoint.current = 0; }, [run]);
   const [score, setScore] = useState(0);
-  const [hearts, setHearts] = useState(HEARTS);
-  const heartsRef = useRef(HEARTS);
   const [over, setOver] = useState<Over>(null);
-  const continued = useRef(false);
+  // the clock on screen (whole seconds left; the engine keeps the real one, so pauses hold it)
+  const [left, setLeft] = useState(RUN_S);
+  useEffect(() => {
+    const id = setInterval(() => setLeft(Math.ceil(engine.timeLeft)), 200);
+    return () => clearInterval(id);
+  }, [engine]);
   const [paused, setPaused] = useState(false);
   const [askQuit, setAskQuit] = useState(false);
   const startBest = useRef(best);
@@ -132,22 +137,16 @@ function FreeRun({ best }: { best: number }) {
     soundOf(ev, snd.current);
     for (const e of ev) {
       if (e.type === 'score') { setScore(e.total); lastPoint.current = engine.rt; timer.current.act(engine.rt); }
-      else if (e.type === 'heart') { const h = Math.min(HEARTS, heartsRef.current + 1); heartsRef.current = h; setHearts(h); }
       else if (e.type === 'blocked') helpers.setShield(false);
-      else if (e.type === 'mine') {
-        const h = Math.max(0, heartsRef.current - 1);
-        heartsRef.current = h;
-        setHearts(h);
-        if (h <= 0) { if (continued.current) endRun(); else setOver({ kind: 'out' }); }
-      }
+      else if (e.type === 'timeup' && !overRef.current) { overRef.current = true; play('win'); endRun(); }
     }
   };
   // a new run is a new game: it costs Sparks (Yazan 2026-12-03)
   const { pay } = useSparks();
+  const overRef = useRef(false);
   const again = () => pay(() => {
-    continued.current = false;
-    heartsRef.current = HEARTS;
-    setHearts(HEARTS);
+    overRef.current = false;
+    setLeft(RUN_S);
     setScore(0);
     startBest.current = Math.max(startBest.current, engine.score);
     helpers.setShield(false);
@@ -185,28 +184,19 @@ function FreeRun({ best }: { best: number }) {
           <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 40 * k, lineHeight: 46 * k, color: C.brownDark, textShadowColor: 'rgba(255,248,236,0.9)', textShadowOffset: { width: 0, height: 2 * k }, textShadowRadius: 3 * k }}>{score.toLocaleString('en-US')}</Text>
           <Text style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: (lang === 'ar' ? 24 : 18) * k, color: C.brownSoft }}>{`${t('best')} ${bestNow.toLocaleString('en-US')}`}</Text>
         </View>
+        {/* the run's clock on the header's hearts line, red in the final rush */}
+        <View pointerEvents="none" style={{ position: 'absolute', top: hudMidY(topY, k) - 16 * k, left: 0, right: 0, alignItems: 'center' }}>
+          <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 26 * k, lineHeight: 32 * k, color: left <= 10 ? '#E5484D' : C.brownDark }}>{fmtTime(left)}</Text>
+        </View>
         <SlashHud k={k} W={W} y={zoneTop + 2 * k} toast={helpers.toast} shield={helpers.shield} />
         <HelperRow k={k} y={H - bottomPad - helpH} h={helpH} isRTL={isRTL} counts={helpers.wallet.helpers} label={(h) => t(h)} onPress={(h) => { if (canCut) helpers.press(h); }} />
         {helpers.sheetEl(k)}
       </Field>
-      <GameHeader k={k} title={t('meteorSlash')} hearts={hearts} onBack={() => { setAskQuit(true); setPaused(true); }} onPause={() => { if (!over) setPaused(true); }} />
+      <GameHeader k={k} title={t('meteorSlash')} onBack={() => { setAskQuit(true); setPaused(true); }} onPause={() => { if (!over) setPaused(true); }} />
 
       {cast && caster ? <CutIn key={cast.at} k={k} W={W} side={caster} fromEnd line={cast.line} y={zoneTop + 110 * k} /> : null}
       {talk && caster ? <OpeningChat k={k} W={W} H={H} rival={caster} say={talk} y={zoneTop + 110 * k} onDone={() => setTalk(null)} /> : null}
 
-      {over?.kind === 'out' ? (
-        <Sheet k={k}>
-          <SheetTitle k={k}>{t('outOfHearts')}</SheetTitle>
-          <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 * k }}>
-            {Array.from({ length: HEARTS }, (_, i) => <HeartIcon key={i} k={k} on={false} size={34} />)}
-          </View>
-          <BigButton k={k} tone="yellow" label={t('msKeepGoing')} icon={<AdBadge k={k} />} onPress={() => setOver({ kind: 'ad' })} />
-          <BigButton k={k} tone="cream" label={t('msRunOver')} onPress={endRun} />
-          <BackToGames k={k} />
-        </Sheet>
-      ) : null}
-      {/* one ad continue per run: all 3 hearts back */}
-      {over?.kind === 'ad' ? <AdBreak k={k} onDone={(ok) => { if (!ok) { setOver({ kind: 'out' }); return; } continued.current = true; play('heart'); heartsRef.current = HEARTS; setHearts(HEARTS); setOver(null); }} /> : null}
       {over?.kind === 'end' ? (
         <Sheet k={k}>
           <SheetTitle k={k}>{ch ? (score > ch.p ? t('chWin') : t('chLoseScore').replace('{name}', ch.name)) : newBest ? t('msNewBest') : t('msRunOver')}</SheetTitle>

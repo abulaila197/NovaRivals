@@ -30,6 +30,9 @@ export function soundOf(ev: EngineEvent[], last: { cut: number }) {
   for (const e of ev) {
     if (e.type === 'cut' && now - last.cut > 70) { last.cut = now; play('slice'); }
     else if (e.type === 'mine') { play('boom'); buzz('error'); }
+    else if (e.type === 'rush') { play('go'); buzz('medium'); }
+    else if (e.type === 'tick') play('count');
+    else if (e.type === 'time') play('heart');
     else if (e.type === 'blocked' || e.type === 'power') play('helper');
     else if (e.type === 'heart') play('heart');
     else if (e.type === 'combo') { play('place'); buzz('light'); }
@@ -108,53 +111,63 @@ export function SlashHud({ k, W, y, toast, shield }: { k: number; W: number; y: 
   );
 }
 
-/** The score pill: a gold star, "Score 20 / 38" and a line that fills. It sits on the header's hearts line, left of
- * the hearts (right in Arabic); `mid` is that line's middle. Points, never meteors (Yazan 2026-12-02). */
-export function TargetPill({ k, W, mid, score, target }: { k: number; W: number; mid: number; score: number; target: number }) {
+/** The score pill on the header's hearts line (Meteor Slash has no hearts): a gold star and your points; in a timed
+ * round also the rival's points (who leads shows all through), in Co-op "points / target" and a line that fills. */
+export function ScorePill({ k, W, mid, score, target, rival }: { k: number; W: number; mid: number; score: number; target?: number; rival?: number }) {
   const { t, heavyFont, isRTL, lang } = useI18n();
-  const w = HUD_PILL_W * k;
+  const w = (HUD_PILL_W + HUD_GAP + HUD_HEARTS_W) * k;
   const h = 30 * k;
-  const x = W / 2 - (w + (HUD_GAP + HUD_HEARTS_W) * k) / 2;
+  const ahead = rival === undefined || score >= rival;
   return (
-    <View pointerEvents="none" style={{ position: 'absolute', top: mid - h / 2, [isRTL ? 'right' : 'left']: x, width: w, height: h, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 5 * k }}>
+    <View pointerEvents="none" style={{ position: 'absolute', top: mid - h / 2, left: W / 2 - w / 2, width: w, height: h, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'center', gap: 6 * k }}>
       <Svg width={20 * k} height={20 * k} viewBox="0 0 24 24">
         <Path d="M12 2.2l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z" fill="#F5B82E" stroke="#C9821A" strokeWidth={1.4} strokeLinejoin="round" />
       </Svg>
-      <View style={{ flex: 1, gap: 2 * k }}>
-        <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'baseline', gap: 4 * k }}>
-          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 10 * k, lineHeight: (lang === 'ar' ? 16 : 13) * k, color: C.brownSoft }}>{t('score')}</Text>
-          {/* separate pieces in a fixed row, so Arabic never shows "38 / 12" */}
+      <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 11 * k, lineHeight: (lang === 'ar' ? 18 : 14) * k, color: C.brownSoft }}>{t('score')}</Text>
+      {rival !== undefined ? (
+        // separate pieces in a fixed row, so Arabic never swaps the numbers
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 * k }}>
+          <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 19 * k, lineHeight: 23 * k, color: ahead ? '#2E9A4E' : C.brownDark }}>{`${score}`}</Text>
+          <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 13 * k, lineHeight: 23 * k, color: C.brownSoft }}>{'vs'}</Text>
+          <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 19 * k, lineHeight: 23 * k, color: ahead ? C.brownDark : '#E5484D' }}>{`${rival}`}</Text>
+        </View>
+      ) : (
+        <View style={{ width: 130 * k, gap: 2 * k }}>
           <View style={{ flexDirection: 'row' }}>
-            {[`${Math.min(score, target)}`, ' / ', `${target}`].map((x, i) => <Text key={i} style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 13.5 * k, lineHeight: 16 * k, color: C.brownDark }}>{x}</Text>)}
+            {[`${Math.min(score, target ?? score)}`, target ? ' / ' : '', target ? `${target}` : ''].map((x, i) => <Text key={i} style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 14 * k, lineHeight: 17 * k, color: C.brownDark }}>{x}</Text>)}
           </View>
+          {target ? (
+            <View style={{ height: 5 * k, borderRadius: 3 * k, backgroundColor: 'rgba(120,80,40,0.18)', overflow: 'hidden', flexDirection: isRTL ? 'row-reverse' : 'row' }}>
+              <View style={{ width: `${Math.min(100, (100 * score) / target)}%`, height: '100%', borderRadius: 3 * k, backgroundColor: '#F0A030' }} />
+            </View>
+          ) : null}
         </View>
-        <View style={{ height: 5 * k, borderRadius: 3 * k, backgroundColor: 'rgba(120,80,40,0.18)', overflow: 'hidden', flexDirection: isRTL ? 'row-reverse' : 'row' }}>
-          <View style={{ width: `${Math.min(100, (100 * score) / target)}%`, height: '100%', borderRadius: 3 * k, backgroundColor: '#F0A030' }} />
-        </View>
-      </View>
+      )}
     </View>
   );
 }
 
 /**
- * One Meteor Slash round in a match or Co-op: race to the board's target score (Yazan 2026-12-02). The whole screen
- * is the field; the mode's header and strip sit on top. Mines take hearts (missed meteors cost nothing). Rival
- * effects play over the field and you can keep cutting through them, except Argo's freeze.
+ * One Meteor Slash round in a match or Co-op. A match round is timed (Yazan 2026-12-06: 45 s, most points wins, the
+ * engine runs the clock and onTimeUp ends it); Co-op races to the board's target score. The whole screen is the
+ * field; the mode's header and strip sit on top. A mine costs 10 points (missed meteors cost nothing). Rival effects
+ * play over the field and you can keep cutting through them, except Argo's freeze.
  */
-export function SlashPlayArea({ k, W, top, hudY, height, level, hearts, setHearts, onOutOfHearts, locked, paused, boardFx, onSolved, onAction, assistTick }: GamePlayProps<SlashLevel>) {
+export function SlashPlayArea({ k, W, top, hudY, height, level, locked, paused, boardFx, onSolved, onAction, assistTick, rivalScore, timeLeft, onTimeUp }: GamePlayProps<SlashLevel>) {
   const { H } = useFrame();
   const { t, isRTL } = useI18n();
   const you = useYou();
   const blade = useMemo(() => bladeOf(you.char), [you.char]);
-  const engine = useMemo(() => new Engine(new Script(level.seed, { kind: 'match', n: level.n }), W, H - top, k, level.seed), [level]); // eslint-disable-line react-hooks/exhaustive-deps
+  const timed = !!onTimeUp;
+  const engine = useMemo(() => {
+    const e = new Engine(new Script(level.seed, { kind: 'match', n: level.n, secs: timed ? level.secs : undefined }), W, H - top, k, level.seed);
+    if (timed && level.secs) e.setClock(level.secs);
+    return e;
+  }, [level]); // eslint-disable-line react-hooks/exhaustive-deps
   const [score, setScore] = useState(0);
   const scoreRef = useRef(0);
   const solved = useRef(false);
   const mistakes = useRef(0);
-  const heartsRef = useRef(hearts);
-  heartsRef.current = hearts;
-  const [waitHeart, setWaitHeart] = useState(false);
-  useEffect(() => { if (hearts > 0) setWaitHeart(false); }, [hearts]);
   const snd = useRef({ cut: 0 });
   const helpers = useSlashHelpers(engine, (h) => onAction?.({ kind: 'helper', helper: h }));
 
@@ -162,11 +175,13 @@ export function SlashPlayArea({ k, W, top, hudY, height, level, hearts, setHeart
     soundOf(ev, snd.current);
     for (const e of ev) {
       if (e.type === 'score' && !solved.current) {
-        const add = Math.min(e.pts, level.target - scoreRef.current);
-        scoreRef.current += e.pts;
-        for (let i = 0; i < add; i++) onAction?.({ kind: 'place' });
+        // each point is a piece in the chase (a mine takes 10 back)
+        const before = scoreRef.current;
+        scoreRef.current = e.total;
+        const n = timed ? e.total - before : Math.min(e.total, level.target) - Math.min(before, level.target);
+        for (let i = 0; i < Math.abs(n); i++) onAction?.({ kind: n > 0 ? 'place' : 'unplace' });
         setScore(scoreRef.current);
-        if (scoreRef.current >= level.target) {
+        if (!timed && scoreRef.current >= level.target) {
           solved.current = true;
           play('win');
           onSolved({ mistakes: mistakes.current });
@@ -174,10 +189,6 @@ export function SlashPlayArea({ k, W, top, hudY, height, level, hearts, setHeart
       } else if (e.type === 'mine' && !solved.current) {
         mistakes.current += 1;
         onAction?.({ kind: 'wrong' });
-        const h = Math.max(0, heartsRef.current - 1);
-        heartsRef.current = h;
-        setHearts(h);
-        if (h <= 0) { setWaitHeart(true); onOutOfHearts(); }
       } else if (e.type === 'blocked') helpers.setShield(false);
     }
   };
@@ -190,14 +201,20 @@ export function SlashPlayArea({ k, W, top, hudY, height, level, hearts, setHeart
     engine.mateShot(side.current);
   }, [assistTick]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const running = !paused && !waitHeart && !helpers.sheet && !(locked && !boardFx);
+  const running = !paused && !helpers.sheet && !(locked && !boardFx);
   const canCut = running && !solved.current && boardFx?.id !== 'freeze';
   const helpH = 66 * k;
   const helpY = top + height - helpH;
+  // the match runs the round's clock; the engine follows it (for the final rush and the last-second ticks)
+  useEffect(() => {
+    if (!timed || timeLeft === undefined || solved.current) return;
+    if (timeLeft <= 0) { solved.current = true; onTimeUp?.(scoreRef.current); return; }
+    engine.setClock(timeLeft);
+  }, [timeLeft]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <Field engine={engine} W={W} H={H} oy={top} k={k} blade={blade} running={running} canCut={canCut} fx={boardFx} onEvents={onEvents}>
-      <TargetPill k={k} W={W} mid={hudY ?? top + 20 * k} score={score} target={level.target} />
+      <ScorePill k={k} W={W} mid={hudY ?? top + 20 * k} score={score} target={timed ? undefined : level.target} rival={timed ? rivalScore ?? 0 : undefined} />
       <SlashHud k={k} W={W} y={top + 2 * k} toast={helpers.toast} shield={helpers.shield} />
       <HelperRow k={k} y={helpY} h={helpH} isRTL={isRTL} counts={helpers.wallet.helpers} label={(h) => t(h)} onPress={(h) => { if (canCut) helpers.press(h); }} />
       {helpers.sheetEl(k)}
