@@ -224,7 +224,7 @@ export function starPath(R: number, r: number) {
 }
 
 /** a bridge: the N-S line runs under, the W-E line crosses over it on a little deck */
-function Bridge({ T, bv, bh }: { T: number; bv: boolean; bh: boolean }) {
+export function Bridge({ T, bv, bh }: { T: number; bv: boolean; bh: boolean }) {
   return (
     <Svg width={T} height={T} viewBox="0 0 100 100" style={{ position: 'absolute', left: 0, top: 0 }} pointerEvents="none">
       <PipeArt mask={5} on={bv} />
@@ -236,7 +236,7 @@ function Bridge({ T, bv, bh }: { T: number; bv: boolean; bh: boolean }) {
   );
 }
 
-function Rock({ T }: { T: number }) {
+export function Rock({ T }: { T: number }) {
   return (
     <Svg width={T} height={T} viewBox="0 0 100 100" style={{ position: 'absolute', left: 0, top: 0 }}>
       <Path d="M18 70 L26 38 L44 22 L66 26 L82 44 L84 70 L70 82 L34 84 Z" fill="#9C8670" />

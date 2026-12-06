@@ -134,6 +134,7 @@ function FreeRun({ best }: { best: number }) {
     setOver({ kind: 'end' });
   };
   const onEvents = (ev: EngineEvent[]) => {
+    helpers.seen(ev);
     soundOf(ev, snd.current);
     for (const e of ev) {
       if (e.type === 'score') { setScore(e.total); lastPoint.current = engine.rt; timer.current.act(engine.rt); }
@@ -154,7 +155,7 @@ function FreeRun({ best }: { best: number }) {
     setRun((r) => r + 1);
   });
 
-  const running = !paused && !over && !helpers.sheet && !cast && !talk;
+  const running = !paused && !over && !helpers.busy && !cast && !talk;
   // rival effects never stop your blade, except Argo's freeze
   const canCut = running && !(fx && caster && effectOf(caster) === 'freeze');
   const zoneTop = topY + 58 * k;

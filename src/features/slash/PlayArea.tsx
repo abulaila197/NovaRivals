@@ -11,6 +11,7 @@ import { useWallet, type HelperId } from '@/features/game/wallet';
 import type { GamePlayProps } from '@/features/games/types';
 import { useYou } from '@/features/versus/you';
 import { buzz, play } from '@/features/sound';
+import { NewThingSheet, useNewThings } from '@/features/games/NewThing';
 import { useI18n } from '@/i18n';
 import { HUD_GAP, HUD_HEARTS_W, HUD_PILL_W } from '@/features/game/GameHeader';
 import { C } from '@/theme/colors';
@@ -20,6 +21,7 @@ import { Engine, type EngineEvent } from './engine';
 import { Field } from './Field';
 import type { SlashLevel } from './levels';
 import { Script } from './script';
+import { SLASH_TIPS } from './tips';
 
 /** Meteor Slash's helpers (Yazan 2026-12-02): Slow-mo, Blast, Shield. */
 export const SLASH_HELPERS: HelperId[] = ['slow', 'blast', 'shield'];
@@ -47,6 +49,9 @@ export function useSlashHelpers(engine: Engine, onUsed: (h: HelperId) => void) {
   const { t } = useI18n();
   const { wallet, spendHelper, addHelper } = useWallet();
   const [sheet, setSheet] = useState<null | { kind: 'helperAd'; h: HelperId } | { kind: 'ad'; h: HelperId }>(null);
+  // new-thing tips: the first time each new thing shows up the game pauses on its card (Yazan 2026-12-06)
+  const tips = useNewThings('slash');
+  const seen = (ev: EngineEvent[]) => { const w = ev.flatMap((e) => (e.type === 'seen' ? [e.what as string] : [])); if (w.length) tips.show(w); };
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
   const [shield, setShield] = useState(false);
   useEffect(() => {
@@ -76,8 +81,10 @@ export function useSlashHelpers(engine: Engine, onUsed: (h: HelperId) => void) {
     if (wallet.helpers[h] <= 0) { setSheet({ kind: 'helperAd', h }); return; }
     if (run(h)) { spendHelper(h); onUsed(h); }
   };
-  const sheetEl = (k: number) =>
-    sheet?.kind === 'helperAd' ? (
+  const sheetEl = (k: number) => (
+    <>
+      <NewThingSheet k={k} tips={tips} things={SLASH_TIPS} />
+      {    sheet?.kind === 'helperAd' ? (
       <Sheet k={k} onClose={() => setSheet(null)}>
         <SheetTitle k={k}>{t(sheet.h)}</SheetTitle>
         <Image source={HELPER_ART[sheet.h]} style={{ width: 96 * k, height: 96 * k, alignSelf: 'center' }} contentFit="contain" />
@@ -86,8 +93,10 @@ export function useSlashHelpers(engine: Engine, onUsed: (h: HelperId) => void) {
       </Sheet>
     ) : sheet?.kind === 'ad' ? (
       <AdBreak k={k} onDone={(ok) => { const h = sheet.h; setSheet(null); if (!ok) return; if (run(h)) onUsed(h); else addHelper(h, 1); }} />
-    ) : null;
-  return { wallet, press, sheet, sheetEl, toast, shield, setShield };
+    ) : null}
+    </>
+  );
+  return { wallet, press, sheet, busy: !!sheet || tips.open, seen, sheetEl, toast, shield, setShield };
 }
 
 /** The shield chip and the helper toast, over the field. */
@@ -153,7 +162,7 @@ export function ScorePill({ k, W, mid, score, target, rival }: { k: number; W: n
  * field; the mode's header and strip sit on top. A mine costs 10 points (missed meteors cost nothing). Rival effects
  * play over the field and you can keep cutting through them, except Argo's freeze.
  */
-export function SlashPlayArea({ k, W, top, hudY, height, level, locked, paused, boardFx, onSolved, onAction, assistTick, rivalScore, timeLeft, onTimeUp }: GamePlayProps<SlashLevel>) {
+export function SlashPlayArea({ k, W, top, hudY, height, level, locked, paused, boardFx, onSolved, onAction, assistTick, rivalScore, timeLeft, onTimeUp, onBusy }: GamePlayProps<SlashLevel>) {
   const { H } = useFrame();
   const { t, isRTL } = useI18n();
   const you = useYou();
@@ -170,8 +179,10 @@ export function SlashPlayArea({ k, W, top, hudY, height, level, locked, paused, 
   const mistakes = useRef(0);
   const snd = useRef({ cut: 0 });
   const helpers = useSlashHelpers(engine, (h) => onAction?.({ kind: 'helper', helper: h }));
+  useEffect(() => { onBusy?.(helpers.busy); }, [helpers.busy]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onEvents = (ev: EngineEvent[]) => {
+    helpers.seen(ev);
     soundOf(ev, snd.current);
     for (const e of ev) {
       if (e.type === 'score' && !solved.current) {
@@ -201,7 +212,7 @@ export function SlashPlayArea({ k, W, top, hudY, height, level, locked, paused, 
     engine.mateShot(side.current);
   }, [assistTick]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const running = !paused && !helpers.sheet && !(locked && !boardFx);
+  const running = !paused && !helpers.busy && !(locked && !boardFx);
   const canCut = running && !solved.current && boardFx?.id !== 'freeze';
   const helpH = 66 * k;
   const helpY = top + height - helpH;

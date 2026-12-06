@@ -38,6 +38,8 @@ export type EngineEvent =
   | { type: 'power'; id: PowerId }
   | { type: 'helper'; id: 'spring' | 'jetpack' | 'shield' }
   | { type: 'goal' }
+  /** a new kind of thing came into view (the play screen shows its tip) */
+  | { type: 'seen'; what: 'spring' | 'break' | 'once' | 'move' | 'gap' | 'drone' }
   | { type: 'pop'; key: string; n?: number; x: number; y: number; tone: Tone; big?: boolean };
 
 /** pools the renderer draws (fixed, so nothing mounts while you play) */
@@ -566,6 +568,8 @@ export class Engine {
   }
 
   drain() { const e = this.events; this.events = []; return e; }
+  private seenKinds = new Set<string>();
+  private see(what: 'spring' | 'break' | 'once' | 'move' | 'gap' | 'drone') { if (!this.seenKinds.has(what)) { this.seenKinds.add(what); this.events.push({ type: 'seen', what }); } }
 
   /** the numbers the renderer reads this frame */
   snap(): Snap {
@@ -584,6 +588,10 @@ export class Engine {
       const look = p.kind === 'number' ? `number:${p.floor}` : p.kind === 'break' ? `break:${Math.round(p.w)}:${p.id % 97}` : p.kind;
       if (this.looks[s] !== look) { this.looks[s] = look; this.dirty = true; }
     }
+    // new kinds coming into view (well inside the screen, so the tip shows what you can see)
+    const inView = (y: number) => y > this.cam + 30 && y < this.cam + this.vh * 0.85;
+    for (const p of list) if ((p.kind === 'spring' || p.kind === 'break' || p.kind === 'once' || p.kind === 'move') && inView(p.y)) this.see(p.kind);
+    if (!this.seenKinds.has('gap')) for (let f = Math.ceil((this.cam + 30) / FL); f * FL < this.cam + this.vh * 0.85; f++) if (this.tower.isGap(f)) { this.see('gap'); break; }
     const pl = new Array(NPL * 6).fill(0);
     for (let s = 0; s < NPL; s++) {
       const p = this.slotPlat[s];
@@ -602,6 +610,7 @@ export class Engine {
     // drones
     const dr = new Array(ND * 4).fill(0);
     const ds = this.dronesNear();
+    if (ds.some((d) => d.dead < 0 && inView(d.y))) this.see('drone');
     for (let s = 0; s < ND; s++) {
       const d = ds[s];
       if (!d) continue;

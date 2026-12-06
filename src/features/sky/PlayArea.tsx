@@ -14,6 +14,7 @@ import type { GamePlayProps } from '@/features/games/types';
 import { LOOKS } from '@/features/characters/looks';
 import { buzz, play } from '@/features/sound';
 import { useYou } from '@/features/versus/you';
+import { NewThingSheet, useNewThings } from '@/features/games/NewThing';
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
 import { useFrame } from '@/theme/scale';
@@ -21,6 +22,7 @@ import { Engine, POWER_OF, type EngineEvent, type PowerId } from './engine';
 import { Field } from './Field';
 import { startD, type SkyLevel } from './levels';
 import { POWER_LOOK } from './powerFx';
+import { SKY_TIPS } from './tips';
 
 /** Sky Tower's helpers (Yazan 2026-12-02): Spring boots, Jetpack, Shield. */
 export const SKY_HELPERS: HelperId[] = ['spring', 'jetpack', 'shield'];
@@ -77,6 +79,9 @@ export function useSkyHelpers(engine: Engine, onUsed: (h: HelperId) => void) {
   const { t } = useI18n();
   const { wallet, spendHelper, addHelper } = useWallet();
   const [sheet, setSheet] = useState<null | { kind: 'helperAd'; h: HelperId } | { kind: 'ad'; h: HelperId }>(null);
+  // new-thing tips: the first time each new thing shows up the game pauses on its card (Yazan 2026-12-06)
+  const tips = useNewThings('sky');
+  const seen = (ev: EngineEvent[]) => { const w = ev.flatMap((e) => (e.type === 'seen' ? [e.what as string] : [])); if (w.length) tips.show(w); };
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
   useEffect(() => {
     if (!toast) return;
@@ -97,8 +102,10 @@ export function useSkyHelpers(engine: Engine, onUsed: (h: HelperId) => void) {
     if (wallet.helpers[h] <= 0) { setSheet({ kind: 'helperAd', h }); return; }
     if (run(h)) { spendHelper(h); onUsed(h); }
   };
-  const sheetEl = (k: number) =>
-    sheet?.kind === 'helperAd' ? (
+  const sheetEl = (k: number) => (
+    <>
+      <NewThingSheet k={k} tips={tips} things={SKY_TIPS} />
+      {    sheet?.kind === 'helperAd' ? (
       <Sheet k={k} onClose={() => setSheet(null)}>
         <SheetTitle k={k}>{t(sheet.h)}</SheetTitle>
         <Image source={HELPER_ART[sheet.h]} style={{ width: 96 * k, height: 96 * k, alignSelf: 'center' }} contentFit="contain" />
@@ -107,8 +114,10 @@ export function useSkyHelpers(engine: Engine, onUsed: (h: HelperId) => void) {
       </Sheet>
     ) : sheet?.kind === 'ad' ? (
       <AdBreak k={k} onDone={(ok) => { const h = sheet.h; setSheet(null); if (!ok) return; if (run(h)) onUsed(h); else addHelper(h, 1); }} />
-    ) : null;
-  return { wallet, press, sheet, sheetEl, toast, say };
+    ) : null}
+    </>
+  );
+  return { wallet, press, sheet, busy: !!sheet || tips.open, seen, sheetEl, toast, say };
 }
 
 /** a toast line under the header */
@@ -225,7 +234,7 @@ export function useSkyPower(engine: Engine, blocked: boolean, say: (s: string) =
  * field; the mode's header sits on top. A fall costs 5 floors (no hearts). Rival effects change the physics for their
  * time (never only a picture), and lock your power and helpers.
  */
-export function SkyPlayArea({ k, W, top, hudY, height, level, locked, paused, boardFx, onSolved, onAction, assistTick }: GamePlayProps<SkyLevel>) {
+export function SkyPlayArea({ k, W, top, hudY, height, level, locked, paused, boardFx, onSolved, onAction, assistTick, onBusy }: GamePlayProps<SkyLevel>) {
   const { H } = useFrame();
   const { t, isRTL } = useI18n();
   const you = useYou();
@@ -235,9 +244,11 @@ export function SkyPlayArea({ k, W, top, hudY, height, level, locked, paused, bo
   const solved = useRef(false);
   const mistakes = useRef(0);
   const helpers = useSkyHelpers(engine, (h) => onAction?.({ kind: 'helper', helper: h }));
+  useEffect(() => { onBusy?.(helpers.busy); }, [helpers.busy]); // eslint-disable-line react-hooks/exhaustive-deps
   const power = useSkyPower(engine, !!boardFx, helpers.say);
 
   const onEvents = (ev: EngineEvent[]) => {
+    helpers.seen(ev);
     soundOf(ev);
     for (const e of ev) {
       power.onEvent(e);
@@ -262,7 +273,7 @@ export function SkyPlayArea({ k, W, top, hudY, height, level, locked, paused, bo
   // Co-op: the teammate drops a spring under you
   useEffect(() => { if (assistTick && !solved.current) engine.mateSpring(); }, [assistTick]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const running = !paused && !helpers.sheet && !(locked && !boardFx) && !solved.current;
+  const running = !paused && !helpers.busy && !(locked && !boardFx) && !solved.current;
   const canUse = running && !boardFx;
   const helpH = 72 * k;
   const helpY = top + height - helpH;

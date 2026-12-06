@@ -12,6 +12,7 @@ import { HelperButton } from '@/features/game/helpers';
 import { AdBadge, AdBreak, BigButton, HELPER_ART, Sheet, SheetTitle } from '@/features/game/ui';
 import { useWallet, type HelperId } from '@/features/game/wallet';
 import { CheerPop, useCheer } from '@/features/games/cheers';
+import { NewThingSheet, useNewThings, type NewThing } from '@/features/games/NewThing';
 import type { GamePlayProps } from '@/features/games/types';
 import { barSeconds } from '@/features/rivals/rival';
 import { buzz, play, type SoundName } from '@/features/sound';
@@ -31,14 +32,14 @@ import { SPR } from './sprites';
 /** Crystal Rush's helpers (Yazan 2026-12-02). */
 export const CRYSTAL_HELPERS: HelperId[] = ['hammer', 'swap', 'rocket'];
 const STREAK_KEY = 'nr.crystal.streak';
-/** first-time tips already shown (frozen crystals, goo, countdown meteors, wormholes) */
-const TIPS_KEY = 'nr.crystal.tips.v1';
+/** new-thing tips (games/NewThing.tsx): frozen crystals, goo, countdown meteors, wormholes */
 type Tip = 'ice' | 'goo' | 'count' | 'worm';
-const TIP: Record<Tip, { spr: string; title: StringKey; line: StringKey }> = {
-  ice: { spr: 'g4-f0', title: 'crTipIce', line: 'crTipIceLine' },
-  goo: { spr: 'goo', title: 'crTipGoo', line: 'crTipGooLine' },
-  count: { spr: 'count', title: 'crTipCount', line: 'crTipCountLine' },
-  worm: { spr: 'worm-in', title: 'crTipWorm', line: 'crTipWormLine' },
+const pic = (spr: string, size: number) => <Image source={SPR[spr]} style={{ position: 'absolute', width: size, height: size }} contentFit="contain" transition={0} />;
+export const CRYSTAL_TIPS: Record<Tip, NewThing> = {
+  ice: { title: 'crTipIce', line: 'crTipIceLine', art: (n) => <>{pic('g4-f0', n)}{pic('ice0', n)}</> },
+  goo: { title: 'crTipGoo', line: 'crTipGooLine', art: (n) => pic('goo', n) },
+  count: { title: 'crTipCount', line: 'crTipCountLine', art: (n) => <>{pic('count', n)}<CountBadge n={5} size={n} /></> },
+  worm: { title: 'crTipWorm', line: 'crTipWormLine', art: (n) => pic('worm-in', n) },
 };
 /** the new things on this board, in the order they first open */
 function tipsOf(b: Board): Tip[] {
@@ -70,7 +71,7 @@ export type CrystalPlayProps = GamePlayProps<CrystalLevel> & {
 };
 
 type Aim = null | { h: HelperId; first?: number; paid?: boolean };
-type SheetT = null | { kind: 'helperAd'; h: HelperId } | { kind: 'ad'; then: () => void } | { kind: 'tip'; tip: Tip; then: Tip[] };
+type SheetT = null | { kind: 'helperAd'; h: HelperId } | { kind: 'ad'; then: () => void };
 
 /** power names, per power */
 export const POWER_KEY: Record<PowerId, StringKey> = {
@@ -119,7 +120,6 @@ export function CrystalPlayArea(props: CrystalPlayProps) {
   const moves = level.moves;
   const movesLeft = Math.max(0, moves - used);
 
-  useEffect(() => { onBusy?.(!!sheet); }, [sheet]); // eslint-disable-line react-hooks/exhaustive-deps
   // screenshot / video builds only: lets the driver play the board
   if (process.env.EXPO_PUBLIC_SHOTS === '1') (globalThis as { __nrCrystal?: unknown }).__nrCrystal = { engine, swipe: (a: number, c: number) => swipe(a, c), tap: (i: number) => tapCell(i), power: () => pressPower(), helper: (h: HelperId) => pressHelper(h), fill: () => setMeter(need), best: () => bestMove(b), idle: () => !engine.busy() && !actionBusy.current && !banner && !finale.current, solved: () => solvedRef.current };
 
@@ -245,27 +245,13 @@ export function CrystalPlayArea(props: CrystalPlayProps) {
     if (heartsRef.current <= 0 && usedRef.current >= moves) outOfHearts();
   };
 
-  // ---------- first-time tips: each new thing is explained once, the first board it is on ----------
-  useEffect(() => {
-    if (guide) return;
-    const here = tipsOf(b);
-    if (!here.length) return;
-    let gone = false;
-    AsyncStorage.getItem(TIPS_KEY).then((v) => {
-      if (gone) return;
-      let seen: string[] = [];
-      try { seen = JSON.parse(v ?? '[]'); } catch { seen = []; }
-      const todo = here.filter((x) => !seen.includes(x));
-      if (!todo.length) return;
-      AsyncStorage.setItem(TIPS_KEY, JSON.stringify([...seen, ...todo])).catch(() => {});
-      setTimeout(() => { if (!gone) setSheet({ kind: 'tip', tip: todo[0], then: todo.slice(1) }); }, 600);
-    }).catch(() => {});
-    return () => { gone = true; };
-  }, [level]); // eslint-disable-line react-hooks/exhaustive-deps
-  const nextTip = (rest: Tip[]) => setSheet(rest.length ? { kind: 'tip', tip: rest[0], then: rest.slice(1) } : null);
+  // ---------- new-thing tips: each one explained once, the first board it is on ----------
+  const tips = useNewThings('crystal', !!guide);
+  useEffect(() => { const id = setTimeout(() => tips.show(tipsOf(b)), 600); return () => clearTimeout(id); }, [level]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { onBusy?.(!!sheet || tips.open); }, [sheet, tips.open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------- moves ----------
-  const canAct = () => !locked && !sheet && !solvedRef.current && !actionBusy.current && !engine.busy() && !banner;
+  const canAct = () => !locked && !sheet && !tips.open && !solvedRef.current && !actionBusy.current && !engine.busy() && !banner;
   /** counts one move; true when the move can go ahead */
   const takeMove = () => {
     if (freeMoves) return true;
@@ -486,18 +472,7 @@ export function CrystalPlayArea(props: CrystalPlayProps) {
           <BigButton k={k} tone="cream" label={t('close')} onPress={() => setSheet(null)} />
         </Sheet>
       ) : null}
-      {sheet?.kind === 'tip' ? (
-        <Sheet k={k} onClose={() => nextTip(sheet.then)}>
-          <SheetTitle k={k}>{t(TIP[sheet.tip].title)}</SheetTitle>
-          <View style={{ width: 104 * k, height: 104 * k, alignSelf: 'center' }}>
-            <Image source={SPR[TIP[sheet.tip].spr]} style={{ width: 104 * k, height: 104 * k }} contentFit="contain" />
-            {sheet.tip === 'ice' ? <Image source={SPR['ice0']} style={{ position: 'absolute', width: 104 * k, height: 104 * k }} contentFit="contain" /> : null}
-            {sheet.tip === 'count' ? <CountBadge n={5} size={104 * k} /> : null}
-          </View>
-          <Text style={{ fontFamily: heavyFont, fontSize: 16 * k, lineHeight: (lang === 'ar' ? 28 : 22) * k, color: C.brownDark, textAlign: 'center', marginHorizontal: 8 * k }}>{t(TIP[sheet.tip].line)}</Text>
-          <BigButton k={k} tone="yellow" label={t('ok')} onPress={() => nextTip(sheet.then)} />
-        </Sheet>
-      ) : null}
+      <NewThingSheet k={k} tips={tips} things={CRYSTAL_TIPS} />
       {sheet?.kind === 'ad' ? <AdBreak k={k} onDone={(ok) => (ok ? sheet.then() : setSheet(null))} /> : null}
     </>
   );

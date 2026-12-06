@@ -42,6 +42,7 @@ type CutFx = { x: number; y: number; born: number; rot: number };
 
 export type Tone = 'plain' | 'combo' | 'gold' | 'bad' | 'ice' | 'fire' | 'swarm' | 'core' | 'blitz' | 'shield' | 'heart' | 'crit' | 'rush';
 export type EngineEvent =
+  | { type: 'seen'; what: Kind }
   | { type: 'score'; pts: number; total: number }
   | { type: 'pop'; key: string; n?: number; x: number; y: number; tone: Tone; big?: boolean }
   | { type: 'mine' }
@@ -290,6 +291,7 @@ export class Engine {
     if (kind === 'iron') return `iron-${stage}`;
     return kind;
   }
+  private seenKinds = new Set<Kind>();
   launch(t: Throw) {
     const slot = this.slotFree(this.looksB);
     if (slot < 0) return;
@@ -300,6 +302,8 @@ export class Engine {
       rot: this.r() * 6, spin: t.kind === 'core' ? 0.6 : t.spin, r: sz.hit * this.R, view: sz.view * this.R, slot, born: this.rt, entered: false, stage: 0,
     };
     this.bodies.push(b);
+    // the first of a kind on screen (the play screen shows its new-thing tip; a disguised mine is not news)
+    if (!this.seenKinds.has(t.kind) && !(this.hex === 'disguise' && t.kind === 'mine')) { this.seenKinds.add(t.kind); this.events.push({ type: 'seen', what: t.kind }); }
     const tint = t.kind === 'mine' ? undefined : (COL_HEX[col]?.[0] ?? '#FFFFFF');
     this.looksB[slot] = this.hex === 'disguise' && t.kind === 'mine' ? this.mask(b) : { sprite: this.spriteOf(t.kind, col), tint };
     this.dirty = true;

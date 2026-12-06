@@ -48,6 +48,8 @@ export class Tower {
   /** x middle of the standable platform of each floor (to keep the next one reachable), and planned gaps */
   private mid = new Map<number, number>();
   private gap = new Map<number, boolean>();
+  /** floor i has no plank to stand on (made as the tower grows) */
+  isGap(i: number) { return this.gap.get(i) ?? false; }
   private nextId = 1;
   private built = -1;
   constructor(public seed: number, public D: (floor: number) => number, public goal = Infinity) {}

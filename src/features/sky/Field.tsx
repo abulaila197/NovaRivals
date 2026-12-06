@@ -313,7 +313,7 @@ function Walls({ cam, W, H, sc, offX }: { cam: Cam; W: number; H: number; sc: nu
 }
 
 /** plank looks: plain, number and ground planks take the theme's colours; the special kinds keep their own */
-const PLANK: Record<string, { body: string; top: string; h: number; dash?: boolean; alpha?: number; theme?: boolean }> = {
+export const PLANK: Record<string, { body: string; top: string; h: number; dash?: boolean; alpha?: number; theme?: boolean }> = {
   plain: { body: '#D7A26C', top: '#FFF3DE', h: 14, theme: true },
   number: { body: '#E9A45B', top: '#FFF3DE', h: 16, theme: true },
   ground: { body: '#C98E57', top: '#FFF3DE', h: 30, theme: true },

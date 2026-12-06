@@ -122,6 +122,7 @@ function FreeRun({ best }: { best: number }) {
     setOver({ kind: 'end' });
   };
   const onEvents = (ev: EngineEvent[]) => {
+    helpers.seen(ev);
     soundOf(ev);
     for (const e of ev) {
       if (e.type === 'floor') { setScore(e.best); lastPoint.current = engine.t; timer.current.act(engine.t); }
@@ -140,7 +141,7 @@ function FreeRun({ best }: { best: number }) {
     setRun((r) => r + 1);
   });
 
-  const running = !paused && !over && !helpers.sheet && !cast && !talk;
+  const running = !paused && !over && !helpers.busy && !cast && !talk;
   // a rival effect locks your helpers and power (it changes the climb itself)
   const canUse = running && !fx;
   const zoneTop = topY + 58 * k;
