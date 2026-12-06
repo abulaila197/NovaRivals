@@ -3,7 +3,7 @@ import type { EffectId } from '@/features/rivals/effects';
 import { droneX, hash, platX, rng, Tower, type Drone, type Plat, type PlatKind } from './tower';
 import {
   ACCEL, BOOTS_BOUNCES, BOOTS_X, clamp, COMBO_MIN, COMBO_S, DECEL, DRONE_R, FALL_BACK, FL, FOLLOW, G, HALF, HERO_K, INNER_L, INNER_R, JETPACK_FLOORS, JETPACK_S,
-  JUMP, JUMP_RUN, MAX_VX, LAND_HOLD, DRAG_GAIN, DRAG_MAX, DRAG_FOLLOW, METER_FULL, rise, SAFE_S, SPRING_JUMP, STOMP_JUMP, WALL_KEEP,
+  JUMP, JUMP_RUN, MAX_VX, LAND_HOLD, DRAG_GAIN, DRAG_MAX, DRAG_FOLLOW, METER_FULL, rise, SAFE_S, SPRING_JUMP, STOMP_JUMP, WALL_KEEP, BIG_JUMP_FLOORS, dFree, THEME_EVERY,
 } from './tune';
 
 /**
@@ -45,6 +45,8 @@ export const NPL = 30;
 export const ND = 3;
 export const NBO = 5;
 export const NPA = 40;
+/** the big-jump trail: ghost copies of the character behind it */
+export const NGH = 5;
 export type Snap = {
   /** platforms: x, top y, w, alpha, drop (breaking), wobble */
   pl: number[];
@@ -53,6 +55,8 @@ export type Snap = {
   bo: number[];
   pa: number[];
   pc: string[];
+  /** the big-jump ghosts: x, y, turn (rad), alpha */
+  gh: number[];
   /** camera bottom (world y), view height, power: index+1, progress 0..1, start floor y, meter 0..1, shield on, boots left, jet on, safe blink */
   cam: number;
   vh: number;
@@ -108,6 +112,11 @@ export class Engine {
   stunUntil = 0;
   knockUntil = 0;
   spin = 0;
+  /** a big jump (BIG_JUMP_FLOORS+ floors) spins once over its rise and leaves a trail */
+  private spinRate = 1.4;
+  bigUntil = -1;
+  private ghosts: number[] = [];
+  private ghostT = 0;
   landedAt = -9;
   goalHit = false;
   hex: Hex | null = null;
@@ -144,7 +153,7 @@ export class Engine {
 
   /** difficulty at floor f */
   D(f: number) {
-    if (this.opts.kind === 'free') return f < 15 ? 0 : Math.min(1.3, (f - 15) / 260);
+    if (this.opts.kind === 'free') return dFree(f);
     if (this.opts.kind === 'tutorial') return 0;
     return clamp(this.D0 + f * 0.002, 0, 1.3);
   }
@@ -216,7 +225,7 @@ export class Engine {
   }
 
   // ---------- helpers and power ----------
-  springBoots() { this.springLeft += BOOTS_BOUNCES; this.events.push({ type: 'helper', id: 'spring' }); this.pop('skySpringOn', this.x, this.y + 90, 'gold'); }
+  springBoots() { this.springLeft += BOOTS_BOUNCES; this.events.push({ type: 'helper', id: 'spring' }); }
   jetpack() {
     if (this.lift) return false;
     this.lift = { kind: 'jetpack', until: this.t + JETPACK_S, vy: (JETPACK_FLOORS * FL) / JETPACK_S, from: this.y };
@@ -236,7 +245,7 @@ export class Engine {
     const f = Math.floor(this.y / FL);
     const lift = (floors: number, s: number) => { this.lift = { kind: id, until: this.t + s, vy: (floors * FL) / s, from: this.y }; };
     switch (id) {
-      case 'zap': this.vy = Math.sqrt(2 * G * 8 * FL); this.spin = 1; this.burst(this.x, this.y, '#FFE45C', 18); break;
+      case 'zap': this.vy = Math.sqrt(2 * G * 8 * FL); this.spin = 1; this.spinRate = 1.4; this.burst(this.x, this.y, '#FFE45C', 18); break;
       case 'bubble': lift(6, POWER_S.bubble); break;
       case 'tailwind': lift(10, POWER_S.tailwind); break;
       case 'rocket': lift(12, POWER_S.rocket); break;
@@ -348,12 +357,21 @@ export class Engine {
       this.y = this.holdY;
     } else {
       // the hold ends with the bounce (unless something else launched you meanwhile: a power, a stomp, a respawn)
-      if (this.holdUntil > 0) { if (this.vy === 0) this.vy = this.holdV; this.holdUntil = -1; }
+      if (this.holdUntil > 0) { if (this.vy === 0) { this.vy = this.holdV; this.launch(g); } this.holdUntil = -1; }
       this.vy -= g * dt;
       this.y += this.vy * dt;
       if (this.vy < 0 && this.t >= this.knockUntil) this.landCheck(py, jumpX);
     }
-    this.spin = Math.max(0, this.spin - dt * 1.4);
+    this.spin = Math.max(0, this.spin - dt * this.spinRate);
+    // the big-jump trail: a ghost every 35 ms while it lasts, and a few gold sparks
+    if (this.t < this.bigUntil) {
+      if (this.t - this.ghostT > 0.035) {
+        this.ghostT = this.t;
+        this.ghosts.push(this.x, this.y, this.spin > 0 ? (1 - this.spin) * Math.PI * 2 * this.face : 0, this.t);
+        if (this.ghosts.length > NGH * 4) this.ghosts.splice(0, 4);
+        if (!this.headless && this.rand() < 0.5) this.parts.push({ x: this.x + (this.rand() - 0.5) * 30 * HERO_K, y: this.y + 28 * HERO_K, vx: (this.rand() - 0.5) * 60, vy: -40 - this.rand() * 60, r: 2.2 + this.rand() * 2, life: 0.4, age: 0, c: this.rand() < 0.5 ? '#FFD23F' : '#FFFFFF' });
+      }
+    } else if (this.ghosts.length && this.t - this.ghosts[this.ghosts.length - 1] > 0.2) this.ghosts = [];
 
     // drones: stomp from above, a side touch knocks you down
     for (const d of this.dronesNear()) {
@@ -365,7 +383,6 @@ export class Engine {
           d.dead = this.t;
           this.vy = STOMP_JUMP * jumpX;
           this.events.push({ type: 'stomp' });
-          this.pop('skyStomp', d.x0, d.y + 70, 'combo');
           this.addMeter(2);
           this.burst(droneX(d, this.pt), d.y, '#9B7BFF', 16);
         } else if (!this.lift && this.t > this.knockUntil && this.t > this.safeUntil) {
@@ -405,7 +422,7 @@ export class Engine {
     // falling off the bottom
     if (this.y < this.cam - 40) {
       if (this.powerIs('wall')) { this.y = this.cam - 30; this.vy = SPRING_JUMP; this.burst(this.x, this.cam, '#7FB2FF', 16); }
-      else if (this.shield) { this.shield = false; this.y = this.cam - 30; this.vy = SPRING_JUMP; this.events.push({ type: 'saved' }); this.pop('skySaved', this.x, this.cam + 120, 'shield'); }
+      else if (this.shield) { this.shield = false; this.y = this.cam - 30; this.vy = SPRING_JUMP; this.events.push({ type: 'saved' }); }
       else this.fall();
     }
     // particles
@@ -448,7 +465,7 @@ export class Engine {
       if (!this.landable(p)) continue;
       this.y = p.y;
       let v = (JUMP + JUMP_RUN * Math.abs(this.vx)) * jumpX;
-      if (p.kind === 'spring' || p.kind === 'mate') { v = SPRING_JUMP * jumpX; this.events.push({ type: 'spring' }); this.pop('skySpring', this.x, p.y + 90, 'gold'); }
+      if (p.kind === 'spring' || p.kind === 'mate') { v = SPRING_JUMP * jumpX; this.events.push({ type: 'spring' }); }
       else if (this.springLeft > 0) { this.springLeft -= 1; v = Math.max(v * BOOTS_X, SPRING_JUMP * 0.9 * jumpX); this.events.push({ type: 'spring' }); }
       if (p.kind === 'once' && !this.powerIs('visor')) { p.gone = this.t; this.burst(x + w / 2, p.y, '#FFFFFF', 8); }
       // the feet stay on the plank for a moment (the squash), then launch
@@ -470,12 +487,25 @@ export class Engine {
         this.comboFloors += gained;
         this.comboT = this.t;
         this.addMeter(gained - 1);
-        if (gained >= 4) this.spin = 1;
-        if (this.combo >= 2) { this.events.push({ type: 'combo', n: this.combo, floors: this.comboFloors }); this.pop('skyCombo', this.x, p.y + 80, 'combo', this.combo >= 5); }
+        if (this.combo >= 2) this.events.push({ type: 'combo', n: this.combo, floors: this.comboFloors });
       } else if (this.combo && gained >= 0) this.endCombo();
       this.lastFloor = Math.max(this.lastFloor, f);
       this.reachFloor(f);
       return;
+    }
+  }
+
+  /** the feet leave the plank: a bounce that will climb BIG_JUMP_FLOORS or more spins once on the way up */
+  private launch(g: number) {
+    const v = this.vy;
+    if (v <= 0) return;
+    const up = (v * v) / (2 * g);
+    if (Math.floor((this.y + up) / FL) - Math.floor(this.y / FL + 0.01) >= BIG_JUMP_FLOORS) {
+      const rise = v / g;
+      this.spin = 1;
+      this.spinRate = 1 / Math.max(0.35, rise * 0.9);
+      this.bigUntil = this.t + rise;
+      this.ghostT = 0;
     }
   }
 
@@ -494,9 +524,11 @@ export class Engine {
 
   private reachFloor(f: number) {
     if (f > this.best) {
+      const crossed = Math.floor(f / THEME_EVERY) > Math.floor(this.best / THEME_EVERY);
       this.best = f;
       this.events.push({ type: 'floor', best: f });
-      if (f % 10 === 0) this.pop('skyFloor', 195, f * FL + 60, 'plain', false, f);
+      // the only text on the field: a floor milestone (a new theme starts there), in the middle of the screen
+      if (crossed) this.pop('skyFloor', 195, 0, 'gold', true, Math.floor(f / THEME_EVERY) * THEME_EVERY);
       if (!this.goalHit && f >= this.goal) { this.goalHit = true; this.events.push({ type: 'goal' }); }
     }
     if (this.lift) this.lastFloor = Math.max(this.lastFloor, f);
@@ -599,7 +631,17 @@ export class Engine {
       this.shield ? 1 : 0,
       this.springLeft,
     ];
-    return { pl, ch, dr, bo, pa, pc, cam: this.cam, vh: this.vh, pw, t: this.t };
+    const gh = new Array(NGH * 4).fill(0);
+    const ng = this.ghosts.length / 4;
+    for (let i = 0; i < ng; i++) {
+      const j = i * 4;
+      const age = this.t - this.ghosts[j + 3];
+      gh[j] = this.ghosts[j];
+      gh[j + 1] = this.ghosts[j + 1];
+      gh[j + 2] = this.ghosts[j + 2];
+      gh[j + 3] = Math.max(0, 0.42 * ((i + 1) / ng) * (1 - age / 0.35));
+    }
+    return { pl, ch, dr, bo, pa, pc, gh, cam: this.cam, vh: this.vh, pw, t: this.t };
   }
 }
 

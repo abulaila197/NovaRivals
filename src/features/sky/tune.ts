@@ -70,8 +70,9 @@ export const SAFE_S = 1.2;
  * Difficulty D (0 warm-up .. 1 hard, 1.3 in a very long Free play climb). Free play grows with the floor you reached;
  * a match tower of level n starts at dMatch(n) and grows a little with height.
  */
-export const dFree = (floor: number) => (floor < 15 ? 0 : Math.min(1.3, (floor - 15) / 260));
-export const dMatch = (n: number) => 0.06 + 0.1 * (clamp(n, 1, 9) - 1);
+// Yazan 2026-12-06: harder (fewer, narrower planks sooner)
+export const dFree = (floor: number) => (floor < 10 ? 0 : Math.min(1.3, (floor - 10) / 180));
+export const dMatch = (n: number) => 0.1 + 0.11 * (clamp(n, 1, 9) - 1);
 export const D_MATCH_CLIMB = 0.002; // per floor
 
 /** match goals: floors to reach for tower levels 1..9 */
@@ -79,7 +80,7 @@ export const GOALS = [40, 55, 70, 90, 110, 130, 150, 175, 200];
 export const goalOf = (n: number) => GOALS[clamp(Math.round(n), 1, 9) - 1];
 
 /** platforms: width by D (units), the floor each kind opens at (Yazan 2026-12-06: twice as early as before), and its share */
-export const platW = (D: number) => lerp(104, 64, D);
+export const platW = (D: number) => lerp(96, 58, D);
 export const KINDS = {
   /** breaks when you land: you fall through (a decoy, never the only way up) */
   break: { from: 10, p: (D: number) => lerp(0.1, 0.26, D) },
@@ -90,6 +91,13 @@ export const KINDS = {
   /** a spring on it */
   spring: { from: 5, p: () => 0.05 },
 } as const;
+/** empty floors (no plank to stand on, jump over it) from this floor, never two in a row (Yazan 2026-12-06) */
+export const GAP_FROM = 25;
+export const gapP = (D: number) => clamp(0.1 + D * 0.22, 0, 0.34);
+/** a theme (sky, walls, planks) for every THEME_EVERY floors: Morning, Sunset, Night, Space, Aurora, then round again */
+export const THEME_EVERY = 50;
+/** a bounce that will climb this many floors or more spins with a trail (Icy-style) */
+export const BIG_JUMP_FLOORS = 4;
 /** every 10th floor is a full number floor (a landmark), narrower from D 0.6 */
 export const numberFloorW = (D: number) => (D < 0.6 ? INNER_R - INNER_L - 30 : lerp(INNER_R - INNER_L - 30, 150, (D - 0.6) / 0.6));
 /** drones: from floor 30, one every so many floors */

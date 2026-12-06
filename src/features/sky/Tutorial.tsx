@@ -22,7 +22,7 @@ import { soundOf } from './PlayArea';
 const LESSONS: StringKey[] = ['skyTut1', 'skyTut2', 'skyTut3', 'skyTut4'];
 
 /** Sky Tower's How to play: hands-on, on a calm tower. Drag right, drag left, swipe into a wall, then climb to
- * floor 15 with the screen rising (no hearts: a fall just puts you back). */
+ * 15 more floors with the screen rising (no hearts: a fall just puts you back). */
 export function SkyTutorial({ onDone, onBack }: { onDone: () => void; onBack?: () => void }) {
   const { k, W, H } = useFrame();
   const insets = useSafeAreaInsets();
@@ -35,7 +35,9 @@ export function SkyTutorial({ onDone, onBack }: { onDone: () => void; onBack?: (
   const stepRef = useRef(0);
   stepRef.current = step;
   const finished = step >= LESSONS.length;
-  const next = () => { play('place'); held.current = 0; setStep((x) => { const n = x + 1; if (n === 3) engine.noRise = false; return n; }); };
+  // lesson 4 counts 15 floors from where it starts (Yazan 2026-12-06: climbing past 15 during lessons 1-3 left it stuck)
+  const climbFrom = useRef(0);
+  const next = () => { play('place'); held.current = 0; setStep((x) => { const n = x + 1; if (n === 3) { engine.noRise = false; climbFrom.current = engine.best; } return n; }); };
 
   // lessons 1 and 2 pass after about half a second of dragging the right way (checked on a timer, not on game events)
   useEffect(() => {
@@ -43,6 +45,7 @@ export function SkyTutorial({ onDone, onBack }: { onDone: () => void; onBack?: (
       const s0 = stepRef.current;
       const want = s0 === 0 ? 1 : s0 === 1 ? -1 : 0;
       if (want && engine.dragging && engine.vx * want > 120) { held.current += 1; if (held.current >= 8) next(); }
+      if (s0 === 3 && engine.best >= climbFrom.current + 15) next();
     }, 60);
     return () => clearInterval(id);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -52,7 +55,6 @@ export function SkyTutorial({ onDone, onBack }: { onDone: () => void; onBack?: (
     const s = stepRef.current;
     for (const e of ev) {
       if (s === 2 && e.type === 'wall') next();
-      if (s === 3 && e.type === 'goal') next();
     }
   };
 

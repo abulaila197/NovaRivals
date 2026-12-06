@@ -222,10 +222,10 @@ export function useSkyPower(engine: Engine, blocked: boolean, say: (s: string) =
 
 /**
  * One Sky Tower round in a match or Co-op: race to the tower's goal floor (Yazan 2026-12-02). The whole screen is the
- * field; the mode's header sits on top. A fall costs a heart and 5 floors. Rival effects change the physics for their
+ * field; the mode's header sits on top. A fall costs 5 floors (no hearts). Rival effects change the physics for their
  * time (never only a picture), and lock your power and helpers.
  */
-export function SkyPlayArea({ k, W, top, hudY, height, level, hearts, setHearts, onOutOfHearts, locked, paused, boardFx, onSolved, onAction, assistTick }: GamePlayProps<SkyLevel>) {
+export function SkyPlayArea({ k, W, top, hudY, height, level, locked, paused, boardFx, onSolved, onAction, assistTick }: GamePlayProps<SkyLevel>) {
   const { H } = useFrame();
   const { t, isRTL } = useI18n();
   const you = useYou();
@@ -234,10 +234,6 @@ export function SkyPlayArea({ k, W, top, hudY, height, level, hearts, setHearts,
   const reached = useRef(0);
   const solved = useRef(false);
   const mistakes = useRef(0);
-  const heartsRef = useRef(hearts);
-  heartsRef.current = hearts;
-  const [waitHeart, setWaitHeart] = useState(false);
-  useEffect(() => { if (hearts > 0) setWaitHeart(false); }, [hearts]);
   const helpers = useSkyHelpers(engine, (h) => onAction?.({ kind: 'helper', helper: h }));
   const power = useSkyPower(engine, !!boardFx, helpers.say);
 
@@ -255,13 +251,10 @@ export function SkyPlayArea({ k, W, top, hudY, height, level, hearts, setHearts,
         play('win');
         onSolved({ mistakes: mistakes.current });
       } else if (e.type === 'fall' && !solved.current) {
+        // no hearts (Yazan 2026-12-06): the fall itself costs the time of 5 floors
         mistakes.current += 1;
         onAction?.({ kind: 'wrong' });
         helpers.say(t('skyFell'));
-        const h = Math.max(0, heartsRef.current - 1);
-        heartsRef.current = h;
-        setHearts(h);
-        if (h <= 0) { setWaitHeart(true); onOutOfHearts(); }
       }
     }
   };
@@ -269,7 +262,7 @@ export function SkyPlayArea({ k, W, top, hudY, height, level, hearts, setHearts,
   // Co-op: the teammate drops a spring under you
   useEffect(() => { if (assistTick && !solved.current) engine.mateSpring(); }, [assistTick]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const running = !paused && !waitHeart && !helpers.sheet && !(locked && !boardFx) && !solved.current;
+  const running = !paused && !helpers.sheet && !(locked && !boardFx) && !solved.current;
   const canUse = running && !boardFx;
   const helpH = 72 * k;
   const helpY = top + height - helpH;

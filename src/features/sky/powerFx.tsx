@@ -29,7 +29,8 @@ export const POWER_LOOK: Record<PowerId, { a: string; b: string }> = {
 };
 const BROWN = '#4A2A18';
 
-type P = { sv: SharedValue<Snap>; sc: number; offX: number; W: number; H: number; k: number };
+/** cam: the camera as drawn (glided on the UI thread, Field.tsx); the snapshot's camera if not given */
+type P = { sv: SharedValue<Snap>; sc: number; offX: number; W: number; H: number; k: number; cam?: SharedValue<number> };
 
 /** Angel Wings and the Bubble sit BEHIND the character (`behind` layer, drawn before it); every other power in front */
 const BEHIND: PowerId[] = ['wings'];
@@ -43,11 +44,11 @@ export function PowerFx({ char, behind, ...p }: P & { char: CharId; behind?: boo
 /** a box centred on the character, shown only while its power plays */
 function useOnHero(p: P, id: PowerId, size: number, dy = 0) {
   const idx = POWER_IDS.indexOf(id) + 1;
-  const { sv, sc, offX, H } = p;
+  const { sv, sc, offX, H, cam } = p;
   return useAnimatedStyle(() => {
     const on = sv.value.pw[0] === idx;
     const c = sv.value.ch;
-    return { opacity: on ? 1 : 0, transform: [{ translateX: offX + c[0] * sc - size / 2 }, { translateY: H - (c[1] - sv.value.cam) * sc - 37 * HERO_K * sc - size / 2 + dy * HERO_K * sc }] };
+    return { opacity: on ? 1 : 0, transform: [{ translateX: offX + c[0] * sc - size / 2 }, { translateY: H - (c[1] - (cam ? cam.value : sv.value.cam)) * sc - 37 * HERO_K * sc - size / 2 + dy * HERO_K * sc }] };
   });
 }
 function useSpin(sv: SharedValue<Snap>, speed: number) {
@@ -150,12 +151,12 @@ function GearFx(p: P & { id: PowerId }) {
 }
 
 function Claw(p: P & { id: PowerId }) {
-  const { sv, sc, offX, H } = p;
+  const { sv, sc, offX, H, cam } = p;
   const L = POWER_LOOK.claw;
   const idx = POWER_IDS.indexOf(p.id) + 1;
   const st = useAnimatedStyle(() => {
     const c = sv.value.ch;
-    const y = H - (c[1] - sv.value.cam) * sc - 70 * HERO_K * sc;
+    const y = H - (c[1] - (cam ? cam.value : sv.value.cam)) * sc - 70 * HERO_K * sc;
     return { opacity: sv.value.pw[0] === idx ? 1 : 0, height: Math.max(0, y), transform: [{ translateX: offX + c[0] * sc - 30 * sc }] };
   });
   return (

@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { View } from 'react-native';
 import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 import type { Snap } from './engine';
 
 const BROWN = '#4A2A18';
@@ -10,7 +10,7 @@ const BROWN = '#4A2A18';
  * The plank that breaks under you (Yazan 2026-12-02: redo it professionally). It is drawn as two real halves that
  * meet at a jagged crack; when you land on it they snap apart, spin and fall, with wood chips (engine bursts).
  * Two looks for review: 'crack' (fresh wood, split by a dark jagged crack with splinters) and 'worn' (old dark wood,
- * nails, sagging in the middle).
+ * nails, sagging in the middle). Flat: no shine strip on top (Yazan 2026-12-06).
  */
 export type BreakLook = 'crack' | 'worn';
 let LOOK: BreakLook = 'worn';
@@ -63,7 +63,6 @@ export const BreakPlank = memo(function BreakPlank({ i, w, h, seed, sv, sc }: { 
       <Path d={which === 'l' ? left : rightPath} fill={body} stroke={BROWN} strokeWidth={sw} strokeLinejoin="round" />
       {which === 'l' ? (
         <>
-          <Rect x={r * 0.7} y={2 * sc} width={Math.max(2, pts[0][0] - r * 0.7 - 4 * sc)} height={Math.max(2, h * 0.24)} rx={h * 0.12} fill={top} />
           {grain(r, c - 8 * sc)}
           {worn ? <Circle cx={r + 3 * sc} cy={h * 0.55} r={1.8 * sc} fill={BROWN} /> : null}
           {/* splinters sticking up and down at the crack */}
@@ -71,7 +70,6 @@ export const BreakPlank = memo(function BreakPlank({ i, w, h, seed, sv, sc }: { 
         </>
       ) : (
         <>
-          <Rect x={pts[0][0] + 5 * sc} y={2 * sc} width={Math.max(2, w - r * 0.7 - pts[0][0] - 5 * sc)} height={Math.max(2, h * 0.24)} rx={h * 0.12} fill={top} />
           {grain(c + 8 * sc, w - r)}
           {worn ? <Circle cx={w - r - 3 * sc} cy={h * 0.55} r={1.8 * sc} fill={BROWN} /> : null}
           {!worn ? <Path d={`M${pts[4][0] - 1 * sc} ${h} L${pts[4][0] + 2 * sc} ${h + 4.5 * sc} L${pts[4][0] + 5 * sc} ${h}`} fill={body} stroke={BROWN} strokeWidth={1.6 * sc} strokeLinejoin="round" /> : null}

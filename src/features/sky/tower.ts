@@ -1,9 +1,9 @@
-import { DRONE_FROM, DRONE_R, droneGap, FL, INNER_L, INNER_R, KINDS, numberFloorW, platW, clamp } from './tune';
+import { DRONE_FROM, DRONE_R, droneGap, FL, GAP_FROM, gapP, INNER_L, INNER_R, KINDS, numberFloorW, platW, clamp } from './tune';
 
 /**
  * A Sky Tower tower: the same seed always builds the same platforms, floor by floor, so you and the rival climb the
  * same tower and the bot can time it (profile.ts). Floors are built only when the camera gets near them.
- * Every floor has one platform you can stand on, except a planned gap (never two in a row, and only from D 0.3);
+ * Every floor has one platform you can stand on, except a planned gap (never two in a row, from floor GAP_FROM);
  * breaking platforms are decoys added next to it, never the only way up.
  */
 export type PlatKind = 'ground' | 'number' | 'plain' | 'break' | 'once' | 'move' | 'spring' | 'pad' | 'stair' | 'bridge' | 'mate';
@@ -84,7 +84,7 @@ export class Tower {
       this.mid.set(i, x0 + w / 2);
     } else {
       const prevGap = this.gap.get(i - 1) ?? false;
-      const isGap = !prevGap && (i + 1) % 10 !== 0 && D > 0.3 && r() < lerpP(D);
+      const isGap = !prevGap && (i + 1) % 10 !== 0 && i >= GAP_FROM && i !== this.goal - 1 && r() < gapP(D);
       this.gap.set(i, isGap);
       const prevMid = this.mid.get(i - 1) ?? this.mid.get(i - 2) ?? (INNER_L + INNER_R) / 2;
       const w = clamp(platW(D) * (0.85 + r() * 0.3), 56, 170);
@@ -143,7 +143,6 @@ export class Tower {
     return out;
   }
 }
-const lerpP = (D: number) => clamp(0.08 + (D - 0.3) * 0.3, 0, 0.3);
 
 /** where a platform's left edge is at time t */
 /** where a platform's left edge is at platform-clock time t (the clock stops during Argo's Time Freeze) */

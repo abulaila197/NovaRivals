@@ -6,9 +6,9 @@ import { Text } from '@/components/AppText';
 import { appear } from '@/theme/motion';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { GameHeader, HEARTS, useTopY } from '@/features/game/GameHeader';
+import { GameHeader, useTopY } from '@/features/game/GameHeader';
 import { useSparks } from '@/features/game/sparks';
-import { AdBadge, AdBreak, BigButton, BoxSheet, HeartIcon, Sheet, SheetTitle } from '@/features/game/ui';
+import { AdBadge, AdBreak, BigButton, BoxSheet, Sheet, SheetTitle } from '@/features/game/ui';
 import { BackToGames } from '@/features/game/ui';
 import { rollBox, useWallet, type BoxPrize } from '@/features/game/wallet';
 import { freePieces, RUN_PIECE_MIN } from '@/features/albums/data';
@@ -40,8 +40,8 @@ import { SkyTutorial } from './Tutorial';
 /** the game's own first character breaks into the first climb, this many seconds in (like level 1 of the other games) */
 const FIRST_CUT_IN_S = 22;
 
-/** Free play: an endless climb (Yazan 2026-12-02: no levels, your floor + best floor; a fall costs 1 of 3 hearts and
- * 5 floors; out of hearts, one ad continue per climb). The tower gets harder as you go up (tune.ts dFree). */
+/** Free play: an endless climb (Yazan 2026-12-02: no levels, your floor + best floor). No hearts (Yazan 2026-12-06):
+ * a fall ends the climb, with one ad continue per climb (back 5 floors). The tower gets harder as you go up (tune.ts dFree). */
 export function SkyFreePlay() {
   const { taught, setTaught, score: best, level } = useGameProgress('sky-tower');
   if (level === null) return <View style={{ flex: 1, backgroundColor: '#F3E5CC' }} />;
@@ -49,7 +49,7 @@ export function SkyFreePlay() {
   return <FreeRun best={best} />;
 }
 
-type Over = null | { kind: 'out' } | { kind: 'ad' } | { kind: 'end' } | { kind: 'box'; prize: BoxPrize; drops: Drop[] };
+type Over = null | { kind: 'fell' } | { kind: 'ad' } | { kind: 'end' } | { kind: 'box'; prize: BoxPrize; drops: Drop[] };
 
 function FreeRun({ best }: { best: number }) {
   const { k, W, H } = useFrame();
@@ -74,8 +74,6 @@ function FreeRun({ best }: { best: number }) {
   const lastPoint = useRef(0);
   useEffect(() => { timer.current.reset(); lastPoint.current = 0; }, [run]);
   const [score, setScore] = useState(0);
-  const [hearts, setHearts] = useState(HEARTS);
-  const heartsRef = useRef(HEARTS);
   const [over, setOver] = useState<Over>(null);
   const continued = useRef(false);
   const [paused, setPaused] = useState(false);
@@ -128,11 +126,7 @@ function FreeRun({ best }: { best: number }) {
     for (const e of ev) {
       if (e.type === 'floor') { setScore(e.best); lastPoint.current = engine.t; timer.current.act(engine.t); }
       else if (e.type === 'fall') {
-        helpers.say(t('skyFell'));
-        const h = Math.max(0, heartsRef.current - 1);
-        heartsRef.current = h;
-        setHearts(h);
-        if (h <= 0) { if (continued.current) endRun(); else setOver({ kind: 'out' }); }
+        if (continued.current) endRun(); else setOver({ kind: 'fell' });
       }
     }
   };
@@ -140,8 +134,6 @@ function FreeRun({ best }: { best: number }) {
   const { pay } = useSparks();
   const again = () => pay(() => {
     continued.current = false;
-    heartsRef.current = HEARTS;
-    setHearts(HEARTS);
     setScore(0);
     startBest.current = Math.max(startBest.current, engine.best);
     setOver(null);
@@ -174,31 +166,29 @@ function FreeRun({ best }: { best: number }) {
       >
         {/* your floor and best, top left */}
         <View pointerEvents="none" style={{ position: 'absolute', top: zoneTop + 2 * k, [isRTL ? 'right' : 'left']: 18 * k, alignItems: isRTL ? 'flex-end' : 'flex-start' }}>
-          <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 40 * k, lineHeight: 46 * k, color: C.brownDark, textShadowColor: 'rgba(255,248,236,0.9)', textShadowOffset: { width: 0, height: 2 * k }, textShadowRadius: 3 * k }}>{score.toLocaleString('en-US')}</Text>
-          <Text style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: (lang === 'ar' ? 24 : 18) * k, color: C.brownSoft }}>{`${t('best')} ${bestNow.toLocaleString('en-US')}`}</Text>
+          <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 40 * k, lineHeight: 46 * k, color: '#FFFFFF', textShadowColor: 'rgba(58,30,16,0.85)', textShadowOffset: { width: 0, height: 2 * k }, textShadowRadius: 4 * k }}>{score.toLocaleString('en-US')}</Text>
+          <Text style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: (lang === 'ar' ? 24 : 18) * k, color: '#FFFFFF', textShadowColor: 'rgba(58,30,16,0.8)', textShadowOffset: { width: 0, height: 1 * k }, textShadowRadius: 3 * k }}>{`${t('best')} ${bestNow.toLocaleString('en-US')}`}</Text>
         </View>
         <SkyToast k={k} W={W} y={zoneTop + 64 * k} toast={helpers.toast} />
         <HelperRow k={k} y={H - bottomPad - helpH} h={helpH} isRTL={isRTL} counts={helpers.wallet.helpers} label={(h) => t(h)} onPress={(h) => { if (canUse) helpers.press(h); else if (fx) helpers.say(t('skyPowerWait')); }} />
         {helpers.sheetEl(k)}
       </Field>
-      <GameHeader k={k} title={t('skyTower')} hearts={hearts} onBack={() => { setAskQuit(true); setPaused(true); }} onPause={() => { if (!over) setPaused(true); }} />
+      <GameHeader k={k} title={t('skyTower')} onBack={() => { setAskQuit(true); setPaused(true); }} onPause={() => { if (!over) setPaused(true); }} />
 
       {cast && caster ? <CutIn key={cast.at} k={k} W={W} side={caster} fromEnd line={cast.line} y={zoneTop + 110 * k} /> : null}
       {talk && caster ? <OpeningChat k={k} W={W} H={H} rival={caster} say={talk} y={zoneTop + 110 * k} onDone={() => setTalk(null)} /> : null}
 
-      {over?.kind === 'out' ? (
+      {over?.kind === 'fell' ? (
         <Sheet k={k}>
-          <SheetTitle k={k}>{t('outOfHearts')}</SheetTitle>
-          <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 * k }}>
-            {Array.from({ length: HEARTS }, (_, i) => <HeartIcon key={i} k={k} on={false} size={34} />)}
-          </View>
-          <BigButton k={k} tone="yellow" label={t('msKeepGoing')} icon={<AdBadge k={k} />} onPress={() => setOver({ kind: 'ad' })} />
+          <SheetTitle k={k}>{t('skyFellTitle')}</SheetTitle>
+          <Text style={{ textAlign: 'center', fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: C.brownSoft }}>{t('skyOneMore')}</Text>
+          <BigButton k={k} tone="yellow" label={t('skyKeepClimbing')} icon={<AdBadge k={k} />} onPress={() => setOver({ kind: 'ad' })} />
           <BigButton k={k} tone="cream" label={t('msRunOver')} onPress={endRun} />
           <BackToGames k={k} />
         </Sheet>
       ) : null}
-      {/* one ad continue per run: all 3 hearts back */}
-      {over?.kind === 'ad' ? <AdBreak k={k} onDone={(ok) => { if (!ok) { setOver({ kind: 'out' }); return; } continued.current = true; play('heart'); heartsRef.current = HEARTS; setHearts(HEARTS); setOver(null); }} /> : null}
+      {/* one ad continue per climb: on from 5 floors back (the engine already put you there) */}
+      {over?.kind === 'ad' ? <AdBreak k={k} onDone={(ok) => { if (!ok) { setOver({ kind: 'fell' }); return; } continued.current = true; play('heart'); helpers.say(t('skyFell')); setOver(null); }} /> : null}
       {over?.kind === 'end' ? (
         <Sheet k={k}>
           <SheetTitle k={k}>{ch ? (score > ch.p ? t('chWin') : t('chLoseScore').replace('{name}', ch.name)) : newBest ? t('msNewBest') : t('msRunOver')}</SheetTitle>
