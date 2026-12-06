@@ -153,7 +153,7 @@ export function Field({ engine, W, H, oy, k, blade, running, canCut, fx, onEvent
           <Laser sv={sv} W={W} H={zoneH} k={k} />
           {pops.map((p) => (
             <Animated.View key={p.id} entering={appear()} exiting={disappear()} style={{ position: 'absolute', left: Math.max(8 * k, Math.min(W - 228 * k, p.x - 110 * k)), top: Math.max(4 * k, p.y - 24 * k), width: 220 * k, alignItems: 'center' }}>
-              <Text numberOfLines={1} style={{ fontFamily: titleFont, fontSize: (p.big ? 30 : 22) * k, lineHeight: (p.big ? 44 : 32) * k, color: TONE[p.tone], textShadowColor: 'rgba(58,30,16,0.75)', textShadowOffset: { width: 0, height: 2 * k }, textShadowRadius: 4 * k }}>{p.text}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: titleFont, fontSize: (p.big ? 30 : 22) * k, lineHeight: (p.big ? 44 : 32) * k, color: TONE[p.tone], textShadowColor: 'rgba(58,30,16,0.75)', textShadowOffset: { width: 0, height: 2 * k }, textShadowRadius: 4 * k }}>{p.text}</Text>
             </Animated.View>
           ))}
         </View>

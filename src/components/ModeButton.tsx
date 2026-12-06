@@ -26,7 +26,7 @@ export function ModeButton({ k, h = 48, mode, label, onPress, locked }: { k: num
           <View style={{ flex: 1, borderRadius: r, borderWidth: 2.5 * k, borderColor: C.cream, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
             <LinearGradient colors={[c.top, c.bottom]} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
             <Text
-              numberOfLines={1}
+              numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}
               style={{
                 fontFamily: titleFont,
                 fontSize: (lang === 'ar' ? 20 : 21) * k,

@@ -100,7 +100,7 @@ export function TournamentScreen({ game, tier }: { game: GameDef<any>; tier: Tie
       <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
       <TopBar k={k} title={t('tournament')} />
       <View style={{ position: 'absolute', top: top - 6 * k, left: 0, right: 0 }}><TierCaption k={k} mode="tournament" tier={tier} /></View>
-      <Text numberOfLines={1} style={{ position: 'absolute', top: top + 20 * k, left: 0, right: 0, fontFamily: titleFont, fontSize: 22 * k, lineHeight: (lang === 'ar' ? 36 : 28) * k, color: C.brownDark, textAlign: 'center' }}>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ position: 'absolute', top: top + 20 * k, left: 0, right: 0, fontFamily: titleFont, fontSize: 22 * k, lineHeight: (lang === 'ar' ? 36 : 28) * k, color: C.brownDark, textAlign: 'center' }}>
         {finished ? t('champion') : T.out ? t('knockedOut') : stageName}
       </Text>
       <Bracket k={k} W={W} top={top + 62 * k} h={bracketH} T={T} sides={sides} />

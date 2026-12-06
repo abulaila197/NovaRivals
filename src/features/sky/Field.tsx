@@ -186,7 +186,7 @@ export function Field({ engine, W, H, oy, k, char, running, canSteer, fx, onEven
           <DangerEdge sv={sv} W={W} H={H} />
           {pops.map((p) => (
             <Animated.View key={p.id} entering={appear()} exiting={disappear()} style={{ position: 'absolute', left: Math.max(8 * k, Math.min(W - 248 * k, p.x - 120 * k)), top: Math.max(oy + 4 * k, Math.min(H - 160 * k, p.y - 30 * k)), width: 240 * k, alignItems: 'center' }}>
-              <Text numberOfLines={1} style={{ fontFamily: titleFont, fontSize: (p.big ? 34 : 26) * k, lineHeight: (p.big ? 48 : 38) * k, color: TONE[p.tone], textShadowColor: 'rgba(58,30,16,0.85)', textShadowOffset: { width: 0, height: 2 * k }, textShadowRadius: 3 * k }}>{p.text}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: titleFont, fontSize: (p.big ? 34 : 26) * k, lineHeight: (p.big ? 48 : 38) * k, color: TONE[p.tone], textShadowColor: 'rgba(58,30,16,0.85)', textShadowOffset: { width: 0, height: 2 * k }, textShadowRadius: 3 * k }}>{p.text}</Text>
             </Animated.View>
           ))}
         </View>

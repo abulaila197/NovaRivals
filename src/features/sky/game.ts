@@ -30,6 +30,7 @@ export const SKY_TOWER: GameDef<SkyLevel> = {
   doneKey: 'skyDone',
   CardArt: SkyCardArt,
   cardBg: require('../../../assets/images/sky-tower-card.webp'),
+  cardTint: '#BFA189',
   fullScreen: true,
   freeLabel: 'best',
 };

@@ -29,7 +29,7 @@ export function PriceTag({ k, text, green }: { k: number; text: string; green?: 
   const { heavyFont } = useI18n();
   return (
     <View style={{ backgroundColor: green ? '#76B761' : '#E46F73', borderRadius: 8 * k, paddingHorizontal: 6 * k }}>
-      <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 10.5 * k, lineHeight: 16 * k, color: '#fff', includeFontPadding: false }}>{text}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 10.5 * k, lineHeight: 16 * k, color: '#fff', includeFontPadding: false }}>{text}</Text>
     </View>
   );
 }
@@ -67,7 +67,7 @@ function Cell({ c, k, w }: { c: CharDef; k: number; w: number }) {
           </View>
         ) : null}
       </View>
-      <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 13 * k, lineHeight: 18 * k, color: locked ? C.brownSoft : C.brownMid, includeFontPadding: false, maxWidth: w - 4 * k }}>{label}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 13 * k, lineHeight: 18 * k, color: locked ? C.brownSoft : C.brownMid, includeFontPadding: false, maxWidth: w - 4 * k }}>{label}</Text>
       <Stars n={c.stars} size={11} k={k} />
       {locked ? <ProgressBar k={k} value={(player.progress[c.id] ?? 0) / steps} /> : null}
       {paid && c.unlock.kind === 'paid' ? <PriceTag k={k} text={t('shop')} /> : null}

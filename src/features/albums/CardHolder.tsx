@@ -110,8 +110,8 @@ export function CardHolder({ k, W, top, height, photos }: { k: number; W: number
         </Animated.View>
       </View>
       <Animated.View key={`n${photo.id}`} entering={appear()} style={{ alignItems: 'center' }}>
-        <Text numberOfLines={1} style={{ fontFamily: titleFont, fontSize: 26 * k, lineHeight: (ar ? 42 : 34) * k, color: C.brownDark }}>{photo.name[lang]}</Text>
-        {album ? <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: (ar ? 24 : 20) * k, color: C.brownSoft }}>{album.name[lang]}</Text> : null}
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: titleFont, fontSize: 26 * k, lineHeight: (ar ? 42 : 34) * k, color: C.brownDark }}>{photo.name[lang]}</Text>
+        {album ? <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: (ar ? 24 : 20) * k, color: C.brownSoft }}>{album.name[lang]}</Text> : null}
       </Animated.View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 22 * k }}>
         <Arrow k={k} dir={-1} off={atStart} onPress={() => go(-1)} label={t(isRTL ? 'next' : 'back')} />

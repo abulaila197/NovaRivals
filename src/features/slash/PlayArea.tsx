@@ -121,7 +121,7 @@ export function TargetPill({ k, W, mid, score, target }: { k: number; W: number;
       </Svg>
       <View style={{ flex: 1, gap: 2 * k }}>
         <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'baseline', gap: 4 * k }}>
-          <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 10 * k, lineHeight: (lang === 'ar' ? 16 : 13) * k, color: C.brownSoft }}>{t('score')}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 10 * k, lineHeight: (lang === 'ar' ? 16 : 13) * k, color: C.brownSoft }}>{t('score')}</Text>
           {/* separate pieces in a fixed row, so Arabic never shows "38 / 12" */}
           <View style={{ flexDirection: 'row' }}>
             {[`${Math.min(score, target)}`, ' / ', `${target}`].map((x, i) => <Text key={i} style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 13.5 * k, lineHeight: 16 * k, color: C.brownDark }}>{x}</Text>)}

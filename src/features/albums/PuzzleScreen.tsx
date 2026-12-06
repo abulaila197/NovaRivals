@@ -172,12 +172,12 @@ export function PuzzleScreen({ photo }: { photo: PhotoDef }) {
         <>
           <View style={{ position: 'absolute', left: trayX, top: trayY, width: trayW, height: trayH, borderRadius: 22 * k, backgroundColor: 'rgba(255,248,236,0.9)', borderWidth: 2.5 * k, borderColor: '#D9BC94' }}>
             <View style={{ height: labelH, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14 * k }}>
-              <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (ar ? 26 : 21) * k, color: C.brownMid }}>{waiting.length ? t('dragPieces') : t('newPieces')}</Text>
-              {more > 0 ? <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: (ar ? 24 : 20) * k, color: C.brownSoft }}>{t('morePieces').replace('{n}', String(more))}</Text> : null}
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (ar ? 26 : 21) * k, color: C.brownMid }}>{waiting.length ? t('dragPieces') : t('newPieces')}</Text>
+              {more > 0 ? <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: (ar ? 24 : 20) * k, color: C.brownSoft }}>{t('morePieces').replace('{n}', String(more))}</Text> : null}
             </View>
             {waiting.length ? null : (
               <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 12 * k }}>
-                <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 16 * k, lineHeight: (ar ? 28 : 22) * k, color: C.brownSoft }}>{t('winForPieces')}</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 16 * k, lineHeight: (ar ? 28 : 22) * k, color: C.brownSoft }}>{t('winForPieces')}</Text>
               </View>
             )}
           </View>

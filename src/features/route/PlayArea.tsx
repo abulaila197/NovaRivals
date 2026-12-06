@@ -566,7 +566,7 @@ function HexChip({ k, S, char, text, font, isRTL, lang }: { k: number; S: number
   return (
     <Animated.View entering={appear()} pointerEvents="none" style={[{ position: 'absolute', bottom: -16 * k, alignSelf: 'center', left: S * 0.12, right: S * 0.12, height: 34 * k, borderRadius: 17 * k, backgroundColor: char === 'vex' ? '#6B4A2A' : '#2E6F9E', flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'center', gap: 6 * k, borderWidth: 2 * k, borderColor: '#FFFFFF' }, st]}>
       <Image source={CHAR_BY_ID[char].stamp} style={{ width: 26 * k, height: 26 * k }} contentFit="contain" />
-      <Text numberOfLines={1} style={{ fontFamily: font, fontSize: 14 * k, lineHeight: (lang === 'ar' ? 24 : 19) * k, color: '#FFFFFF' }}>{text}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: font, fontSize: 14 * k, lineHeight: (lang === 'ar' ? 24 : 19) * k, color: '#FFFFFF' }}>{text}</Text>
     </Animated.View>
   );
 }

@@ -29,6 +29,7 @@ export const METEOR_SLASH: GameDef<SlashLevel> = {
   doneKey: 'slashDone',
   CardArt: SlashCardArt,
   cardBg: require('../../../assets/images/meteor-slash-card.webp'),
+  cardTint: '#C8A1B8',
   fullScreen: true,
   freeLabel: 'best',
 };

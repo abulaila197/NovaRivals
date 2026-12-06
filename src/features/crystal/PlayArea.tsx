@@ -472,7 +472,7 @@ export function PowerBanner({ k, size, char, name, font, isRTL }: { k: number; s
     <Animated.View entering={appear()} exiting={disappear()} pointerEvents="none" style={{ position: 'absolute', top: size * 0.36, left: 0, width: size, height: 74 * k, justifyContent: 'center', alignItems: 'center' }}>
       <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 * k, backgroundColor: 'rgba(58,30,16,0.9)', borderRadius: 37 * k, paddingHorizontal: 18 * k, height: 70 * k, borderWidth: 3 * k, borderColor: '#F6B73C' }}>
         <Image source={FACES[char]} style={{ width: 56 * k, height: 56 * k }} contentFit="contain" transition={0} />
-        <Text numberOfLines={1} style={{ fontFamily: font, fontSize: 22 * k, lineHeight: 32 * k, color: '#FFE9B8' }}>{name}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: font, fontSize: 22 * k, lineHeight: 32 * k, color: '#FFE9B8' }}>{name}</Text>
       </View>
     </Animated.View>
   );

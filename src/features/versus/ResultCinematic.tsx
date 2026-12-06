@@ -148,8 +148,8 @@ function SidePanel({ art, k, x, w, H, side, stage, isPlayer, youLabel, rounds, l
       <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#2A160B' }, dimSt]} />
       {/* name + label */}
       <View style={{ position: 'absolute', top: H * 0.075, left: 10 * k, right: 10 * k, alignItems: 'center' }}>
-        <Text numberOfLines={1} style={{ fontFamily: lang === 'ar' ? 'BalooBhaijaan2_800ExtraBold' : numFont, fontSize: 22 * k, lineHeight: (lang === 'ar' ? 34 : 28) * k, color: '#FFFFFF', textShadowColor: 'rgba(0,0,0,0.3)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0 }}>{isPlayer ? youLabel : side.who.name[lang]}</Text>
-        {label ? <Text numberOfLines={1} style={{ fontFamily: 'Baloo2_700Bold', fontSize: 12 * k, color: 'rgba(255,255,255,0.85)' }}>{label}</Text> : null}
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: lang === 'ar' ? 'BalooBhaijaan2_800ExtraBold' : numFont, fontSize: 22 * k, lineHeight: (lang === 'ar' ? 34 : 28) * k, color: '#FFFFFF', textShadowColor: 'rgba(0,0,0,0.3)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0 }}>{isPlayer ? youLabel : side.who.name[lang]}</Text>
+        {label ? <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: 'Baloo2_700Bold', fontSize: 12 * k, color: 'rgba(255,255,255,0.85)' }}>{label}</Text> : null}
       </View>
       {/* big score */}
       <View style={{ position: 'absolute', top: H * 0.13, left: 0, right: 0, alignItems: 'center' }}>

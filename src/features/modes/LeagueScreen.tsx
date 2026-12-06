@@ -116,7 +116,7 @@ export function LeagueScreen({ game, tier }: { game: GameDef<any>; tier: Tier })
       <TopBar k={k} title={t('league')} />
       <View style={{ position: 'absolute', top: top - 6 * k, left: (W - listW) / 2, width: listW }}>
         <TierCaption k={k} mode="league" tier={tier} />
-        <Text numberOfLines={1} style={{ fontFamily: titleFont, fontSize: 22 * k, lineHeight: (lang === 'ar' ? 36 : 28) * k, color: C.brownDark, textAlign: 'center', marginBottom: 8 * k }}>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: titleFont, fontSize: 22 * k, lineHeight: (lang === 'ar' ? 36 : 28) * k, color: C.brownDark, textAlign: 'center', marginBottom: 8 * k }}>
           {L.done ? t('leaderboard') : `${t('game')} ${L.day + 1}/7`}
         </Text>
         <View style={{ height: rowH * 8 + 7 * 6 * k }}>
@@ -179,7 +179,7 @@ function TableRowView({ k, w, h, gap, from, to, side, isYou, pts, wl, isRTL, you
     <Animated.View style={[{ position: 'absolute', left: 0, width: w, height: h, borderRadius: 16 * k, backgroundColor: isYou ? '#FFE7A8' : C.cream, flexDirection: dir, alignItems: 'center', paddingHorizontal: 12 * k, gap: 10 * k, boxShadow: `0px ${2 * k}px ${8 * k}px ${C.shadow}` }, st]}>
       <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 20 * k, width: 26 * k, textAlign: 'center', color: to === 0 ? '#C99A1E' : C.brownSoft }}>{to + 1}</Text>
       <Image source={FACES[side.char]} style={{ width: 40 * k, height: 40 * k }} contentFit="contain" transition={0} />
-      <Text numberOfLines={1} style={{ flex: 1, fontFamily: heavyFont, fontSize: 17 * k, lineHeight: (lang === 'ar' ? 28 : 22) * k, color: C.brownDark, textAlign: isRTL ? 'right' : 'left' }}>{isYou ? youLabel : side.name[lang]}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ flex: 1, fontFamily: heavyFont, fontSize: 17 * k, lineHeight: (lang === 'ar' ? 28 : 22) * k, color: C.brownDark, textAlign: isRTL ? 'right' : 'left' }}>{isYou ? youLabel : side.name[lang]}</Text>
       {moved ? (
         <Animated.Text entering={appear(1150)} style={{ fontFamily: 'Baloo2_800ExtraBold', fontSize: 14 * k, color: to < from ? '#4F9A3A' : '#C0573F' }}>{to < from ? `▲${from - to}` : `▼${to - from}`}</Animated.Text>
       ) : null}

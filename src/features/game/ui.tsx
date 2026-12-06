@@ -97,7 +97,7 @@ export function BigButton({ k, label, onPress, tone = 'green', icon }: { k: numb
             <LinearGradient colors={[c.top, c.bottom]} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
             {/* the icon sits in its own View so it paints above the gradient (on web an absolute layer covers a bare svg) */}
             {icon ? <View>{icon}</View> : null}
-            <Text numberOfLines={1} style={{ fontFamily: titleFont, fontSize: (lang === 'ar' ? 19 : 20) * k, lineHeight: (lang === 'ar' ? 30 : 26) * k, color: C.brownDark, includeFontPadding: false, marginTop: lang === 'ar' ? 4 * k : 0 }}>{label}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: titleFont, fontSize: (lang === 'ar' ? 19 : 20) * k, lineHeight: (lang === 'ar' ? 30 : 26) * k, color: C.brownDark, includeFontPadding: false, marginTop: lang === 'ar' ? 4 * k : 0 }}>{label}</Text>
           </View>
         </View>
       )}
@@ -135,9 +135,10 @@ export function Sheet({ k, children, onClose }: { k: number; children: ReactNode
   );
 }
 
+/** Pop-up title: shrinks a little, then wraps to a 2nd line, so it is never cut off (Yazan 2026-12-06). */
 export function SheetTitle({ k, children }: { k: number; children: string }) {
   const { titleFont, lang } = useI18n();
-  return <Text numberOfLines={1} style={{ fontFamily: titleFont, fontSize: 26 * k, lineHeight: (lang === 'ar' ? 40 : 32) * k, color: C.brownDark, textAlign: 'center', includeFontPadding: false }}>{children}</Text>;
+  return <Text numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontFamily: titleFont, fontSize: 26 * k, lineHeight: (lang === 'ar' ? 40 : 32) * k, color: C.brownDark, textAlign: 'center', includeFontPadding: false }}>{children}</Text>;
 }
 
 /** Line loader that fills once over `ms` (never a spinner). */

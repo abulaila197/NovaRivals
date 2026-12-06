@@ -25,7 +25,7 @@ export function StampButton({ k, source, label, onPress, badge }: { k: number; s
       <Image source={source} style={{ width: 60 * k + 2 * pad, height: 60 * k + 2 * pad, margin: -pad }} contentFit="contain" transition={0} />
       {badge ? (
         <View style={{ position: 'absolute', top: -2 * k, [isRTL ? 'left' : 'right']: 2 * k, minWidth: 24 * k, height: 24 * k, borderRadius: 12 * k, paddingHorizontal: 5 * k, backgroundColor: '#E46F73', borderWidth: 2.5 * k, borderColor: C.cream, alignItems: 'center', justifyContent: 'center' }}>
-          <Text numberOfLines={1} style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 13 * k, lineHeight: 16 * k, color: '#FFFFFF', includeFontPadding: false }}>{badge > 99 ? '99+' : badge}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 13 * k, lineHeight: 16 * k, color: '#FFFFFF', includeFontPadding: false }}>{badge > 99 ? '99+' : badge}</Text>
         </View>
       ) : null}
       <View style={{ width: 74 * k + 12 * k }}>

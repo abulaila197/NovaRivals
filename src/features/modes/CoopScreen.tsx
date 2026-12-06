@@ -223,7 +223,7 @@ function MateChip({ k, side, end, label, progress }: { k: number; side: Rival; e
         <Image source={FACES[side.char]} style={{ width: face * 0.92, height: face * 0.92 }} contentFit="contain" transition={0} />
       </View>
       <View style={{ gap: 3 * k, alignItems: flip ? 'flex-end' : 'flex-start' }}>
-        <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 24 : 19) * k, color: C.brown, maxWidth: 100 * k }}>{label}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 24 : 19) * k, color: C.brown, maxWidth: 100 * k }}>{label}</Text>
         {progress === undefined ? null : (
           <View style={{ width: 84 * k, height: 9 * k, borderRadius: 5 * k, backgroundColor: '#E8D3B6', overflow: 'hidden', alignItems: flip ? 'flex-end' : 'flex-start' }}>
             <View style={{ width: `${Math.round(Math.min(1, progress) * 100)}%`, height: '100%', backgroundColor: '#76B761', borderRadius: 5 * k }} />
@@ -272,7 +272,7 @@ function CoopRow({ k, i, h, r, fromBottom, isRTL }: { k: number; i: number; h: n
     <Animated.View style={[{ position: 'absolute', left: 0, right: 0, height: h, borderRadius: 12 * k, backgroundColor: r.mine ? '#FFE7A8' : C.cream, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', paddingHorizontal: 10 * k, gap: 8 * k }, st]}>
       <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 17 * k, width: 22 * k, textAlign: 'center', color: C.brownSoft }}>{i + 1}</Text>
       <Image source={FACES[r.char as keyof typeof FACES]} style={{ width: 30 * k, height: 30 * k }} contentFit="contain" />
-      <Text numberOfLines={1} style={{ flex: 1, fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 24 : 20) * k, color: C.brownDark, textAlign: isRTL ? 'right' : 'left' }}>{lang === 'ar' ? r.teamAr ?? r.team : r.team}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ flex: 1, fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 24 : 20) * k, color: C.brownDark, textAlign: isRTL ? 'right' : 'left' }}>{lang === 'ar' ? r.teamAr ?? r.team : r.team}</Text>
       <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 17 * k, color: C.brownDark }}>{r.score}</Text>
     </Animated.View>
   );

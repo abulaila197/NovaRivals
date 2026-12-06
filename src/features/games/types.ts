@@ -89,6 +89,8 @@ export type GameDef<L extends BaseLevel = BaseLevel> = {
   /** the little board drawn on the game's card, and the card's background art */
   CardArt: ComponentType<{ k: number; size: number }>;
   cardBg: number;
+  /** the card picture's average colour, shown for the moment before the picture is drawn (never a dark flash) */
+  cardTint: string;
   /** optional: the play area fills the whole screen behind the header and strip (Meteor Slash); modes draw it first */
   fullScreen?: boolean;
   /** optional: the Free play card shows this label beside the saved score (Meteor Slash: best score) */

@@ -36,7 +36,7 @@ export function FaceOff({ k, W, H, sides, youIndex, title, onDone }: { k: number
   return (
     <Animated.View entering={appear()} style={{ position: 'absolute', top: 0, left: 0, width: W, height: H, backgroundColor: '#3A1E10', zIndex: 95 }}>
       <View style={{ position: 'absolute', top: H * 0.035, left: 0, right: 0, alignItems: 'center' }}>
-        <Text numberOfLines={1} style={{ fontFamily: titleFont, fontSize: 30 * k, lineHeight: (lang === 'ar' ? 46 : 38) * k, color: '#FFF8EC' }}>{title}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: titleFont, fontSize: 30 * k, lineHeight: (lang === 'ar' ? 46 : 38) * k, color: '#FFF8EC' }}>{title}</Text>
       </View>
       {sides.map((sd, i) => {
         const col = i % cols;
@@ -47,7 +47,7 @@ export function FaceOff({ k, W, H, sides, youIndex, title, onDone }: { k: number
             <LinearGradient colors={PANEL_COLORS[i % PANEL_COLORS.length]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
             <Image source={art.src} style={{ position: 'absolute', width: art.w, height: art.h, top: ph * 0.08, left: (pw - art.w) / 2 }} contentFit="contain" transition={0} />
             <View style={{ position: 'absolute', bottom: 6 * k, [col === 0 ? 'left' : 'right']: 8 * k, backgroundColor: i === youIndex ? '#FFD23F' : C.cream, borderRadius: 10 * k, paddingHorizontal: 8 * k, paddingVertical: 1 * k }}>
-              <Text numberOfLines={1} style={{ fontFamily: lang === 'ar' ? 'BalooBhaijaan2_800ExtraBold' : 'Baloo2_800ExtraBold', fontSize: 14 * k, lineHeight: (lang === 'ar' ? 24 : 20) * k, color: C.brownDark, maxWidth: pw * 0.6 }}>{i === youIndex ? t('you') : sd.name[lang]}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: lang === 'ar' ? 'BalooBhaijaan2_800ExtraBold' : 'Baloo2_800ExtraBold', fontSize: 14 * k, lineHeight: (lang === 'ar' ? 24 : 20) * k, color: C.brownDark, maxWidth: pw * 0.6 }}>{i === youIndex ? t('you') : sd.name[lang]}</Text>
             </View>
           </Animated.View>
         );

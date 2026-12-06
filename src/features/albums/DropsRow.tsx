@@ -46,7 +46,7 @@ export function DropsRow({ k, drops, dark }: { k: number; drops: Drop[]; dark?: 
             <View style={{ width: box, height: box, borderRadius: 16 * k, backgroundColor: '#FFFDF7', alignItems: 'center', justifyContent: 'center', boxShadow: `0px ${2 * k}px ${8 * k}px ${C.shadow}` }}>
               {art}
             </View>
-            <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: (lang === 'ar' ? 24 : 19) * k, color: dark ? '#FFE7B8' : C.brown }}>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: (lang === 'ar' ? 24 : 19) * k, color: dark ? '#FFE7B8' : C.brown }}>
               {d.kind === 'piece' ? t('piecePlus') : `${t('repeatPiece')} +${d.sparks}`}
             </Text>
           </Animated.View>

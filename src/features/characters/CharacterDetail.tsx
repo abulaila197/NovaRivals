@@ -96,7 +96,7 @@ export function CharacterDetail({ id }: { id: CharId }) {
             ) : (
               <Image source={it.src} style={{ width: 54 * k, height: 54 * k, opacity: usable ? 1 : 0.55 }} contentFit="contain" transition={0} />
             )}
-            <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: (it.label[lang].length > 14 ? 9.5 : it.label[lang].length > 12 ? 10.5 : 12) * k, lineHeight: 16 * k, color: C.brownMid, includeFontPadding: false }}>{it.label[lang]}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: (it.label[lang].length > 14 ? 9.5 : it.label[lang].length > 12 ? 10.5 : 12) * k, lineHeight: 16 * k, color: C.brownMid, includeFontPadding: false }}>{it.label[lang]}</Text>
             {usable ? null : it.unlock === 'paid' ? <PriceTag k={k} text={t('shop')} /> : it.unlock === 'mission' ? <PriceTag k={k} text={t('mission')} green /> : null}
             {/* bonus: skins = faster effect-bar refill, weapons = shield against rival effects */}
             {it.bonus > 0 ? (
@@ -104,7 +104,7 @@ export function CharacterDetail({ id }: { id: CharId }) {
                 {kind === 'weapon' ? (
                   <Svg width={9 * k} height={9 * k} viewBox="0 0 24 24" fill={C.brownDark}><Path d="M12 2l8 3v6c0 5-3.4 9.3-8 11-4.6-1.7-8-6-8-11V5z" /></Svg>
                 ) : null}
-                <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 9.5 * k, lineHeight: 14 * k, color: C.brownDark, includeFontPadding: false }}>{kind === 'skin' ? `+${it.bonus}%` : `${it.bonus}%`}</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 9.5 * k, lineHeight: 14 * k, color: C.brownDark, includeFontPadding: false }}>{kind === 'skin' ? `+${it.bonus}%` : `${it.bonus}%`}</Text>
               </View>
             ) : null}
             {!usable ? (
@@ -175,7 +175,7 @@ export function CharacterDetail({ id }: { id: CharId }) {
           onPress={() => setNaming(true)}
           style={{ flexDirection: row, alignItems: 'center', gap: 8 * k, backgroundColor: C.cream, borderRadius: 16 * k, paddingHorizontal: 16 * k, paddingVertical: 2 * k, boxShadow: `0px ${3 * k}px 0px #E2CDB0, 0px ${6 * k}px ${12 * k}px rgba(90,52,32,0.12)` }}
         >
-          <Text numberOfLines={1} style={{ fontFamily: titleFont, fontSize: 24 * k, lineHeight: 34 * k, color: C.brownDark, letterSpacing: lang === 'ar' ? 0 : 0.3 * k, includeFontPadding: false }}>{name}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: titleFont, fontSize: 24 * k, lineHeight: 34 * k, color: C.brownDark, letterSpacing: lang === 'ar' ? 0 : 0.3 * k, includeFontPadding: false }}>{name}</Text>
           {owned ? (
             <Svg width={16 * k} height={16 * k} viewBox="0 0 24 24" fill="none" stroke={C.brownSoft} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
               <Path d="M12 20h9" />
@@ -197,20 +197,20 @@ export function CharacterDetail({ id }: { id: CharId }) {
         {owned ? (
           <View style={{ flexDirection: row, gap: 8 * k, alignItems: 'center' }}>
             <View style={[s.chip, { flexDirection: row, gap: 6 * k, borderRadius: 12 * k, paddingHorizontal: 12 * k, paddingVertical: 3 * k }]}>
-              <Text numberOfLines={1} style={{ fontFamily: bodyFont, fontSize: 13 * k, lineHeight: 20 * k, color: C.brownSoft }}>{t('score')}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: bodyFont, fontSize: 13 * k, lineHeight: 20 * k, color: C.brownSoft }}>{t('score')}</Text>
               {/* the chip grows with the number, never wraps (Yazan 2026-11-27) */}
-              <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: 20 * k, color: C.brown, flexShrink: 0 }}>{st.score.toLocaleString('en-US')}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: 20 * k, color: C.brown, flexShrink: 0 }}>{st.score.toLocaleString('en-US')}</Text>
             </View>
             {/* pick the character shown big on the home screen */}
             {player.firstGame && (player.main ?? 'bibo') === id ? (
               <View style={[s.chip, { flexDirection: row, gap: 4 * k, borderRadius: 12 * k, paddingHorizontal: 12 * k, paddingVertical: 3 * k }]}>
                 <Svg width={14 * k} height={14 * k} viewBox="0 0 24 24" fill="none" stroke="#4F8A40" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"><Path d="M5 12.5l4.5 4.5L19 7.5" /></Svg>
-                <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: 20 * k, color: '#4F8A40' }}>{t('onHome')}</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: 20 * k, color: '#4F8A40' }}>{t('onHome')}</Text>
               </View>
             ) : (
               <Pressable accessibilityRole="button" onPress={() => setMain(id)}
                 style={{ borderRadius: 12 * k, paddingHorizontal: 12 * k, paddingVertical: 3 * k, backgroundColor: C.brown, boxShadow: `0px ${2 * k}px 0px ${C.brownDark}` }}>
-                <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: 20 * k, color: C.cream }}>{t('useOnHome')}</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: 20 * k, color: C.cream }}>{t('useOnHome')}</Text>
               </Pressable>
             )}
           </View>
@@ -221,7 +221,7 @@ export function CharacterDetail({ id }: { id: CharId }) {
           </Pressable>
         ) : (
           <Pressable accessibilityRole="button" onPress={() => setInfo({ kind: 'char', look: '', paid: false })} style={{ alignItems: 'center', gap: 6 * k }}>
-            <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: 20 * k, color: C.brownMid }}>{t('lockedMission')}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: 20 * k, color: C.brownMid }}>{t('lockedMission')}</Text>
             <ProgressBar k={k} value={(player.progress[id] ?? 0) / (c.unlock.kind === 'mission' ? c.unlock.steps : 1)} width={120} />
           </Pressable>
         )}
@@ -232,7 +232,7 @@ export function CharacterDetail({ id }: { id: CharId }) {
         {(['skins', 'weapons'] as Tab[]).map((x) => (
           <Pressable key={x} accessibilityRole="tab" accessibilityState={{ selected: tab === x }} onPress={() => setTab(x)}
             style={{ flex: 1, alignItems: 'center', paddingVertical: 5 * k, borderRadius: 12 * k, backgroundColor: tab === x ? C.brownMid : 'transparent' }}>
-            <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: 22 * k, color: tab === x ? C.cream : C.brownSoft, includeFontPadding: false }}>{t(x)}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: 22 * k, color: tab === x ? C.cream : C.brownSoft, includeFontPadding: false }}>{t(x)}</Text>
           </Pressable>
         ))}
       </View>

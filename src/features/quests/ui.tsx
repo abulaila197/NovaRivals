@@ -49,7 +49,7 @@ export function Progress({ k, m, w }: { k: number; m: Mission; w: number }) {
       <View style={{ width: w, height: 9 * k, borderRadius: 5 * k, backgroundColor: '#E2CDB0', overflow: 'hidden', flexDirection: isRTL ? 'row-reverse' : 'row' }}>
         <View style={{ width: `${Math.round(v * 100)}%`, height: '100%', backgroundColor: v >= 1 ? '#ECBE47' : '#76B761', borderRadius: 5 * k }} />
       </View>
-      <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 12.5 * k, lineHeight: 18 * k, color: C.brownSoft, includeFontPadding: false }}>{`${Math.min(m.have, m.n)}/${m.n}`}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 12.5 * k, lineHeight: 18 * k, color: C.brownSoft, includeFontPadding: false }}>{`${Math.min(m.have, m.n)}/${m.n}`}</Text>
     </View>
   );
 }
@@ -62,7 +62,7 @@ export function SmallButton({ k, label, onPress, tone = 'green', icon, disabled 
     <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress}
       style={({ pressed }) => ({ height: 34 * k, minWidth: 34 * k, borderRadius: 12 * k, paddingHorizontal: 12 * k, backgroundColor: c[0], flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'center', gap: 5 * k, opacity: disabled ? 0.5 : 1, boxShadow: pressed ? `0px ${1 * k}px 0px ${c[1]}` : `0px ${3 * k}px 0px ${c[1]}`, transform: [{ translateY: pressed ? 2 * k : 0 }] })}>
       {icon}
-      {label ? <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: (lang === 'ar' ? 24 : 19) * k, color: c[2], includeFontPadding: false }}>{label}</Text> : null}
+      {label ? <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: (lang === 'ar' ? 24 : 19) * k, color: c[2], includeFontPadding: false }}>{label}</Text> : null}
     </Pressable>
   );
 }
@@ -142,7 +142,7 @@ export function CharUnlockedSheet({ k, id, onName }: { k: number; id: CharId; on
       <Animated.View entering={appear()} style={{ alignItems: 'center', height: h }}>
         <Image source={c.full} style={{ height: h, width: (c.w / c.h) * h }} contentFit="contain" />
       </Animated.View>
-      <Text numberOfLines={1} style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 26 * k, lineHeight: 34 * k, color: C.brownDark, textAlign: 'center' }}>{c.name[lang]}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 26 * k, lineHeight: 34 * k, color: C.brownDark, textAlign: 'center' }}>{c.name[lang]}</Text>
       <BigButton k={k} tone="yellow" label={t('nameThem')} onPress={onName} />
     </Sheet>
   );
@@ -161,7 +161,7 @@ export function LookUnlockedSheet({ k, char, kind, look, onWear, onClose }: { k:
       <Animated.View entering={appear()} style={{ alignItems: 'center', height: h }}>
         <Image source={it.src} style={{ height: h, width: Math.min(260 * k, (it.w / it.h) * h) }} contentFit="contain" />
       </Animated.View>
-      <Text numberOfLines={1} style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 22 * k, lineHeight: 30 * k, color: C.brownDark, textAlign: 'center' }}>{`${CHAR_BY_ID[char].name[lang]} · ${it.label[lang]}`}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 22 * k, lineHeight: 30 * k, color: C.brownDark, textAlign: 'center' }}>{`${CHAR_BY_ID[char].name[lang]} · ${it.label[lang]}`}</Text>
       <BigButton k={k} label={kind === 'skin' ? t('wearIt') : t('equipIt')} onPress={onWear} />
       <BigButton k={k} tone="cream" label={t('later')} onPress={onClose} />
     </Sheet>
@@ -190,7 +190,7 @@ export function QuestBanner() {
       <Pressable accessibilityRole="button" onPress={() => { setShown(null); router.push('/quests'); }}
         style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8 * k, backgroundColor: C.cream, borderRadius: 18 * k, paddingHorizontal: 16 * k, paddingVertical: 8 * k, borderWidth: 2 * k, borderColor: '#ECBE47', boxShadow: `0px ${6 * k}px ${16 * k}px rgba(58,30,16,0.22)` }}>
         <Svg width={20 * k} height={20 * k} viewBox="0 0 24 24" fill="none" stroke="#4F8A40" strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round"><Path d="M5 12.5l4.5 4.5L19 7.5" /></Svg>
-        <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: C.brownDark, includeFontPadding: false }}>{label}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: C.brownDark, includeFontPadding: false }}>{label}</Text>
       </Pressable>
     </Animated.View>
   );

@@ -29,4 +29,5 @@ export const FUEL_UP: GameDef<FuelLevel> = {
   doneKey: 'fuelDone',
   CardArt: FuelCardArt,
   cardBg: require('../../../assets/images/fuel-up-card.webp'),
+  cardTint: '#B2D2AF',
 };

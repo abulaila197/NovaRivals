@@ -28,4 +28,5 @@ export const MOON_CAMP: GameDef<Level> = {
   doneKey: 'campDone',
   CardArt: MoonCardArt,
   cardBg: require('../../../assets/images/moon-camp-card.webp'),
+  cardTint: '#404F63',
 };

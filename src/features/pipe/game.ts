@@ -28,4 +28,5 @@ export const POWER_GRID: GameDef<PipeLevel> = {
   doneKey: 'pgDone',
   CardArt: PipeCardArt,
   cardBg: require('../../../assets/images/power-grid-card.webp'),
+  cardTint: '#B4A16A',
 };

@@ -21,7 +21,7 @@ export function Bubble({ k, text, name, tail = 'start', maxW, force }: { k: numb
   return (
     <View style={{ maxWidth: maxW ?? 260 * k }}>
       <View style={{ backgroundColor: '#FFFFFF', borderRadius: 18 * k, paddingHorizontal: 14 * k, paddingVertical: 9 * k, boxShadow: `0px ${4 * k}px ${12 * k}px rgba(58,30,16,0.2)` }}>
-        {name ? <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 13 * k, lineHeight: (lang === 'ar' ? 22 : 18) * k, color: '#C0573F', textAlign: isRTL ? 'right' : 'left' }}>{name}</Text> : null}
+        {name ? <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 13 * k, lineHeight: (lang === 'ar' ? 22 : 18) * k, color: '#C0573F', textAlign: isRTL ? 'right' : 'left' }}>{name}</Text> : null}
         <Text style={{ fontFamily: bodyFont, fontSize: 17 * k, lineHeight: (lang === 'ar' ? 28 : 23) * k, color: C.brownDark, textAlign: isRTL ? 'right' : 'left' }}>{text}</Text>
       </View>
       {tail === 'none' ? null : (
@@ -140,7 +140,7 @@ function ReplyButton({ k, text, onPress }: { k: number; text: string; onPress: (
   const { heavyFont, lang } = useI18n();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={text} onPress={onPress} style={({ pressed }) => ({ height: 48 * k, borderRadius: 16 * k, backgroundColor: C.cream, alignItems: 'center', justifyContent: 'center', boxShadow: pressed ? `0px ${1 * k}px 0px #D9C3A0` : `0px ${4 * k}px 0px #D9C3A0`, transform: [{ translateY: pressed ? 3 * k : 0 }] })}>
-      <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 18 * k, lineHeight: (lang === 'ar' ? 30 : 24) * k, color: C.brownDark }}>{text}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 18 * k, lineHeight: (lang === 'ar' ? 30 : 24) * k, color: C.brownDark }}>{text}</Text>
     </Pressable>
   );
 }

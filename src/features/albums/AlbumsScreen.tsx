@@ -30,7 +30,7 @@ function Tabs({ k, tab, setTab, w }: { k: number; tab: Tab; setTab: (t: Tab) => 
         return (
           <Pressable key={it.key} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => { play('tap'); setTab(it.key); }}
             style={{ flex: 1, height: 38 * k, borderRadius: 14 * k, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.cream : 'transparent', boxShadow: on ? `0px ${2 * k}px ${6 * k}px ${C.shadow}` : undefined }}>
-            <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: on ? C.brownDark : C.brownSoft }}>{it.label}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: on ? C.brownDark : C.brownSoft }}>{it.label}</Text>
           </Pressable>
         );
       })}
@@ -65,14 +65,14 @@ function PhotoTile({ k, photo, w, state, placed, waiting }: { k: number; photo: 
               <Image source={photo.blur} style={{ flex: 1 }} contentFit="cover" transition={0} />
               <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(243,229,204,0.55)', alignItems: 'center', justifyContent: 'center', gap: 6 * k }}>
                 <LockBadge k={k} size={30} />
-                <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 13 * k, lineHeight: (ar ? 22 : 18) * k, color: C.brownMid }}>{t('albumPieces').replace('{n}', String(total))}</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 13 * k, lineHeight: (ar ? 22 : 18) * k, color: C.brownMid }}>{t('albumPieces').replace('{n}', String(total))}</Text>
               </View>
             </>
           )}
         </View>
         {waiting > 0 ? (
           <View style={{ position: 'absolute', top: -7 * k, right: -7 * k, minWidth: 26 * k, height: 26 * k, borderRadius: 13 * k, paddingHorizontal: 5 * k, backgroundColor: '#E46F73', borderWidth: 2.5 * k, borderColor: C.cream, alignItems: 'center', justifyContent: 'center' }}>
-            <Text numberOfLines={1} style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 13 * k, lineHeight: 16 * k, color: '#FFFFFF', includeFontPadding: false }}>{waiting > 99 ? '99+' : waiting}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 13 * k, lineHeight: 16 * k, color: '#FFFFFF', includeFontPadding: false }}>{waiting > 99 ? '99+' : waiting}</Text>
           </View>
         ) : null}
       </View>
@@ -124,7 +124,7 @@ export function AlbumsScreen() {
               return (
                 <View key={a.id} style={{ gap: 12 * k }}>
                   <View style={{ flexDirection: row, alignItems: 'center', justifyContent: 'space-between' }}>
-                    <Text numberOfLines={1} style={{ fontFamily: titleFont, fontSize: 22 * k, lineHeight: (ar ? 38 : 30) * k, color: C.brownDark }}>{a.name[lang]}</Text>
+                    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: titleFont, fontSize: 22 * k, lineHeight: (ar ? 38 : 30) * k, color: C.brownDark }}>{a.name[lang]}</Text>
                     <Text style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (ar ? 26 : 21) * k, color: C.brownSoft }}>{`${n}/${a.photos.length}`}</Text>
                   </View>
                   <View style={{ flexDirection: row, flexWrap: 'wrap', columnGap: gap, rowGap: 16 * k }}>
@@ -141,7 +141,7 @@ export function AlbumsScreen() {
         ) : finished.length ? null : (
           <View style={{ alignItems: 'center', gap: 12 * k, paddingTop: 60 * k }}>
             <PieceIcon size={70 * k} />
-            <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 17 * k, lineHeight: (ar ? 30 : 24) * k, color: C.brownSoft }}>{t('holderEmpty')}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 17 * k, lineHeight: (ar ? 30 : 24) * k, color: C.brownSoft }}>{t('holderEmpty')}</Text>
           </View>
         )}
       </ScrollView>

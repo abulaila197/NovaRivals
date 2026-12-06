@@ -32,13 +32,13 @@ export function ShareCard({ info, char, name }: { info: CardInfo; char: CharId; 
       </View>
       <View style={{ alignItems: 'center', marginTop: -26 }}>
         <View style={{ backgroundColor: C.brownMid, borderRadius: 18, paddingHorizontal: 18, paddingVertical: 4, borderWidth: 3, borderColor: C.cream }}>
-          <Text numberOfLines={1} style={{ fontFamily: titleFont, fontSize: 22, lineHeight: ar ? 36 : 30, color: '#FFFFFF' }}>{t(info.game.label)}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: titleFont, fontSize: 22, lineHeight: ar ? 36 : 30, color: '#FFFFFF' }}>{t(info.game.label)}</Text>
         </View>
         <Text style={{ fontFamily: heavyFont, fontSize: 15, lineHeight: ar ? 26 : 20, color: C.brownSoft, marginTop: 8 }}>{info.line}</Text>
         <Text style={{ fontFamily: F.title, fontSize: 58, lineHeight: 66, color: C.brownDark }}>{info.big}</Text>
         <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8, marginTop: 2 }}>
           <Image source={FACES[char]} style={{ width: 40, height: 40 }} contentFit="contain" transition={0} />
-          <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 18, lineHeight: ar ? 30 : 24, color: C.brownDark }}>{name}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 18, lineHeight: ar ? 30 : 24, color: C.brownDark }}>{name}</Text>
         </View>
         <Text style={{ fontFamily: titleFont, fontSize: 24, lineHeight: ar ? 40 : 32, color: '#E08A1E', marginTop: 6 }}>{t('shareBeat')}</Text>
       </View>
@@ -119,7 +119,7 @@ export function ChallengePill({ k, y, text }: { k: number; y: number; text: stri
     <View pointerEvents="none" style={{ position: 'absolute', top: y, left: 0, right: 0, alignItems: 'center', zIndex: 6 }}>
       <View style={{ backgroundColor: C.brownMid, borderRadius: 14 * k, paddingHorizontal: 14 * k, paddingVertical: 3 * k, flexDirection: 'row', alignItems: 'center', gap: 6 * k }}>
         <SwordsLight k={k} />
-        <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: '#FFE7B8' }}>{text}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: '#FFE7B8' }}>{text}</Text>
       </View>
     </View>
   );

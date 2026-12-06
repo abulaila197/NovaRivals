@@ -23,7 +23,7 @@ function Card({ k, children }: { k: number; children: React.ReactNode }) {
 }
 function Heading({ k, children }: { k: number; children: string }) {
   const { titleFont, lang, isRTL } = useI18n();
-  return <Text numberOfLines={1} style={{ fontFamily: titleFont, fontSize: 22 * k, lineHeight: (lang === 'ar' ? 36 : 28) * k, color: C.brownDark, textAlign: isRTL ? 'right' : 'left', marginTop: 8 * k }}>{children}</Text>;
+  return <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: titleFont, fontSize: 22 * k, lineHeight: (lang === 'ar' ? 36 : 28) * k, color: C.brownDark, textAlign: isRTL ? 'right' : 'left', marginTop: 8 * k }}>{children}</Text>;
 }
 
 /**
@@ -82,7 +82,7 @@ export function QuestsScreen() {
                 <View style={{ flexDirection: row, alignItems: 'center', gap: 12 * k }}>
                   <Image source={chReady ? chChar.stamp : chChar.grey} style={{ width: 64 * k, height: 64 * k }} contentFit="contain" transition={0} />
                   <View style={{ flex: 1, gap: 2 * k, alignItems: isRTL ? 'flex-end' : 'flex-start' }}>
-                    <Text numberOfLines={1} style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 22 * k, lineHeight: 28 * k, color: C.brownDark }}>{chChar.name[lang]}</Text>
+                    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 22 * k, lineHeight: 28 * k, color: C.brownDark }}>{chChar.name[lang]}</Text>
                     <Stars n={chChar.stars} size={12} k={k} />
                   </View>
                   <StepDots k={k} done={ch.step} total={chainSteps(chChar.id)} />
@@ -108,9 +108,9 @@ export function QuestsScreen() {
               <Card key={id} k={k}>
                 <View style={{ flexDirection: row, alignItems: 'center', gap: 10 * k }}>
                   <Image source={c.stamp} style={{ width: 44 * k, height: 44 * k }} contentFit="contain" transition={0} />
-                  <Text numberOfLines={1} style={{ flex: 1, fontFamily: 'LilitaOne_400Regular', fontSize: 20 * k, lineHeight: 26 * k, color: C.brownDark, textAlign: isRTL ? 'right' : 'left' }}>{name}</Text>
+                  <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ flex: 1, fontFamily: 'LilitaOne_400Regular', fontSize: 20 * k, lineHeight: 26 * k, color: C.brownDark, textAlign: isRTL ? 'right' : 'left' }}>{name}</Text>
                   {isMain ? (
-                    <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 13 * k, lineHeight: 18 * k, color: '#4F8A40' }}>{t('onHome')}</Text>
+                    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 13 * k, lineHeight: 18 * k, color: '#4F8A40' }}>{t('onHome')}</Text>
                   ) : (
                     <SmallButton k={k} tone="cream" label={t('useOnHome')} onPress={() => setMain(id)} />
                   )}
@@ -126,7 +126,7 @@ export function QuestsScreen() {
                     <View key={kind} style={{ flexDirection: row, gap: 10 * k, borderTopWidth: 1 * k, borderColor: 'rgba(90,52,32,0.10)', paddingTop: 10 * k }}>
                       <View style={{ width: 52 * k, alignItems: 'center', gap: 2 * k }}>
                         {look ? <Image source={look.src} style={{ width: 48 * k, height: 48 * k, opacity: isDone(lc.m) ? 1 : 0.6 }} contentFit="contain" transition={0} /> : null}
-                        <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 10.5 * k, lineHeight: 15 * k, color: C.brownSoft }}>{kind === 'skin' ? t('skin') : t('weapon')}</Text>
+                        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 10.5 * k, lineHeight: 15 * k, color: C.brownSoft }}>{kind === 'skin' ? t('skin') : t('weapon')}</Text>
                       </View>
                       <View style={{ flex: 1 }}>
                         <MissionBody k={k} m={lc.m} w={inner - 62 * k} target={{ type: 'look', char: id, kind }} onChange={change.ask}

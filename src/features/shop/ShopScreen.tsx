@@ -73,7 +73,7 @@ export function ShopScreen() {
             {TABS.map((x) => (
               <Pressable key={x} accessibilityRole="tab" accessibilityState={{ selected: tab === x }} onPress={() => { play('tap'); setTab(x); }}
                 style={{ flex: 1, alignItems: 'center', paddingVertical: 6 * k, borderRadius: 12 * k, backgroundColor: tab === x ? C.brownMid : 'transparent' }}>
-                <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 25 : 22) * k, color: tab === x ? C.cream : C.brownSoft, includeFontPadding: false }}>{t(x)}</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 25 : 22) * k, color: tab === x ? C.cream : C.brownSoft, includeFontPadding: false }}>{t(x)}</Text>
               </Pressable>
             ))}
           </View>
@@ -85,7 +85,7 @@ export function ShopScreen() {
                   <Image source={CHAR_BY_ID[p.char].full} style={{ width: 104 * k, height: 124 * k }} contentFit="contain" contentPosition="bottom" transition={0} />
                 </View>
                 <View style={{ flex: 1, gap: 6 * k, alignItems: isRTL ? 'flex-end' : 'flex-start' }}>
-                  <Text numberOfLines={1} style={{ fontFamily: titleFont, fontSize: 26 * k, lineHeight: (lang === 'ar' ? 46 : 32) * k, color: C.brownDark }}>{CHAR_BY_ID[p.char].name[lang]}</Text>
+                  <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: titleFont, fontSize: 26 * k, lineHeight: (lang === 'ar' ? 46 : 32) * k, color: C.brownDark }}>{CHAR_BY_ID[p.char].name[lang]}</Text>
                   <Stars n={CHAR_BY_ID[p.char].stars} size={14} k={k} />
                   <Perk k={k} text={t('effectTime').replace('{n}', String(effectTimeBonus(p.char)))} />
                 </View>
@@ -129,7 +129,7 @@ function Perk({ k, text }: { k: number; text: string }) {
   const { heavyFont, lang } = useI18n();
   return (
     <View style={{ backgroundColor: '#FFF1C9', borderRadius: 10 * k, paddingHorizontal: 8 * k, paddingVertical: 1 * k }}>
-      <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 13 * k, lineHeight: (lang === 'ar' ? 22 : 19) * k, color: C.brown }}>{text}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 13 * k, lineHeight: (lang === 'ar' ? 22 : 19) * k, color: C.brown }}>{text}</Text>
     </View>
   );
 }
@@ -157,11 +157,11 @@ function SkinCard({ k, w, p, buy }: { k: number; w: number; p: Extract<Product, 
         <Image source={c.stamp} style={{ position: 'absolute', top: 6 * k, [isRTL ? 'right' : 'left']: 6 * k, width: 30 * k, height: 30 * k }} contentFit="contain" transition={0} />
       </View>
       <View style={{ gap: 4 * k, alignItems: isRTL ? 'flex-end' : 'flex-start' }}>
-        <Text numberOfLines={1} style={{ fontFamily: titleFont, fontSize: 18 * k, lineHeight: (lang === 'ar' ? 33 : 23) * k, color: C.brownDark }}>{look?.label[lang] ?? ''}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: titleFont, fontSize: 18 * k, lineHeight: (lang === 'ar' ? 33 : 23) * k, color: C.brownDark }}>{look?.label[lang] ?? ''}</Text>
         <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 4 * k }}>
           {/* a skin of a character still locked: it is worn once that character is unlocked */}
           {ownsChar ? null : <Svg width={12 * k} height={12 * k} viewBox="0 0 24 24"><Path d="M7 10V7a5 5 0 0 1 10 0v3h1a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zm2 0h6V7a3 3 0 0 0-6 0z" fill={C.brownSoft} /></Svg>}
-          <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 12.5 * k, lineHeight: (lang === 'ar' ? 21 : 17) * k, color: C.brownSoft }}>{c.name[lang]}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 12.5 * k, lineHeight: (lang === 'ar' ? 21 : 17) * k, color: C.brownSoft }}>{c.name[lang]}</Text>
         </View>
         <Perk k={k} text={t('skinBonus').replace('{n}', String(look?.bonus ?? 50))} />
       </View>

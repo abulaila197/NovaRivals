@@ -419,7 +419,7 @@ function Banner({ k, text }: { k: number; text: string }) {
   const { titleFont, lang } = useI18n();
   return (
     <View style={{ backgroundColor: C.cream, borderRadius: 22 * k, paddingHorizontal: 26 * k, paddingVertical: 8 * k, boxShadow: `0px ${5 * k}px 0px #D9C3A0, 0px ${10 * k}px ${24 * k}px rgba(58,30,16,0.3)` }}>
-      <Text numberOfLines={1} style={{ fontFamily: titleFont, fontSize: 30 * k, lineHeight: (lang === 'ar' ? 46 : 38) * k, color: C.brownDark }}>{text}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: titleFont, fontSize: 30 * k, lineHeight: (lang === 'ar' ? 46 : 38) * k, color: C.brownDark }}>{text}</Text>
     </View>
   );
 }
@@ -451,7 +451,7 @@ function SideChip({ k, side, bar, end, ready, onPress, label, frozen, frozenMs, 
         </Animated.View>
       </View>
       <View style={{ gap: 3 * k, alignItems: (end ? !isRTL : isRTL) ? 'flex-end' : 'flex-start' }}>
-        <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 24 : 19) * k, color: C.brown, maxWidth: 100 * k }}>{label ?? side.name[lang]}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 24 : 19) * k, color: C.brown, maxWidth: 100 * k }}>{label ?? side.name[lang]}</Text>
         <View style={{ width: 84 * k, height: 9 * k, borderRadius: 5 * k, backgroundColor: '#E8D3B6', overflow: 'hidden', alignItems: (end ? !isRTL : isRTL) ? 'flex-end' : 'flex-start' }}>
           <View style={{ width: `${Math.round(bar * 100)}%`, height: '100%', borderRadius: 5 * k, backgroundColor: bar >= 1 ? '#F0A030' : '#C9A27A' }} />
         </View>
