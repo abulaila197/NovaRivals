@@ -1,17 +1,15 @@
 import MaskedView from '@react-native-masked-view/masked-view';
-import { Asset } from 'expo-asset';
 import { useFonts } from 'expo-font';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
-import { useEffect, type ReactNode } from 'react';
-import { Platform, useWindowDimensions, View, type TextStyle } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Platform, StyleSheet, useWindowDimensions, View, type TextStyle } from 'react-native';
 import { Text } from '@/components/AppText';
-import { appear } from '@/theme/motion';
+import { appear, disappear } from '@/theme/motion';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { GAME_LIST } from '@/features/games/registry';
 import { useI18n } from '@/i18n';
 import type { StringKey } from '@/i18n/strings';
 import type { ModeKey } from '@/theme/colors';
@@ -39,10 +37,10 @@ type Look = {
 };
 
 /** Each page's own title look (Yazan 2026-12-02: like MedNova's loading pages, no line under the title). */
-const PAGES: Record<ModeKey, { art: number; label: StringKey; route: '/free' | '/league' | '/tournament' | '/coop'; look: Look }> = {
+const PAGES: Record<ModeKey, { art: number; label: StringKey; look: Look }> = {
   // a cosy attic: handwritten, warm cream, a little tilted
   free: {
-    art: require('../../../assets/images/loading/free-play.webp'), label: 'loadFree', route: '/free',
+    art: require('../../../assets/images/loading/free-play.webp'), label: 'loadFree',
     look: {
       font: { en: 'CaveatBrush_400Regular', ar: 'Marhey_700Bold' }, size: { en: 64, ar: 52 },
       fill: '#FFF1D6', word2: '#FFB15C', drop: { y: 3, color: '#9A4F1E' }, glow: 'rgba(80,35,10,0.55)', tilt: { en: '-3deg' },
@@ -51,7 +49,7 @@ const PAGES: Record<ModeKey, { art: number; label: StringKey; route: '/free' | '
   },
   // a summit in space: gold trophy letters with a purple edge
   league: {
-    art: require('../../../assets/images/loading/league.webp'), label: 'modeLeague', route: '/league',
+    art: require('../../../assets/images/loading/league.webp'), label: 'modeLeague',
     look: {
       font: { en: 'LuckiestGuy_400Regular', ar: 'Lalezar_400Regular' }, size: { en: 66, ar: 56 },
       fill: { colors: ['#FFF4B8', '#F5C542', '#C98A12'], locations: [0.1, 0.5, 0.9] }, stroke: '#3B1F6B',
@@ -61,7 +59,7 @@ const PAGES: Record<ModeKey, { art: number; label: StringKey; route: '/free' | '
   },
   // the arena: comic fight letters split in the two spotlight colours
   tournament: {
-    art: require('../../../assets/images/loading/tournament.webp'), label: 'modeTournament', route: '/tournament',
+    art: require('../../../assets/images/loading/tournament.webp'), label: 'modeTournament',
     look: {
       font: { en: 'Bangers_400Regular', ar: 'Rakkas_400Regular' }, size: { en: 58, ar: 64 },
       fill: { colors: ['#E45BC8', '#E45BC8', '#FF9A3D', '#FF9A3D'], locations: [0, 0.48, 0.52, 1], across: true }, stroke: '#1A1230',
@@ -71,7 +69,7 @@ const PAGES: Record<ModeKey, { art: number; label: StringKey; route: '/free' | '
   },
   // dawn sky: soft rounded letters, mint to rose-gold
   race: {
-    art: require('../../../assets/images/loading/coop.webp'), label: 'modeRace', route: '/coop',
+    art: require('../../../assets/images/loading/coop.webp'), label: 'modeRace',
     look: {
       font: { en: 'Fredoka_700Bold', ar: 'Lemonada_700Bold' }, size: { en: 68, ar: 58 },
       fill: { colors: ['#8FF0D6', '#FFFFFF', '#F7B9A0'], across: true }, drop: { y: 3, color: '#2E6E66' }, glow: 'rgba(143,240,214,0.6)',
@@ -79,30 +77,6 @@ const PAGES: Record<ModeKey, { art: number; label: StringKey; route: '/free' | '
     },
   },
 };
-/** The longest the page waits for the next screen's pictures after its 2 s (a slow phone never gets stuck here). */
-const MAX_WAIT_MS = 600;
-
-/**
- * Gets the mode screen ready while the loading page shows, so nothing on it pops in after the change (Yazan
- * 2026-12-02: the game cards flashed in late): the game card pictures go into the picture cache, and on web the
- * browser also decodes them and loads the app's fonts, which it otherwise does only on first use.
- */
-function preloadModeArt(): Promise<unknown> {
-  const mods = GAME_LIST.map((g) => g.cardBg).filter((m): m is number => typeof m === 'number');
-  return Asset.loadAsync(mods)
-    .then((assets): Promise<unknown> => {
-      const uris = assets.map((a) => a.localUri ?? a.uri);
-      if (Platform.OS !== 'web') return Image.prefetch(uris, 'memory-disk');
-      const pics = uris.map((u) => { const im = new window.Image(); im.src = u; return im.decode().catch(() => undefined); });
-      const fonts: Promise<unknown>[] = [];
-      document.fonts?.forEach((f) => { fonts.push(f.load().catch(() => undefined)); });
-      return Promise.all([...pics, ...fonts]);
-    })
-    .catch(() => undefined);
-}
-
-export const isModeKey = (m: unknown): m is ModeKey => typeof m === 'string' && m in PAGES;
-
 // each page loads only its own two fonts
 const FONTS: Record<string, number> = {
   CaveatBrush_400Regular: require('@expo-google-fonts/caveat-brush/400Regular/CaveatBrush_400Regular.ttf'),
@@ -151,7 +125,7 @@ function Title({ text, look, k, ar }: { text: string; look: Look; k: number; ar:
   );
 }
 
-export function ModeLoading({ mode }: { mode: ModeKey }) {
+function ModeLoading({ mode }: { mode: ModeKey }) {
   const page = PAGES[mode];
   const look = page.look;
   const { k } = useFrame();
@@ -161,25 +135,19 @@ export function ModeLoading({ mode }: { mode: ModeKey }) {
   const ar = lang === 'ar';
   const fam = look.font[ar ? 'ar' : 'en'];
   const [fontReady, fontErr] = useFonts({ [fam]: FONTS[fam] });
-  // the art settles from a slight zoom, the line fills over the 2 s, then the mode fades in over it
+  // the art settles from a slight zoom and the line fills over the 2 s (both on the UI thread, so they keep moving while
+  // the mode page builds underneath)
   const zoom = useSharedValue(1.06);
   const fill = useSharedValue(0);
   useEffect(() => {
     zoom.value = withTiming(1, { duration: 900, easing: Easing.out(Easing.cubic) });
     fill.value = withTiming(1, { duration: LOADING_MS, easing: Easing.linear });
-    // open the mode once the 2 s are up and its pictures are ready (or after MAX_WAIT_MS more at the latest)
-    let alive = true;
-    const ready = preloadModeArt();
-    const id = setTimeout(() => {
-      Promise.race([ready, new Promise((r) => setTimeout(r, MAX_WAIT_MS))]).then(() => { if (alive) router.replace(page.route); });
-    }, LOADING_MS);
-    return () => { alive = false; clearTimeout(id); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const artSt = useAnimatedStyle(() => ({ transform: [{ scale: zoom.value }] }));
   const barSt = useAnimatedStyle(() => ({ width: `${fill.value * 100}%` }));
   const barW = Math.min(W * 0.56, 240 * k);
   return (
-    <View style={{ flex: 1, backgroundColor: '#1B1A2E', overflow: 'hidden' }}>
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: '#1B1A2E', overflow: 'hidden' }]}>
       <Animated.View entering={appear()} style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }, artSt]}>
         <Image source={page.art} style={{ width: '100%', height: '100%' }} contentFit="cover" contentPosition="center" />
       </Animated.View>
@@ -200,3 +168,34 @@ export function ModeLoading({ mode }: { mode: ModeKey }) {
     </View>
   );
 }
+
+/**
+ * A mode page opened from Home (`?intro=1`) starts under its loading page (Yazan 2026-12-06: the page used to sit on a
+ * full line while the mode page was built after the 2 s). The loading page draws first; one frame later the mode page
+ * starts building underneath it, so the 2 s cover that work, and when they are up the loading page fades away over a
+ * page that is already there. No page change, no waiting for pictures.
+ */
+export function ModeIntro({ mode, children }: { mode: ModeKey; children: ReactNode }) {
+  const { intro } = useLocalSearchParams<{ intro?: string }>();
+  const [cover, setCover] = useState(intro === '1');
+  const [content, setContent] = useState(!cover);
+  useEffect(() => {
+    if (!cover) return;
+    let raf = requestAnimationFrame(() => { raf = requestAnimationFrame(() => setContent(true)); });
+    const id = setTimeout(() => setCover(false), LOADING_MS);
+    return () => { cancelAnimationFrame(raf); clearTimeout(id); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <View style={{ flex: 1, backgroundColor: '#1B1A2E' }}>
+      {content ? children : null}
+      {cover ? (
+        <Animated.View exiting={disappear()} style={StyleSheet.absoluteFill}>
+          <ModeLoading mode={mode} />
+        </Animated.View>
+      ) : null}
+    </View>
+  );
+}
+
+/** Where each Home mode button goes: the mode page, opened under its loading page. */
+export const MODE_ROUTE: Record<ModeKey, string> = { free: '/free?intro=1', league: '/league?intro=1', tournament: '/tournament?intro=1', race: '/coop?intro=1' };

@@ -1,3 +1,4 @@
+import { ModeIntro } from '@/features/loading/ModeLoading';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useSparks } from '@/features/game/sparks';
@@ -25,13 +26,15 @@ export function FreePlayScreen() {
   const insets = useSafeAreaInsets();
   const top = Math.max(34 * k, insets.top + 6 * k) + 72 * k;
   return (
-    <View style={s.root}>
-      <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
-      <TopBar k={k} title={t('modeFree')} band />
-      <ScrollView contentContainerStyle={{ paddingTop: top, paddingBottom: 40 * k, alignItems: 'center', gap: 18 * k }}>
-        <GameGrid>{GAME_LIST.map((g) => <FreeCard key={g.id} k={k} game={g} label={t(g.freeLabel ?? 'score')} />)}</GameGrid>
-      </ScrollView>
-    </View>
+    <ModeIntro mode="free">
+      <View style={s.root}>
+        <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
+        <TopBar k={k} title={t('modeFree')} band />
+        <ScrollView contentContainerStyle={{ paddingTop: top, paddingBottom: 40 * k, alignItems: 'center', gap: 18 * k }}>
+          <GameGrid>{GAME_LIST.map((g) => <FreeCard key={g.id} k={k} game={g} label={t(g.freeLabel ?? 'score')} />)}</GameGrid>
+        </ScrollView>
+      </View>
+    </ModeIntro>
   );
 }
 

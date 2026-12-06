@@ -1,3 +1,4 @@
+import { MODE_ROUTE } from '@/features/loading/ModeLoading';
 import { Socials } from './Socials';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -242,7 +243,7 @@ export function HomeScreen() {
             const locked = m.key !== 'free' && !modesOpen;
             return (
               <ModeRise key={m.key} p={uiModes[i]} k={k}>
-                <ModeButton k={k} h={52} mode={m.key} label={t(m.label)} locked={locked} onPress={() => { if (locked) { play('wrong'); setLockNote(Date.now()); } else router.push(`/loading/${m.key}`); }} />
+                <ModeButton k={k} h={52} mode={m.key} label={t(m.label)} locked={locked} onPress={() => { if (locked) { play('wrong'); setLockNote(Date.now()); } else router.push(MODE_ROUTE[m.key] as never); }} />
               </ModeRise>
             );
           })}
