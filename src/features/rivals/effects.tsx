@@ -386,45 +386,42 @@ function SnowDrift({ S, u, ms }: FX) {
   );
 }
 
-/** Ember: three big blade cuts slash through the board: each opens a dark gash with glowing molten edges, then
- * slowly closes and fades. */
-const CUTS = [
-  { x1: 8, y1: 14, x2: 92, y2: 58, w: 9 }, { x1: 4, y1: 52, x2: 96, y2: 30, w: 8 }, { x1: 14, y1: 92, x2: 88, y2: 60, w: 10 },
-];
-const cutPath = (c: (typeof CUTS)[number]) => {
-  const dx = c.x2 - c.x1, dy = c.y2 - c.y1, L = Math.hypot(dx, dy);
-  const nx = -dy / L, ny = dx / L;
-  const mx = (c.x1 + c.x2) / 2, my = (c.y1 + c.y2) / 2;
-  return `M${c.x1} ${c.y1} Q${mx + nx * c.w} ${my + ny * c.w} ${c.x2} ${c.y2} Q${mx - nx * c.w} ${my - ny * c.w} ${c.x1} ${c.y1} Z`;
+/** Ember: three jagged rips tear open across the board like ripped paper, showing a dark burning gap under it; they
+ * fade at the end. Each rip is one picture, opened on the UI thread. */
+const rip = (seed: number) => {
+  const r = rnd(seed);
+  const top: string[] = [], bot: string[] = [];
+  for (let x = 0; x <= 140; x += 7) {
+    const taper = Math.sin((x / 140) * Math.PI); // thin at the ends, widest in the middle
+    top.push(`${x} ${(12 - taper * (7 + r() * 4)).toFixed(1)}`);
+    bot.push(`${x} ${(12 + taper * (7 + r() * 4)).toFixed(1)}`);
+  }
+  return `M${top.join(' L')} L${bot.reverse().join(' L')} Z`;
 };
+const RIPS = [{ y: 0.22, a: -14, seed: 5, delay: 0 }, { y: 0.52, a: 10, seed: 9, delay: 180 }, { y: 0.8, a: -8, seed: 13, delay: 360 }];
 function ClawSlash({ S, ms }: FX) {
-  const fade = useFade(ms, 0, Math.min(1200, ms * 0.4));
+  const fade = useFade(ms, 0, Math.min(900, ms * 0.3));
   return (
     <Animated.View style={[fill, fade]}>
-      {CUTS.map((c, i) => <Cut key={i} c={c} S={S} delay={i * 170} />)}
+      {RIPS.map((q, i) => <Rip key={i} q={q} S={S} />)}
     </Animated.View>
   );
 }
-function Cut({ c, S, delay }: { c: (typeof CUTS)[number]; S: number; delay: number }) {
+function Rip({ q, S }: { q: (typeof RIPS)[number]; S: number }) {
   const p = useSharedValue(0);
-  useEffect(() => { p.value = withDelay(delay, withTiming(1, { duration: 140, easing: Easing.out(Easing.quad) })); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const d = useMemo(() => cutPath(c), [c]);
-  const blade = useMemo(() => `M${c.x1} ${c.y1} L${c.x2} ${c.y2}`, [c]);
-  const len = Math.hypot(c.x2 - c.x1, c.y2 - c.y1);
-  const open = useAnimatedStyle(() => ({ opacity: p.value }));
-  const swipe = useAnimatedProps(() => ({ strokeDashoffset: len * (1 - p.value), strokeOpacity: 1 - p.value * 0.6 }));
+  useEffect(() => { p.value = withDelay(q.delay, withTiming(1, { duration: 200, easing: Easing.out(Easing.back(2)) })); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const d = useMemo(() => rip(q.seed), [q.seed]);
+  const w = S * 1.4, h = S * 0.2;
+  const st = useAnimatedStyle(() => ({ opacity: p.value > 0 ? 1 : 0, transform: [{ rotate: `${q.a}deg` }, { scaleY: Math.max(0.05, p.value) }] }));
   return (
-    <>
-      <Animated.View style={[fill, open]}>
-        <Svg width={S} height={S} viewBox="0 0 100 100" preserveAspectRatio="none">
-          <Path d={d} fill="#FF8A2A" stroke="#FFD27A" strokeWidth={1.6} />
-          <Path d={d} fill="#1A0A04" transform={`translate(${(c.x1 + c.x2) / 2} ${(c.y1 + c.y2) / 2}) scale(1 0.62) translate(${-(c.x1 + c.x2) / 2} ${-(c.y1 + c.y2) / 2})`} />
-        </Svg>
-      </Animated.View>
-      <Svg width={S} height={S} viewBox="0 0 100 100" preserveAspectRatio="none" style={{ position: 'absolute' }}>
-        <APath d={blade} stroke="#FFFFFF" strokeWidth={1.4} strokeLinecap="round" strokeDasharray={`${len} ${len}`} animatedProps={swipe} />
+    <Animated.View style={[{ position: 'absolute', left: (S - w) / 2, top: q.y * S - h / 2, width: w, height: h }, st]}>
+      <Svg width={w} height={h} viewBox="0 0 140 24" preserveAspectRatio="none">
+        <Path d={d} fill="#FFF3DF" transform="translate(0 -1.4) scale(1 1.12) translate(0 -0.2)" />
+        <Path d={d} fill="#FF7A1E" />
+        <Path d={d} fill="#2A0E04" transform="translate(0 12) scale(1 0.7) translate(0 -12)" />
+        <Path d={d} fill="#140602" transform="translate(0 12) scale(1 0.4) translate(0 -12)" />
       </Svg>
-    </>
+    </Animated.View>
   );
 }
 
