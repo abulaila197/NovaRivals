@@ -62,7 +62,7 @@ export function SlashTutorial({ onDone, onBack }: { onDone: () => void; onBack?:
       setTimeout(() => {
         const y = 1.08;
         const vy = -Math.sqrt(2 * g * (y - m.peak));
-        const th: Throw = { id: st.current.id++, t: engine.rt, kind: m.kind, col: Math.floor(Math.random() * 6), shape: 0, x: m.x, y, vx: (0.5 - m.x) * 0.04, vy, g, spin: 1.2, wave: 0, waveKind: m.kind === 'core' ? 'core' : 'single' };
+        const th: Throw = { id: st.current.id++, t: engine.rt, kind: m.kind, col: Math.floor(Math.random() * 6), x: m.x, y, vx: (0.5 - m.x) * 0.04, vy, g, spin: 1.2, wave: 0, waveKind: m.kind === 'core' ? 'core' : 'single' };
         engine.launch(th);
       }, 500 + (m.dt ?? 0) * 1000);
     });

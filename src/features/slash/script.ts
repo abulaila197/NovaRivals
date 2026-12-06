@@ -7,7 +7,7 @@ import { CORE_EVERY, CORE_FIRST, CORE_FIRST_MATCH, D_MATCH_CLIMB, dFree, dMatch,
  */
 export type Kind = 'rock' | 'twin' | 'gold' | 'iron' | 'ice' | 'fire' | 'swarm' | 'heart' | 'core' | 'mine' | 'mini';
 /** One meteor: launch time (s), position and speed as shares of the field (x of its width, y of its height). */
-export type Throw = { id: number; t: number; kind: Kind; col: number; shape: number; x: number; y: number; vx: number; vy: number; g: number; spin: number; wave: number; waveKind: WaveKind | 'core' };
+export type Throw = { id: number; t: number; kind: Kind; col: number; x: number; y: number; vx: number; vy: number; g: number; spin: number; wave: number; waveKind: WaveKind | 'core' };
 
 export function rng(seed: number) {
   let a = seed >>> 0;
@@ -48,7 +48,7 @@ export class Script {
   private rand(a: number, b: number) { return a + (b - a) * this.r(); }
   private pick<T>(xs: T[]) { return xs[Math.floor(this.r() * xs.length)]; }
   private push(t: number, kind: Kind, x: number, y: number, vx: number, vy: number, g: number, waveKind: Throw['waveKind']) {
-    this.list.push({ id: this.list.length, t, kind, col: Math.floor(this.r() * 6), shape: this.r() < 0.5 ? 0 : 1, x, y, vx, vy, g, spin: this.rand(-2.6, 2.6), wave: this.wave, waveKind });
+    this.list.push({ id: this.list.length, t, kind, col: Math.floor(this.r() * 6), x, y, vx, vy, g, spin: this.rand(-2.6, 2.6), wave: this.wave, waveKind });
   }
   /** from below: x at launch, the height of the top of its arc, and a sideways drift so it lands back on screen */
   private up(t: number, kind: Kind, x: number, peak: number, g: number, wk: Throw['waveKind'], drift?: number) {

@@ -19,6 +19,10 @@ const NAMES: Record<EffectId, string> = {
   starryNight: 'Starry night', snowDrift: 'Snow drift', clawSlash: 'Claw slash', mindBlur: 'Mind blur', disco: 'Disco', freeze: 'Freeze', blackout: 'Blackout', featherStorm: 'Feather storm',
 };
 const MS = 3200;
+/** ?n=8 picks the board level, ?nofx=1 plays no effects (to look at the meteors) */
+const Q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
+const LEVEL = Number(Q.get('n') ?? 5);
+const NOFX = Q.get('nofx') === '1';
 
 /** Screenshot builds only: the 15 rival effects playing on a Meteor Slash field, with a bot cutting meteors. */
 export default function SlashFx() {
@@ -29,12 +33,13 @@ export default function SlashFx() {
 function Preview() {
   const { k, W, H } = useFrame();
   const top = 60 * k;
-  const engine = useMemo(() => { const e = new Engine(new Script(4242, { kind: 'match', n: 5 }), W, H - top, k, 9); return e; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const engine = useMemo(() => { const e = new Engine(new Script(4242, { kind: 'match', n: LEVEL }), W, H - top, k, 9); return e; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [i, setI] = useState(-1);
   const blade = useMemo(() => bladeOf('ember'), []);
   // warm up 2.5 s, then one effect after another
   useEffect(() => {
     const ids: ReturnType<typeof setTimeout>[] = [];
+    if (NOFX) return;
     CHARACTERS.forEach((_, j) => ids.push(setTimeout(() => setI(j), 2500 + j * (MS + 500))));
     ids.push(setTimeout(() => setI(-2), 2500 + CHARACTERS.length * (MS + 500)));
     (globalThis as { __fxEnd?: number }).__fxEnd = 2500 + CHARACTERS.length * (MS + 500) + 800;

@@ -21,12 +21,12 @@ export const COL_HEX: Record<string, [string, string]> = {
 /** body size per kind: view = sprite radius (the sprite is 2.56 x this wide), hit = cut radius (x RADIUS*k) */
 const SIZE: Record<Kind, { view: number; hit: number }> = {
   rock: { view: 1, hit: 0.95 }, mini: { view: 0.6, hit: 0.62 }, twin: { view: 1.05, hit: 1.0 }, gold: { view: 1.05, hit: 1.0 }, iron: { view: 1.05, hit: 1.0 },
-  ice: { view: 1, hit: 0.95 }, fire: { view: 1.15, hit: 0.95 }, swarm: { view: 1, hit: 0.95 }, heart: { view: 1.05, hit: 0.95 }, core: { view: 1.6, hit: 1.25 }, mine: { view: 1.15, hit: 0.7 },
+  ice: { view: 1, hit: 0.95 }, fire: { view: 1.4, hit: 0.95 }, swarm: { view: 1, hit: 0.95 }, heart: { view: 1.05, hit: 0.95 }, core: { view: 1.6, hit: 1.25 }, mine: { view: 1.15, hit: 0.7 },
 };
 export const SPRITE_K = 2.56;
 
 type Body = {
-  id: number; kind: Kind; col: string; shape: number; x: number; y: number; vx: number; vy: number; g: number; rot: number; spin: number;
+  id: number; kind: Kind; col: string; x: number; y: number; vx: number; vy: number; g: number; rot: number; spin: number;
   r: number; view: number; slot: number; born: number; entered: boolean; stage: number; lastStroke: number; dulled?: number;
   core?: { until: number; hits: number; lastHit: number };
 };
@@ -248,9 +248,9 @@ export class Engine {
     for (let i = 0; i < looks.length; i++) if (!looks[i]) return i;
     return -1;
   }
-  private spriteOf(kind: Kind, col: string, shape: number, stage = 0) {
-    if (kind === 'rock' || kind === 'mini') return `rock-${col}-${shape}`;
-    if (kind === 'twin') return `twin-${col}`;
+  /** Yazan's Flow meteors (2026-12-06): one shape per rock colour; twins and minis are rocks of their colour */
+  private spriteOf(kind: Kind, col: string, stage = 0) {
+    if (kind === 'rock' || kind === 'mini' || kind === 'twin') return `rock-${col}`;
     if (kind === 'iron') return `iron-${stage}`;
     return kind;
   }
@@ -260,18 +260,18 @@ export class Engine {
     const col = t.kind === 'rock' || t.kind === 'mini' || t.kind === 'twin' ? ROCK_COLS[t.col % 6] : t.kind;
     const sz = SIZE[t.kind];
     const b: Body = {
-      id: this.uid++, kind: t.kind, col, shape: t.shape, x: t.x * this.W, y: t.y * this.H, vx: t.vx * this.W, vy: t.vy * this.H, g: t.g * this.H,
+      id: this.uid++, kind: t.kind, col, x: t.x * this.W, y: t.y * this.H, vx: t.vx * this.W, vy: t.vy * this.H, g: t.g * this.H,
       rot: this.r() * 6, spin: t.kind === 'core' ? 0.6 : t.spin, r: sz.hit * this.R, view: sz.view * this.R, slot, born: this.rt, entered: false, stage: 0, lastStroke: -1,
     };
     this.bodies.push(b);
     const tint = t.kind === 'mine' ? undefined : (COL_HEX[col]?.[0] ?? '#FFFFFF');
-    this.looksB[slot] = this.hex === 'disguise' && t.kind === 'mine' ? this.mask(b) : { sprite: this.spriteOf(t.kind, col, t.shape), tint };
+    this.looksB[slot] = this.hex === 'disguise' && t.kind === 'mine' ? this.mask(b) : { sprite: this.spriteOf(t.kind, col), tint };
     this.dirty = true;
   }
   /** a mine dressed as a rock */
   private mask(b: Body): SlotLook {
     const col = ROCK_COLS[b.id % 6];
-    return { sprite: `rock-${col}-${b.id % 3}`, tint: COL_HEX[col][0] };
+    return { sprite: `rock-${col}`, tint: COL_HEX[col][0] };
   }
 
   // ---------- a rival's effect ----------
@@ -400,7 +400,7 @@ export class Engine {
       b.stage += 1;
       b.vy = Math.min(b.vy, 0) - this.H * 0.22;
       b.vx += Math.cos(ang) * this.W * 0.08;
-      this.looksB[b.slot] = { sprite: this.spriteOf('iron', 'iron', 0, b.stage), tint: COL_HEX.iron[0] };
+      this.looksB[b.slot] = { sprite: this.spriteOf('iron', 'iron', b.stage), tint: COL_HEX.iron[0] };
       this.dirty = true;
       this.sparks(b.x, b.y, 7, ['#FFFFFF', '#E6ECF3', '#FFD15A'], 0.45);
       this.events.push({ type: 'cut', kind: 'iron', by });
@@ -434,7 +434,7 @@ export class Engine {
     const [main, inner] = COL_HEX[b.col] ?? ['#FFFFFF', '#FFFFFF'];
     // two halves fly apart across the cut (twins burst into two minis instead)
     if (b.kind !== 'twin') {
-      const base = b.kind === 'rock' || b.kind === 'mini' ? `rock-${b.col}-${b.shape}` : b.kind;
+      const base = b.kind === 'rock' || b.kind === 'mini' ? `rock-${b.col}` : b.kind;
       const nx = Math.sin(ang);
       const ny = -Math.cos(ang);
       const sep = this.R * 2.4;
@@ -508,9 +508,8 @@ export class Engine {
     const slot = this.slotFree(this.looksB);
     if (slot < 0) return;
     const sz = SIZE[kind];
-    const shape = this.r() < 0.5 ? 0 : 1;
-    this.bodies.push({ id: this.uid++, kind, col, shape, x, y, vx, vy, g: this.H * 1.1, rot: this.r() * 6, spin: (this.r() - 0.5) * 5, r: sz.hit * this.R, view: sz.view * this.R, slot, born: this.rt, entered: true, stage: 0, lastStroke: -1 });
-    this.looksB[slot] = { sprite: this.spriteOf(kind, col, shape), tint: COL_HEX[col]?.[0] };
+    this.bodies.push({ id: this.uid++, kind, col, x, y, vx, vy, g: this.H * 1.1, rot: this.r() * 6, spin: (this.r() - 0.5) * 5, r: sz.hit * this.R, view: sz.view * this.R, slot, born: this.rt, entered: true, stage: 0, lastStroke: -1 });
+    this.looksB[slot] = { sprite: this.spriteOf(kind, col), tint: COL_HEX[col]?.[0] };
     this.dirty = true;
   }
   /** Swarm: mini meteors from every side for a few seconds (made from the board's seed: the same for you and a rival). */
@@ -520,10 +519,10 @@ export class Engine {
       const side = Math.floor(r() * 3);
       const g = 1.1;
       const t = this.rt + 0.15 + (i * SWARM_S) / SWARM_COUNT;
-      if (side === 0) this.pending.push({ id: -1, t, kind: 'mini', col: Math.floor(r() * 6), shape: r() < 0.5 ? 0 : 1, x: 0.15 + r() * 0.7, y: 1.06, vx: (r() - 0.5) * 0.3, vy: -Math.sqrt(2 * g * (0.7 + r() * 0.2)), g, spin: 3, wave: -1, waveKind: 'single' });
+      if (side === 0) this.pending.push({ id: -1, t, kind: 'mini', col: Math.floor(r() * 6), x: 0.15 + r() * 0.7, y: 1.06, vx: (r() - 0.5) * 0.3, vy: -Math.sqrt(2 * g * (0.7 + r() * 0.2)), g, spin: 3, wave: -1, waveKind: 'single' });
       else {
         const left = side === 1;
-        this.pending.push({ id: -1, t, kind: 'mini', col: Math.floor(r() * 6), shape: 0, x: left ? -0.06 : 1.06, y: 0.4 + r() * 0.35, vx: (left ? 1 : -1) * (0.55 + r() * 0.3), vy: -(0.4 + r() * 0.3) * Math.sqrt(g), g, spin: 3, wave: -1, waveKind: 'single' });
+        this.pending.push({ id: -1, t, kind: 'mini', col: Math.floor(r() * 6), x: left ? -0.06 : 1.06, y: 0.4 + r() * 0.35, vx: (left ? 1 : -1) * (0.55 + r() * 0.3), vy: -(0.4 + r() * 0.3) * Math.sqrt(g), g, spin: 3, wave: -1, waveKind: 'single' });
       }
     }
   }
