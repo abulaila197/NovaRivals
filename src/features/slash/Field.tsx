@@ -68,8 +68,9 @@ export function Field({ engine, W, H, oy, k, blade, running, canCut, fx, onEvent
   const [, setVer] = useState(0);
   const [pops, setPops] = useState<Pop[]>([]);
   const popId = useRef(1);
-  const live = useRef({ running, canCut, onEvents });
-  live.current = { running, canCut, onEvents };
+  const placed = useRef<{ x: number; y: number; at: number }[]>([]);
+  const live = useRef({ running, canCut, onEvents, W, k });
+  live.current = { running, canCut, onEvents, W, k };
   const zoneH = H - oy;
   useEffect(() => { engine.resize(W, zoneH, k); }, [W, zoneH, k]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { engine.blade = blade; }, [engine, blade]);
@@ -102,7 +103,13 @@ export function Field({ engine, W, H, oy, k, blade, running, canCut, fx, onEvent
           if (e.type === 'combo' && e.n >= 4) cheersRef.current.big(e.n >= 9 ? 2 : e.n >= 6 ? 1 : 0);
           if (e.type !== 'pop') continue;
           const text = t(e.key as never).replace('{n}', String(e.n ?? ''));
-          add.push({ id: popId.current++, text, x: e.x, y: e.y, tone: e.tone, big: e.big });
+          // two words at once (combo + Blitz, Rush + crit) never sit on top of each other: the later one moves down a line
+          const now = performance.now(), lh = (e.big ? 44 : 32) * L.k;
+          placed.current = placed.current.filter((q) => now - q.at < 900);
+          let y = e.y;
+          while (placed.current.some((q) => Math.abs(q.y - y) < lh * 0.9 && Math.abs(q.x - e.x) < L.W * 0.45)) y += lh;
+          placed.current.push({ x: e.x, y, at: now });
+          add.push({ id: popId.current++, text, x: e.x, y, tone: e.tone, big: e.big });
         }
         if (add.length) setPops((p) => [...p.slice(-5), ...add]);
         L.onEvents(ev);
