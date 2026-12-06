@@ -13,6 +13,7 @@ import { fullColours, pour, runCount } from '@/features/fuel/model';
 import { brain, coopHelpEvery, coopLimit, gameBrain, gauss, matchChance, recordMatch, recordSolve, rivalTime, roundChance, setBrain, youModel } from '@/features/rivals/brain';
 import { makePlan } from '@/features/rivals/chase';
 import { makeRivals } from '@/features/rivals/rival';
+import { HARD_BY_COOP_GAME, HARD_BY_TIER } from '@/features/modes/pool';
 
 // the game as the brain sees it (game.ts itself pulls in the screens)
 const DEBUG = !!process.env.DEBUG;
@@ -50,7 +51,7 @@ function playMatch(p: Player, target: number, sizes: number[], stars: number, ti
   const pr = roundChance(P);
   let w = 0, l = 0, round = 0;
   while (w < 2 && l < 2) {
-    const lv = boardOfSize(sizes[round], Math.random() * 1000);
+    const lv = boardOfSize(sizes[round], Math.random() * 1000, HARD_BY_TIER[tierIdx]);
     const prof = g.profile(lv);
     const total = rivalTime(g, r, prof, pr, round);
     rounds++;
@@ -149,7 +150,7 @@ for (const p of PLAYERS) {
     const mate = makeRivals(1)[0];
     const every = coopHelpEvery(g, mate);
     f.coop.sizes.forEach((n, i) => {
-      const lv = boardOfSize(n, Math.random() * 1000);
+      const lv = boardOfSize(n, Math.random() * 1000, HARD_BY_COOP_GAME[i]);
       const prof = g.profile(lv);
       const pieces = g.pieces(lv);
       const limit = coopLimit(g, prof, pieces, every, f.coop.clear[i]);

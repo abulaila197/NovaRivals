@@ -42,6 +42,8 @@ export type FuelLevel = {
   /** pours in the maker's solution, and the pours themselves */
   best: number;
   sol: Pour[];
+  /** a hard board (traps that only planning avoids, often one empty capsule) */
+  hard: boolean;
   /** each colour's character and colour */
   faces: CharId[];
   colors: string[];
@@ -68,7 +70,7 @@ function shuffle<T>(arr: T[], r: () => number) {
  * that comes back later does not look the same; faces (and so colours) are picked by `seed`.
  */
 export function parseLevel(raw: string, number: number, seed: number, mixUp = 0, firstFaces?: CharId[]): FuelLevel {
-  const [enc, best, pours] = raw.split(' ');
+  const [enc, best, pours, grade] = raw.split(' ');
   let tubes = enc.split('.').map((t) => [...t].map((ch) => ch.charCodeAt(0) - 97));
   let sol: Pour[] = [];
   for (let i = 0; i + 1 < (pours ?? '').length; i += 2) sol.push([parseInt(pours[i], 36), parseInt(pours[i + 1], 36)]);
@@ -85,7 +87,7 @@ export function parseLevel(raw: string, number: number, seed: number, mixUp = 0,
   const r = rng(seed);
   const rest = shuffle(CAST.filter((c) => !firstFaces?.includes(c)), r);
   const faces = [...(firstFaces ?? []), ...rest].slice(0, n);
-  return { number, n, tubes, best: Number(best) || sol.length, sol, faces, colors: faces.map((f) => FUEL_COLOR[f] as string) };
+  return { number, n, tubes, best: Number(best) || sol.length, sol, hard: grade === 'H', faces, colors: faces.map((f) => FUEL_COLOR[f] as string) };
 }
 
 /**
