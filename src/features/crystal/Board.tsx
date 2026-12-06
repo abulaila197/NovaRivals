@@ -1,12 +1,13 @@
 import { Image } from 'expo-image';
 import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import { View, type GestureResponderEvent } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { Text } from '@/components/AppText';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming, type SharedValue } from 'react-native-reanimated';
 import { FACES } from '@/features/characters/faces';
 import { HELPER_ART } from '@/features/game/ui';
 import { BoardFx, type BoardEffect } from '@/features/rivals/effects';
-import { NFX, NPART, NPIECE, type Engine, type Look, type Out, type Snap } from './engine';
-import { GEM_HEX } from './rules';
+import { iceFrame, NFX, NPART, NPIECE, type Engine, type Look, type Out, type Snap } from './engine';
+import { GEM_HEX, type GoalKind } from './rules';
 import { SPR } from './sprites';
 
 /**
@@ -106,8 +107,9 @@ export function CrystalBoard({ engine, k, size, running, fx, glow, onSwipe, onTa
       {/* pieces are clipped to the board (new ones drop in from above it); effects may fly out (to the goals) */}
       <Animated.View style={[{ position: 'absolute', left: pad, top: pad, width: inner, height: inner, overflow: 'hidden' }, shake]}>
         {engine.pieces.map((a, i) => <PieceSlot key={`p${i}`} i={i} look={a.look} sv={sv} />)}
-        <ThickIce engine={engine} S={S} k={k} />
+        <IceFrames engine={engine} S={S} />
         <Crates engine={engine} S={S} />
+        <Goo engine={engine} S={S} />
       </Animated.View>
       <Animated.View style={[{ position: 'absolute', left: pad, top: pad, width: inner, height: inner }, shake]}>
         {engine.fx.map((a, i) => <FxSlot key={`f${i}`} i={i} look={a.look} sv={sv} />)}
@@ -125,7 +127,9 @@ export function CrystalBoard({ engine, k, size, running, fx, glow, onSwipe, onTa
     if (i < 0) return x < pad || y < pad || x > size - pad || y > size - pad ? '#FFFFFF' : '#F2E4CD';
     const p = b.cells[i].p;
     if (b.cells[i].crate) return '#B9773A';
+    if (engine.goo[i]) return '#6CC24A';
     if (!p) return '#FBF3E4';
+    if (p.kind === 'count') return '#8A5A3C';
     if (p.kind === 'pod') return '#9ED8EE';
     if (p.sp === 'nova') return '#FFB0D8';
     return GEM_HEX[p.c] ?? '#FBF3E4';
@@ -154,7 +158,7 @@ function useShake(sv: SharedValue<Snap>) {
   return useAnimatedStyle(() => ({ transform: [{ translateX: sv.value.sx }, { translateY: sv.value.sy }] }));
 }
 
-/** cream checker cells and thin ice (1 layer left, under the piece) */
+/** cream checker cells, and wormholes (under the pieces) */
 function Floor({ engine, S, pad, k }: { engine: Engine; S: number; pad: number; k: number }) {
   const b = engine.board;
   const g = 1.5 * k;
@@ -163,26 +167,35 @@ function Floor({ engine, S, pad, k }: { engine: Engine; S: number; pad: number; 
       {b.cells.map((c, i) => {
         if (c.hole) return null;
         const [r, cc] = b.rc(i);
-        const ice = engine.ice[i];
         return (
           <View key={i} style={{ position: 'absolute', left: pad + cc * S + g, top: pad + r * S + g, width: S - g * 2, height: S - g * 2, borderRadius: 9 * k, backgroundColor: (r + cc) % 2 ? '#F7ECD8' : '#FBF3E4' }}>
-            {ice === 1 ? <Image source={SPR.ice1} style={{ width: S - g * 2, height: S - g * 2 }} contentFit="contain" transition={0} /> : null}
+            {c.worm ? <Wormhole spr={`worm-${c.worm}`} size={S - g * 2} dir={c.worm === 'in' ? 1 : -1} /> : null}
           </View>
         );
       })}
     </>
   );
 }
-/** thick ice (2 layers left): a snow block drawn over the crystal on it */
-function ThickIce({ engine, S, k }: { engine: Engine; S: number; k: number }) {
+/** a wormhole turns slowly (in one way, out the other) */
+function Wormhole({ spr, size, dir }: { spr: string; size: number; dir: number }) {
+  const r = useSharedValue(0);
+  useEffect(() => { r.value = withRepeat(withTiming(dir * 360, { duration: 6000, easing: Easing.linear }), -1); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const st = useAnimatedStyle(() => ({ transform: [{ rotate: `${r.value}deg` }] }));
+  return (
+    <Animated.View style={[{ width: size, height: size }, st]}>
+      <Image source={SPR[spr]} style={{ width: size, height: size }} contentFit="contain" transition={0} />
+    </Animated.View>
+  );
+}
+/** ice frames over frozen crystals: clean (not hit), icicles (hit once), cracked (hit twice) */
+function IceFrames({ engine, S }: { engine: Engine; S: number }) {
   const b = engine.board;
-  const g = 1.5 * k;
   return (
     <>
       {engine.ice.map((n, i) => {
-        if (n < 2) return null;
+        if (n <= 0) return null;
         const [r, c] = b.rc(i);
-        return <Image key={i} source={SPR.ice2} style={{ position: 'absolute', left: c * S + g, top: r * S + g, width: S - g * 2, height: S - g * 2 }} contentFit="contain" transition={0} />;
+        return <Image key={i} source={SPR[`ice${iceFrame(n)}`]} style={{ position: 'absolute', left: c * S, top: r * S, width: S, height: S }} contentFit="contain" transition={0} />;
       })}
     </>
   );
@@ -200,8 +213,45 @@ function Crates({ engine, S }: { engine: Engine; S: number }) {
     </>
   );
 }
+/** space goo fills its cell */
+function Goo({ engine, S }: { engine: Engine; S: number }) {
+  const b = engine.board;
+  return (
+    <>
+      {engine.goo.map((on, i) => {
+        if (!on) return null;
+        const [r, c] = b.rc(i);
+        return <Image key={i} source={SPR.goo} style={{ position: 'absolute', left: c * S, top: r * S, width: S, height: S }} contentFit="contain" transition={0} />;
+      })}
+    </>
+  );
+}
+/** a countdown meteor's number (red at 2 and under), over the rock, in a box of `size` */
+export function CountBadge({ n, size }: { n: number; size: number }) {
+  const R = size * 0.2;
+  const hot = n <= 2;
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', left: size * 0.52 - R, top: size * 0.56 - R, width: R * 2, height: R * 2, borderRadius: R, backgroundColor: hot ? '#FF5A46' : '#FFF8E6', borderWidth: Math.max(1.5, size * 0.035), borderColor: '#3A1E10', alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ fontFamily: 'Baloo2_800ExtraBold', fontSize: size * 0.3, lineHeight: size * 0.36, marginTop: size * 0.03, color: hot ? '#FFFFFF' : '#3A1E10', includeFontPadding: false }}>{n}</Text>
+    </View>
+  );
+}
+/** a goal's picture in the goal pill */
+export function GoalIcon({ kind, c, size }: { kind: GoalKind; c?: number; size: number }) {
+  const spr = kind === 'color' ? `g${c}` : kind === 'ice' ? 'g4-f0' : kind === 'crate' ? 'crate1' : kind === 'goo' ? 'goo' : kind === 'count' ? 'count' : 'pod-glass';
+  return (
+    <View style={{ width: size, height: size }}>
+      {kind === 'pod' ? <Image source={SPR.pod} style={{ position: 'absolute', width: size, height: size }} contentFit="contain" transition={0} /> : null}
+      <Image source={SPR[spr]} style={{ width: size, height: size }} contentFit="contain" transition={0} />
+      {kind === 'ice' ? <Image source={SPR.ice0} style={{ position: 'absolute', width: size, height: size }} contentFit="contain" transition={0} /> : null}
+    </View>
+  );
+}
 
 // ---------- pools ----------
+
+/** a rescued character's face in the pod's window: [offset, size] of the cell */
+const POD_FACE = [0.185, 0.63] as const;
 
 const PieceSlot = memo(function PieceSlot({ i, look, sv }: { i: number; look: Look; sv: SharedValue<Snap> }) {
   const w = look?.w ?? 1, h = look?.h ?? 1;
@@ -216,8 +266,9 @@ const PieceSlot = memo(function PieceSlot({ i, look, sv }: { i: number; look: Lo
     <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: w, height: h }, st]}>
       {look.glow ? <Image source={SPR.glow} style={{ position: 'absolute', left: -w * 0.2, top: -h * 0.2, width: w * 1.4, height: h * 1.4 }} contentFit="contain" transition={0} /> : null}
       <Image source={SPR[look.spr]} style={{ width: w, height: h }} contentFit="contain" transition={0} />
-      {f ? <Image source={f} style={{ position: 'absolute', left: w * 0.26, top: h * 0.26, width: w * 0.48, height: h * 0.48 }} contentFit="contain" transition={0} /> : null}
+      {f ? <Image source={f} style={{ position: 'absolute', left: w * POD_FACE[0], top: h * POD_FACE[0], width: w * POD_FACE[1], height: h * POD_FACE[1] }} contentFit="contain" transition={0} /> : null}
       {f && look.spr === 'pod' ? <Image source={SPR['pod-glass']} style={{ position: 'absolute', left: 0, top: 0, width: w, height: h }} contentFit="contain" transition={0} /> : null}
+      {look.n !== undefined ? <CountBadge n={look.n} size={w} /> : null}
     </Animated.View>
   );
 });
@@ -235,7 +286,7 @@ const FxSlot = memo(function FxSlot({ i, look, sv }: { i: number; look: Look; sv
   return (
     <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: w, height: h }, st]}>
       <Image source={src} style={{ width: w, height: h }} contentFit="fill" transition={0} />
-      {look.face ? <Image source={FACES[look.face]} style={{ position: 'absolute', left: w * 0.26, top: h * 0.26, width: w * 0.48, height: h * 0.48 }} contentFit="contain" transition={0} /> : null}
+      {look.face ? <Image source={FACES[look.face]} style={{ position: 'absolute', left: w * POD_FACE[0], top: h * POD_FACE[0], width: w * POD_FACE[1], height: h * POD_FACE[1] }} contentFit="contain" transition={0} /> : null}
       {look.face && look.spr === 'pod' ? <Image source={SPR['pod-glass']} style={{ position: 'absolute', left: 0, top: 0, width: w, height: h }} contentFit="contain" transition={0} /> : null}
     </Animated.View>
   );

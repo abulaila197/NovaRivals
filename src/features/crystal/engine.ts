@@ -11,7 +11,10 @@ export const NPIECE = 170;
 export const NFX = 80;
 export const NPART = 150;
 
-export type Look = { spr: string; face?: CharId; glow?: boolean; w: number; h: number } | null;
+/** n: a countdown meteor's number (drawn on its badge) */
+export type Look = { spr: string; face?: CharId; glow?: boolean; n?: number; w: number; h: number } | null;
+/** which ice frame shows for `left` layers (3 = not hit yet: frame 0, the clean one) */
+export const iceFrame = (left: number) => Math.min(2, Math.max(0, 3 - left));
 type V = { x: number; y: number; sx: number; sy: number; a: number; r: number };
 type Ease = (u: number) => number;
 const lin: Ease = (u) => u;
@@ -94,6 +97,7 @@ export class Engine {
   /** ice / crate layers as shown (they change when their event's time comes) */
   ice: number[];
   crate: number[];
+  goo: boolean[];
   dirty = true;
   private out: Out[] = [];
   private pend: { t: number; fn: () => void }[] = [];
@@ -102,13 +106,13 @@ export class Engine {
   private float: { t0: number; t1: number } | null = null;
   /** where each goal's icon sits (board coordinates), for the flyers */
   goalPos: (gi: number) => [number, number] = () => [0, -60];
-  novaFace: CharId | undefined;
 
   constructor(board: Board, S: number) {
     this.board = board;
     this.S = S;
     this.ice = board.cells.map((c) => c.ice);
     this.crate = board.cells.map((c) => c.crate);
+    this.goo = board.cells.map((c) => c.goo);
     this.placeAll();
   }
 
@@ -116,9 +120,10 @@ export class Engine {
   placeAll() {
     for (const a of this.pieces) a.reset();
     this.byId.clear();
-    this.board.cells.forEach((c, i) => { if (c.p) { const a = this.alloc(c.p); const [x, y] = this.xy(i); a.v.x = x; a.v.y = y; } });
+    this.board.cells.forEach((c, i) => { if (c.p) { const a = this.alloc(c.p, c.ice); const [x, y] = this.xy(i); a.v.x = x; a.v.y = y; } });
     this.ice = this.board.cells.map((c) => c.ice);
     this.crate = this.board.cells.map((c) => c.crate);
+    this.goo = this.board.cells.map((c) => c.goo);
     this.dirty = true;
   }
   resize(S: number) {
@@ -131,19 +136,22 @@ export class Engine {
   xy(i: number): [number, number] { const [r, c] = this.board.rc(i); return [(c + 0.5) * this.S, (r + 0.5) * this.S]; }
   busy() { return this.now < this.busyUntil; }
 
-  lookOf(p: Piece): Look {
+  /** a piece's sprite; `ice` = layers left on a frozen crystal (it shows frosted, less each hit) */
+  lookOf(p: Piece, ice = 0): Look {
     const S = this.S;
     if (p.kind === 'pod') return { spr: 'pod', face: p.char, w: S, h: S };
-    if (p.sp === 'nova') return { spr: 'nova', face: this.novaFace, w: S, h: S };
+    if (p.kind === 'count') return { spr: 'count', n: p.n, w: S, h: S };
+    if (p.sp === 'nova') return { spr: 'nova', w: S, h: S };
+    if (ice > 0 && !p.sp) return { spr: `g${p.c}-f${iceFrame(ice)}`, w: S, h: S };
     return { spr: `g${p.c}${p.sp ? `-${p.sp}` : ''}`, glow: p.primed, w: S, h: S };
   }
-  private alloc(p: Piece): Actor {
+  private alloc(p: Piece, ice = 0): Actor {
     let a = this.pieces.find((x) => !x.live);
     if (!a) { a = this.pieces[0]; this.byId.delete(a.pid); }
     a.reset();
     a.live = true;
     a.pid = p.id;
-    a.look = this.lookOf(p);
+    a.look = this.lookOf(p, ice);
     this.byId.set(p.id, a);
     this.dirty = true;
     return a;
@@ -201,9 +209,11 @@ export class Engine {
           A.killAt = t + T.pop;
           this.byId.delete(e.id);
         }
-        const col = e.c >= 0 ? GEM_HEX[e.c] : '#FFE27A';
+        const col = e.c >= 0 ? GEM_HEX[e.c] : e.c === -3 ? '#C98B5A' : '#FFE27A';
         this.at(t + 0.06, () => this.burst(x, y, col, e.sp ? 14 : 8, e.sp ? 1.2 : 0.9));
         if (e.big || e.sp) this.flash(x, y, t, 1.4);
+        // a light twinkle where a matched crystal was (Yazan 2026-12-06: light motion on every match)
+        else this.sparkle(x, y, t + 0.08, 0.75);
         break;
       }
       case 'morph': {
@@ -263,6 +273,51 @@ export class Engine {
       case 'ice': {
         const [x, y] = this.xy(e.cell);
         this.at(t, () => { this.ice[e.cell] = e.left; this.dirty = true; this.emit({ type: 'floor' }); this.burst(x, y, '#D8F2FF', 9, 1.1); });
+        // the old frame breaks off: it swells and fades as the next one shows under it
+        const old = this.fxActor({ spr: `ice${iceFrame(e.left + 1)}`, w: S, h: S }, t, { x, y }, t + 0.28);
+        old.segs.push({ t0: t, t1: t + 0.28, to: { sx: 1.3, sy: 1.3, a: 0 }, ease: outQ });
+        this.flash(x, y, t, 0.9);
+        // the crystal inside shows clearer (or free, with its own colour)
+        const A = e.id !== undefined ? this.byId.get(e.id) : undefined;
+        const col = A?.look ? /^g(\d)/.exec(A.look.spr)?.[1] : undefined;
+        if (A && col !== undefined) {
+          A.looks.push({ t, look: { spr: e.left > 0 ? `g${col}-f${iceFrame(e.left)}` : `g${col}`, w: S, h: S } });
+          A.segs.push({ t0: t, t1: t + 0.18, from: { sx: 1.15, sy: 1.15 }, to: { sx: 1, sy: 1 }, ease: outBack });
+        }
+        if (!e.left) this.at(t, () => this.sparkle(x, y, t, 1.2));
+        break;
+      }
+      case 'goo': {
+        const [x, y] = this.xy(e.cell);
+        if (!e.on) {
+          this.at(t, () => { this.goo[e.cell] = false; this.dirty = true; this.burst(x, y, '#7BD84A', 10, 1.1); });
+          // the goo melts away
+          const g = this.fxActor({ spr: 'goo', w: S, h: S }, t, { x, y }, t + 0.3);
+          g.segs.push({ t0: t, t1: t + 0.3, to: { sx: 0.3, sy: 1.25, a: 0 }, ease: inQ });
+          break;
+        }
+        // the goo swallows the crystal next to it: a blob grows over it
+        const A = e.id !== undefined ? this.byId.get(e.id) : undefined;
+        if (A) { A.segs.push({ t0: t + 0.15, t1: t + 0.3, to: { sx: 0.4, sy: 0.4, a: 0 }, ease: inQ }); A.killAt = t + 0.3; this.byId.delete(e.id!); }
+        const blob = this.fxActor({ spr: 'goo-s', w: S, h: S }, t, { x, y, sx: 0.2, sy: 0.2 }, t + 0.32);
+        blob.segs.push({ t0: t, t1: t + 0.3, to: { sx: 1.5, sy: 1.5 }, ease: outBack });
+        this.at(t + 0.3, () => { this.goo[e.cell] = true; this.dirty = true; });
+        break;
+      }
+      case 'count': {
+        const A = this.byId.get(e.id);
+        if (!A) break;
+        A.looks.push({ t, look: { spr: 'count', n: e.n, w: S, h: S } });
+        A.segs.push({ t0: t, t1: t + 0.22, from: { sx: 1.2, sy: 1.2 }, to: { sx: 1, sy: 1 }, ease: outBack });
+        // close to 0: a red warning glow
+        if (e.n <= 2) { const [x, y] = this.xy(e.cell); const w = this.fxActor({ spr: 'glow', w: S * 1.3, h: S * 1.3 }, t, { x, y, a: 0.9, sx: 0.7, sy: 0.7 }, t + 0.5); w.segs.push({ t0: t, t1: t + 0.5, to: { sx: 1.2, sy: 1.2, a: 0 }, ease: outQ }); }
+        break;
+      }
+      case 'countBoom': {
+        const [x, y] = this.xy(e.cell);
+        this.flash(x, y, t, 3);
+        this.ringAt(x, y, t, S * 3, 0.4);
+        this.at(t, () => { this.shake.amp = S * 0.22; this.shake.t = 0.35; this.burst(x, y, '#FF6A3D', 16, 1.6); });
         break;
       }
       case 'crate': {
@@ -280,11 +335,32 @@ export class Engine {
           // the spawn looks like what it is when it lands (a pod, a crystal)
         }
         if (!A) break;
-        const pts: [number, number][] = [];
-        if (e.spawn) pts.push([(c0 + 0.5) * S, (e.startRow + 0.5) * S]);
-        for (const i of e.path) pts.push(this.xy(i));
+        // a path that jumps (a wormhole: in one end, out the other) is played in parts: shrink in, grow out
+        const parts: [number, number][][] = [[]];
+        if (e.spawn) parts[0].push([(c0 + 0.5) * S, (e.startRow + 0.5) * S]);
+        e.path.forEach((i, k) => {
+          if (k > 0) {
+            const [ra, ca] = this.board.rc(e.path[k - 1]), [rb, cb] = this.board.rc(i);
+            if (Math.abs(ra - rb) > 1 || Math.abs(ca - cb) > 1) parts.push([]);
+          }
+          parts[parts.length - 1].push(this.xy(i));
+        });
         void r0;
-        A.segs.push({ t0: t, t1: t + e.d, to: {}, poly: pts, ease: inQ });
+        if (parts.length === 1) {
+          A.segs.push({ t0: t, t1: t + e.d, to: {}, poly: parts[0], ease: inQ });
+        } else {
+          const lens = parts.map((q) => Math.max(1, q.length - 1));
+          const tot = lens.reduce((x, y) => x + y, 0) + 0.8 * (parts.length - 1);
+          let tt = t;
+          parts.forEach((q, k) => {
+            const d = (e.d * lens[k]) / tot;
+            const last = k === parts.length - 1;
+            const first = k === 0;
+            A!.segs.push({ t0: tt, t1: tt + d, from: first ? undefined : { sx: 0.2, sy: 0.2, a: 0.2 }, to: last ? { sx: 1, sy: 1, a: 1 } : { sx: 0.2, sy: 0.2, a: 0.2 }, poly: q.length > 1 ? q : [q[0], q[0]], ease: last ? outQ : inQ });
+            if (!last) this.sparkle(q[q.length - 1][0], q[q.length - 1][1], tt + d, 1);
+            tt += d + (last ? 0 : (e.d * 0.8) / tot);
+          });
+        }
         A.segs.push({ t0: t + e.d, t1: t + e.d + 0.1, from: { sx: 1.1, sy: 0.86 }, to: { sx: 1, sy: 1 }, ease: outQ });
         break;
       }
@@ -309,7 +385,7 @@ export class Engine {
         const to = this.goalPos(e.gi);
         const from = this.xy(e.from);
         if (e.kind !== 'pod') {
-          const spr = e.kind === 'color' ? `g${e.c}` : e.kind === 'ice' ? 'ice1' : 'crate1';
+          const spr = e.kind === 'color' ? `g${e.c}` : e.kind === 'ice' ? 'ice0' : e.kind === 'goo' ? 'goo' : e.kind === 'count' ? 'count' : 'crate1';
           const fl = this.fxActor({ spr, w: S * 0.8, h: S * 0.8 }, t - T.goalFly, { x: from[0], y: from[1], sx: 0.9, sy: 0.9 }, t);
           fl.segs.push({ t0: t - T.goalFly, t1: t, to: { sx: 0.5, sy: 0.5 }, poly: [from, to], arc: S * 0.9, ease: inOut });
         }

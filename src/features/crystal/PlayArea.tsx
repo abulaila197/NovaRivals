@@ -20,7 +20,7 @@ import { useI18n } from '@/i18n';
 import type { StringKey } from '@/i18n/strings';
 import { C } from '@/theme/colors';
 import { bestMove } from './bot';
-import { boardPad, CrystalBoard } from './Board';
+import { boardPad, CountBadge, CrystalBoard, GoalIcon } from './Board';
 import { Engine, type Out } from './engine';
 import { CRYSTAL_FORMULA } from './formula';
 import type { CrystalLevel } from './levels';
@@ -31,6 +31,24 @@ import { SPR } from './sprites';
 /** Crystal Rush's helpers (Yazan 2026-12-02). */
 export const CRYSTAL_HELPERS: HelperId[] = ['hammer', 'swap', 'rocket'];
 const STREAK_KEY = 'nr.crystal.streak';
+/** first-time tips already shown (frozen crystals, goo, countdown meteors, wormholes) */
+const TIPS_KEY = 'nr.crystal.tips.v1';
+type Tip = 'ice' | 'goo' | 'count' | 'worm';
+const TIP: Record<Tip, { spr: string; title: StringKey; line: StringKey }> = {
+  ice: { spr: 'g4-f0', title: 'crTipIce', line: 'crTipIceLine' },
+  goo: { spr: 'goo', title: 'crTipGoo', line: 'crTipGooLine' },
+  count: { spr: 'count', title: 'crTipCount', line: 'crTipCountLine' },
+  worm: { spr: 'worm-in', title: 'crTipWorm', line: 'crTipWormLine' },
+};
+/** the new things on this board, in the order they first open */
+function tipsOf(b: Board): Tip[] {
+  const out: Tip[] = [];
+  if (b.cells.some((x) => x.ice)) out.push('ice');
+  if (b.cells.some((x) => x.goo)) out.push('goo');
+  if (b.spec.counts) out.push('count');
+  if (b.worms.length) out.push('worm');
+  return out;
+}
 /** Free play finale: points for each move left (Yazan 2026-12-02: unused moves fire rockets for a bonus) */
 export const FINALE_PTS = 40;
 
@@ -52,7 +70,7 @@ export type CrystalPlayProps = GamePlayProps<CrystalLevel> & {
 };
 
 type Aim = null | { h: HelperId; first?: number; paid?: boolean };
-type SheetT = null | { kind: 'helperAd'; h: HelperId } | { kind: 'ad'; then: () => void };
+type SheetT = null | { kind: 'helperAd'; h: HelperId } | { kind: 'ad'; then: () => void } | { kind: 'tip'; tip: Tip; then: Tip[] };
 
 /** power names, per power */
 export const POWER_KEY: Record<PowerId, StringKey> = {
@@ -75,10 +93,7 @@ export function CrystalPlayArea(props: CrystalPlayProps) {
   const power = POWER_OF[myChar];
   const engine = useMemo(() => {
     const b = new Board(level.spec);
-    b.novaChar = you.char;
-    const e = new Engine(b, 40);
-    e.novaFace = you.char;
-    return e;
+    return new Engine(b, 40);
   }, [level]); // eslint-disable-line react-hooks/exhaustive-deps
   const b = engine.board;
   const [left, setLeft] = useState<number[]>(() => [...b.left]);
@@ -146,6 +161,7 @@ export function CrystalPlayArea(props: CrystalPlayProps) {
       actionBusy.current = false;
       onResult?.(res, b);
       opts.then?.();
+      if (res.lost && !b.done()) countHit();
       settle();
     };
     pendingCheck.current = setTimeout(wait, ms) as unknown as number;
@@ -215,6 +231,38 @@ export function CrystalPlayArea(props: CrystalPlayProps) {
   // out of hearts (the shell shows its sheet): the streak is lost
   const outOfHearts = () => { if (level.free && !freeMoves) setStreak(() => 0); onOutOfHearts(); };
   void streak;
+
+  /** a countdown meteor reached 0: it costs a heart (none left: the out-of-hearts sheet) */
+  const countHit = () => {
+    if (freeMoves || solvedRef.current) return;
+    if (heartsRef.current <= 0) { outOfHearts(); return; }
+    heartsRef.current -= 1;
+    setHearts(heartsRef.current);
+    extra.current += 1;
+    play('wrong');
+    buzz('error');
+    showToast(t('crCountHit'), 1500);
+    if (heartsRef.current <= 0 && usedRef.current >= moves) outOfHearts();
+  };
+
+  // ---------- first-time tips: each new thing is explained once, the first board it is on ----------
+  useEffect(() => {
+    if (guide) return;
+    const here = tipsOf(b);
+    if (!here.length) return;
+    let gone = false;
+    AsyncStorage.getItem(TIPS_KEY).then((v) => {
+      if (gone) return;
+      let seen: string[] = [];
+      try { seen = JSON.parse(v ?? '[]'); } catch { seen = []; }
+      const todo = here.filter((x) => !seen.includes(x));
+      if (!todo.length) return;
+      AsyncStorage.setItem(TIPS_KEY, JSON.stringify([...seen, ...todo])).catch(() => {});
+      setTimeout(() => { if (!gone) setSheet({ kind: 'tip', tip: todo[0], then: todo.slice(1) }); }, 600);
+    }).catch(() => {});
+    return () => { gone = true; };
+  }, [level]); // eslint-disable-line react-hooks/exhaustive-deps
+  const nextTip = (rest: Tip[]) => setSheet(rest.length ? { kind: 'tip', tip: rest[0], then: rest.slice(1) } : null);
 
   // ---------- moves ----------
   const canAct = () => !locked && !sheet && !solvedRef.current && !actionBusy.current && !engine.busy() && !banner;
@@ -377,7 +425,7 @@ export function CrystalPlayArea(props: CrystalPlayProps) {
       <View style={{ position: 'absolute', top: y0, left: (W - pillW) / 2, width: pillW, height: pillH, borderRadius: pillH / 2, backgroundColor: C.cream, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', paddingHorizontal: 14 * k, gap: 12 * k, boxShadow: `0px ${3 * k}px ${10 * k}px ${C.shadow}` }}>
         {b.goals.map((g, gi) => (
           <View key={gi} style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 3 * k }}>
-            <Image source={SPR[g.kind === 'color' ? `g${g.c}` : g.kind === 'ice' ? 'ice1' : g.kind === 'crate' ? 'crate1' : 'pod']} style={{ width: 32 * k, height: 32 * k }} contentFit="contain" transition={0} />
+            <GoalIcon kind={g.kind} c={g.c} size={32 * k} />
             {left[gi] > 0 ? (
               <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 19 * k, lineHeight: 26 * k, color: C.brownDark }}>{left[gi]}</Text>
             ) : (
@@ -438,6 +486,18 @@ export function CrystalPlayArea(props: CrystalPlayProps) {
           <BigButton k={k} tone="cream" label={t('close')} onPress={() => setSheet(null)} />
         </Sheet>
       ) : null}
+      {sheet?.kind === 'tip' ? (
+        <Sheet k={k} onClose={() => nextTip(sheet.then)}>
+          <SheetTitle k={k}>{t(TIP[sheet.tip].title)}</SheetTitle>
+          <View style={{ width: 104 * k, height: 104 * k, alignSelf: 'center' }}>
+            <Image source={SPR[TIP[sheet.tip].spr]} style={{ width: 104 * k, height: 104 * k }} contentFit="contain" />
+            {sheet.tip === 'ice' ? <Image source={SPR['ice0']} style={{ position: 'absolute', width: 104 * k, height: 104 * k }} contentFit="contain" /> : null}
+            {sheet.tip === 'count' ? <CountBadge n={5} size={104 * k} /> : null}
+          </View>
+          <Text style={{ fontFamily: heavyFont, fontSize: 16 * k, lineHeight: (lang === 'ar' ? 28 : 22) * k, color: C.brownDark, textAlign: 'center', marginHorizontal: 8 * k }}>{t(TIP[sheet.tip].line)}</Text>
+          <BigButton k={k} tone="yellow" label={t('ok')} onPress={() => nextTip(sheet.then)} />
+        </Sheet>
+      ) : null}
       {sheet?.kind === 'ad' ? <AdBreak k={k} onDone={(ok) => (ok ? sheet.then() : setSheet(null))} /> : null}
     </>
   );
@@ -482,7 +542,7 @@ export function PowerBanner({ k, size, char, name, font, isRTL }: { k: number; s
 /** Free play finale: `n` crystals become rockets and fire */
 function finaleStep(b: Board, n: number): Result | null {
   const pool: number[] = [];
-  for (let i = 0; i < b.cells.length; i++) { const p = b.cells[i].p; if (p && p.kind === 'gem' && !p.sp && b.open(i)) pool.push(i); }
+  for (let i = 0; i < b.cells.length; i++) { const p = b.cells[i].p; if (p && p.kind === 'gem' && !p.sp && b.open(i) && !b.locked(i)) pool.push(i); }
   if (!pool.length) return null;
   const res = newResult();
   res.ok = true;
@@ -503,7 +563,7 @@ function giftResult(b: Board, sps: Sp[]): Result {
   const res = newResult();
   res.ok = true;
   const pool: number[] = [];
-  for (let i = 0; i < b.cells.length; i++) { const p = b.cells[i].p; if (p && p.kind === 'gem' && !p.sp && b.open(i)) pool.push(i); }
+  for (let i = 0; i < b.cells.length; i++) { const p = b.cells[i].p; if (p && p.kind === 'gem' && !p.sp && b.open(i) && !b.locked(i)) pool.push(i); }
   sps.forEach((sp, j) => {
     if (!pool.length) return;
     const i = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];

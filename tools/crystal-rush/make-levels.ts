@@ -1,13 +1,15 @@
 /**
  * Crystal Rush move limits (Yazan 2026-12-02: move limit + 3 hearts). An average player (bot.ts) plays every Free play
- * board 7 times; the limit = the 80th percentile of its swaps x room (more room early, less later, least on the
- * "hard" levels every 10th from 30). Match boards (difficulty 1..9) get one limit per difficulty from 40 boards each.
- * Writes assets/levels/crystal-rush.json. Run: esbuild this --bundle --platform=node, then node.
+ * board 7 times; the limit = the 80th percentile of its swaps x room by the board's tier (levels.ts tierOf: easy 1.4,
+ * normal 1.2, hard 1.04; Yazan 2026-12-06: difficulty goes up and down). Match boards (difficulty 1..9) get one limit
+ * per difficulty from 40 boards each, normal and hard. Writes assets/levels/crystal-rush.json.
+ * Run: esbuild this --bundle --platform=node, then node. PART=k/N plays only boards i % N == k into
+ * /tmp/crystal-part-k.json (MERGE=N joins them; PART=match does the match limits).
  */
-import { writeFileSync } from 'fs';
+import { readFileSync, writeFileSync } from 'fs';
 import { Board } from '../../src/features/crystal/rules';
 import { playOut } from '../../src/features/crystal/bot';
-import { getLevel, hash, LEVEL_COUNT, matchSpec } from '../../src/features/crystal/levels';
+import { getLevel, hash, LEVEL_COUNT, matchSpec, tierOf } from '../../src/features/crystal/levels';
 
 const q = (xs: number[], p: number) => { const s = [...xs].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
 const data = require('../../assets/levels/crystal-rush.json');
@@ -33,7 +35,23 @@ function trial(i: number) {
   }
   return { p80: q(runs.map((r) => r.moves), 0.8), done: runs.every((r) => r.done), runs };
 }
-for (let i = 0; i < LEVEL_COUNT; i++) {
+const part = process.env.PART ?? '';
+const [pk, pn] = part.includes('/') ? part.split('/').map(Number) : [0, 1];
+if (process.env.MERGE) {
+  const n = Number(process.env.MERGE);
+  const out = { moves: [] as number[], match: [] as number[], matchHard: [] as number[], scale: [] as number[], reseed: [] as number[] };
+  for (let k = 0; k < n; k++) {
+    const d = JSON.parse(readFileSync(`/tmp/crystal-part-${k}.json`, 'utf8'));
+    for (let i = k; i < LEVEL_COUNT; i += n) { out.moves[i] = d.moves[i]; out.scale[i] = d.scale[i]; out.reseed[i] = d.reseed[i]; }
+  }
+  const m = JSON.parse(readFileSync('/tmp/crystal-part-match.json', 'utf8'));
+  out.match = m.match; out.matchHard = m.matchHard;
+  writeFileSync('assets/levels/crystal-rush.json', JSON.stringify(out));
+  console.error('merged');
+  process.exit(0);
+}
+for (let i = 0; i < LEVEL_COUNT && part !== 'match'; i++) {
+  if (i % pn !== pk) continue;
   // FROM / TO: remake that range of boards (after a recipe change), else only the boards over 40 swaps
   const from = Number(process.env.FROM ?? -1), to = Number(process.env.TO ?? -1);
   if (only && (from >= 0 ? i < from || i > to : moves[i] <= 40)) continue;
@@ -48,17 +66,22 @@ for (let i = 0; i < LEVEL_COUNT; i++) {
     else { reseed[i] = keep.seed; scale[i] = keep.sc; r = keep.r; }
   }
   if (!r.done) fails.push(i);
-  const room = i < 10 ? 1.4 : i < 60 ? 1.25 : 1.15;
-  const hard = i >= 29 && i % 10 === 9;
-  moves[i] = Math.max(8, Math.ceil(r.p80 * (hard ? 1.02 : room)));
+  const room = i < 10 ? 1.4 : [1.4, 1.2, 1.04][tierOf(i)];
+  moves[i] = Math.max(8, Math.ceil(r.p80 * room));
   if (i % 50 === 0 || only) console.error('level', i, moves[i], 'reseed', reseed[i], 'scale', scale[i], r.runs.map((x) => x.moves).join(','));
 }
-const match: number[] = [0];
-for (let m = 1; m <= 9 && !only; m++) {
-  const all: number[] = [];
-  for (let s = 0; s < 40; s++) { const b = new Board(matchSpec(m, hash(m * 1000 + 31, s + 7))); all.push(playOut(b, 'average', s + 3, 150).moves); }
-  match.push(Math.ceil(q(all, 0.85) * 1.25));
-  console.error('match', m, match[m], 'median', q(all, 0.5));
+const match: number[] = [0], matchHard: number[] = [0];
+for (let m = 1; m <= 9 && !only && (!part || part === 'match'); m++) {
+  for (const hard of [false, true]) {
+    const all: number[] = [];
+    for (let s = 0; s < 40; s++) { const b = new Board(matchSpec(m, hash(m * 1000 + 31, s + 7), hard)); all.push(playOut(b, 'average', s + 3, 150).moves); }
+    (hard ? matchHard : match).push(Math.max(hard ? match[m] : 0, Math.ceil(q(all, 0.85) * (hard ? 1.12 : 1.25))));
+    console.error('match', m, hard ? 'hard' : '', (hard ? matchHard : match)[m], 'median', q(all, 0.5));
+  }
 }
-writeFileSync('assets/levels/crystal-rush.json', JSON.stringify({ moves, match: only ? data.match : match, scale, reseed }));
+if (part) {
+  writeFileSync(`/tmp/crystal-part-${part === 'match' ? 'match' : pk}.json`, JSON.stringify({ moves, match, matchHard, scale, reseed }));
+  process.exit(0);
+}
+writeFileSync('assets/levels/crystal-rush.json', JSON.stringify({ moves, match: only ? data.match : match, matchHard: only ? data.matchHard : matchHard, scale, reseed }));
 console.error('unfinished boards (bot):', fails.length, fails.slice(0, 20).join(','));
