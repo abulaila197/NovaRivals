@@ -83,7 +83,11 @@ function AppShell({ loaded }: { loaded: boolean }) {
               <View style={{ flex: 1 }}>
                 {/* freezeOnBlur (as in MedNova): pages under the open one stop redrawing, so Sparks ticks and game timers no
                     longer redraw home and the mode pages behind a game (2026-12-05: lag going back to home). */}
-                <Stack screenOptions={{ headerShown: false, animation: 'fade', freezeOnBlur: true, contentStyle: { backgroundColor: '#F3E5CC' } }} />
+                <Stack screenOptions={{ headerShown: false, animation: 'fade', freezeOnBlur: true, contentStyle: { backgroundColor: '#F3E5CC' } }}>
+                  {/* the mode pages open and close with no cross-fade (Yazan 2026-12-06: going back to Home showed the
+                      mode page fading over Home like an in-between screen); their own loading page covers the way in */}
+                  {['free', 'league/index', 'tournament/index', 'coop/index'].map((name) => <Stack.Screen key={name} name={name} options={{ animation: 'none' }} />)}
+                </Stack>
               </View>
             </BootDone.Provider>
           ) : null}

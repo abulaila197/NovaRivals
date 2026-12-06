@@ -179,17 +179,21 @@ export function ModeIntro({ mode, children }: { mode: ModeKey; children: ReactNo
   const { intro } = useLocalSearchParams<{ intro?: string }>();
   const [cover, setCover] = useState(intro === '1');
   const [content, setContent] = useState(!cover);
+  // the mode page (header included) stays invisible under the cover and fades in as the cover fades out, so its header
+  // can never show before the games (Yazan 2026-12-06: the header's shadow/elevation drew above the cover on phones)
+  const show = useSharedValue(cover ? 0 : 1);
   useEffect(() => {
     if (!cover) return;
     let raf = requestAnimationFrame(() => { raf = requestAnimationFrame(() => setContent(true)); });
-    const id = setTimeout(() => setCover(false), LOADING_MS);
+    const id = setTimeout(() => { setCover(false); show.value = withTiming(1, { duration: 220, easing: Easing.out(Easing.cubic) }); }, LOADING_MS);
     return () => { cancelAnimationFrame(raf); clearTimeout(id); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const pageSt = useAnimatedStyle(() => ({ opacity: show.value }));
   return (
     <View style={{ flex: 1, backgroundColor: '#1B1A2E' }}>
-      {content ? children : null}
+      {content ? <Animated.View style={[{ flex: 1 }, pageSt]}>{children}</Animated.View> : null}
       {cover ? (
-        <Animated.View exiting={disappear()} style={StyleSheet.absoluteFill}>
+        <Animated.View exiting={disappear()} style={[StyleSheet.absoluteFill, { zIndex: 1000, elevation: 1000 }]}>
           <ModeLoading mode={mode} />
         </Animated.View>
       ) : null}
