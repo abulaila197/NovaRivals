@@ -3,8 +3,33 @@ Every level: one solution (checked again by order2.count_sols, a different solve
 Levels 1-20 teach (easy to medium, one-tile colours first). From level 21 at least 55% are hard (grade 4 group rule or
 5 needs trying), mixed with normal ones, never more than 3 hard in a row, never the same size twice in a row."""
 import json, random
-from order2 import count_sols, connected
 from trial import solve_trial
+
+def count_sols(n, reg):
+    """Independent check: column by column (gen.py works row by row), counts up to 2."""
+    cnt = 0
+    def rec(c, used_rows, used_regs, prev):
+        nonlocal cnt
+        if cnt > 1: return
+        if c == n: cnt += 1; return
+        for r in range(n):
+            if used_rows >> r & 1 or (prev is not None and abs(r - prev) <= 1): continue
+            g = reg[r][c]
+            if used_regs >> g & 1: continue
+            rec(c + 1, used_rows | 1 << r, used_regs | 1 << g, r)
+    rec(0, 0, 0, None)
+    return cnt
+
+
+def connected(n, reg, g):
+    cells = {(r, c) for r in range(n) for c in range(n) if reg[r][c] == g}
+    s = next(iter(cells)); seen = {s}; st = [s]
+    while st:
+        r, c = st.pop()
+        for q in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+            if q in cells and q not in seen: seen.add(q); st.append(q)
+    return len(seen) == len(cells)
+
 
 QUOTA = json.load(open('pool3.json'))
 TEACH = 20
@@ -52,7 +77,7 @@ for i in range(total):
         if not L[c]: c = next(x for x in 'EMH' if L[x])
     else:
         share = sum(p['grade'] >= 4 for p in out[TEACH:]) / max(1, i - TEACH)
-        want_hard = share < 0.6 and run < 3
+        want_hard = share < 0.57 and run < 3
         order = ['H', 'M', 'E'] if want_hard else (['M', 'E', 'H'] if rnd.random() < 0.7 else ['E', 'M', 'H'])
         c = next(x for x in order if L[x])
     p = L[c].pop(0); out.append(p); prev = n
