@@ -1,5 +1,6 @@
 import { Image } from 'expo-image';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '@/components/AppText';
 import { appear } from '@/theme/motion';
 import Animated from 'react-native-reanimated';
 import { useI18n } from '@/i18n';

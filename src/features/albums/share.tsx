@@ -1,7 +1,8 @@
 import { Image } from 'expo-image';
 import * as Sharing from 'expo-sharing';
 import { useRef, useState } from 'react';
-import { Platform, Share, Text, View } from 'react-native';
+import { Platform, Share, View } from 'react-native';
+import { Text } from '@/components/AppText';
 import { captureRef } from 'react-native-view-shot';
 import { FACES } from '@/features/characters/faces';
 import { useYou } from '@/features/versus/you';

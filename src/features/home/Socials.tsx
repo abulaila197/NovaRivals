@@ -1,7 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Linking from 'expo-linking';
 import { useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from '@/components/AppText';
 import { appear, disappear } from '@/theme/motion';
 import Animated from 'react-native-reanimated';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';

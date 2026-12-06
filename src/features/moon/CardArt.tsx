@@ -1,5 +1,6 @@
 import { Image } from 'expo-image';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '@/components/AppText';
 import type { CharId } from '@/features/characters/data';
 import { FACES } from '@/features/characters/faces';
 import { SECTOR_COLORS } from './levels';

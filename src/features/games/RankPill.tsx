@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '@/components/AppText';
 import { appear } from '@/theme/motion';
 import Animated from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
@@ -33,7 +34,7 @@ export function RankPill({ k, rank, from, size = 1 }: { k: number; rank: number;
       <Text style={{ fontFamily: heavyFont, fontSize: 14 * z, lineHeight: (lang === 'ar' ? 24 : 20) * z, color: C.brownSoft }}>{t('rank')}</Text>
       <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 20 * z, lineHeight: 26 * z, color: C.brownDark }}>{fmt(shown, lang)}</Text>
       {up || down ? (
-        <Animated.Text entering={appear(900)} style={{ fontFamily: 'Baloo2_800ExtraBold', fontSize: 14 * z, color: up ? '#4F9A3A' : '#C0573F' }}>
+        <Animated.Text maxFontSizeMultiplier={1} entering={appear(900)} style={{ fontFamily: 'Baloo2_800ExtraBold', fontSize: 14 * z, color: up ? '#4F9A3A' : '#C0573F' }}>
           {up ? `▲${(from as number) - rank}` : `▼${rank - (from as number)}`}
         </Animated.Text>
       ) : null}

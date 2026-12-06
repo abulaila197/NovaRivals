@@ -1,7 +1,8 @@
 import { Image } from 'expo-image';
 import { Redirect } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
 import { CHARACTERS } from '@/features/characters/data';
 import { FACES } from '@/features/characters/faces';
 import { EFFECT_OF, type EffectId } from '@/features/rivals/effects';

@@ -1,5 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from '@/components/AppText';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { useI18n } from '@/i18n';
 import { C, MODE_COLORS, type ModeKey } from '@/theme/colors';

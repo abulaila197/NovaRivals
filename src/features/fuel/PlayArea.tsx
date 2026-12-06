@@ -1,6 +1,7 @@
 import { Image } from 'expo-image';
 import { useEffect, useRef, useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '@/components/AppText';
 import { appear, disappear } from '@/theme/motion';
 import Animated from 'react-native-reanimated';
 import { FACES } from '@/features/characters/faces';

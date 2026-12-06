@@ -1,5 +1,6 @@
 import { Image, type ImageSource } from 'expo-image';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from '@/components/AppText';
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
 

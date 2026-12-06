@@ -1,6 +1,7 @@
 import * as SplashScreen from 'expo-splash-screen';
 import { Component, type ReactNode } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
+import { Text } from '@/components/AppText';
 
 /**
  * Shown instead of a black screen when the app hits an error (2026-12-03: build 2 closed on a black screen at start

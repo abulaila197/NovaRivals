@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { Text } from 'react-native';
+
+import { Text } from '@/components/AppText';
 import { appear, disappear } from '@/theme/motion';
 import Animated from 'react-native-reanimated';
 import { useI18n } from '@/i18n';

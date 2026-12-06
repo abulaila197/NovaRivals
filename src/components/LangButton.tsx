@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Modal, Pressable, Text } from 'react-native';
+import { Modal, Pressable } from 'react-native';
+import { Text } from '@/components/AppText';
 import { BigButton, Sheet, SheetTitle } from '@/features/game/ui';
 import { useReload } from '@/features/start/reload';
 import { useI18n } from '@/i18n';

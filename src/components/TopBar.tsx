@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from '@/components/AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { play } from '@/features/sound';
@@ -12,7 +13,7 @@ import { SparksPill } from './SparksPill';
  * and the page's list scrolls under it, so cards never run into the title (Yazan 2026-12-02).
  */
 export function TopBar({ k, title, band }: { k: number; title: string; band?: boolean }) {
-  const { isRTL, t, titleFont } = useI18n();
+  const { isRTL, t, titleFont, lang } = useI18n();
   const insets = useSafeAreaInsets();
   const top = Math.max(34 * k, insets.top + 6 * k);
   return (
@@ -40,7 +41,7 @@ export function TopBar({ k, title, band }: { k: number; title: string; band?: bo
       {/* the title takes the room between the back button and the Sparks pill, so a wider pill (refill clock) never
           runs over it (Yazan 2026-12-06); a long title shrinks to fit */}
       <View pointerEvents="none" style={{ flex: 1, minWidth: 0, alignItems: 'center', paddingHorizontal: 8 * k }}>
-        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: titleFont, fontSize: 24 * k, lineHeight: 32 * k, color: C.brownDark, letterSpacing: 0.3 * k, includeFontPadding: false }}>{title}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: titleFont, fontSize: 24 * k, lineHeight: (lang === 'ar' ? 40 : 32) * k, color: C.brownDark, letterSpacing: 0.3 * k, includeFontPadding: false }}>{title}</Text>
       </View>
       <SparksPill k={k * 0.88} />
       </View>
