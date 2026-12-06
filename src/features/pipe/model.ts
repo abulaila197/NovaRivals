@@ -2,8 +2,8 @@
  * Power Grid's rules (game 7, Yazan 2026-12-02: the pipe turn puzzle). A square board of tiles; each tile carries
  * pipe ends on some of its 4 sides (bits N=1, E=2, S=4, W=8). A tap turns a tile 90 degrees clockwise. The Nova core
  * sends power along joined pipes; a dead-end tile is a crew pod. The board is done when every tile has power and no
- * pipe end points at nothing. Special tiles (from level 60): a rock (no pipes, never turns), a bridge (one line N-S and
- * one line W-E that cross without joining, never turns). From level 150 some boards wrap: a pipe leaving one edge comes
+ * pipe end points at nothing. Special tiles (from level 12): a rock (no pipes, never turns), a bridge (one line N-S and
+ * one line W-E that cross without joining, never turns). From level 35 some boards wrap: a pipe leaving one edge comes
  * back in on the other side. Shared by the app and the level maker (tools/pipe-turn), so no React here.
  */
 export const DX = [0, 1, 0, -1];

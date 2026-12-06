@@ -2,7 +2,7 @@
  * Crew Route's rules (game 8, Yazan 2026-12-03: the Zip path puzzle with our characters as the stops). A square board;
  * some cells hold a character (a stop). One line starts on the first character, visits the characters in the order the
  * face row shows, ends on the last one and covers every cell exactly once. The line moves up / down / left / right.
- * Walls (from level 40) block the side between two cells. One-way cells (from level 150) carry an arrow: the line must
+ * Walls (from level 12) block the side between two cells. One-way cells (from level 35) carry an arrow: the line must
  * leave that cell the arrow's way (so it never comes in from the side the arrow points at). Shared by the app and the level maker (tools/crew-route), so no React here.
  */
 export const DX = [0, 1, 0, -1];

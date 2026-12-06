@@ -4,7 +4,7 @@ import { decode, podsOf, rng, scramble, tapsToSolve, type Grid } from './model';
 
 /**
  * 500 Power Grid boards made offline (tools/power-grid/make.ts), 5x5 to 10x10, each with one answer. Rocks and bridges
- * from level 60, boards that wrap round from level 150 (Yazan 2026-12-02).
+ * from level 12, boards that wrap round from level 35 (Yazan 2026-12-02; earlier since 2026-12-06).
  */
 const RAW: string[] = require('../../../assets/levels/power-grid.json');
 export const LEVEL_COUNT = RAW.length;

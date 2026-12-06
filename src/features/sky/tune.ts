@@ -78,22 +78,22 @@ export const D_MATCH_CLIMB = 0.002; // per floor
 export const GOALS = [40, 55, 70, 90, 110, 130, 150, 175, 200];
 export const goalOf = (n: number) => GOALS[clamp(Math.round(n), 1, 9) - 1];
 
-/** platforms: width by D (units), the floor each kind opens at, and its share */
+/** platforms: width by D (units), the floor each kind opens at (Yazan 2026-12-06: twice as early as before), and its share */
 export const platW = (D: number) => lerp(104, 64, D);
 export const KINDS = {
   /** breaks when you land: you fall through (a decoy, never the only way up) */
-  break: { from: 20, p: (D: number) => lerp(0.1, 0.26, D) },
+  break: { from: 10, p: (D: number) => lerp(0.1, 0.26, D) },
   /** one bounce, then it is gone */
-  once: { from: 30, p: (D: number) => lerp(0.06, 0.18, D) },
+  once: { from: 15, p: (D: number) => lerp(0.06, 0.18, D) },
   /** slides side to side */
-  move: { from: 40, p: (D: number) => lerp(0.08, 0.3, D) },
+  move: { from: 20, p: (D: number) => lerp(0.08, 0.3, D) },
   /** a spring on it */
-  spring: { from: 10, p: () => 0.05 },
+  spring: { from: 5, p: () => 0.05 },
 } as const;
 /** every 10th floor is a full number floor (a landmark), narrower from D 0.6 */
 export const numberFloorW = (D: number) => (D < 0.6 ? INNER_R - INNER_L - 30 : lerp(INNER_R - INNER_L - 30, 150, (D - 0.6) / 0.6));
-/** drones: from floor 60, one every so many floors */
-export const DRONE_FROM = 60;
+/** drones: from floor 30, one every so many floors */
+export const DRONE_FROM = 30;
 export const droneGap = (D: number) => Math.round(lerp(22, 11, D));
 export const DRONE_R = 22;
 

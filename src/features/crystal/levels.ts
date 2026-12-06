@@ -4,7 +4,7 @@ import type { BoardSpec, Goal } from './rules';
 
 /**
  * Crystal Rush boards. Free play: 500 levels with goals that grow (Yazan 2026-12-02: goal levels, move limit + 3
- * hearts); pods (rescue goal) from level 40, ice from 60, crates from 80, then mixed. Each board is made from its
+ * hearts); pods (rescue goal) from level 11, ice from 19, crates from 27, then mixed. Each board is made from its
  * number (same board for everyone); its move limit comes from assets/levels/crystal-rush.json, made by
  * tools/crystal-rush/make-levels.ts (an average player plays every board, the limit gives room over that). Rival
  * modes use boardOfSize(n): n = 1..9, how hard (goal sizes and blockers), fresh pieces every round (salt).
@@ -96,9 +96,13 @@ export function getLevel(index: number): CrystalLevel {
   const k = Math.round;
   let spec: BoardSpec;
   if (i < 10) spec = make({ seed, colors, mask, goals: [{ kind: 'color', c: c1, n: 24 + k(i * 2) }] });
+  // new things come early (Yazan 2026-12-06; were pods 40, ice 60, crates 80): pods from level 11, ice 19, crates 27
+  else if (i < 18) spec = make({ seed, colors, mask, goals: [{ kind: 'color', c: c1, n: 16 + k((i - 10) * 0.5) }], pods: 2 });
+  else if (i < 26) spec = make({ seed, colors, mask, goals: [{ kind: 'color', c: c1, n: 16 + k((i - 18) * 0.5) }], ice: ICE[i % ICE.length] });
+  else if (i < 30) spec = make({ seed, colors, mask, goals: [{ kind: 'color', c: c1, n: 16 + k((i - 26) * 0.5) }], crates: CRATES[i % CRATES.length] });
   else if (i < 40) spec = make({ seed, colors, mask, goals: [{ kind: 'color', c: c1, n: 14 + k((i - 10) * 0.45) }, { kind: 'color', c: c2, n: 12 + k((i - 10) * 0.4) }] });
   else if (i < 60) spec = make({ seed, colors, mask, goals: [{ kind: 'color', c: c1, n: 22 + k((i - 40) * 0.3) }], pods: 2 + (i % 3 === 0 ? 1 : 0) });
-  else if (i < 80) spec = make({ seed, colors, mask, goals: [{ kind: 'color', c: c1, n: 20 + k((i - 60) * 0.3) }], ice: ICE[i % ICE.length] });
+  else if (i < 80) spec = make({ seed, colors, mask, goals: [{ kind: 'color', c: c1, n: 20 + k((i - 60) * 0.3) }], ...(i % 2 ? { ice: ICE[i % ICE.length] } : { crates: CRATES[i % CRATES.length] }) });
   else {
     const kind = i % 6;
     const n1 = 26 + k(grow * 20);
