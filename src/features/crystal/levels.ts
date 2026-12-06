@@ -1,5 +1,6 @@
 import type { CharId } from '@/features/characters/data';
 import type { BaseLevel } from '@/features/games/types';
+import type { FrameStyle } from './Board';
 import type { BoardSpec, Goal } from './rules';
 
 /**
@@ -32,7 +33,16 @@ const MASKS: (string[] | undefined)[] = [
   ['###..###', '##....##', '#......#', '........', '........', '#......#', '##....##', '###..###'],
   // (gaps one cell wide: a cell under a wider gap could never be filled again)
   ['........', '........', '#......#', '........', '........', '#......#', '........', '........'],
+  // new shapes (Yazan 2026-12-06): heart, cross, hourglass, stairs (every cell can still be filled from above or the side)
+  ['#..##..#', '........', '........', '........', '#......#', '##....##', '###..###', '###..###'],
+  ['##....##', '##....##', '........', '........', '........', '........', '##....##', '##....##'],
+  ['........', '#......#', '##....##', '###..###', '###..###', '##....##', '#......#', '........'],
+  ['.....###', '......##', '.......#', '........', '........', '#.......', '##......', '###.....'],
 ];
+/** the shape border's style: a new one every 50 levels (Free play), by difficulty in the rival modes */
+const FRAMES: FrameStyle[] = ['wood', 'stone', 'ice', 'gold', 'space', 'crystal'];
+export const frameOf = (l: CrystalLevel): FrameStyle =>
+  l.free ? FRAMES[Math.floor((l.number - 1) / 50) % FRAMES.length] : (['wood', 'wood', 'stone', 'stone', 'ice', 'gold', 'gold', 'space', 'crystal'] as FrameStyle[])[Math.max(0, Math.min(8, l.n - 1))];
 /** frozen crystals: always 3 layers (Yazan 2026-12-06: clean, then icicles, then cracked, then free) */
 const ICE = [
   ['', '', '', '', '', '', '00333300', '00333300'],

@@ -37,10 +37,12 @@ export type BoardProps = {
   onSwipe: (a: number, b: number) => void;
   onTap: (i: number) => void;
   onEvents: (e: Out[]) => void;
+  /** the shape border's style (levels.ts frameOf) */
+  frame?: FrameStyle;
   children?: ReactNode;
 };
 
-export function CrystalBoard({ engine, k, size, running, fx, glow, onSwipe, onTap, onEvents, children }: BoardProps) {
+export function CrystalBoard({ engine, k, size, running, fx, glow, onSwipe, onTap, onEvents, frame = 'wood', children }: BoardProps) {
   const sv = useSharedValue<Snap>(EMPTY);
   const [, setVer] = useState(0);
   const b = engine.board;
@@ -103,6 +105,7 @@ export function CrystalBoard({ engine, k, size, running, fx, glow, onSwipe, onTa
     <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: size, height: size }}>
       <View style={{ position: 'absolute', left: 0, top: 0, width: size, height: size, borderRadius: 22 * k, backgroundColor: '#FFFFFF', boxShadow: `0px ${4 * k}px ${14 * k}px rgba(90,52,32,0.14)` }} />
       <View style={{ position: 'absolute', left: pad - 5 * k, top: pad - 5 * k, width: inner + 10 * k, height: inner + 10 * k, borderRadius: 14 * k, backgroundColor: '#F2E4CD' }} />
+      <ShapeFrame engine={engine} S={S} pad={pad} style={frame} />
       <Floor engine={engine} S={S} pad={pad} k={k} />
       {/* pieces are clipped to the board (new ones drop in from above it); effects may fly out (to the goals) */}
       <Animated.View style={[{ position: 'absolute', left: pad, top: pad, width: inner, height: inner, overflow: 'hidden' }, shake]}>
@@ -157,6 +160,35 @@ export function CrystalBoard({ engine, k, size, running, fx, glow, onSwipe, onTa
 function useShake(sv: SharedValue<Snap>) {
   return useAnimatedStyle(() => ({ transform: [{ translateX: sv.value.sx }, { translateY: sv.value.sy }] }));
 }
+
+/**
+ * The level's own border (Yazan 2026-12-06): inside the card, a frame that follows the shape of the cells (holes are
+ * cut out) and fills the thin gaps between them; its style changes every 50 levels. Each cell adds three rounded
+ * squares (edge, frame, inner) a little bigger than itself, so neighbours join into one outline. Drawn once.
+ */
+export type FrameStyle = 'wood' | 'stone' | 'ice' | 'gold' | 'space' | 'crystal';
+const FRAME: Record<FrameStyle, [string, string, string]> = {
+  wood: ['#5C3418', '#8C542C', '#C48A54'],
+  stone: ['#54545E', '#80808A', '#B0B0BA'],
+  ice: ['#5AA0CD', '#96D2F0', '#D6F0FC'],
+  gold: ['#966414', '#DEA834', '#FAD678'],
+  space: ['#1E1640', '#3A2E6E', '#705CB4'],
+  crystal: ['#824EAA', '#C896E6', '#ECD6FA'],
+};
+const ShapeFrame = memo(function ShapeFrame({ engine, S, pad, style }: { engine: Engine; S: number; pad: number; style: FrameStyle }) {
+  const b = engine.board;
+  const [edge, outer, mid] = FRAME[style];
+  const layers: [number, number, string][] = [[0.11, 0.11, edge], [0.075, 0.09, outer], [0.05, 0.06, mid]];
+  return (
+    <>
+      {layers.map(([e, rad, col], li) => b.cells.map((c, i) => {
+        if (c.hole) return null;
+        const [r, cc] = b.rc(i);
+        return <View key={`${li}.${i}`} style={{ position: 'absolute', left: pad + cc * S - e * S, top: pad + r * S - e * S, width: S + 2 * e * S, height: S + 2 * e * S, borderRadius: rad * S, backgroundColor: col }} />;
+      }))}
+    </>
+  );
+});
 
 /** cream checker cells, and wormholes (under the pieces) */
 function Floor({ engine, S, pad, k }: { engine: Engine; S: number; pad: number; k: number }) {

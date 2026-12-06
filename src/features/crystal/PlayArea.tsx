@@ -23,7 +23,7 @@ import { bestMove } from './bot';
 import { boardPad, CountBadge, CrystalBoard, GoalIcon } from './Board';
 import { Engine, type Out } from './engine';
 import { CRYSTAL_FORMULA } from './formula';
-import type { CrystalLevel } from './levels';
+import { frameOf, type CrystalLevel } from './levels';
 import { BANNER_S, firePower, METER_FULL, POWER_OF, type PowerId } from './powers';
 import { Board, newResult, T, type Result, type Sp } from './rules';
 import { SPR } from './sprites';
@@ -446,7 +446,7 @@ export function CrystalPlayArea(props: CrystalPlayProps) {
 
       {/* board */}
       <View style={{ position: 'absolute', top: y0 + pillH + gapV, left: (W - boardSize) / 2 }}>
-        <CrystalBoard engine={engine} k={k} size={boardSize} running={running} fx={boardFx} glow={glow} onSwipe={swipe} onTap={tapCell} onEvents={onEvents}>
+        <CrystalBoard engine={engine} k={k} size={boardSize} running={running} fx={boardFx} glow={glow} onSwipe={swipe} onTap={tapCell} onEvents={onEvents} frame={frameOf(level)}>
           {banner ? <PowerBanner key={banner.id} k={k} size={boardSize} char={banner.char} name={`${CHAR_BY_ID[banner.char].name[lang]}: ${t(POWER_KEY[banner.power])}`} font={titleFont} isRTL={isRTL} /> : null}
           <CheerPop cheer={cheers.cheer} k={k} top={boardSize * 0.4} />
         </CrystalBoard>

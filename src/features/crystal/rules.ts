@@ -837,6 +837,22 @@ export class Board {
             break;
           }
         }
+        if (moved) continue;
+        // a cell nothing can drop into (under a wide gap): a piece next to it slides over, if its own cell refills
+        for (let j = 0; j < this.cells.length && !moved; j++) {
+          if (!this.open(j) || this.cells[j].p || this.canFillFromAbove(j) || this.diagFeed(j)) continue;
+          const [r, c] = this.rc(j);
+          for (const dc of [1, -1]) {
+            if (!this.inside(r, c + dc)) continue;
+            const k = this.idx(r, c + dc);
+            const p = this.cells[k].p;
+            if (!p || !this.open(k) || this.locked(k) || !(this.canFillFromAbove(k) || this.diagFeed(k))) continue;
+            this.cells[j].p = p; this.cells[k].p = null;
+            track(p, k, j);
+            moved = true;
+            break;
+          }
+        }
         if (!moved) break;
       }
       let end = t;
@@ -873,6 +889,13 @@ export class Board {
     if (this.cells[i].worm === 'in') { const w = this.worms.find(([a]) => a === i); if (w) return w[1]; }
     const [r, c] = this.rc(i);
     return r + 1 < this.rows ? this.idx(r + 1, c) : -1;
+  }
+  /** can cell j be filled diagonally (an open, unfrozen cell above-left or above-right)? */
+  private diagFeed(j: number) {
+    const [r, c] = this.rc(j);
+    if (r === 0) return false;
+    for (const dc of [-1, 1]) { if (!this.inside(r - 1, c + dc)) continue; const i = this.idx(r - 1, c + dc); if (this.open(i) && !this.locked(i)) return true; }
+    return false;
   }
   /** where cell i is fed from: the cell over it, or a wormhole's in end (-1: the top, new pieces) */
   private above(i: number) {
