@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, type ReactNode } from 'react';
 import { View, type GestureResponderEvent } from 'react-native';
 import Animated, { Easing, useAnimatedProps, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
 import Svg, { Circle, Defs, Ellipse, G, Path, Pattern, RadialGradient, Rect, Stop } from 'react-native-svg';
@@ -36,13 +36,12 @@ const rnd = (seed: number) => {
 const fill = { position: 'absolute' as const, top: 0, left: 0, right: 0, bottom: 0 };
 
 /**
- * A board with its effect. `children` is the board; effects that change the board itself draw copies of it (never
- * touchable). `colorAt` gives the colour under a point of the board (for Pixel).
+ * A board with its effect. `children` is the board, drawn once; every effect is a layer on top of it (copies of the
+ * board made phones lag and one crashed, Yazan 2026-12-05). Bulwark's ground pound shakes the board itself.
+ * `colorAt` gives the colour under a point of the board (for Pixel).
  */
-export function BoardFx({ fx, S, radius, grid, colorAt, children, copy, unit }: {
+export function BoardFx({ fx, S, radius, grid, colorAt, children, unit }: {
   fx: BoardEffect | null; S: number; radius: number; grid: BoardGrid; colorAt: (x: number, y: number) => string; children: ReactNode;
-  /** optional: what the board's copies draw instead of the board itself (Meteor Slash: a light copy of its field) */
-  copy?: ReactNode;
   /** optional: the effects' size unit (default S / 340); a full-screen game keeps the pieces at a phone board's size */
   unit?: number;
 }) {
@@ -50,19 +49,27 @@ export function BoardFx({ fx, S, radius, grid, colorAt, children, copy, unit }: 
   const fx_ = useSharedValue(-1);
   const fy_ = useSharedValue(-1);
   const onTouch = (e: GestureResponderEvent) => { fx_.value = e.nativeEvent.locationX; fy_.value = e.nativeEvent.locationY; };
-  useEffect(() => { fx_.value = -1; fy_.value = -1; }, [fx?.at]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Bulwark: the board jolts down, then shakes and settles
+  const shake = useSharedValue(0);
+  useEffect(() => {
+    fx_.value = -1; fy_.value = -1;
+    if (fx?.id !== 'groundPound') return;
+    const m = (S / 340) * 10;
+    const step = (v: number, d = 60) => withTiming(v, { duration: d });
+    shake.value = withSequence(step(m, 70), step(-m * 0.7), step(m * 0.5), step(-m * 0.35), step(m * 0.2), step(0, 80));
+  }, [fx?.at]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shakeSt = useAnimatedStyle(() => ({ transform: [{ translateY: Math.abs(shake.value) * 0.6 }, { translateX: shake.value * 0.5 }] }));
   if (!fx) return <View style={{ width: S, height: S }}>{children}</View>;
   const u = unit ?? S / 340;
-  const p = { S, u, ms: fx.ms, radius, grid, board: copy ?? children };
-  const onBoard = fx.id === 'groundPound' || fx.id === 'underwater' || fx.id === 'mindBlur';
+  const p = { S, u, ms: fx.ms, radius, grid };
   return (
     <View style={{ width: S, height: S }} onTouchStart={fx.id === 'blackout' ? onTouch : undefined} onTouchMove={fx.id === 'blackout' ? onTouch : undefined}>
-      <View style={onBoard ? { opacity: 0 } : undefined}>{children}</View>
-      <View key={fx.at} pointerEvents="none" style={onBoard ? fill : [fill, { borderRadius: radius, overflow: 'hidden' }]}>
+      <Animated.View style={shakeSt}>{children}</Animated.View>
+      <View key={fx.at} pointerEvents="none" style={[fill, { borderRadius: radius, overflow: 'hidden' }]}>
         {fx.id === 'visorFog' ? <VisorFog {...p} /> : null}
         {fx.id === 'static' ? <Static {...p} /> : null}
         {fx.id === 'underwater' ? <Underwater {...p} /> : null}
-        {fx.id === 'pixelate' ? <Pixelate {...p} colorAt={colorAt} live={!!copy} /> : null}
+        {fx.id === 'pixelate' ? <Pixelate {...p} colorAt={colorAt} /> : null}
         {fx.id === 'boltRain' ? <BoltRain {...p} /> : null}
         {fx.id === 'cautionTape' ? <CautionTape {...p} /> : null}
         {fx.id === 'groundPound' ? <GroundPound {...p} /> : null}
@@ -79,7 +86,9 @@ export function BoardFx({ fx, S, radius, grid, colorAt, children, copy, unit }: 
   );
 }
 
-type FX = { S: number; u: number; ms: number; radius: number; grid: BoardGrid; board: ReactNode };
+type FX = { S: number; u: number; ms: number; radius: number; grid: BoardGrid };
+
+const APath = Animated.createAnimatedComponent(Path);
 
 // ---------- small motion helpers ----------
 
@@ -108,10 +117,6 @@ function Fall({ x0, y0, x1, y1, dur, phase, spin = 0, children }: { x0: number; 
   const st = useAnimatedStyle(() => ({ transform: [{ translateX: x0 + (x1 - x0) * p.value }, { translateY: y0 + (y1 - y0) * p.value }, { rotate: `${spin * p.value}deg` }] }));
   return <Animated.View style={[{ position: 'absolute', left: 0, top: 0 }, st]}>{children}</Animated.View>;
 }
-/** A copy of the board, never touchable. */
-function Copy({ board, style, S }: { board: ReactNode; style?: object; S: number }) {
-  return <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 0, width: S, height: S }, style]}>{board}</Animated.View>;
-}
 const cellCenters = (g: BoardGrid) => {
   const out: { x: number; y: number }[] = [];
   for (let r = 0; r < g.n; r++) for (let c = 0; c < g.n; c++) out.push({ x: g.pad + c * (g.tile + g.gap) + g.tile / 2, y: g.pad + r * (g.tile + g.gap) + g.tile / 2 });
@@ -120,38 +125,32 @@ const cellCenters = (g: BoardGrid) => {
 
 // ---------- the 15 effects ----------
 
-/** Bibo: thick fog on the visor; it blurs the board and slowly clears. */
-function VisorFog({ S, ms, board }: FX) {
+/** Bibo: thick fog on the visor; it hides the board and slowly clears. One overlay, two fog clouds drifting
+ * (no copies of the board: they made phones lag, Yazan 2026-12-05). */
+function VisorFog({ S, ms }: FX) {
   const o = useSharedValue(1);
   useEffect(() => { o.value = withDelay(300, withTiming(0, { duration: Math.max(600, ms - 300), easing: Easing.in(Easing.quad) })); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const st = useAnimatedStyle(() => ({ opacity: o.value }));
-  const B = S * 1.2;
+  const drift = useLoop(4000);
+  const d1 = useAnimatedStyle(() => ({ transform: [{ translateX: Math.sin(drift.value * Math.PI * 2) * S * 0.06 }] }));
+  const d2 = useAnimatedStyle(() => ({ transform: [{ translateX: -Math.sin(drift.value * Math.PI * 2) * S * 0.07 }] }));
+  const B = S * 1.3;
   return (
     <Animated.View style={[fill, st]}>
-      <Ghosts board={board} S={S} r={S * 0.014} />
-      <Svg width={B} height={B} style={{ position: 'absolute', left: -S * 0.1, top: -S * 0.1 }}>
-        <Defs>
-          <RadialGradient id="fb" cx="50%" cy="50%" rx="60%" ry="50%"><Stop offset="0" stopColor="#F0F6FA" stopOpacity={0.85} /><Stop offset="1" stopColor="#F0F6FA" stopOpacity={0.55} /></RadialGradient>
-          <RadialGradient id="f1" cx="50%" cy="50%" r="50%"><Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.95} /><Stop offset="0.7" stopColor="#FFFFFF" stopOpacity={0} /></RadialGradient>
-          <RadialGradient id="f2" cx="50%" cy="50%" r="50%"><Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.92} /><Stop offset="0.7" stopColor="#FFFFFF" stopOpacity={0} /></RadialGradient>
-        </Defs>
-        <Rect x={0} y={0} width={B} height={B} fill="url(#fb)" />
-        <Ellipse cx={B * 0.3} cy={B * 0.35} rx={B * 0.4} ry={B * 0.3} fill="url(#f1)" />
-        <Ellipse cx={B * 0.7} cy={B * 0.6} rx={B * 0.45} ry={B * 0.35} fill="url(#f2)" />
-      </Svg>
+      <View style={[fill, { backgroundColor: 'rgba(236,244,249,0.82)' }]} />
+      <Animated.View style={[{ position: 'absolute', left: -S * 0.15, top: -S * 0.15, width: B, height: B }, d1]}>
+        <Svg width={B} height={B}>
+          <Defs><RadialGradient id="f1" cx="50%" cy="50%" r="50%"><Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.95} /><Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} /></RadialGradient></Defs>
+          <Ellipse cx={B * 0.32} cy={B * 0.36} rx={B * 0.36} ry={B * 0.28} fill="url(#f1)" />
+        </Svg>
+      </Animated.View>
+      <Animated.View style={[{ position: 'absolute', left: -S * 0.15, top: -S * 0.15, width: B, height: B }, d2]}>
+        <Svg width={B} height={B}>
+          <Defs><RadialGradient id="f2" cx="50%" cy="50%" r="50%"><Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.9} /><Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} /></RadialGradient></Defs>
+          <Ellipse cx={B * 0.66} cy={B * 0.64} rx={B * 0.4} ry={B * 0.3} fill="url(#f2)" />
+        </Svg>
+      </Animated.View>
     </Animated.View>
-  );
-}
-
-/** A blurred look of the board: copies in a small ring (no blur filter on phones). */
-function Ghosts({ board, S, r }: { board: ReactNode; S: number; r: number }) {
-  return (
-    <>
-      {Array.from({ length: 6 }, (_, i) => {
-        const a = (i / 6) * Math.PI * 2;
-        return <Copy key={i} board={board} S={S} style={{ opacity: 0.36, transform: [{ translateX: Math.cos(a) * r }, { translateY: Math.sin(a) * r }] }} />;
-      })}
-    </>
   );
 }
 
@@ -159,83 +158,86 @@ const NOISE = [
   require('../../../assets/fx/noise-0.webp'), require('../../../assets/fx/noise-1.webp'), require('../../../assets/fx/noise-2.webp'),
   require('../../../assets/fx/noise-3.webp'), require('../../../assets/fx/noise-4.webp'), require('../../../assets/fx/noise-5.webp'),
 ];
-/** Linky: TV static; the snow flickers on (0.42 s) and off (0.26 s), so the board shows through in flashes. */
-function Static({ S }: FX) {
-  const [f, setF] = useState(0);
-  const [on, setOn] = useState(true);
-  useEffect(() => {
-    const a = setInterval(() => setF((x) => (x + 1) % NOISE.length), 50);
-    let t: ReturnType<typeof setTimeout>;
-    const flip = (v: boolean) => { setOn(v); t = setTimeout(() => flip(!v), v ? 420 : 260); };
-    flip(true);
-    return () => { clearInterval(a); clearTimeout(t); };
-  }, []);
-  return <Image source={NOISE[f]} style={{ width: S, height: S, opacity: on ? 0.92 : 0 }} contentFit="fill" transition={0} />;
-}
-
-/** Bloop: the board goes underwater: it wobbles like seen through water, a blue tint, bubbles rise. */
-function Underwater({ S, u, board, radius }: FX) {
-  const t = useLoop(1400);
-  const strips = 5;
-  const h = S / strips;
-  const r = rnd(3);
-  const bubbles = useMemo(() => Array.from({ length: 14 }, () => ({ x: r() * S * 0.95, z: u * (8 + r() * 16), d: 2000 + r() * 2000, ph: r() })), []); // eslint-disable-line react-hooks/exhaustive-deps
+/** Linky: TV static; the snow flickers on (0.42 s) and off (0.26 s), so the board shows through in flashes. The 6 noise
+ * frames are stacked once and switched on the UI thread (no re-renders, Yazan 2026-12-05). */
+function Static({ S, ms }: FX) {
+  const t = useSharedValue(0);
+  useEffect(() => { t.value = withTiming(ms, { duration: ms, easing: Easing.linear }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
-      {Array.from({ length: strips }, (_, i) => <Strip key={i} i={i} h={h} S={S} u={u} t={t} board={board} />)}
-      <View style={[fill, { borderRadius: radius, overflow: 'hidden' }]}>
-        <View style={[fill, { backgroundColor: 'rgba(60,160,210,0.22)' }]} />
-        {bubbles.map((b, i) => (
-          <Fall key={i} x0={b.x} y0={S + 20 * u} x1={b.x + 12 * u} y1={S + 20 * u - 480 * u} dur={b.d} phase={b.ph}>
-            <View style={{ width: b.z, height: b.z, borderRadius: b.z, borderWidth: 2, borderColor: 'rgba(255,255,255,0.85)', backgroundColor: 'rgba(170,222,245,0.3)' }}>
-              <View style={{ position: 'absolute', left: b.z * 0.2, top: b.z * 0.18, width: b.z * 0.3, height: b.z * 0.3, borderRadius: b.z, backgroundColor: 'rgba(255,255,255,0.75)' }} />
-            </View>
-          </Fall>
-        ))}
-      </View>
+      {NOISE.map((src, i) => <NoiseFrame key={i} i={i} src={src} S={S} t={t} />)}
     </>
   );
 }
-function Strip({ i, h, S, u, t, board }: { i: number; h: number; S: number; u: number; t: SharedValue<number>; board: ReactNode }) {
-  const st = useAnimatedStyle(() => ({ transform: [{ translateX: Math.sin(t.value * Math.PI * 2 + i * 0.9) * 7 * u }, { translateY: Math.cos(t.value * Math.PI * 2 + i * 1.3) * 2 * u }] }));
+function NoiseFrame({ i, src, S, t }: { i: number; src: number; S: number; t: SharedValue<number> }) {
+  const st = useAnimatedStyle(() => {
+    const on = t.value % 680 < 420;
+    return { opacity: on && Math.floor(t.value / 60) % NOISE.length === i ? 0.92 : 0 };
+  });
+  return <Animated.View style={[fill, st]}><Image source={src} style={{ width: S, height: S }} contentFit="fill" transition={0} /></Animated.View>;
+}
+
+/** Bloop: the board goes underwater: a blue tint, light ripples sliding across, bubbles rising. All drawn on top of
+ * the board (no copies of the board, Yazan 2026-12-05). */
+function Underwater({ S, u, ms }: FX) {
+  const fade = useFade(ms, 250, 350);
+  const t = useLoop(2600);
+  const r = rnd(3);
+  const bubbles = useMemo(() => Array.from({ length: 10 }, () => ({ x: r() * S * 0.95, z: u * (9 + r() * 16), d: 2200 + r() * 1800, ph: r() })), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const W2 = S * 2;
+  const wave = (y: number, a: number) => {
+    let d = `M0 ${y}`;
+    for (let x = 0; x <= W2; x += S / 8) d += ` Q${x + S / 16} ${y - a} ${x + S / 8} ${y}`;
+    return d;
+  };
+  const ripples = useMemo(() => [0.2, 0.42, 0.64, 0.86].map((f, i) => wave(S * f, (i % 2 ? 7 : 5) * u)), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const slide = useAnimatedStyle(() => ({ transform: [{ translateX: -t.value * S }] }));
   return (
-    <Animated.View style={[{ position: 'absolute', left: 0, top: i * h, width: S, height: h + 1, overflow: 'hidden' }, st]}>
-      <View style={{ position: 'absolute', left: 0, top: -i * h, width: S, height: S }}>{board}</View>
+    <Animated.View style={[fill, fade]}>
+      <LinearGradient colors={['rgba(120,205,240,0.42)', 'rgba(40,130,200,0.5)']} style={fill} />
+      <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: W2, height: S }, slide]}>
+        <Svg width={W2} height={S}>
+          {ripples.map((d, i) => <Path key={i} d={d} stroke="rgba(255,255,255,0.45)" strokeWidth={3 * u} fill="none" strokeLinecap="round" />)}
+        </Svg>
+      </Animated.View>
+      {bubbles.map((b, i) => (
+        <Fall key={i} x0={b.x} y0={S + 20 * u} x1={b.x + 12 * u} y1={S + 20 * u - 480 * u} dur={b.d} phase={b.ph}>
+          <View style={{ width: b.z, height: b.z, borderRadius: b.z, borderWidth: 2, borderColor: 'rgba(255,255,255,0.85)', backgroundColor: 'rgba(170,222,245,0.3)' }}>
+            <View style={{ position: 'absolute', left: b.z * 0.2, top: b.z * 0.18, width: b.z * 0.3, height: b.z * 0.3, borderRadius: b.z, backgroundColor: 'rgba(255,255,255,0.75)' }} />
+          </View>
+        </Fall>
+      ))}
     </Animated.View>
   );
 }
 
-/** Pixel: the board itself turns into big pixels. A live board (Meteor Slash) is sampled again 6 times a second, so
- * the meteors move on as blocks. */
-function Pixelate({ S, u, colorAt, live }: FX & { colorAt: (x: number, y: number) => string; live?: boolean }) {
-  // at most about 34 pixels across (26 on a live board), so a big (full-screen) field stays light
-  const b = Math.max(11 * u, S / (live ? 26 : 34));
+/** Pixel: the board turns into big pixels. Sampled once when it starts (at most 24 across), so it is light even on a
+ * live board (Yazan 2026-12-05). */
+function Pixelate({ S, u, ms, colorAt }: FX & { colorAt: (x: number, y: number) => string }) {
+  const fade = useFade(ms, 120, 300);
+  const b = Math.max(10 * u, S / 24);
   const N = Math.ceil(S / b);
-  const sample = () => {
+  const rects = useMemo(() => {
     const out: { x: number; y: number; c: string }[] = [];
     for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) out.push({ x: c * b, y: r * b, c: colorAt(Math.min(S - 1, c * b + b / 2), Math.min(S - 1, r * b + b / 2)) });
     return out;
-  };
-  const [rects, setRects] = useState(sample);
-  useEffect(() => {
-    if (!live) return;
-    const id = setInterval(() => setRects(sample()), 160);
-    return () => clearInterval(id);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <Svg width={S} height={S}>
-      {rects.map((q, i) => <Rect key={i} x={q.x} y={q.y} width={b + 0.6} height={b + 0.6} fill={q.c} />)}
-    </Svg>
+    <Animated.View style={[fill, fade]}>
+      <Svg width={S} height={S}>
+        {rects.map((q, i) => <Rect key={i} x={q.x} y={q.y} width={b} height={b} fill={q.c} stroke="rgba(40,20,10,0.12)" strokeWidth={1} />)}
+      </Svg>
+    </Animated.View>
   );
 }
 
 /** Sprocket: nuts, bolts and springs pour in and pile up to the top, then get swept off to the side. */
 function BoltRain({ S, ms }: FX) {
   const r = rnd(7);
-  // 100 parts fill the board (the preview had 150; fewer keeps older phones smooth)
-  const N = 100;
+  // 40 bigger parts fill the board (100 made phones lag, Yazan 2026-12-05)
+  const N = 40;
   const items = useMemo(() => Array.from({ length: N }, (_, k) => {
-    const z = S * (0.09 + r() * 0.06);
+    const z = S * (0.15 + r() * 0.08);
     const lvl = k / N;
     return { z, x: r() * (S - z), fy: S * (1 - lvl) - z * 0.9 + (r() - 0.5) * z * 0.6, kind: Math.floor(r() * 5), delay: lvl * 1700 + r() * 120, r1: (r() * 2 - 1) * 300, r2: (r() * 2 - 1) * 300 };
   }), []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -307,29 +309,26 @@ function Tape({ S, u, ms, angle, delay }: { S: number; u: number; ms: number; an
   );
 }
 
-/** Bulwark: a ground pound; the board jolts, then cracks into 4 pieces that jump apart, tilt, and snap back. */
-function GroundPound({ S, ms, board }: FX) {
-  const r = rnd(11);
-  const quads = useMemo(() => [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([dx, dy]) => ({ dx, dy, rot: (r() * 10 + 6) * dx * dy })), []); // eslint-disable-line react-hooks/exhaustive-deps
-  const jolt = useSharedValue(0);
-  const split = useSharedValue(0);
+/** Bulwark: a ground pound; the board jolts and shakes (BoardFx moves the board itself) and big cracks split it, then
+ * fade. No copies of the board (Yazan 2026-12-05). */
+function GroundPound({ S, u, ms }: FX) {
+  const crack = useSharedValue(0);
+  const o = useSharedValue(1);
   useEffect(() => {
-    jolt.value = withSequence(withTiming(1, { duration: 90 }), withTiming(0, { duration: 90 }));
-    const D = Math.max(800, ms - 250);
-    const ease = Easing.bezier(0.3, 1.4, 0.5, 1);
-    split.value = withDelay(180, withSequence(withTiming(1, { duration: D * 0.12, easing: ease }), withDelay(D * 0.7, withTiming(0, { duration: D * 0.18, easing: ease }))));
+    crack.value = withDelay(80, withTiming(1, { duration: 220, easing: Easing.out(Easing.quad) }));
+    o.value = withDelay(Math.max(400, ms - 600), withTiming(0, { duration: 500 }));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  return <>{quads.map((q, i) => <Quad key={i} q={q} S={S} board={board} jolt={jolt} split={split} />)}</>;
-}
-function Quad({ q, S, board, jolt, split }: { q: { dx: number; dy: number; rot: number }; S: number; board: ReactNode; jolt: SharedValue<number>; split: SharedValue<number> }) {
-  const st = useAnimatedStyle(() => ({ transform: [{ translateX: q.dx * 0.09 * S * split.value }, { translateY: (q.dy * 0.09 + 0.06) * S * split.value + jolt.value * 10 * (S / 340) }, { rotate: `${q.rot * split.value}deg` }] }));
-  const x = q.dx < 0 ? 0 : S / 2;
-  const y = q.dy < 0 ? 0 : S / 2;
+  const st = useAnimatedStyle(() => ({ opacity: o.value }));
+  const props = useAnimatedProps(() => ({ strokeDashoffset: 160 * (1 - crack.value) }));
+  const d = 'M50 50 L44 30 L48 16 L42 0 M50 50 L68 44 L82 50 L100 46 M50 50 L56 70 L50 84 L56 100 M50 50 L32 56 L18 50 L0 54 M44 30 L30 24 M68 44 L74 30 M56 70 L70 76 M32 56 L26 70';
   return (
-    <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 0, width: S, height: S }, st]}>
-      <View style={{ position: 'absolute', left: x, top: y, width: S / 2, height: S / 2, overflow: 'hidden' }}>
-        <View style={{ position: 'absolute', left: -x, top: -y, width: S, height: S }}>{board}</View>
-      </View>
+    <Animated.View style={[fill, st]}>
+      <View style={[fill, { backgroundColor: 'rgba(80,50,30,0.18)' }]} />
+      <Svg width={S} height={S} viewBox="0 0 100 100" preserveAspectRatio="none">
+        <APath d={d} stroke="rgba(255,236,200,0.7)" strokeWidth={3.2} fill="none" strokeLinejoin="round" strokeDasharray="160 160" animatedProps={props} />
+        <APath d={d} stroke="#3A2214" strokeWidth={1.8} fill="none" strokeLinejoin="round" strokeDasharray="160 160" animatedProps={props} />
+      </Svg>
+      <View style={{ position: 'absolute', left: S / 2 - 18 * u, top: S / 2 - 18 * u, width: 36 * u, height: 36 * u, borderRadius: 36 * u, backgroundColor: 'rgba(58,34,20,0.35)' }} />
     </Animated.View>
   );
 }
@@ -338,8 +337,8 @@ function Quad({ q, S, board, jolt, split }: { q: { dx: number; dy: number; rot: 
 function StarryNight({ S, u, ms, grid }: FX) {
   const fade = useFade(ms, 500, 400);
   const r = rnd(13);
-  // one star per tile; on big boards (over 10x10) every other tile, so it stays smooth on older phones
-  const stars = useMemo(() => cellCenters(grid).filter((_, i) => grid.n <= 10 || (Math.floor(i / grid.n) + (i % grid.n)) % 2 === 0).map((c) => ({ ...c, d: 1200 + r() * 1400, ph: r() })), []); // eslint-disable-line react-hooks/exhaustive-deps
+  // at most about 30 stars, spread over the tiles, so it stays smooth on phones
+  const stars = useMemo(() => { const all = cellCenters(grid); const step = Math.max(1, Math.ceil(all.length / 30)); return all.filter((_, i) => i % step === 0).map((c) => ({ ...c, d: 1200 + r() * 1400, ph: r() })); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const z = 6 * u;
   return (
     <Animated.View style={[fill, fade]}>
@@ -363,7 +362,7 @@ function Twinkle({ x, y, z, d, ph }: { x: number; y: number; z: number; d: numbe
 /** Nimbus: snow pours down and a snow drift rises over the board, holds, then slides away. */
 function SnowDrift({ S, u, ms }: FX) {
   const r = rnd(17);
-  const flakes = useMemo(() => Array.from({ length: 60 }, () => ({ x: r() * S, z: u * (3 + r() * 6), d: 1600 + r() * 1600, ph: r() })), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const flakes = useMemo(() => Array.from({ length: 24 }, () => ({ x: r() * S, z: u * (4 + r() * 7), d: 1600 + r() * 1600, ph: r() })), []); // eslint-disable-line react-hooks/exhaustive-deps
   const p = useSharedValue(0);
   useEffect(() => {
     const e = Easing.inOut(Easing.quad);
@@ -389,7 +388,6 @@ function SnowDrift({ S, u, ms }: FX) {
   );
 }
 
-const APath = Animated.createAnimatedComponent(Path);
 const CLAWS = ['M22 8 C40 32 58 60 74 90', 'M40 6 C58 30 74 56 90 82', 'M8 24 C26 46 42 72 56 94', 'M78 8 C60 32 42 60 26 90', 'M60 6 C42 30 26 56 10 82', 'M92 24 C74 46 58 72 44 94'];
 /** Length of "Mx y C a b c d e f" (sampled). */
 const cubicLen = (d: string) => {
@@ -431,14 +429,28 @@ function Claw({ d, delay }: { d: string; delay: number }) {
   );
 }
 
-/** Cortex: the whole board goes out of focus. */
-function MindBlur({ S, u, board, ms }: FX) {
+/** Cortex: the board goes out of focus: a soft milky haze with purple swirls pulsing over it. No copies of the board
+ * (Yazan 2026-12-05). */
+function MindBlur({ S, ms }: FX) {
   const fade = useFade(ms, 220, 300);
+  const t = useLoop(2400);
+  const sw = useAnimatedStyle(() => ({ transform: [{ rotate: `${t.value * 360}deg` }, { scale: 1 + 0.06 * Math.sin(t.value * Math.PI * 2) }] }));
+  const B = S * 1.5;
   return (
-    <>
-      <Copy board={board} S={S} style={{ opacity: 0.35 }} />
-      <Animated.View style={[fill, fade]}><Ghosts board={board} S={S} r={4.5 * u} /></Animated.View>
-    </>
+    <Animated.View style={[fill, fade]}>
+      <View style={[fill, { backgroundColor: 'rgba(238,230,248,0.8)' }]} />
+      <Animated.View style={[{ position: 'absolute', left: (S - B) / 2, top: (S - B) / 2, width: B, height: B }, sw]}>
+        <Svg width={B} height={B}>
+          <Defs>
+            <RadialGradient id="m1" cx="50%" cy="50%" r="50%"><Stop offset="0" stopColor="#B490E8" stopOpacity={0.55} /><Stop offset="1" stopColor="#B490E8" stopOpacity={0} /></RadialGradient>
+            <RadialGradient id="m2" cx="50%" cy="50%" r="50%"><Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.8} /><Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} /></RadialGradient>
+          </Defs>
+          <Ellipse cx={B * 0.35} cy={B * 0.4} rx={B * 0.26} ry={B * 0.2} fill="url(#m1)" />
+          <Ellipse cx={B * 0.65} cy={B * 0.6} rx={B * 0.28} ry={B * 0.2} fill="url(#m1)" />
+          <Ellipse cx={B * 0.5} cy={B * 0.5} rx={B * 0.3} ry={B * 0.3} fill="url(#m2)" />
+        </Svg>
+      </Animated.View>
+    </Animated.View>
   );
 }
 
@@ -452,12 +464,12 @@ function Disco({ S, ms }: FX) {
   const fade = useFade(ms, 200, 300);
   const spin = useLoop(2200);
   const spinSt = useAnimatedStyle(() => ({ transform: [{ rotate: `${spin.value * 360}deg` }] }));
-  const [flash, setFlash] = useState(false);
-  useEffect(() => { const id = setInterval(() => setFlash((f) => !f), 225); return () => clearInterval(id); }, []);
+  const flash = useLoop(450);
+  const flashSt = useAnimatedStyle(() => ({ opacity: flash.value < 0.5 ? 0.35 : 0 }));
   const B = S * 2.2;
-  const wedges = useMemo(() => Array.from({ length: 72 }, (_, i) => {
-    const a0 = (i / 72) * Math.PI * 2 - Math.PI / 2, a1 = ((i + 1.15) / 72) * Math.PI * 2 - Math.PI / 2;
-    const seg = (i / 72) * 5, k = Math.floor(seg);
+  const wedges = useMemo(() => Array.from({ length: 36 }, (_, i) => {
+    const a0 = (i / 36) * Math.PI * 2 - Math.PI / 2, a1 = ((i + 1.15) / 36) * Math.PI * 2 - Math.PI / 2;
+    const seg = (i / 36) * 5, k = Math.floor(seg);
     const R = B * 0.75, c = B / 2;
     return { d: `M${c} ${c} L${c + R * Math.cos(a0)} ${c + R * Math.sin(a0)} L${c + R * Math.cos(a1)} ${c + R * Math.sin(a1)} Z`, col: mixHex(DISCO[k], DISCO[k + 1], seg - k) };
   }), [B]);
@@ -466,7 +478,7 @@ function Disco({ S, ms }: FX) {
       <Animated.View style={[{ position: 'absolute', left: -S * 0.6, top: -S * 0.6, width: B, height: B, opacity: 0.55 }, spinSt]}>
         <Svg width={B} height={B}>{wedges.map((w, i) => <Path key={i} d={w.d} fill={w.col} />)}</Svg>
       </Animated.View>
-      <View style={[fill, { backgroundColor: '#FFFFFF', opacity: flash ? 0.35 : 0 }]} />
+      <Animated.View style={[fill, { backgroundColor: '#FFFFFF' }, flashSt]} />
     </Animated.View>
   );
 }
@@ -537,7 +549,7 @@ function Blackout({ S, ms, fx, fy }: FX & { fx: SharedValue<number>; fy: SharedV
 function FeatherStorm({ S, u, ms }: FX) {
   const fade = useFade(ms, 0, 800);
   const r = rnd(29);
-  const f = useMemo(() => Array.from({ length: 70 }, () => ({ x: (r() * 1.04 - 0.04) * S, z: u * (20 + r() * 24), d: 1600 + r() * 1800, ph: r(), rot: (r() * 2 - 1) * 220, dx: (r() * 2 - 1) * 60 * u })), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const f = useMemo(() => Array.from({ length: 26 }, () => ({ x: (r() * 1.04 - 0.04) * S, z: u * (24 + r() * 26), d: 1600 + r() * 1800, ph: r(), rot: (r() * 2 - 1) * 220, dx: (r() * 2 - 1) * 60 * u })), []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Animated.View style={[fill, fade]}>
       {f.map((x, i) => (

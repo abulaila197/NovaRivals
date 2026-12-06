@@ -23,7 +23,7 @@ export function TopBar({ k, title, band }: { k: number; title: string; band?: bo
           style={{ position: 'absolute', top: 0, left: 0, right: 0, height: top + 56 * k, zIndex: 19, backgroundColor: C.cream, borderBottomLeftRadius: 26 * k, borderBottomRightRadius: 26 * k, borderBottomWidth: 1.5 * k, borderColor: 'rgba(74,42,24,0.10)', boxShadow: `0px ${4 * k}px ${14 * k}px rgba(58,30,16,0.14)` }}
         />
       ) : null}
-      <View style={{ position: 'absolute', top, left: 18 * k, right: 18 * k, height: 44 * k, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between', zIndex: 20 }}>
+      <View style={{ position: 'absolute', top, left: 18 * k, right: 18 * k, height: 44 * k, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', zIndex: 20 }}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t('back')}
@@ -37,8 +37,10 @@ export function TopBar({ k, title, band }: { k: number; title: string; band?: bo
           <Path d="M15 5l-7 7 7 7" />
         </Svg>
       </Pressable>
-      <View pointerEvents="none" style={{ position: 'absolute', left: 60 * k, right: 60 * k, alignItems: 'center' }}>
-        <Text numberOfLines={1} style={{ fontFamily: titleFont, fontSize: 24 * k, lineHeight: 32 * k, color: C.brownDark, letterSpacing: 0.3 * k, includeFontPadding: false }}>{title}</Text>
+      {/* the title takes the room between the back button and the Sparks pill, so a wider pill (refill clock) never
+          runs over it (Yazan 2026-12-06); a long title shrinks to fit */}
+      <View pointerEvents="none" style={{ flex: 1, minWidth: 0, alignItems: 'center', paddingHorizontal: 8 * k }}>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: titleFont, fontSize: 24 * k, lineHeight: 32 * k, color: C.brownDark, letterSpacing: 0.3 * k, includeFontPadding: false }}>{title}</Text>
       </View>
       <SparksPill k={k * 0.88} />
       </View>

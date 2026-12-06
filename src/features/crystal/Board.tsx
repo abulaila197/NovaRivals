@@ -98,9 +98,9 @@ export function CrystalBoard({ engine, k, size, running, fx, glow, onSwipe, onTa
 
   const inner = size - pad * 2;
   const shake = useShake(sv);
-  const world = (lite: boolean) => (
+  const world = (
     <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: size, height: size }}>
-      <View style={{ position: 'absolute', left: 0, top: 0, width: size, height: size, borderRadius: 22 * k, backgroundColor: '#FFFFFF', boxShadow: lite ? undefined : `0px ${4 * k}px ${14 * k}px rgba(90,52,32,0.14)` }} />
+      <View style={{ position: 'absolute', left: 0, top: 0, width: size, height: size, borderRadius: 22 * k, backgroundColor: '#FFFFFF', boxShadow: `0px ${4 * k}px ${14 * k}px rgba(90,52,32,0.14)` }} />
       <View style={{ position: 'absolute', left: pad - 5 * k, top: pad - 5 * k, width: inner + 10 * k, height: inner + 10 * k, borderRadius: 14 * k, backgroundColor: '#F2E4CD' }} />
       <Floor engine={engine} S={S} pad={pad} k={k} />
       {/* pieces are clipped to the board (new ones drop in from above it); effects may fly out (to the goals) */}
@@ -109,13 +109,11 @@ export function CrystalBoard({ engine, k, size, running, fx, glow, onSwipe, onTa
         <ThickIce engine={engine} S={S} k={k} />
         <Crates engine={engine} S={S} />
       </Animated.View>
-      {lite ? null : (
-        <Animated.View style={[{ position: 'absolute', left: pad, top: pad, width: inner, height: inner }, shake]}>
-          {engine.fx.map((a, i) => <FxSlot key={`f${i}`} i={i} look={a.look} sv={sv} />)}
-          <Shards sv={sv} />
-        </Animated.View>
-      )}
-      {!lite && glow?.length ? glow.map((i) => {
+      <Animated.View style={[{ position: 'absolute', left: pad, top: pad, width: inner, height: inner }, shake]}>
+        {engine.fx.map((a, i) => <FxSlot key={`f${i}`} i={i} look={a.look} sv={sv} />)}
+        <Shards sv={sv} />
+      </Animated.View>
+      {glow?.length ? glow.map((i) => {
         const [r, c] = b.rc(i);
         return <View key={`g${i}`} style={{ position: 'absolute', left: pad + c * S - 1 * k, top: pad + r * S - 1 * k, width: S + 2 * k, height: S + 2 * k, borderRadius: 10 * k, borderWidth: 3 * k, borderColor: '#F6B73C', boxShadow: `0px 0px ${12 * k}px rgba(246,183,60,0.75)` }} />;
       }) : null}
@@ -144,8 +142,8 @@ export function CrystalBoard({ engine, k, size, running, fx, glow, onSwipe, onTa
       onResponderRelease={end}
       onResponderTerminate={() => { touch.current = null; }}
     >
-      <BoardFx fx={fx ?? null} S={size} radius={22 * k} grid={{ n: b.cols, pad, tile: S, gap: 0 }} colorAt={colorAt} copy={world(true)}>
-        {world(false)}
+      <BoardFx fx={fx ?? null} S={size} radius={22 * k} grid={{ n: b.cols, pad, tile: S, gap: 0 }} colorAt={colorAt}>
+        {world}
       </BoardFx>
       {children}
     </View>

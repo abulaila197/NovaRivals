@@ -115,14 +115,14 @@ export function Field({ engine, W, H, oy, k, blade, running, canCut, fx, onEvent
   const offX = (S - W) / 2;
   const offY = (S - H) / 2;
 
-  const world = (lite: boolean) => (
+  const world = (
     <View pointerEvents="none" style={{ position: 'absolute', left: offX, top: offY, width: W, height: H }}>
       <Animated.View style={[{ position: 'absolute', left: 0, top: oy, width: W, height: zoneH }, shake]}>
-        {lite ? null : engine.looksS.map((l, i) => <SplatSlot key={`s${i}`} i={i} look={l} sv={sv} R={R} />)}
-        {engine.looksB.map((l, i) => <BodySlot key={`b${i}`} i={i} look={l} sv={sv} R={R} lite={lite} />)}
-        {lite ? null : engine.looksH.map((l, i) => <HalfSlot key={`h${i}`} i={i} look={l} sv={sv} R={R} />)}
-        {lite ? null : <Sparks sv={sv} />}
-        {lite ? null : Array.from({ length: NBOOM }, (_, i) => <BoomSlot key={`o${i}`} i={i} sv={sv} R={R} />)}
+        {engine.looksS.map((l, i) => <SplatSlot key={`s${i}`} i={i} look={l} sv={sv} R={R} />)}
+        {engine.looksB.map((l, i) => <BodySlot key={`b${i}`} i={i} look={l} sv={sv} R={R} />)}
+        {engine.looksH.map((l, i) => <HalfSlot key={`h${i}`} i={i} look={l} sv={sv} R={R} />)}
+        <Sparks sv={sv} />
+        {Array.from({ length: NBOOM }, (_, i) => <BoomSlot key={`o${i}`} i={i} sv={sv} R={R} />)}
       </Animated.View>
     </View>
   );
@@ -141,8 +141,8 @@ export function Field({ engine, W, H, oy, k, blade, running, canCut, fx, onEvent
         onResponderRelease={(e) => touch(e, 'end')}
         onResponderTerminate={(e) => touch(e, 'end')}
       >
-        <BoardFx fx={fx ?? null} S={S} radius={0} grid={{ n: 6, pad: 0, tile: S / 6, gap: 0 }} unit={(Math.min(W, 520) / 340) * 1.05} copy={world(true)} colorAt={(x, y) => engine.colorAt(x - offX, y - offY - oy)}>
-          {world(false)}
+        <BoardFx fx={fx ?? null} S={S} radius={0} grid={{ n: 6, pad: 0, tile: S / 6, gap: 0 }} unit={(Math.min(W, 520) / 340) * 1.05} colorAt={(x, y) => engine.colorAt(x - offX, y - offY - oy)}>
+          {world}
         </BoardFx>
         {/* the blade: over the meteors and over any effect, so you always see your swipe */}
         <View pointerEvents="none" style={{ position: 'absolute', left: offX, top: offY + oy, width: W, height: zoneH }}>
@@ -168,7 +168,7 @@ export function Field({ engine, W, H, oy, k, blade, running, canCut, fx, onEvent
 
 const box = (R: number) => R * SPRITE_K;
 
-const BodySlot = memo(function BodySlot({ i, look, sv, R, lite }: { i: number; look: SlotLook; sv: SharedValue<Snap>; R: number; lite: boolean }) {
+const BodySlot = memo(function BodySlot({ i, look, sv, R }: { i: number; look: SlotLook; sv: SharedValue<Snap>; R: number }) {
   const B = box(R);
   const LB = R * 4;
   const body = useAnimatedStyle(() => {
@@ -188,7 +188,7 @@ const BodySlot = memo(function BodySlot({ i, look, sv, R, lite }: { i: number; l
   const isMine = look.sprite === 'mine';
   return (
     <>
-      {!lite && look.tint ? (
+      {look.tint ? (
         <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: LB, height: R }, tail]}>
           <LinearGradient colors={[`${look.tint}F2`, `${look.tint}00`]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={{ width: LB, height: R * 0.62, marginTop: R * 0.19, borderTopLeftRadius: R * 0.31, borderBottomLeftRadius: R * 0.31, borderTopRightRadius: R * 0.05, borderBottomRightRadius: R * 0.05 }} />
         </Animated.View>

@@ -150,15 +150,15 @@ export function Field({ engine, W, H, oy, k, char, running, canSteer, fx, onEven
   const S = Math.max(W, H);
   const fX = (S - W) / 2;
   const fY = (S - H) / 2;
-  const world = (lite: boolean) => (
+  const world = (
     <View pointerEvents="none" style={{ position: 'absolute', left: fX, top: fY, width: W, height: H, overflow: 'hidden' }}>
       <Image source={BACKDROP} style={{ position: 'absolute', left: 0, top: 0, width: W, height: H }} contentFit="cover" contentPosition="top right" transition={0} />
-      {lite ? null : <Clouds sv={sv} W={W} H={H} sc={sc} />}
-      {engine.looks.map((l, i) => <PlatSlot key={`p${i}`} i={i} look={l} sv={sv} sc={sc} offX={offX} H={H} lite={lite} />)}
+      <Clouds sv={sv} W={W} H={H} sc={sc} />
+      {engine.looks.map((l, i) => <PlatSlot key={`p${i}`} i={i} look={l} sv={sv} sc={sc} offX={offX} H={H} />)}
       {Array.from({ length: ND }, (_, i) => <DroneSlot key={`d${i}`} i={i} sv={sv} sc={sc} offX={offX} H={H} />)}
       <Walls sv={sv} W={W} H={H} sc={sc} offX={offX} />
-      {lite ? null : <PowerFx sv={sv} sc={sc} offX={offX} W={W} H={H} k={k} char={char} behind />}
-      {lite ? null : <Hero sv={sv} sc={sc} offX={offX} H={H} char={char} />}
+      <PowerFx sv={sv} sc={sc} offX={offX} W={W} H={H} k={k} char={char} behind />
+      <Hero sv={sv} sc={sc} offX={offX} H={H} char={char} />
     </View>
   );
 
@@ -174,8 +174,8 @@ export function Field({ engine, W, H, oy, k, char, running, canSteer, fx, onEven
         onResponderRelease={() => steer(null)}
         onResponderTerminate={() => steer(null)}
       >
-        <BoardFx fx={fx ?? null} S={S} radius={0} grid={{ n: 6, pad: 0, tile: S / 6, gap: 0 }} unit={(Math.min(W, 520) / 340) * 1.05} copy={world(true)} colorAt={(x, y) => colorAt(engine, (x - fX - offX) / sc, engine.cam + (H - (y - fY)) / sc)}>
-          {world(false)}
+        <BoardFx fx={fx ?? null} S={S} radius={0} grid={{ n: 6, pad: 0, tile: S / 6, gap: 0 }} unit={(Math.min(W, 520) / 340) * 1.05} colorAt={(x, y) => colorAt(engine, (x - fX - offX) / sc, engine.cam + (H - (y - fY)) / sc)}>
+          {world}
         </BoardFx>
         {/* over any effect: you always see yourself, your power, bolts and sparks */}
         <View pointerEvents="none" style={{ position: 'absolute', left: fX, top: fY, width: W, height: H }}>
@@ -275,7 +275,7 @@ const PLANK: Record<string, { body: string; top: string; h: number; dash?: boole
   mate: { body: '#A98BF0', top: '#EEE6FF', h: 16 },
 };
 
-const PlatSlot = memo(function PlatSlot({ i, look, sv, sc, offX, H, lite }: { i: number; look: string | null; sv: SharedValue<Snap>; sc: number; offX: number; H: number; lite: boolean }) {
+const PlatSlot = memo(function PlatSlot({ i, look, sv, sc, offX, H }: { i: number; look: string | null; sv: SharedValue<Snap>; sc: number; offX: number; H: number }) {
   const kind = look?.split(':')[0] ?? 'plain';
   const num = look?.startsWith('number:') ? look.slice(7) : null;
   const brk = look?.startsWith('break:') ? look.slice(6).split(':').map(Number) : null;
@@ -299,7 +299,7 @@ const PlatSlot = memo(function PlatSlot({ i, look, sv, sc, offX, H, lite }: { i:
   const r = Math.min(8 * sc, h / 2);
   return (
     <Animated.View style={[{ position: 'absolute', top: 0, height: h + (num ? 34 * sc : 0) }, st]}>
-      {lite ? null : <View style={{ position: 'absolute', left: 3 * sc, right: -3 * sc, top: 4 * sc, height: h, borderRadius: r, backgroundColor: 'rgba(74,42,24,0.16)', opacity: brk ? 0 : 1 }} />}
+      <View style={{ position: 'absolute', left: 3 * sc, right: -3 * sc, top: 4 * sc, height: h, borderRadius: r, backgroundColor: 'rgba(74,42,24,0.16)', opacity: brk ? 0 : 1 }} />
       {brk ? <BreakPlank i={i} w={brk[0] * sc} h={h} seed={brk[1]} sv={sv} sc={sc} /> : null}
       <View style={{ display: brk ? 'none' : 'flex', position: 'absolute', left: 0, right: 0, top: 0, height: h, borderRadius: r, backgroundColor: L.body, borderWidth: 2.5 * sc, borderColor: BROWN, borderStyle: L.dash ? 'dashed' : 'solid', overflow: 'hidden' }}>
         <View style={{ position: 'absolute', left: 2 * sc, right: 2 * sc, top: 1.5 * sc, height: Math.min(5 * sc, h * 0.3), borderRadius: 3 * sc, backgroundColor: L.top }} />

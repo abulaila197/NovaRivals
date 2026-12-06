@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { appear, disappear } from '@/theme/motion';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { BigButton, usePrefs } from '@/features/game/ui';
 import { fill, pickTalk, type Talk, type TalkReply } from '@/features/rivals/chats';
@@ -49,18 +49,19 @@ function useSideArt(k: number, side: Rival, fromEnd: boolean) {
 export const useChatOn = () => usePrefs().chat;
 
 /**
- * 1.5 s cut-in before a special effect (Yazan 2026-11-27): the caster jumps in at the side of the board, outside it,
+ * 1.5 s cut-in before a special effect (Yazan 2026-11-27): the caster appears at the side of the board, outside it,
  * with a taunt. The board is locked meanwhile.
  */
 export function CutIn({ k, W, side, fromEnd, line, y }: { k: number; W: number; side: Rival; fromEnd: boolean; line: string; y: number }) {
   const { isRTL, lang } = useI18n();
   const { art, w, h, onRight } = useSideArt(k, side, fromEnd);
-  const x = useSharedValue(onRight ? w : -w);
+  // Yazan 2026-12-05: no fly-in. The caster fades in beside the board, holds, then fades out.
+  const o = useSharedValue(0);
   useEffect(() => {
     play('tap');
-    x.value = withSequence(withTiming(0, { duration: 260, easing: Easing.out(Easing.cubic) }), withDelay(1000, withTiming(onRight ? w * 1.2 : -w * 1.2, { duration: 240, easing: Easing.in(Easing.quad) })));
+    o.value = withSequence(withTiming(1, { duration: 180 }), withDelay(1050, withTiming(0, { duration: 220 })));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const st = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
+  const st = useAnimatedStyle(() => ({ opacity: o.value }));
   return (
     <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 60, overflow: 'hidden' }}>
       <Animated.View entering={appear()} exiting={disappear()} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(58,30,16,0.28)' }} />

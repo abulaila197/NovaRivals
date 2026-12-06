@@ -25,6 +25,9 @@ const BACKDROP = require('../../../assets/images/backdrop.webp');
 type Slot = { index: number; cx: number; cy: number };
 
 /** One piece in the tray: drag it onto the board; near its own spot it snaps in, anywhere else it flies back. */
+/** made once on the JS side: a gesture worklet must not call Easing.out itself */
+const EASE_BACK = Easing.out(Easing.cubic);
+
 function TrayPiece({ photo, slot, bs, rest, target, tol, lift, onPlace, onMiss }: {
   photo: PhotoDef; slot: Slot; bs: number; rest: number; target: { x: number; y: number }; tol: number; lift: number;
   onPlace: (i: number) => void; onMiss: () => void;
@@ -54,8 +57,8 @@ function TrayPiece({ photo, slot, bs, rest, target, tol, lift, onPlace, onMiss }
         x.value = withTiming(target.x - cx, { duration: 110 });
         y.value = withTiming(target.y - cy, { duration: 110 }, (done) => { if (done) scheduleOnRN(onPlace, index); });
       } else {
-        x.value = withTiming(0, { duration: 220, easing: Easing.out(Easing.cubic) });
-        y.value = withTiming(0, { duration: 220, easing: Easing.out(Easing.cubic) });
+        x.value = withTiming(0, { duration: 220, easing: EASE_BACK });
+        y.value = withTiming(0, { duration: 220, easing: EASE_BACK });
         sc.value = withTiming(rest, { duration: 180 });
         up.value = 0;
         scheduleOnRN(onMiss);
