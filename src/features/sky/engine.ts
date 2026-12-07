@@ -1,6 +1,7 @@
 import type { CharId } from '@/features/characters/data';
 import type { EffectId } from '@/features/rivals/effects';
 import { droneX, hash, platX, rng, Tower, type Drone, type Plat, type PlatKind } from './tower';
+import { BO, BO0, DR, DR0, emptyPack, F_LAND, F_SPRING, F_TAPE, F_VISOR, GH, GH0, NBO, ND, NGH, NPA, NPL, PA, PA0, PCOL, PL, PL0, SK } from './pack';
 import {
   ACCEL, BOOTS_BOUNCES, BOOTS_X, clamp, COMBO_MIN, COMBO_S, DECEL, DRONE_R, FALL_BACK, FL, FOLLOW, G, HALF, HERO_K, INNER_L, INNER_R, JETPACK_FLOORS, JETPACK_S,
   JUMP, JUMP_RUN, MAX_VX, LAND_HOLD, DRAG_GAIN, DRAG_MAX, DRAG_FOLLOW, METER_FULL, rise, SAFE_S, SPRING_JUMP, STOMP_JUMP, WALL_KEEP, BIG_JUMP_FLOORS, dFree, THEME_EVERY,
@@ -8,7 +9,9 @@ import {
 
 /**
  * Sky Tower's engine: one character bouncing up one tower. It runs on the JS thread at a fixed 120 Hz step (the same
- * tower and the same inputs always give the same climb), and hands the renderer a snapshot of numbers each frame.
+ * tower and the same inputs always give the same climb). Since 2026-12-07 (Yazan: smooth games) it follows the UI
+ * thread's clock and hands the Skia renderer one flat list of numbers a frame (pack.ts) with speeds, so the UI thread
+ * moves everything on between the rules' frames by itself.
  * Rival effects change the physics for their few seconds (Yazan 2026-12-02: never only a picture), helpers and the
  * 15 character powers help. Matches race to the tower's goal floor; Free play climbs for ever.
  */
@@ -42,29 +45,6 @@ export type EngineEvent =
   | { type: 'seen'; what: 'spring' | 'break' | 'once' | 'move' | 'gap' | 'drone' }
   | { type: 'pop'; key: string; n?: number; x: number; y: number; tone: Tone; big?: boolean };
 
-/** pools the renderer draws (fixed, so nothing mounts while you play) */
-export const NPL = 30;
-export const ND = 3;
-export const NBO = 5;
-export const NPA = 40;
-/** the big-jump trail: ghost copies of the character behind it */
-export const NGH = 5;
-export type Snap = {
-  /** platforms: x, top y, w, alpha, drop (breaking), wobble */
-  pl: number[];
-  ch: number[];
-  dr: number[];
-  bo: number[];
-  pa: number[];
-  pc: string[];
-  /** the big-jump ghosts: x, y, turn (rad), alpha */
-  gh: number[];
-  /** camera bottom (world y), view height, power: index+1, progress 0..1, start floor y, meter 0..1, shield on, boots left, jet on, safe blink */
-  cam: number;
-  vh: number;
-  pw: number[];
-  t: number;
-};
 
 type Lift = { kind: PowerId | 'jetpack'; until: number; vy: number; from: number };
 type Hex = { id: EffectId; until: number; start: number; dir: number };
@@ -179,10 +159,10 @@ export class Engine {
   /** a platform you could stand on with no effect playing */
   solid(p: Plat) { return p.kind !== 'break' && p.gone < 0; }
   /** left edge and width right now */
-  geo(p: Plat): [number, number] {
-    let x = platX(p, this.pt);
+  geo(p: Plat, pt = this.pt): [number, number] {
+    let x = platX(p, pt);
     let w = p.w;
-    if (this.hexIs('disco') && p.kind !== 'ground' && p.kind !== 'pad') x = clamp(x + 70 * Math.sin(this.pt * 3.2 + p.id), INNER_L, INNER_R - w);
+    if (this.hexIs('disco') && p.kind !== 'ground' && p.kind !== 'pad') x = clamp(x + 70 * Math.sin(pt * 3.2 + p.id), INNER_L, INNER_R - w);
     if (this.hexIs('clawSlash') && p.kind !== 'ground' && p.kind !== 'pad') { x += w * 0.225; w *= 0.55; }
     return [x, w];
   }
@@ -283,12 +263,34 @@ export class Engine {
   }
 
   // ---------- the step ----------
-  step(dt: number) {
+  /** time not yet stepped (exact mode: under one 120 Hz tick) */
+  acc = 0;
+  /** the screen's rise speed at the last tick (units/s), for the renderer */
+  camRate = 0;
+  /**
+   * Moves the climb on by dt. Exact (the game screen): follows the UI clock tick for tick, keeping what is left over;
+   * otherwise (tests, the bot) rounds to whole ticks.
+   */
+  step(dt: number, exact = false) {
     // the finger's speed over this frame is the speed the character wants (a fast swipe = a fast run)
     if (dt > 0) this.dragV = this.dragging ? this.dragV * 0.45 + 0.55 * clamp((this.dragDx * DRAG_GAIN) / dt, -DRAG_MAX, DRAG_MAX) : 0; // smoothed: touch events and frames don't line up
     this.dragDx = 0;
+    if (exact) {
+      this.acc = Math.min(0.25, this.acc + dt * this.slow);
+      while (this.acc >= 1 / 120) { this.acc -= 1 / 120; this.tick(1 / 120); }
+      return;
+    }
     const n = Math.min(12, Math.max(1, Math.round((dt * this.slow) / (1 / 120))));
     for (let i = 0; i < n; i++) this.tick(1 / 120);
+  }
+
+  /** gravity now (rival effects and Zero-G change it) */
+  gravity() {
+    let g = G;
+    if (this.hexIs('underwater')) g *= 0.55;
+    if (this.hexIs('featherStorm')) g *= 1.45;
+    if (this.powerIs('zerog')) g *= 0.45;
+    return g;
   }
 
   private steerDir() {
@@ -303,16 +305,14 @@ export class Engine {
     this.t += dt;
     if (!this.powerIs('timefreeze')) this.pt += dt;
     // physics numbers, changed by rival effects and powers
-    let g = G;
+    const g = this.gravity();
     let jumpX = 1;
     let acc = ACCEL;
     let dec = DECEL;
-    if (this.hexIs('underwater')) { g *= 0.55; jumpX *= 0.62; }
-    if (this.hexIs('featherStorm')) g *= 1.45;
+    if (this.hexIs('underwater')) jumpX *= 0.62;
     if (this.hexIs('groundPound')) jumpX *= 0.55;
     if (this.hexIs('visorFog')) acc *= 0.45;
     if (this.hexIs('freeze')) { acc *= 0.3; dec *= 0.08; jumpX *= 0.85; }
-    if (this.powerIs('zerog')) g *= 0.45;
 
     const dir = this.steerDir();
     const drag = this.dragging && !this.autopilot && !this.powerIs('auto') && this.t >= this.stunUntil && this.t >= this.knockUntil;
@@ -419,6 +419,7 @@ export class Engine {
     if (this.powerIs('timefreeze')) r = 0;
     if (this.hexIs('blackout')) r *= 1.6;
     r *= this.riseX;
+    this.camRate = r;
     this.cam = Math.max(this.cam + r * dt, this.y - this.vh * FOLLOW);
 
     // falling off the bottom
@@ -571,8 +572,11 @@ export class Engine {
   private seenKinds = new Set<string>();
   private see(what: 'spring' | 'break' | 'once' | 'move' | 'gap' | 'drone') { if (!this.seenKinds.has(what)) { this.seenKinds.add(what); this.events.push({ type: 'seen', what }); } }
 
-  /** the numbers the renderer reads this frame */
-  snap(): Snap {
+  /**
+   * The numbers the renderer reads this frame (pack.ts), with speeds; `t0` = the UI clock time the state stands at.
+   * Also keeps each platform in its own slot (looks change only when a new platform takes a slot: `dirty`).
+   */
+  snap(t0: number): number[] {
     const lo = this.cam - 50;
     const hi = this.cam + this.vh + 80;
     const list = this.near(lo, hi).filter((p) => p.y >= lo && p.y <= hi && !(p.gone >= 0 && this.t - p.gone > 0.8));
@@ -592,66 +596,88 @@ export class Engine {
     const inView = (y: number) => y > this.cam + 30 && y < this.cam + this.vh * 0.85;
     for (const p of list) if ((p.kind === 'spring' || p.kind === 'break' || p.kind === 'once' || p.kind === 'move') && inView(p.y)) this.see(p.kind);
     if (!this.seenKinds.has('gap')) for (let f = Math.ceil((this.cam + 30) / FL); f * FL < this.cam + this.vh * 0.85; f++) if (this.tower.isGap(f)) { this.see('gap'); break; }
-    const pl = new Array(NPL * 6).fill(0);
+    const o = emptyPack();
+    const frozen = this.powerIs('timefreeze');
+    const visor = this.powerIs('visor');
+    const taping = this.hexIs('cautionTape');
     for (let s = 0; s < NPL; s++) {
       const p = this.slotPlat[s];
       if (!p) continue;
       const [x, w] = this.geo(p);
-      const j = s * 6;
+      const j = PL0 + s * PL;
       const gone = p.gone >= 0 ? this.t - p.gone : -1;
       const fade = p.until !== undefined ? clamp((p.until - this.t) / 0.5, 0, 1) : 1;
-      pl[j] = x;
-      pl[j + 1] = p.y;
-      pl[j + 2] = w;
-      pl[j + 3] = (gone >= 0 ? Math.max(0, 1 - gone * 1.4) : 1) * this.shown(p) * fade * (this.hexIs('cautionTape') && this.taped.has(p.id) ? 1 : 1);
-      pl[j + 4] = gone >= 0 && p.kind === 'break' ? 500 * gone * gone : 0;
-      pl[j + 5] = (this.hexIs('cautionTape') && this.taped.has(p.id) ? 1 : 0) + (p.kind === 'spring' || p.kind === 'mate' ? 2 : 0);
+      o[j] = x;
+      o[j + 1] = frozen ? 0 : (this.geo(p, this.pt + 0.01)[0] - x) / 0.01;
+      o[j + 2] = p.y;
+      o[j + 3] = w;
+      o[j + 4] = (gone >= 0 ? Math.max(0, 1 - gone * 1.4) : 1) * this.shown(p) * fade;
+      o[j + 5] = gone >= 0 && p.kind === 'break' ? 500 * gone * gone : 0;
+      o[j + 6] = (taping && this.taped.has(p.id) ? F_TAPE : 0) + (p.kind === 'spring' || p.kind === 'mate' ? F_SPRING : 0) + (this.landable(p) ? F_LAND : 0) + (visor && (p.kind === 'break' || p.kind === 'once') ? F_VISOR : 0);
+      o[j + 7] = s;
     }
     // drones
-    const dr = new Array(ND * 4).fill(0);
     const ds = this.dronesNear();
     if (ds.some((d) => d.dead < 0 && inView(d.y))) this.see('drone');
     for (let s = 0; s < ND; s++) {
       const d = ds[s];
       if (!d) continue;
-      const j = s * 4;
+      const j = DR0 + s * DR;
       const dead = d.dead >= 0 ? this.t - d.dead : -1;
-      dr[j] = droneX(d, this.pt);
-      dr[j + 1] = d.y + Math.sin(this.t * 5 + d.id) * 4 - (dead > 0 ? 300 * dead * dead : 0);
-      dr[j + 2] = dead >= 0 ? Math.max(0, 1 - dead * 1.6) : 1;
-      dr[j + 3] = Math.sin(this.t * 30);
+      const dx = droneX(d, this.pt);
+      o[j] = dx;
+      o[j + 1] = d.y + Math.sin(this.t * 5 + d.id) * 4 - (dead > 0 ? 300 * dead * dead : 0);
+      o[j + 2] = dead >= 0 ? Math.max(0, 1 - dead * 1.6) : 1;
+      o[j + 3] = frozen || dead >= 0 ? 0 : (droneX(d, this.pt + 0.01) - dx) / 0.01;
     }
-    const bo = new Array(NBO * 3).fill(0);
-    this.bolts.slice(-NBO).forEach((b, i) => { bo[i * 3] = b.x; bo[i * 3 + 1] = b.y; bo[i * 3 + 2] = 1; });
-    const pa = new Array(NPA * 4).fill(0);
-    const pc = new Array(NPA).fill('#FFFFFF');
-    this.parts.forEach((p, i) => { if (i < NPA) { pa[i * 4] = p.x; pa[i * 4 + 1] = p.y; pa[i * 4 + 2] = p.r; pa[i * 4 + 3] = 1 - p.age / p.life; pc[i] = p.c; } });
+    const bs = this.bolts.slice(-NBO);
+    for (let i = 0; i < bs.length; i++) { const j = BO0 + i * BO; o[j] = bs[i].x; o[j + 1] = bs[i].y; o[j + 2] = 1; }
+    for (let i = 0; i < this.parts.length && i < NPA; i++) {
+      const p = this.parts[i];
+      const j = PA0 + i * PA;
+      o[j] = p.x; o[j + 1] = p.y; o[j + 2] = p.vx; o[j + 3] = p.vy; o[j + 4] = p.r; o[j + 5] = p.age; o[j + 6] = p.life;
+      o[j + 7] = Math.max(0, PCOL.indexOf(p.c));
+    }
     // the character: squash right after landing, stretch when rising fast, spin on a long combo bounce
     const since = this.t - this.landedAt;
     const sq = since < 0.12 ? 0.22 * (1 - since / 0.12) : 0;
     // riding the rocket (or any lift) keeps the true shape: the stretch made the character look thin (Yazan 2026-12-06)
     const st = this.lift ? 0 : clamp(this.vy / 9000, -0.08, 0.14);
-    const blink = this.t < this.safeUntil ? (Math.floor(this.t * 12) % 2 ? 0.35 : 1) : 1;
-    const ch = [this.x, this.y, 1 + sq * 0.8 - st * 0.5, 1 - sq + st, this.face, this.spin > 0 ? (1 - this.spin) * Math.PI * 2 * this.face : 0, blink, this.t < this.stunUntil || this.t < this.knockUntil ? 1 : 0];
-    const pw = [
-      this.powerLive ? POWER_IDS.indexOf(this.power) + 1 : 0,
-      this.powerLive ? clamp((this.t - this.powerOn) / Math.max(0.3, POWER_S[this.power] || 0.6), 0, 1) : 0,
-      this.lift?.kind === 'jetpack' ? 1 : 0,
-      this.meter / METER_FULL,
-      this.shield ? 1 : 0,
-      this.springLeft,
-    ];
-    const gh = new Array(NGH * 4).fill(0);
+    const held = this.t < this.holdUntil && this.vy === 0;
+    o[SK.T0] = t0;
+    o[SK.CAM] = this.cam;
+    o[SK.CAMV] = this.camRate;
+    o[SK.VH] = this.vh;
+    o[SK.X] = this.x;
+    o[SK.Y] = this.y;
+    o[SK.VX] = this.vx;
+    o[SK.VY] = held ? 0 : this.vy;
+    o[SK.G] = held || this.lift ? 0 : this.gravity();
+    o[SK.SX] = 1 + sq * 0.8 - st * 0.5;
+    o[SK.SY] = 1 - sq + st;
+    o[SK.FACE] = this.face;
+    o[SK.ROT] = this.spin > 0 ? (1 - this.spin) * Math.PI * 2 * this.face : 0;
+    o[SK.BLINK] = this.t < this.safeUntil ? (Math.floor(this.t * 12) % 2 ? 0.35 : 1) : 1;
+    o[SK.DIZZY] = this.t < this.stunUntil || this.t < this.knockUntil ? 1 : 0;
+    o[SK.PW] = this.powerLive ? POWER_IDS.indexOf(this.power) + 1 : 0;
+    o[SK.PWQ] = this.powerLive ? clamp((this.t - this.powerOn) / Math.max(0.3, POWER_S[this.power] || 0.6), 0, 1) : 0;
+    o[SK.JET] = this.lift?.kind === 'jetpack' ? 1 : 0;
+    o[SK.SHIELD] = this.shield ? 1 : 0;
+    o[SK.BOOTS] = this.springLeft;
+    o[SK.T] = this.t;
+    o[SK.DANGER] = this.t > 3 ? 1 : 0;
+    o[SK.FROZEN] = frozen ? 1 : 0;
     const ng = this.ghosts.length / 4;
     for (let i = 0; i < ng; i++) {
       const j = i * 4;
+      const k = GH0 + i * GH;
       const age = this.t - this.ghosts[j + 3];
-      gh[j] = this.ghosts[j];
-      gh[j + 1] = this.ghosts[j + 1];
-      gh[j + 2] = this.ghosts[j + 2];
-      gh[j + 3] = Math.max(0, 0.42 * ((i + 1) / ng) * (1 - age / 0.35));
+      o[k] = this.ghosts[j];
+      o[k + 1] = this.ghosts[j + 1];
+      o[k + 2] = this.ghosts[j + 2];
+      o[k + 3] = Math.max(0, 0.42 * ((i + 1) / ng) * (1 - age / 0.35));
     }
-    return { pl, ch, dr, bo, pa, pc, gh, cam: this.cam, vh: this.vh, pw, t: this.t };
+    return o;
   }
 }
 

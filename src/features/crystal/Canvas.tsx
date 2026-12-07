@@ -253,7 +253,7 @@ function drawActor(c: SkCanvas, paint: ReturnType<typeof Skia.Paint>, tr: Track,
     stroke.setAlphaf(v.a);
     c.drawCircle(cx, cy, R, stroke);
     const txt = String(look.n);
-    const tw = font.measureText(txt).width;
+    const tw = font.getTextWidth(txt);
     paint.setColor(Skia.Color(hot ? '#FFFFFF' : BADGE));
     paint.setAlphaf(v.a);
     c.drawText(txt, cx - tw / 2, cy + w * 0.105, paint, font);

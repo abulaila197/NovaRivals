@@ -1,0 +1,82 @@
+/**
+ * The numbers Sky Tower's rules hand the Skia renderer each frame (Yazan 2026-12-07: smooth games): one flat list, so
+ * one copy a frame crosses to the UI thread. Everything that moves comes with its speed, and the UI thread moves it on
+ * by itself from the time the rules stood (`T0`) to its own clock, so a late app-thread frame never shows.
+ */
+/** pools (fixed: nothing is made while you climb) */
+export const NPL = 30;
+export const ND = 3;
+export const NBO = 5;
+export const NPA = 40;
+/** the big-jump trail: ghost copies of the character behind it */
+export const NGH = 5;
+
+/** header slots */
+export const SK = {
+  /** the UI clock time the rules' state is at */
+  T0: 0,
+  CAM: 1,
+  /** the screen's own rise speed (units/s) */
+  CAMV: 2,
+  VH: 3,
+  X: 4,
+  Y: 5,
+  VX: 6,
+  VY: 7,
+  /** gravity on the character (0 while its feet are on a plank or a lift carries it) */
+  G: 8,
+  SX: 9,
+  SY: 10,
+  FACE: 11,
+  ROT: 12,
+  BLINK: 13,
+  DIZZY: 14,
+  /** power: index + 1 while it plays, its progress 0..1 */
+  PW: 15,
+  PWQ: 16,
+  JET: 17,
+  SHIELD: 18,
+  BOOTS: 19,
+  /** run time (pictures that wobble or spin) */
+  T: 20,
+  /** the rising screen has started */
+  DANGER: 21,
+  /** the platform clock stands still (Argo's Time Freeze) */
+  FROZEN: 22,
+  N: 24,
+} as const;
+
+/** platforms: x, x speed, top y, w, alpha, drop (breaking), flags, look number */
+export const PL = 8;
+export const PL0 = SK.N;
+/** platform flags */
+export const F_TAPE = 1;
+export const F_SPRING = 2;
+export const F_LAND = 4;
+export const F_VISOR = 8;
+/** drones: x, y, alpha, x speed */
+export const DR = 4;
+export const DR0 = PL0 + NPL * PL;
+/** bolts: x, y, on */
+export const BO = 3;
+export const BO0 = DR0 + ND * DR;
+/** particles: x, y, vx, vy, r, age, life, colour */
+export const PA = 8;
+export const PA0 = BO0 + NBO * BO;
+/** ghosts: x, y, turn, alpha */
+export const GH = 4;
+export const GH0 = PA0 + NPA * PA;
+export const PACK_N = GH0 + NGH * GH;
+
+/** particle colours (by number) */
+export const PCOL = ['#FFFFFF', '#FFE45C', '#9B7BFF', '#BFE6FF', '#C98E57', '#FFC94A', '#7FB2FF', '#FF7AD9', '#FFD84D', '#FFD23F', '#FFB23E', '#9EE7FF', '#E8F6FF', '#FF7A2E', '#FFB13B'];
+
+export const emptyPack = () => {
+  const a = new Array(PACK_N).fill(0);
+  a[SK.X] = 195;
+  a[SK.SX] = 1;
+  a[SK.SY] = 1;
+  a[SK.FACE] = 1;
+  a[SK.VH] = 800;
+  return a;
+};

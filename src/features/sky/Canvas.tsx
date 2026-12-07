@@ -1,0 +1,582 @@
+import { Skia, type SkCanvas, type SkFont, type SkImage, type SkPaint, type SkPicture, type SkShader } from '@shopify/react-native-skia';
+import { useCallback, useMemo } from 'react';
+import { useFrameCallback, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import type { CharId } from '@/features/characters/data';
+import { gearPath, SPLAT } from '@/features/rivals/fxDraw';
+import { GEAR, PAINT } from '@/features/rivals/stays';
+import { BO, BO0, DR, DR0, F_LAND, F_SPRING, F_TAPE, F_VISOR, GH, GH0, NBO, ND, NGH, NPA, NPL, PA, PA0, PCOL, PL, PL0, SK } from './pack';
+import { drawPower, powerShapes, type PowerShapes } from './powerFx';
+import { THEMES, themeAt, themeColor } from './themes';
+import { FOLLOW, HALF, HERO_H, INNER_L, INNER_R, WALL, WORLD_W } from './tune';
+
+/**
+ * Sky Tower drawn by the Skia game engine (Yazan 2026-12-07: smooth games). Two pictures a frame, made on the UI
+ * thread on its own clock: the world (sky, planks, drones, walls, trail, character) under a rival effect, and what
+ * stays over it (your power, bolts, sparks, the rising edge). The rules hand over one list of numbers with speeds
+ * (pack.ts); between their frames this moves everything on by itself, and a falling character stops on the plank it
+ * reaches, so it never sinks into the wood while the rules catch up. Look v2 (Yazan 2026-12-06): flat colours, no
+ * shine, a theme every 50 floors.
+ */
+const BROWN = '#4A2A18';
+
+export const HERO: Record<CharId, number> = {
+  argo: require('../../../assets/characters/jump/argo.webp'),
+  bibo: require('../../../assets/characters/jump/bibo.webp'),
+  bloop: require('../../../assets/characters/jump/bloop.webp'),
+  bulwark: require('../../../assets/characters/jump/bulwark.webp'),
+  cortex: require('../../../assets/characters/jump/cortex.webp'),
+  ember: require('../../../assets/characters/jump/ember.webp'),
+  halo: require('../../../assets/characters/jump/halo.webp'),
+  kit: require('../../../assets/characters/jump/kit.webp'),
+  linky: require('../../../assets/characters/jump/linky.webp'),
+  nimbus: require('../../../assets/characters/jump/nimbus.webp'),
+  pixel: require('../../../assets/characters/jump/pixel.webp'),
+  sovereign: require('../../../assets/characters/jump/sovereign.webp'),
+  sprocket: require('../../../assets/characters/jump/sprocket.webp'),
+  vex: require('../../../assets/characters/jump/vex.webp'),
+  zenith: require('../../../assets/characters/jump/zenith.webp'),
+};
+/** width / height of each jump pose (tools/sky-tower/cut_jump.py, Flow pictures by Yazan 2026-12-02) */
+export const HERO_AR: Record<CharId, number> = {
+  argo: 328 / 420, bibo: 326 / 420, bloop: 413 / 420, bulwark: 395 / 420, cortex: 339 / 420, ember: 331 / 420, halo: 468 / 420, kit: 413 / 420,
+  linky: 354 / 420, nimbus: 355 / 420, pixel: 424 / 420, sovereign: 319 / 420, sprocket: 358 / 420, vex: 276 / 420, zenith: 340 / 420,
+};
+const DRONE = require('../../../assets/images/sky/drone.webp');
+export const skyPictures = (char: CharId) => ({ hero: HERO[char], drone: DRONE });
+
+/** plank looks: plain, number and ground planks take the theme's colours; the special kinds keep their own */
+export const PLANK: Record<string, { body: string; top: string; h: number; dash?: boolean; alpha?: number; theme?: boolean }> = {
+  plain: { body: '#D7A26C', top: '#FFF3DE', h: 14, theme: true },
+  number: { body: '#E9A45B', top: '#FFF3DE', h: 16, theme: true },
+  ground: { body: '#C98E57', top: '#FFF3DE', h: 30, theme: true },
+  break: { body: '#A9784A', top: '#D8B48A', h: 16 },
+  once: { body: '#FFF8EC', top: '#FFFFFF', h: 15, dash: true, alpha: 0.92 },
+  move: { body: '#7FC7E8', top: '#D9F2FF', h: 16 },
+  spring: { body: '#D7A26C', top: '#FFF3DE', h: 16 },
+  pad: { body: '#8CD07A', top: '#E4FFD9', h: 18 },
+  stair: { body: '#F2B632', top: '#FFF2B8', h: 18 },
+  bridge: { body: '#8E5BD6', top: '#C9F27F', h: 16 },
+  mate: { body: '#A98BF0', top: '#EEE6FF', h: 16 },
+};
+
+/** a slot's look, read once when a new platform takes the slot */
+export type SkyLook = { kind: string; num: string; bw: number; seed: number } | null;
+export function parseLook(l: string | null): SkyLook {
+  if (!l) return null;
+  const [kind, a, b] = l.split(':');
+  return { kind, num: kind === 'number' ? a : '', bw: kind === 'break' ? Number(a) : 0, seed: kind === 'break' ? Number(b) : 0 };
+}
+
+/** everything drawn from shapes, made once per screen size (JS) */
+function shapes(W: number, H: number) {
+  const svg = (d: string) => Skia.Path.MakeFromSVGString(d)!;
+  const gear = svg(gearPath(8));
+  gear.setFillType(1);
+  const rnd = (i: number) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  const span = H * 1.2;
+  const stars: number[] = [];
+  for (let i = 0; i < 34; i++) stars.push(rnd(i * 9) * W, rnd(i * 5) * span, rnd(i), 0.4 + 0.6 * rnd(i * 3));
+  const skies: SkShader[] = THEMES.map((th) => Skia.Shader.MakeLinearGradient({ x: 0, y: 0 }, { x: 0, y: H }, [Skia.Color(th.b1), Skia.Color(th.b2)], null, 0));
+  const dizzy = Skia.Path.Make();
+  for (let n = 0; n < 3; n++) {
+    const s = svg('M20 2 l2 4 4 .6 -3 3 .7 4 -3.7 -2 -3.7 2 .7 -4 -3 -3 4 -.6z');
+    s.transform(Skia.Matrix().translate(20, 20).rotate((n * 2 * Math.PI) / 3).translate(-20, -20));
+    dizzy.addPath(s);
+  }
+  return {
+    gear, stars, skies, dizzy,
+    splat: svg(SPLAT),
+    spring: svg('M6 20 L20 16 L6 12 L20 8 L6 4'),
+    jetA: svg('M8 0 Q20 60 32 0 Z'), jetB: svg('M14 0 Q20 34 26 0 Z'),
+    dash: Skia.PathEffect.MakeDash([6, 4], 0)!,
+    power: powerShapes() as PowerShapes,
+  };
+}
+type Shapes = ReturnType<typeof shapes>;
+
+export type SkyView = { W: number; H: number; sc: number; offX: number; k: number; ar: number };
+
+const col = (p: SkPaint, c: string, a = 1) => {
+  'worklet';
+  p.setColor(Skia.Color(c));
+  p.setAlphaf(a);
+};
+const rr = (x: number, y: number, w: number, h: number, r: number) => {
+  'worklet';
+  return Skia.RRectXY(Skia.XYWHRect(x, y, w, h), r, r);
+};
+
+/** where things are this frame: the rules' numbers moved on by `d` seconds */
+type Now = { d: number; t: number; cam: number; x: number; y: number };
+function moveOn(o: number[], now: number): Now {
+  'worklet';
+  const d = Math.min(0.12, Math.max(0, now - o[SK.T0]));
+  let x = o[SK.X] + o[SK.VX] * d;
+  x = Math.min(INNER_R - HALF, Math.max(INNER_L + HALF, x));
+  const vy = o[SK.VY];
+  let y = o[SK.Y] + vy * d - 0.5 * o[SK.G] * d * d;
+  // coming down: stop on the plank under the feet (the rules land there on their next frame)
+  if (d > 0 && o[SK.G] > 0 && vy - o[SK.G] * d < 0 && y < o[SK.Y]) {
+    const fl = x - HALF + 4, fr = x + HALF - 4;
+    let top = -1e9;
+    for (let s = 0; s < NPL; s++) {
+      const j = PL0 + s * PL;
+      if (!(o[j + 6] & F_LAND) || o[j + 4] <= 0) continue;
+      const py = o[j + 2];
+      if (py > o[SK.Y] + 0.01 || py < y) continue;
+      const px = o[j] + o[j + 1] * d;
+      if (Math.min(fr, px + o[j + 3]) - Math.max(fl, px) < 2) continue;
+      if (py > top) top = py;
+    }
+    if (top > -1e9) y = top;
+  }
+  const cam = Math.max(o[SK.CAM] + o[SK.CAMV] * d, y - o[SK.VH] * FOLLOW, o[SK.CAM]);
+  return { d, t: o[SK.T] + d, cam, x, y };
+}
+
+function drawSky(c: SkCanvas, sh: Shapes, v: SkyView, cam: number) {
+  'worklet';
+  const { W, H, sc } = v;
+  const { i, j, k } = themeAt(cam);
+  const p = Skia.Paint();
+  p.setAntiAlias(true);
+  const one = (n: number, a: number) => {
+    if (a <= 0.002) return;
+    const th = THEMES[n];
+    const g = Skia.Paint();
+    g.setShader(sh.skies[n]);
+    g.setAlphaf(a);
+    c.drawRect(Skia.XYWHRect(0, 0, W, H), g);
+    if (th.deco === 'cloud') {
+      const span = H * 1.4;
+      const base = -span + (((cam * sc * 0.25) % span) - span * 0.2);
+      const CL = [[0.12, 0.1, 1], [0.72, 0.28, 0.8], [0.3, 0.52, 1.15], [0.85, 0.7, 0.9], [0.18, 0.86, 0.75]];
+      col(p, th.dc, a);
+      // the theme's colour has its own alpha (rgba): Skia.Color keeps it, setAlphaf would replace it
+      const ca = Skia.Color(th.dc)[3] * a;
+      p.setAlphaf(ca);
+      for (let rep = 0; rep < 2; rep++) for (const [x, y, s] of CL) {
+        const z = sc * s;
+        const ox = x * W - 75 * z, oy = base + rep * span + y * span;
+        if (oy > H || oy + 56 * z < 0) continue;
+        c.drawOval(Skia.XYWHRect(ox + (75 - 62) * z, oy + (36 - 18) * z, 124 * z, 36 * z), p);
+        c.drawOval(Skia.XYWHRect(ox + (98 - 36) * z, oy + (24 - 18) * z, 72 * z, 36 * z), p);
+        c.drawOval(Skia.XYWHRect(ox + (50 - 30) * z, oy + (28 - 15) * z, 60 * z, 30 * z), p);
+      }
+    } else {
+      const span = H * 1.2;
+      const base = -span + (((cam * 0.2) % span) - span * 0.1);
+      const soft = th.deco === 'glow';
+      for (let rep = 0; rep < 2; rep++) {
+        const oy = base + rep * span;
+        for (let s = 0; s < sh.stars.length; s += 4) {
+          const yy = oy + sh.stars[s + 1];
+          if (yy < -4 || yy > H + 4) continue;
+          const r = soft ? 1.5 + sh.stars[s + 2] * 1.6 : 1 + sh.stars[s + 2] * 1.2;
+          col(p, th.dc, a * (soft ? sh.stars[s + 3] * 0.7 : sh.stars[s + 3]));
+          c.drawCircle(sh.stars[s], yy, r, p);
+        }
+        if (th.deco === 'planets') {
+          const px = W * 0.77, py = oy + span * 0.3;
+          c.save();
+          c.rotate(-17, px, py);
+          const ring = Skia.Paint();
+          ring.setAntiAlias(true);
+          ring.setStyle(1);
+          ring.setStrokeWidth(5);
+          col(ring, '#FFD27A', a);
+          c.drawOval(Skia.XYWHRect(px - 62, py - 14, 124, 28), ring);
+          c.restore();
+          col(p, '#F29BC0', a);
+          c.drawCircle(px, py, 38, p);
+          col(p, '#8AD0FF', a);
+          c.drawCircle(W * 0.23, oy + span * 0.75, 22, p);
+        }
+      }
+    }
+  };
+  if (k > 0) { one(j, 1); one(i, 1 - k); } else one(i, 1);
+}
+
+function drawWalls(c: SkCanvas, v: SkyView, cam: number) {
+  'worklet';
+  const { W, H, sc, offX } = v;
+  const bh = 30 * sc;
+  const rows = Math.ceil(H / bh) + 2;
+  const ty = ((cam * sc) % (bh * 2)) - bh * 2;
+  const body = Skia.Paint();
+  col(body, themeColor(cam, 'wall'));
+  const ln = Skia.Paint();
+  col(ln, themeColor(cam, 'wl'));
+  const wall = (left: number, width: number) => {
+    if (width <= 0) return;
+    c.save();
+    c.clipRect(Skia.XYWHRect(left, 0, width, H), 1, true);
+    c.drawRect(Skia.XYWHRect(left, 0, width, H), body);
+    const cols = Math.max(1, Math.ceil(width / (22 * sc)));
+    const bw = width / cols;
+    for (let r = 0; r < rows + 2; r++) {
+      const top = ty + r * bh;
+      if (top > H || top + bh < 0) continue;
+      c.drawRect(Skia.XYWHRect(left, top, width, 2 * sc), ln);
+      for (let q = 0; q <= cols; q++) c.drawRect(Skia.XYWHRect(left + q * bw - (r % 2 ? bw / 2 : 0), top, 2 * sc, bh), ln);
+    }
+    c.restore();
+  };
+  wall(0, offX + WALL * sc);
+  const rx = offX + (WORLD_W - WALL) * sc;
+  wall(rx, W - rx);
+}
+
+/** the plank that breaks under you: old dark wood, nails, sagging in the middle; its halves snap apart and fall */
+function drawBreak(c: SkCanvas, w: number, h: number, seed: number, drop: number, sc: number) {
+  'worklet';
+  const cx = w * (0.46 + 0.08 * ((seed % 5) / 4));
+  const pts = [[cx - 1 * sc, 0], [cx + 2 * sc, h * 0.45], [cx - 1 * sc, h]];
+  const r = h / 2;
+  const p = Skia.Paint();
+  p.setAntiAlias(true);
+  const st = Skia.Paint();
+  st.setAntiAlias(true);
+  st.setStyle(1);
+  st.setStrokeJoin(1);
+  st.setStrokeCap(1);
+  if (drop <= 0.5) {
+    const gap = Skia.Path.Make();
+    gap.moveTo(pts[0][0] - 1.5 * sc, pts[0][1]);
+    for (let i = 1; i < 3; i++) gap.lineTo(pts[i][0] - 1.5 * sc, pts[i][1]);
+    for (let i = 2; i >= 0; i--) gap.lineTo(pts[i][0] + 1.5 * sc, pts[i][1]);
+    gap.close();
+    col(p, '#3A1E10');
+    c.drawPath(gap, p);
+  }
+  for (const side of [-1, 1]) {
+    const path = Skia.Path.Make();
+    if (side < 0) {
+      path.moveTo(r, 0);
+      for (const [x, y] of pts) path.lineTo(x, y);
+      path.lineTo(r, h);
+      path.arcToOval(Skia.XYWHRect(0, 0, 2 * r, h), 90, 180, false);
+    } else {
+      path.moveTo(pts[0][0], 0);
+      path.lineTo(w - r, 0);
+      path.arcToOval(Skia.XYWHRect(w - 2 * r, 0, 2 * r, h), -90, 180, false);
+      for (let i = 2; i >= 0; i--) path.lineTo(pts[i][0], pts[i][1]);
+    }
+    path.close();
+    c.save();
+    c.translate(side * drop * 0.35 * sc, 0);
+    c.rotate(-side * (4 + drop * 0.5), pts[2][0], h);
+    col(p, '#A9784A');
+    c.drawPath(path, p);
+    col(st, BROWN);
+    st.setStrokeWidth(2.5 * sc);
+    c.drawPath(path, st);
+    const x0 = side < 0 ? r : cx + 8 * sc;
+    const x1 = side < 0 ? cx - 8 * sc : w - r;
+    const grain = Skia.Path.Make();
+    grain.moveTo(x0, h * 0.62);
+    grain.quadTo((x0 + x1) / 2, h * 0.5, x1, h * 0.66);
+    if (w > 70 * sc) { grain.moveTo(x0 + 8 * sc, h * 0.8); grain.lineTo(x0 + 8 * sc + Math.max(4, (x1 - x0) * 0.35), h * 0.8); }
+    col(st, BROWN, 0.25);
+    st.setStrokeWidth(1.2 * sc);
+    c.drawPath(grain, st);
+    col(p, BROWN);
+    c.drawCircle(side < 0 ? r + 3 * sc : w - r - 3 * sc, h * 0.55, 1.8 * sc, p);
+    if (side > 0) {
+      const m = Skia.Path.Make();
+      m.moveTo(pts[1][0] + 2 * sc, h * 0.45);
+      m.lineTo(pts[1][0] + 7 * sc, h * 0.45 - 2 * sc);
+      m.lineTo(pts[1][0] + 11 * sc, h * 0.45 + 0.5 * sc);
+      col(st, BROWN, 0.55);
+      st.setStrokeWidth(1.1 * sc);
+      c.drawPath(m, st);
+    }
+    c.restore();
+  }
+}
+
+function drawPlanks(c: SkCanvas, sh: Shapes, v: SkyView, o: number[], looks: SkyLook[], n: Now, font: SkFont | null) {
+  'worklet';
+  const { H, sc, offX } = v;
+  const pl = themeColor(n.cam, 'pl');
+  const po = themeColor(n.cam, 'po');
+  const numC = themeColor(n.cam, 'num');
+  const p = Skia.Paint();
+  p.setAntiAlias(true);
+  const st = Skia.Paint();
+  st.setAntiAlias(true);
+  st.setStyle(1);
+  for (let s = 0; s < NPL; s++) {
+    const lk = looks[s];
+    if (!lk) continue;
+    const j = PL0 + s * PL;
+    const L = PLANK[lk.kind] ?? PLANK.plain;
+    const a = o[j + 4] * (L.alpha ?? 1);
+    if (a <= 0.003) continue;
+    const h = L.h * sc;
+    const left = offX + (o[j] + o[j + 1] * n.d) * sc;
+    const top = H - (o[j + 2] - n.cam) * sc + o[j + 5] * sc;
+    if (top > H + 10 || top + h + 40 * sc < 0) continue;
+    const w = Math.max(1, o[j + 3] * sc);
+    const f = o[j + 6];
+    const r = h / 2;
+    const fade = a < 0.997;
+    if (fade) { const lp = Skia.Paint(); lp.setAlphaf(a); c.saveLayer(lp, Skia.XYWHRect(left - 20 * sc, top - 30 * sc, w + 40 * sc, h + 70 * sc)); }
+    c.save();
+    c.translate(left, top);
+    if (lk.kind === 'break') drawBreak(c, lk.bw * sc, h, lk.seed, o[j + 5], sc);
+    else {
+      // flat: one colour and an outline, no shine strip (Yazan 2026-12-06)
+      col(p, L.theme ? pl : L.body);
+      c.drawRRect(rr(0, 0, w, h, r), p);
+      if (lk.kind === 'bridge') {
+        c.save();
+        c.clipRRect(rr(0, 0, w, h, r), 1, true);
+        const cw = w / 12;
+        for (let q = 0; q < 12; q++) { col(p, q % 2 ? '#6B3FB8' : '#9BE15D'); c.drawRect(Skia.XYWHRect(q * cw, h * 0.55, cw + 0.5, h * 0.45), p); }
+        c.restore();
+      }
+      const bw = 2.5 * sc;
+      col(st, L.theme ? po : BROWN);
+      st.setStrokeWidth(bw);
+      st.setPathEffect(L.dash ? Skia.PathEffect.MakeDash([6 * sc, 4 * sc], 0) : null);
+      c.drawRRect(rr(bw / 2, bw / 2, w - bw, h - bw, Math.max(0, r - bw / 2)), st);
+      st.setPathEffect(null);
+    }
+    if (f & F_SPRING) {
+      c.save();
+      c.translate(w / 2 - 13 * sc, -20 * sc);
+      c.scale(sc, sc);
+      col(st, BROWN);
+      st.setStrokeWidth(3);
+      st.setStrokeCap(1);
+      st.setStrokeJoin(1);
+      c.drawPath(sh.spring, st);
+      col(p, lk.kind === 'mate' ? '#A98BF0' : '#F5B62E');
+      c.drawRRect(rr(1, 0, 24, 5, 2.5), p);
+      st.setStrokeWidth(1.6);
+      c.drawRRect(rr(1, 0, 24, 5, 2.5), st);
+      c.restore();
+    }
+    // Bibo's Visor Lock: breaking and one-use planks glow mint (they hold you now)
+    if (f & F_VISOR) {
+      const g = Skia.Paint();
+      g.setAntiAlias(true);
+      g.setStyle(1);
+      g.setStrokeWidth(3 * sc);
+      col(g, '#5EE6C8');
+      g.setMaskFilter(Skia.MaskFilter.MakeBlur(0, 5 * sc, true));
+      c.drawRRect(rr(-2 * sc, -2 * sc, w + 4 * sc, h + 4 * sc, r + 2 * sc), g);
+      g.setMaskFilter(null);
+      c.drawRRect(rr(-0.5 * sc, -0.5 * sc, w + 1 * sc, h + 1 * sc, r + 0.5 * sc), g);
+    }
+    // Kit's paint (what stays looks like the effect's picture): splats glued over the plank
+    if (f & F_TAPE) {
+      const tw = w + 8 * sc, th = h + 6 * sc;
+      c.save();
+      c.translate(-4 * sc, -3 * sc);
+      c.rotate(-4, tw / 2, th / 2);
+      c.clipRRect(rr(0, 0, tw, th, 4 * sc), 1, true);
+      const qw = tw / 4;
+      for (let q = 0; q < 4; q++) {
+        c.save();
+        c.translate(q * qw - 3 * sc, 0);
+        c.scale((qw + 6 * sc) / 100, th / 100);
+        col(p, PAINT[q]);
+        c.drawPath(sh.splat, p);
+        c.restore();
+      }
+      c.restore();
+    }
+    if (lk.num && font) {
+      const tw = font.getTextWidth(lk.num);
+      col(p, numC);
+      c.drawText(lk.num, w / 2 - tw / 2, h + 2 * sc + 20 * sc, p, font);
+    }
+    c.restore();
+    if (fade) c.restore();
+  }
+}
+
+function drawHero(c: SkCanvas, sh: Shapes, v: SkyView, o: number[], n: Now, img: SkImage) {
+  'worklet';
+  const { H, sc, offX, ar } = v;
+  const h = HERO_H * sc;
+  const w = h * ar;
+  const a = o[SK.BLINK];
+  const p = Skia.Paint();
+  p.setAntiAlias(true);
+  const lp = Skia.Paint();
+  lp.setAlphaf(a);
+  const fx = offX + n.x * sc;
+  const fy = H - (n.y - n.cam) * sc;
+  c.saveLayer(lp, Skia.XYWHRect(fx - w * 1.5, fy - h * 1.8, w * 3, h * 2.6));
+  c.translate(fx, fy);
+  c.scale(o[SK.SX] * o[SK.FACE], o[SK.SY]);
+  c.translate(0, -h / 2);
+  c.rotate((o[SK.ROT] * 180) / Math.PI, 0, 0);
+  c.translate(-w / 2, -h / 2);
+  // the jetpack flame, behind the character
+  if (o[SK.JET] > 0) {
+    c.save();
+    c.translate(w * 0.3, h * 0.62);
+    c.scale((w * 0.4) / 40, ((h * 0.5) / 50) * (0.8 + 0.3 * Math.abs(Math.sin(n.t * 30))));
+    col(p, '#FFB23E');
+    c.drawPath(sh.jetA, p);
+    col(p, '#FFF0B5');
+    c.drawPath(sh.jetB, p);
+    c.restore();
+  }
+  c.drawImageRect(img, Skia.XYWHRect(0, 0, img.width(), img.height()), Skia.XYWHRect(0, 0, w, h), p);
+  if (o[SK.BOOTS] > 0) {
+    col(p, '#F5B62E');
+    c.drawRRect(rr(w * 0.18, h - 6 * sc, w * 0.64, 10 * sc, 5 * sc), p);
+    const st = Skia.Paint();
+    st.setAntiAlias(true);
+    st.setStyle(1);
+    st.setStrokeWidth(1.5 * sc);
+    col(st, BROWN);
+    c.drawRRect(rr(w * 0.18, h - 6 * sc, w * 0.64, 10 * sc, 5 * sc), st);
+  }
+  if (o[SK.SHIELD]) {
+    const box = Skia.XYWHRect(-w * 0.18, -h * 0.06, w * 1.36, h * 1.12);
+    col(p, '#BFE6FF', 0.28 * 0.9);
+    c.drawOval(box, p);
+    const st = Skia.Paint();
+    st.setAntiAlias(true);
+    st.setStyle(1);
+    st.setStrokeWidth(3 * sc);
+    col(st, '#7FC8F2', 0.9);
+    c.drawOval(box, st);
+  }
+  if (o[SK.DIZZY]) {
+    const z = w * 0.6;
+    c.save();
+    c.translate(w * 0.2, -h * 0.08);
+    c.rotate(((n.t * 8) * 180) / Math.PI, z / 2, z / 2);
+    c.scale(z / 40, z / 40);
+    col(p, '#F5B62E');
+    c.drawPath(sh.dizzy, p);
+    const st = Skia.Paint();
+    st.setAntiAlias(true);
+    st.setStyle(1);
+    st.setStrokeWidth(1);
+    col(st, BROWN);
+    c.drawPath(sh.dizzy, st);
+    c.restore();
+  }
+  c.restore();
+}
+
+/**
+ * The frame loop on the UI thread: moves the clock when running, then records the world and the top layer.
+ * `fxOn`: a rival effect covers the world, so the character is drawn again on top.
+ */
+export function useSkyFrames(o: {
+  view: SkyView; imgs: Record<'hero' | 'drone', SkImage> | null; pack: SharedValue<number[]>; looks: SharedValue<SkyLook[]>;
+  clock: SharedValue<number>; running: SharedValue<boolean>; fxOn: SharedValue<boolean>; font: SharedValue<SkFont | null>;
+}) {
+  const empty = useMemo(() => { const r = Skia.PictureRecorder(); r.beginRecording(Skia.XYWHRect(0, 0, 1, 1)); return r.finishRecordingAsPicture(); }, []);
+  const world = useSharedValue<SkPicture>(empty);
+  const front = useSharedValue<SkPicture>(empty);
+  const { W, H, sc, offX, k, ar } = o.view;
+  const sh = useMemo(() => shapes(W, H), [W, H]);
+  const { imgs, pack, looks, clock, running, fxOn, font } = o;
+  const onFrame = useCallback((fi: { timeSincePreviousFrame: number | null }) => {
+    'worklet';
+    if (!imgs) return;
+    if (running.value) clock.value += Math.min(0.05, (fi.timeSincePreviousFrame ?? 16) / 1000);
+    const v: SkyView = { W, H, sc, offX, k, ar };
+    const P = pack.value;
+    const n = moveOn(P, clock.value);
+    const sy = (wy: number) => H - (wy - n.cam) * sc;
+    const pc = { W, H, sc, k, t: n.t, q: P[SK.PWQ], hx: offX + n.x * sc, hy: sy(n.y) };
+    // ---------- the world ----------
+    const rec = Skia.PictureRecorder();
+    const c = rec.beginRecording(Skia.XYWHRect(0, 0, W, H));
+    const p = Skia.Paint();
+    p.setAntiAlias(true);
+    drawSky(c, sh, v, n.cam);
+    drawPlanks(c, sh, v, P, looks.value, n, font.value);
+    // drones (Flow picture, Yazan 2026-12-06): they bob and drift; stomp them from above
+    const dimg = imgs.drone;
+    const dw = 66 * sc, dh = dw * (144 / 200);
+    for (let s = 0; s < ND; s++) {
+      const j = DR0 + s * DR;
+      if (P[j + 2] <= 0.003) continue;
+      p.setAlphaf(P[j + 2]);
+      const x = offX + (P[j] + P[j + 3] * n.d) * sc, y = sy(P[j + 1]);
+      c.drawImageRect(dimg, Skia.XYWHRect(0, 0, dimg.width(), dimg.height()), Skia.XYWHRect(x - dw / 2, y - dh / 2, dw, dh), p);
+    }
+    p.setAlphaf(1);
+    drawWalls(c, v, n.cam);
+    drawPower(c, P[SK.PW], true, pc, sh.power);
+    // the big-jump trail: fading copies of the character along its last places, turned as it was
+    const hero = imgs.hero;
+    const hh = HERO_H * sc, hw = hh * ar;
+    for (let g = 0; g < NGH; g++) {
+      const j = GH0 + g * GH;
+      if (P[j + 3] <= 0.003) continue;
+      c.save();
+      c.translate(offX + P[j] * sc, sy(P[j + 1]) - hh / 2);
+      c.rotate((P[j + 2] * 180) / Math.PI, 0, 0);
+      p.setAlphaf(P[j + 3]);
+      c.drawImageRect(hero, Skia.XYWHRect(0, 0, hero.width(), hero.height()), Skia.XYWHRect(-hw / 2, -hh / 2, hw, hh), p);
+      c.restore();
+    }
+    p.setAlphaf(1);
+    drawHero(c, sh, v, P, n, hero);
+    world.value = rec.finishRecordingAsPicture();
+    // ---------- over any effect: you always see yourself, your power, bolts and sparks ----------
+    const rf = Skia.PictureRecorder();
+    const f = rf.beginRecording(Skia.XYWHRect(0, 0, W, H));
+    if (fxOn.value) drawHero(f, sh, v, P, n, hero);
+    drawPower(f, P[SK.PW], false, pc, sh.power);
+    const bp = Skia.Paint();
+    bp.setAntiAlias(true);
+    const bs = Skia.Paint();
+    bs.setAntiAlias(true);
+    bs.setStyle(1);
+    bs.setStrokeWidth(5);
+    bs.setStrokeJoin(1);
+    col(bp, GEAR.gold);
+    col(bs, GEAR.line);
+    for (let b = 0; b < NBO; b++) {
+      const j = BO0 + b * BO;
+      if (!P[j + 2]) continue;
+      // Sprocket's falling gears
+      f.save();
+      f.translate(offX + P[j] * sc - 13 * sc, sy(P[j + 1] - 720 * n.d) - 13 * sc);
+      f.scale((26 * sc) / 100, (26 * sc) / 100);
+      f.drawPath(sh.gear, bp);
+      f.drawPath(sh.gear, bs);
+      f.restore();
+    }
+    const ring = Skia.Paint();
+    ring.setAntiAlias(true);
+    ring.setStyle(1);
+    ring.setStrokeWidth(1);
+    for (let q = 0; q < NPA; q++) {
+      const j = PA0 + q * PA;
+      const life = P[j + 6];
+      if (life <= 0) continue;
+      const age = P[j + 5] + n.d;
+      if (age >= life) continue;
+      const d = n.d;
+      const x = offX + (P[j] + P[j + 2] * d) * sc;
+      const y = sy(P[j + 1] + P[j + 3] * d - 300 * d * d);
+      const r = P[j + 4] * sc;
+      const a = 1 - age / life;
+      col(p, PCOL[P[j + 7]] ?? '#FFFFFF', a);
+      f.drawCircle(x, y, r, p);
+      col(ring, '#4A2A18', 0.35 * a);
+      f.drawCircle(x, y, r - 0.5, ring);
+    }
+    // the rising screen: a soft warm glow at the bottom edge once it starts moving
+    if (P[SK.DANGER]) for (let i = 0; i < 6; i++) { col(p, '#F0624D', 0.05 + i * 0.07); f.drawRect(Skia.XYWHRect(0, H - 60 + i * 10, W, 10), p); }
+    front.value = rf.finishRecordingAsPicture();
+  }, [W, H, sc, offX, k, ar, imgs, sh]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFrameCallback(onFrame);
+  return { world, front };
+}

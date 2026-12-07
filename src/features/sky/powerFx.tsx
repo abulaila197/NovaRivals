@@ -1,14 +1,12 @@
-import { View } from 'react-native';
-import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
-import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
-import type { CharId } from '@/features/characters/data';
-import { POWER_IDS, POWER_OF, type PowerId, type Snap } from './engine';
+import { Skia, type SkCanvas, type SkPaint, type SkPath, type SkPathEffect } from '@shopify/react-native-skia';
+import { POWER_IDS, type PowerId } from './engine';
 import { HERO_K } from './tune';
 
 /**
- * The 15 climb powers' own pictures (Yazan 2026-12-02: each power looks like its character, in its colours). You
- * only ever have your own character's power, so only that one is mounted. Each follows the character (or covers the
- * screen) and plays while the engine says the power is live (snap.pw[0] = power index + 1, pw[1] = progress).
+ * The 15 climb powers' own pictures (Yazan 2026-12-02: each power looks like its character, in its colours), drawn by
+ * the Skia engine on the UI thread (2026-12-07). You only ever have your own character's power. Each follows the
+ * character (or covers the screen) while the rules say it plays (power index + 1, progress 0..1). Shapes are the
+ * same 100-unit drawings as before.
  */
 export const POWER_LOOK: Record<PowerId, { a: string; b: string }> = {
   visor: { a: '#FFFFFF', b: '#5EE6C8' }, // Bibo: white shell, mint visor
@@ -28,331 +26,335 @@ export const POWER_LOOK: Record<PowerId, { a: string; b: string }> = {
   wings: { a: '#FFF6EE', b: '#C8343B' }, // Halo: pearl, crimson (+ gold halo)
 };
 const BROWN = '#4A2A18';
+/** Angel Wings sit BEHIND the character; every other power in front */
+export const BEHIND: PowerId[] = ['wings'];
 
-/** cam: the camera as drawn (glided on the UI thread, Field.tsx); the snapshot's camera if not given */
-type P = { sv: SharedValue<Snap>; sc: number; offX: number; W: number; H: number; k: number; cam?: SharedValue<number> };
+const svg = (d: string) => Skia.Path.MakeFromSVGString(d)!;
+const dash = (a: number, b: number) => Skia.PathEffect.MakeDash([a, b], 0)!;
 
-/** Angel Wings and the Bubble sit BEHIND the character (`behind` layer, drawn before it); every other power in front */
-const BEHIND: PowerId[] = ['wings'];
-export function PowerFx({ char, behind, ...p }: P & { char: CharId; behind?: boolean }) {
-  const id = POWER_OF[char];
-  if (BEHIND.includes(id) !== !!behind) return null;
-  const Comp = FX[id];
-  return <Comp {...p} id={id} />;
+/** every power's shapes, made once (JS) and drawn by the UI thread */
+export type PowerShapes = Record<string, SkPath | SkPathEffect>;
+export function powerShapes(): PowerShapes {
+  const gear = Skia.Path.Make();
+  for (let i = 0; i < 8; i++) {
+    const r = Skia.Path.Make();
+    r.addRRect(Skia.RRectXY(Skia.XYWHRect(17, 1, 6, 9), 1.5, 1.5));
+    r.transform(Skia.Matrix().translate(20, 20).rotate((i * Math.PI) / 4).translate(-20, -20));
+    gear.addPath(r);
+  }
+  const star5 = 'M50 30 l5 11 12 1.5 -9 8 2.5 12 -10.5 -6 -10.5 6 2.5 -12 -9 -8 12 -1.5z';
+  return {
+    cross: svg('M50 2 v10 M50 88 v10 M2 50 h10 M88 50 h10'),
+    d14: dash(14, 9), d4: dash(4, 6), d3: dash(3, 5), d10: dash(10, 6), d6: dash(6, 5),
+    bolt30: svg('M30 6 l-9 22 h8 l-8 24 l22 -30 h-9 l8 -16 z'),
+    bolt50: svg('M50 6 l-9 22 h8 l-8 24 l22 -30 h-9 l8 -16 z'),
+    bolt70: svg('M70 6 l-9 22 h8 l-8 24 l22 -30 h-9 l8 -16 z'),
+    shine: svg('M22 34 A32 32 0 0 1 44 14'),
+    gearTeeth: gear,
+    clawL: svg('M16 12 Q4 20 12 33'), clawR: svg('M44 12 Q56 20 48 33'),
+    bolt: svg('M9 0 L2 10 h5 l-2 8 l9 -11 h-5 z'),
+    diamond: svg('M50 2 l6 9 -6 9 -6 -9z'),
+    arc5: svg('M50 8 A42 42 0 0 1 86 32'), arc3: svg('M50 24 A26 26 0 0 1 72 38'),
+    flameA: svg('M28 0 Q50 110 72 0 Z'), flameB: svg('M38 0 Q50 70 62 0 Z'), flameC: svg('M45 0 Q50 36 55 0 Z'),
+    plus: svg('M50 2 v16 M44 8 h12'),
+    star5: svg(star5),
+    hands: svg('M50 50 V22 M50 50 L68 60'), ticks: svg('M20 20 l8 8 M80 20 l-8 8'),
+    crown: svg('M28 40 L34 18 L44 32 L50 12 L56 32 L66 18 L72 40 Z'),
+    spark: svg('M0 -6 l2 4 4 2 -4 2 -2 4 -2 -4 -4 -2 4 -2z'),
+    wing: svg('M48 30 Q30 0 2 6 Q14 14 8 20 Q20 22 12 30 Q24 32 16 40 Q30 40 26 50 Q40 44 48 34 Z'),
+    wingLine: svg('M46 32 Q34 14 14 12'),
+  };
 }
 
-/** a box centred on the character, shown only while its power plays */
-function useOnHero(p: P, id: PowerId, size: number, dy = 0) {
-  const idx = POWER_IDS.indexOf(id) + 1;
-  const { sv, sc, offX, H, cam } = p;
-  return useAnimatedStyle(() => {
-    const on = sv.value.pw[0] === idx;
-    const c = sv.value.ch;
-    return { opacity: on ? 1 : 0, transform: [{ translateX: offX + c[0] * sc - size / 2 }, { translateY: H - (c[1] - (cam ? cam.value : sv.value.cam)) * sc - 37 * HERO_K * sc - size / 2 + dy * HERO_K * sc }] };
-  });
-}
-function useSpin(sv: SharedValue<Snap>, speed: number) {
-  return useAnimatedStyle(() => ({ transform: [{ rotate: `${sv.value.t * speed}rad` }] }));
-}
-const abs = { position: 'absolute' as const, left: 0, top: 0 };
+export type PowerCtx = { W: number; H: number; sc: number; k: number; t: number; q: number; hx: number; hy: number };
 
-function Visor(p: P & { id: PowerId }) {
-  const s = 130 * p.sc * HERO_K;
-  const on = useOnHero(p, p.id, s);
-  const spin = useSpin(p.sv, 2.5);
-  const L = POWER_LOOK.visor;
-  return (
-    <Animated.View style={[abs, { width: s, height: s }, on]}>
-      <Animated.View style={[{ width: s, height: s }, spin]}>
-        <Svg width={s} height={s} viewBox="0 0 100 100">
-          <Circle cx={50} cy={50} r={44} stroke={L.b} strokeWidth={4} strokeDasharray="14 9" fill="none" />
-          <Circle cx={50} cy={50} r={36} stroke={L.a} strokeWidth={2} strokeDasharray="4 6" fill="none" />
-          <Path d="M50 2 v10 M50 88 v10 M2 50 h10 M88 50 h10" stroke={L.b} strokeWidth={4} strokeLinecap="round" />
-        </Svg>
-      </Animated.View>
-    </Animated.View>
-  );
-}
-
-function Zap(p: P & { id: PowerId }) {
-  const s = 120 * p.sc * HERO_K;
-  const on = useOnHero(p, p.id, s, 55);
-  const L = POWER_LOOK.zap;
-  const flick = useAnimatedStyle(() => ({ opacity: 0.55 + 0.45 * Math.abs(Math.sin(p.sv.value.t * 40)) }));
-  return (
-    <Animated.View style={[abs, { width: s, height: s }, on]}>
-      <Animated.View style={flick}>
-        <Svg width={s} height={s} viewBox="0 0 100 100">
-          {[[30, -14], [50, 0], [70, 14]].map(([x, r], i) => (
-            <G key={i} transform={`rotate(${r} ${x} 10)`}>
-              <Path d={`M${x} 6 l-9 22 h8 l-8 24 l22 -30 h-9 l8 -16 z`} fill={L.b} stroke={L.a} strokeWidth={2.5} strokeLinejoin="round" />
-            </G>
-          ))}
-          <Ellipse cx={50} cy={12} rx={30} ry={6} fill={L.b} opacity={0.6} />
-        </Svg>
-      </Animated.View>
-    </Animated.View>
-  );
-}
-
-function Bubble(p: P & { id: PowerId }) {
-  const s = 120 * p.sc * HERO_K;
-  const on = useOnHero(p, p.id, s);
-  const L = POWER_LOOK.bubble;
-  const wob = useAnimatedStyle(() => ({ transform: [{ scaleX: 1 + 0.05 * Math.sin(p.sv.value.t * 7) }, { scaleY: 1 - 0.05 * Math.sin(p.sv.value.t * 7) }] }));
-  return (
-    <Animated.View style={[abs, { width: s, height: s }, on]}>
-      <Animated.View style={wob}>
-        <Svg width={s} height={s} viewBox="0 0 100 100">
-          <Circle cx={50} cy={50} r={46} fill={L.a} opacity={0.22} stroke={L.a} strokeWidth={3} />
-          <Path d="M22 34 A32 32 0 0 1 44 14" stroke="#FFFFFF" strokeWidth={5} strokeLinecap="round" fill="none" opacity={0.9} />
-          {[0, 90, 180, 270].map((r) => <Circle key={r} cx={50 + 46 * Math.cos((r * Math.PI) / 180)} cy={50 + 46 * Math.sin((r * Math.PI) / 180)} r={3.5} fill={L.b} stroke={BROWN} strokeWidth={1} />)}
-        </Svg>
-      </Animated.View>
-    </Animated.View>
-  );
-}
-
-function Bridge(p: P & { id: PowerId }) {
-  const s = 150 * p.sc * HERO_K;
-  const on = useOnHero(p, p.id, s, -30);
-  const L = POWER_LOOK.bridge;
-  const rise = useAnimatedStyle(() => ({ transform: [{ translateY: -(p.sv.value.pw[1] * 60) * p.sc }] }));
-  return (
-    <Animated.View style={[abs, { width: s, height: s }, on]}>
-      <Animated.View style={rise}>
-        <Svg width={s} height={s} viewBox="0 0 100 100">
-          {Array.from({ length: 14 }, (_, i) => <Rect key={i} x={(i * 37) % 90 + 2} y={(i * 53) % 80 + 6} width={8} height={8} fill={i % 2 ? L.a : L.b} stroke={BROWN} strokeWidth={1} />)}
-        </Svg>
-      </Animated.View>
-    </Animated.View>
-  );
-}
-
-function GearFx(p: P & { id: PowerId }) {
-  const s = 100 * p.sc * HERO_K;
-  const on = useOnHero(p, p.id, s, 34);
-  const L = POWER_LOOK.gear;
-  const spin = useSpin(p.sv, 9);
-  const back = useAnimatedStyle(() => ({ transform: [{ rotate: `${-p.sv.value.t * 9}rad` }] }));
-  const gear = (c: string) => (
-    <Svg width={34 * p.sc} height={34 * p.sc} viewBox="0 0 40 40">
-      {Array.from({ length: 8 }, (_, i) => <Rect key={i} x={17} y={1} width={6} height={9} rx={1.5} fill={c} stroke={BROWN} strokeWidth={1.2} transform={`rotate(${i * 45} 20 20)`} />)}
-      <Circle cx={20} cy={20} r={12} fill={c} stroke={BROWN} strokeWidth={2} />
-      <Circle cx={20} cy={20} r={4.5} fill="#FFF8EC" stroke={BROWN} strokeWidth={1.5} />
-    </Svg>
-  );
-  return (
-    <Animated.View style={[abs, { width: s, height: s }, on]}>
-      <Animated.View style={[{ position: 'absolute', left: 4 * p.sc, top: s * 0.45 }, spin]}>{gear(L.b)}</Animated.View>
-      <Animated.View style={[{ position: 'absolute', right: 4 * p.sc, top: s * 0.45 }, back]}>{gear(L.a)}</Animated.View>
-    </Animated.View>
-  );
-}
-
-function Claw(p: P & { id: PowerId }) {
-  const { sv, sc, offX, H, cam } = p;
-  const L = POWER_LOOK.claw;
-  const idx = POWER_IDS.indexOf(p.id) + 1;
-  const st = useAnimatedStyle(() => {
-    const c = sv.value.ch;
-    const y = H - (c[1] - (cam ? cam.value : sv.value.cam)) * sc - 70 * HERO_K * sc;
-    return { opacity: sv.value.pw[0] === idx ? 1 : 0, height: Math.max(0, y), transform: [{ translateX: offX + c[0] * sc - 30 * sc }] };
-  });
-  return (
-    <Animated.View style={[abs, { width: 60 * sc }, st]}>
-      <View style={{ position: 'absolute', left: 26 * sc, top: 0, bottom: 20 * sc, width: 8 * sc, backgroundColor: L.b, borderLeftWidth: 2 * sc, borderRightWidth: 2 * sc, borderColor: BROWN }} />
-      <View style={{ position: 'absolute', left: 0, bottom: 0, width: 60 * sc, height: 34 * sc }}>
-        <Svg width={60 * sc} height={34 * sc} viewBox="0 0 60 34">
-          <Rect x={14} y={0} width={32} height={14} rx={4} fill={L.a} stroke={BROWN} strokeWidth={2} />
-          <Path d="M16 12 Q4 20 12 33" stroke={BROWN} strokeWidth={6} fill="none" strokeLinecap="round" />
-          <Path d="M44 12 Q56 20 48 33" stroke={BROWN} strokeWidth={6} fill="none" strokeLinecap="round" />
-          <Path d="M16 12 Q4 20 12 33" stroke={L.b} strokeWidth={3} fill="none" strokeLinecap="round" />
-          <Path d="M44 12 Q56 20 48 33" stroke={L.b} strokeWidth={3} fill="none" strokeLinecap="round" />
-        </Svg>
-      </View>
-    </Animated.View>
-  );
-}
-
-/** Bulwark: a hazard-striped shield wall along the bottom of the screen; you bounce off it */
-function Wall(p: P & { id: PowerId }) {
-  const { sv, W, H, sc } = p;
-  const L = POWER_LOOK.wall;
-  const idx = POWER_IDS.indexOf(p.id) + 1;
-  const st = useAnimatedStyle(() => ({ opacity: sv.value.pw[0] === idx ? 0.75 + 0.25 * Math.sin(sv.value.t * 8) : 0 }));
-  const h = 26 * sc;
-  return (
-    <Animated.View style={[{ position: 'absolute', left: 0, top: H - h - 8 * sc, width: W, height: h, borderTopWidth: 3 * sc, borderBottomWidth: 3 * sc, borderColor: BROWN, flexDirection: 'row', overflow: 'hidden', boxShadow: `0px 0px ${16 * sc}px ${L.b}` }, st]}>
-      {Array.from({ length: Math.ceil(W / (18 * sc)) + 2 }, (_, i) => <View key={i} style={{ width: 18 * sc, height: h * 1.6, marginTop: -h * 0.3, backgroundColor: i % 2 ? L.b : '#2A2A2A', transform: [{ skewX: '-30deg' }] }} />)}
-      <View style={{ position: 'absolute', left: W / 2 - 16 * sc, top: -3 * sc, width: 32 * sc, height: h, alignItems: 'center', justifyContent: 'center', backgroundColor: L.a, borderRadius: 6 * sc, borderWidth: 2 * sc, borderColor: BROWN }}>
-        <Svg width={16 * sc} height={18 * sc} viewBox="0 0 16 18"><Path d="M9 0 L2 10 h5 l-2 8 l9 -11 h-5 z" fill={L.b} stroke={BROWN} strokeWidth={1.2} /></Svg>
-      </View>
-    </Animated.View>
-  );
-}
-
-function ZeroG(p: P & { id: PowerId }) {
-  const s = 140 * p.sc * HERO_K;
-  const on = useOnHero(p, p.id, s);
-  const L = POWER_LOOK.zerog;
-  const spin = useSpin(p.sv, 2.2);
-  return (
-    <Animated.View style={[abs, { width: s, height: s }, on]}>
-      <Animated.View style={spin}>
-        <Svg width={s} height={s} viewBox="0 0 100 100">
-          <Ellipse cx={50} cy={50} rx={46} ry={20} stroke={L.a} strokeWidth={2} strokeDasharray="3 5" fill="none" />
-          {[0, 90, 180, 270].map((r, i) => (
-            <G key={r} transform={`rotate(${r} 50 50)`}>
-              <Path d="M50 2 l6 9 -6 9 -6 -9z" fill={i % 2 ? L.a : L.b} stroke={BROWN} strokeWidth={1.4} />
-            </G>
-          ))}
-        </Svg>
-      </Animated.View>
-    </Animated.View>
-  );
-}
-
-function Tailwind(p: P & { id: PowerId }) {
-  const s = 150 * p.sc * HERO_K;
-  const on = useOnHero(p, p.id, s, 10);
-  const L = POWER_LOOK.tailwind;
-  const spin = useSpin(p.sv, -6);
-  return (
-    <Animated.View style={[abs, { width: s, height: s }, on]}>
-      <Animated.View style={spin}>
-        <Svg width={s} height={s} viewBox="0 0 100 100">
-          {[0, 72, 144, 216, 288].map((r, i) => (
-            <Path key={r} transform={`rotate(${r} 50 50)`} d="M50 8 A42 42 0 0 1 86 32" stroke={i % 2 ? L.b : L.a} strokeWidth={5} strokeLinecap="round" fill="none" />
-          ))}
-          {[0, 120, 240].map((r) => <Path key={r} transform={`rotate(${r} 50 50)`} d="M50 24 A26 26 0 0 1 72 38" stroke={L.b} strokeWidth={3} strokeLinecap="round" fill="none" />)}
-        </Svg>
-      </Animated.View>
-    </Animated.View>
-  );
-}
-
-function Rocket(p: P & { id: PowerId }) {
-  const s = 110 * p.sc * HERO_K;
-  const on = useOnHero(p, p.id, s, 70);
-  const L = POWER_LOOK.rocket;
-  const flick = useAnimatedStyle(() => ({ transform: [{ scaleY: 0.85 + 0.25 * Math.abs(Math.sin(p.sv.value.t * 26)) }] }));
-  return (
-    <Animated.View style={[abs, { width: s, height: s }, on]}>
-      <Animated.View style={[{ transformOrigin: 'top' }, flick]}>
-        <Svg width={s} height={s} viewBox="0 0 100 100">
-          <Circle cx={22} cy={70} r={12} fill={L.a} opacity={0.5} />
-          <Circle cx={78} cy={78} r={10} fill={L.a} opacity={0.45} />
-          <Path d="M28 0 Q50 110 72 0 Z" fill={L.b} stroke={BROWN} strokeWidth={2} />
-          <Path d="M38 0 Q50 70 62 0 Z" fill="#FFD27A" />
-          <Path d="M45 0 Q50 36 55 0 Z" fill="#FFF6D8" />
-        </Svg>
-      </Animated.View>
-    </Animated.View>
-  );
-}
-
-function Auto(p: P & { id: PowerId }) {
-  const s = 130 * p.sc * HERO_K;
-  const on = useOnHero(p, p.id, s);
-  const L = POWER_LOOK.auto;
-  const spin = useSpin(p.sv, 3);
-  return (
-    <Animated.View style={[abs, { width: s, height: s }, on]}>
-      <Animated.View style={spin}>
-        <Svg width={s} height={s} viewBox="0 0 100 100">
-          <Circle cx={50} cy={50} r={42} stroke={L.b} strokeWidth={3} fill="none" />
-          <Circle cx={50} cy={50} r={30} stroke={L.a} strokeWidth={2} strokeDasharray="6 5" fill="none" />
-          {[0, 90, 180, 270].map((r) => <Path key={r} transform={`rotate(${r} 50 50)`} d="M50 2 v16 M44 8 h12" stroke={L.b} strokeWidth={3} strokeLinecap="round" />)}
-        </Svg>
-      </Animated.View>
-    </Animated.View>
-  );
-}
-
-function Warp(p: P & { id: PowerId }) {
-  const s = 170 * p.sc * HERO_K;
-  const on = useOnHero(p, p.id, s);
-  const L = POWER_LOOK.warp;
-  const grow = useAnimatedStyle(() => { const q = p.sv.value.pw[1]; return { opacity: 1 - q * 0.8, transform: [{ scale: 0.4 + q * 1.1 }, { rotate: `${q * 4}rad` }] }; });
-  return (
-    <Animated.View style={[abs, { width: s, height: s }, on]}>
-      <Animated.View style={grow}>
-        <Svg width={s} height={s} viewBox="0 0 100 100">
-          <Circle cx={50} cy={50} r={44} stroke={L.b} strokeWidth={5} fill="none" />
-          <Circle cx={50} cy={50} r={32} stroke="#FFD84D" strokeWidth={4} fill="none" strokeDasharray="10 6" />
-          <Circle cx={50} cy={50} r={20} fill={L.a} opacity={0.5} />
-          <Path d="M50 30 l5 11 12 1.5 -9 8 2.5 12 -10.5 -6 -10.5 6 2.5 -12 -9 -8 12 -1.5z" fill="#FFD84D" stroke={BROWN} strokeWidth={1.5} />
-        </Svg>
-      </Animated.View>
-    </Animated.View>
-  );
-}
-
-/** Argo: frost creeps over the screen edges and a clock stops at the top */
-function TimeFreeze(p: P & { id: PowerId }) {
-  const { sv, W, H, sc, k } = p;
-  const L = POWER_LOOK.timefreeze;
-  const idx = POWER_IDS.indexOf(p.id) + 1;
-  const st = useAnimatedStyle(() => ({ opacity: sv.value.pw[0] === idx ? 1 : 0 }));
-  const e = 22 * sc;
-  return (
-    <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 0, width: W, height: H }, st]}>
-      {[{ left: 0, top: 0, width: W, height: e }, { left: 0, top: H - e, width: W, height: e }, { left: 0, top: 0, width: e, height: H }, { left: W - e, top: 0, width: e, height: H }].map((b, i) => (
-        <View key={i} style={{ position: 'absolute', ...b, backgroundColor: 'rgba(159,231,255,0.42)', borderColor: L.b, borderWidth: 1.5 * sc }} />
-      ))}
-      <View style={{ position: 'absolute', left: W / 2 - 34 * k, top: H * 0.2, width: 68 * k, height: 68 * k }}>
-        <Svg width={68 * k} height={68 * k} viewBox="0 0 100 100">
-          <Circle cx={50} cy={50} r={44} fill="rgba(36,54,94,0.85)" stroke={L.b} strokeWidth={6} />
-          {Array.from({ length: 12 }, (_, i) => <Rect key={i} x={48} y={10} width={4} height={9} fill={L.b} transform={`rotate(${i * 30} 50 50)`} />)}
-          <Path d="M50 50 V22 M50 50 L68 60" stroke="#FFFFFF" strokeWidth={6} strokeLinecap="round" />
-          <Path d="M20 20 l8 8 M80 20 l-8 8" stroke={L.b} strokeWidth={4} strokeLinecap="round" />
-        </Svg>
-      </View>
-    </Animated.View>
-  );
-}
-
-function Stairs(p: P & { id: PowerId }) {
-  const s = 130 * p.sc * HERO_K;
-  const on = useOnHero(p, p.id, s, -20);
-  const L = POWER_LOOK.stairs;
-  const pop = useAnimatedStyle(() => ({ transform: [{ scale: 0.6 + p.sv.value.pw[1] * 0.7 }], opacity: 1 - p.sv.value.pw[1] * 0.6 }));
-  return (
-    <Animated.View style={[abs, { width: s, height: s }, on]}>
-      <Animated.View style={pop}>
-        <Svg width={s} height={s} viewBox="0 0 100 100">
-          <Path d="M28 40 L34 18 L44 32 L50 12 L56 32 L66 18 L72 40 Z" fill={L.b} stroke={BROWN} strokeWidth={2.5} strokeLinejoin="round" />
-          <Rect x={28} y={38} width={44} height={8} rx={2} fill={L.b} stroke={BROWN} strokeWidth={2.5} />
-          <Circle cx={50} cy={42} r={3} fill="#C8343B" />
-          {[[12, 60], [88, 56], [20, 86], [80, 88], [50, 70]].map(([x, y], i) => <Path key={i} d={`M${x} ${y - 6} l2 4 4 2 -4 2 -2 4 -2 -4 -4 -2 4 -2z`} fill={i % 2 ? '#FFF2B8' : L.b} />)}
-        </Svg>
-      </Animated.View>
-    </Animated.View>
-  );
-}
-
-function Wings(p: P & { id: PowerId }) {
-  const s = 170 * p.sc * HERO_K;
-  const on = useOnHero(p, p.id, s, -4);
-  const L = POWER_LOOK.wings;
-  const flapL = useAnimatedStyle(() => ({ transform: [{ rotate: `${-0.35 * Math.sin(p.sv.value.t * 10)}rad` }] }));
-  const flapR = useAnimatedStyle(() => ({ transform: [{ rotate: `${0.35 * Math.sin(p.sv.value.t * 10)}rad` }] }));
-  const wing = (flip: boolean) => (
-    <Svg width={s * 0.5} height={s * 0.6} viewBox="0 0 50 60" style={flip ? { transform: [{ scaleX: -1 }] } : undefined}>
-      <Path d="M48 30 Q30 0 2 6 Q14 14 8 20 Q20 22 12 30 Q24 32 16 40 Q30 40 26 50 Q40 44 48 34 Z" fill={L.a} stroke={BROWN} strokeWidth={2} />
-      <Path d="M46 32 Q34 14 14 12" stroke={L.b} strokeWidth={3} fill="none" strokeLinecap="round" />
-    </Svg>
-  );
-  return (
-    <Animated.View style={[abs, { width: s, height: s }, on]}>
-      <Animated.View style={[{ position: 'absolute', left: 0, top: s * 0.2, transformOrigin: 'right' }, flapL]}>{wing(false)}</Animated.View>
-      <Animated.View style={[{ position: 'absolute', right: 0, top: s * 0.2, transformOrigin: 'left' }, flapR]}>{wing(true)}</Animated.View>
-      <View style={{ position: 'absolute', left: s / 2 - 22 * p.sc, top: s * 0.12, width: 44 * p.sc, height: 12 * p.sc, borderRadius: 22 * p.sc, borderWidth: 3.5 * p.sc, borderColor: '#F5C542', boxShadow: `0px 0px ${10 * p.sc}px #F5C542` }} />
-    </Animated.View>
-  );
-}
-
-const FX: Record<PowerId, (p: P & { id: PowerId }) => React.ReactElement> = {
-  visor: Visor, zap: Zap, bubble: Bubble, bridge: Bridge, gear: GearFx, claw: Claw, wall: Wall, zerog: ZeroG, tailwind: Tailwind, rocket: Rocket, auto: Auto, warp: Warp, timefreeze: TimeFreeze, stairs: Stairs, wings: Wings,
+const fill = (c: SkCanvas, p: SkPaint, path: SkPath, col: string, a = 1) => {
+  'worklet';
+  p.setStyle(0);
+  p.setPathEffect(null);
+  p.setColor(Skia.Color(col));
+  p.setAlphaf(a);
+  c.drawPath(path, p);
 };
+const line = (c: SkCanvas, p: SkPaint, path: SkPath, col: string, w: number, a = 1, fx: SkPathEffect | null = null) => {
+  'worklet';
+  p.setStyle(1);
+  p.setStrokeWidth(w);
+  p.setStrokeCap(1);
+  p.setStrokeJoin(1);
+  p.setPathEffect(fx);
+  p.setColor(Skia.Color(col));
+  p.setAlphaf(a);
+  c.drawPath(path, p);
+};
+const circ = (c: SkCanvas, p: SkPaint, x: number, y: number, r: number, col: string, a = 1, w = 0, fx: SkPathEffect | null = null) => {
+  'worklet';
+  p.setStyle(w ? 1 : 0);
+  p.setStrokeWidth(w);
+  p.setPathEffect(fx);
+  p.setColor(Skia.Color(col));
+  p.setAlphaf(a);
+  c.drawCircle(x, y, r, p);
+};
+const oval = (c: SkCanvas, p: SkPaint, cx: number, cy: number, rx: number, ry: number, col: string, a = 1, w = 0, fx: SkPathEffect | null = null) => {
+  'worklet';
+  p.setStyle(w ? 1 : 0);
+  p.setStrokeWidth(w);
+  p.setPathEffect(fx);
+  p.setColor(Skia.Color(col));
+  p.setAlphaf(a);
+  c.drawOval(Skia.XYWHRect(cx - rx, cy - ry, rx * 2, ry * 2), p);
+};
+const rect = (c: SkCanvas, p: SkPaint, x: number, y: number, w: number, h: number, r: number, col: string, a = 1, sw = 0) => {
+  'worklet';
+  p.setStyle(sw ? 1 : 0);
+  p.setStrokeWidth(sw);
+  p.setPathEffect(null);
+  p.setColor(Skia.Color(col));
+  p.setAlphaf(a);
+  if (r) c.drawRRect(Skia.RRectXY(Skia.XYWHRect(x, y, w, h), r, r), p);
+  else c.drawRect(Skia.XYWHRect(x, y, w, h), p);
+};
+
+/** a 100-unit box of size `s` px centred over the character (`dy` design units down), then `fn` draws in it */
+const onHero = (c: SkCanvas, o: PowerCtx, s: number, dy: number, fn: () => void) => {
+  'worklet';
+  c.save();
+  c.translate(o.hx - s / 2, o.hy - 37 * HERO_K * o.sc - s / 2 + dy * HERO_K * o.sc);
+  c.scale(s / 100, s / 100);
+  fn();
+  c.restore();
+};
+const turn = (c: SkCanvas, rad: number) => {
+  'worklet';
+  c.rotate((rad * 180) / Math.PI, 50, 50);
+};
+
+/** draws power `idx` (index + 1) if it belongs to this layer */
+export function drawPower(c: SkCanvas, idx: number, behind: boolean, o: PowerCtx, S: PowerShapes) {
+  'worklet';
+  if (idx <= 0) return;
+  const id = POWER_IDS[idx - 1];
+  if (BEHIND.indexOf(id) >= 0 !== behind) return;
+  const L = POWER_LOOK[id];
+  const p = Skia.Paint();
+  p.setAntiAlias(true);
+  const { sc, t, q } = o;
+  const K = sc * HERO_K;
+  const P = (n: string) => S[n] as SkPath;
+  const E = (n: string) => S[n] as SkPathEffect;
+  if (id === 'visor') onHero(c, o, 130 * K, 0, () => {
+    turn(c, t * 2.5);
+    circ(c, p, 50, 50, 44, L.b, 1, 4, E('d14'));
+    circ(c, p, 50, 50, 36, L.a, 1, 2, E('d4'));
+    line(c, p, P('cross'), L.b, 4);
+  });
+  else if (id === 'zap') onHero(c, o, 120 * K, 55, () => {
+    const a = 0.55 + 0.45 * Math.abs(Math.sin(t * 40));
+    const bolts: [string, number, number][] = [['bolt30', 30, -14], ['bolt50', 50, 0], ['bolt70', 70, 14]];
+    for (const [n, x, r] of bolts) {
+      c.save();
+      c.rotate(r, x, 10);
+      fill(c, p, P(n), L.b, a);
+      line(c, p, P(n), L.a, 2.5, a);
+      c.restore();
+    }
+    oval(c, p, 50, 12, 30, 6, L.b, 0.6 * a);
+  });
+  else if (id === 'bubble') onHero(c, o, 120 * K, 0, () => {
+    const w = 0.05 * Math.sin(t * 7);
+    c.translate(50, 50);
+    c.scale(1 + w, 1 - w);
+    c.translate(-50, -50);
+    circ(c, p, 50, 50, 46, L.a, 0.22);
+    circ(c, p, 50, 50, 46, L.a, 1, 3);
+    line(c, p, P('shine'), '#FFFFFF', 5, 0.9);
+    for (const r of [0, 90, 180, 270]) {
+      const x = 50 + 46 * Math.cos((r * Math.PI) / 180), y = 50 + 46 * Math.sin((r * Math.PI) / 180);
+      circ(c, p, x, y, 3.5, L.b);
+      circ(c, p, x, y, 3.5, BROWN, 1, 1);
+    }
+  });
+  else if (id === 'bridge') onHero(c, o, 150 * K, -30, () => {
+    c.translate(0, -(q * 60) * sc * (100 / (150 * K)));
+    for (let i = 0; i < 14; i++) {
+      const x = ((i * 37) % 90) + 2, y = ((i * 53) % 80) + 6;
+      rect(c, p, x, y, 8, 8, 0, i % 2 ? L.a : L.b);
+      rect(c, p, x, y, 8, 8, 0, BROWN, 1, 1);
+    }
+  });
+  else if (id === 'gear') onHero(c, o, 100 * K, 34, () => {
+    const g = (x: number, y: number, col: string, rot: number) => {
+      c.save();
+      const z = (34 * sc) / (100 * K) * (100 / 40);
+      c.translate(x, y);
+      c.scale(z, z);
+      c.rotate((rot * 180) / Math.PI, 20, 20);
+      fill(c, p, P('gearTeeth'), col);
+      line(c, p, P('gearTeeth'), BROWN, 1.2);
+      circ(c, p, 20, 20, 12, col);
+      circ(c, p, 20, 20, 12, BROWN, 1, 2);
+      circ(c, p, 20, 20, 4.5, '#FFF8EC');
+      circ(c, p, 20, 20, 4.5, BROWN, 1, 1.5);
+      c.restore();
+    };
+    const u = 100 / (100 * K);
+    g(4 * sc * u, 45, L.b, t * 9);
+    g(100 - 4 * sc * u - 34 * sc * u, 45, L.a, -t * 9);
+  });
+  else if (id === 'claw') {
+    // a steel arm from the top of the screen down to just over the character
+    const y = o.hy - 70 * K;
+    if (y > 0) {
+      const x0 = o.hx - 30 * sc;
+      rect(c, p, x0 + 26 * sc, 0, 8 * sc, Math.max(0, y - 20 * sc), 0, L.b);
+      rect(c, p, x0 + 26 * sc, 0, 2 * sc, Math.max(0, y - 20 * sc), 0, BROWN);
+      rect(c, p, x0 + 32 * sc, 0, 2 * sc, Math.max(0, y - 20 * sc), 0, BROWN);
+      c.save();
+      c.translate(x0, y - 34 * sc);
+      c.scale(sc, sc);
+      rect(c, p, 14, 0, 32, 14, 4, L.a);
+      rect(c, p, 14, 0, 32, 14, 4, BROWN, 1, 2);
+      for (const n of ['clawL', 'clawR']) { line(c, p, P(n), BROWN, 6); line(c, p, P(n), L.b, 3); }
+      c.restore();
+    }
+  } else if (id === 'wall') {
+    // Bulwark: a hazard-striped shield wall along the bottom of the screen; you bounce off it
+    const h = 26 * sc;
+    const top = o.H - h - 8 * sc;
+    const a = 0.75 + 0.25 * Math.sin(t * 8);
+    const g = Skia.Paint();
+    g.setAntiAlias(true);
+    g.setColor(Skia.Color(L.b));
+    g.setAlphaf(0.6 * a);
+    g.setMaskFilter(Skia.MaskFilter.MakeBlur(0, 8 * sc, true));
+    c.drawRect(Skia.XYWHRect(0, top, o.W, h), g);
+    c.save();
+    c.clipRect(Skia.XYWHRect(0, top, o.W, h), 1, true);
+    rect(c, p, 0, top, o.W, h, 0, '#2A2A2A', a);
+    const n = Math.ceil(o.W / (18 * sc)) + 4;
+    for (let i = 0; i < n; i += 2) {
+      const x = (i - 1) * 18 * sc;
+      const sk = Skia.Path.Make();
+      sk.moveTo(x + h * 0.46, top - h * 0.3);
+      sk.lineTo(x + h * 0.46 + 18 * sc, top - h * 0.3);
+      sk.lineTo(x - h * 0.46 + 18 * sc, top + h * 1.3);
+      sk.lineTo(x - h * 0.46, top + h * 1.3);
+      sk.close();
+      fill(c, p, sk, L.b, a);
+    }
+    c.restore();
+    rect(c, p, 0, top, o.W, 3 * sc, 0, BROWN, a);
+    rect(c, p, 0, top + h - 3 * sc, o.W, 3 * sc, 0, BROWN, a);
+    const bx = o.W / 2 - 16 * sc;
+    rect(c, p, bx, top - 3 * sc, 32 * sc, h, 6 * sc, L.a, a);
+    rect(c, p, bx + sc, top - 2 * sc, 30 * sc, h - 2 * sc, 6 * sc, BROWN, a, 2 * sc);
+    c.save();
+    c.translate(bx + 8 * sc, top - 3 * sc + (h - 18 * sc) / 2);
+    c.scale(sc, sc);
+    fill(c, p, P('bolt'), L.b, a);
+    line(c, p, P('bolt'), BROWN, 1.2, a);
+    c.restore();
+  } else if (id === 'zerog') onHero(c, o, 140 * K, 0, () => {
+    turn(c, t * 2.2);
+    oval(c, p, 50, 50, 46, 20, L.a, 1, 2, E('d3'));
+    [0, 90, 180, 270].forEach((r, i) => {
+      c.save();
+      c.rotate(r, 50, 50);
+      fill(c, p, P('diamond'), i % 2 ? L.a : L.b);
+      line(c, p, P('diamond'), BROWN, 1.4);
+      c.restore();
+    });
+  });
+  else if (id === 'tailwind') onHero(c, o, 150 * K, 10, () => {
+    turn(c, -t * 6);
+    [0, 72, 144, 216, 288].forEach((r, i) => { c.save(); c.rotate(r, 50, 50); line(c, p, P('arc5'), i % 2 ? L.b : L.a, 5); c.restore(); });
+    for (const r of [0, 120, 240]) { c.save(); c.rotate(r, 50, 50); line(c, p, P('arc3'), L.b, 3); c.restore(); }
+  });
+  else if (id === 'rocket') onHero(c, o, 110 * K, 70, () => {
+    c.scale(1, 0.85 + 0.25 * Math.abs(Math.sin(t * 26)));
+    circ(c, p, 22, 70, 12, L.a, 0.5);
+    circ(c, p, 78, 78, 10, L.a, 0.45);
+    fill(c, p, P('flameA'), L.b);
+    line(c, p, P('flameA'), BROWN, 2);
+    fill(c, p, P('flameB'), '#FFD27A');
+    fill(c, p, P('flameC'), '#FFF6D8');
+  });
+  else if (id === 'auto') onHero(c, o, 130 * K, 0, () => {
+    turn(c, t * 3);
+    circ(c, p, 50, 50, 42, L.b, 1, 3);
+    circ(c, p, 50, 50, 30, L.a, 1, 2, E('d6'));
+    for (const r of [0, 90, 180, 270]) { c.save(); c.rotate(r, 50, 50); line(c, p, P('plus'), L.b, 3); c.restore(); }
+  });
+  else if (id === 'warp') onHero(c, o, 170 * K, 0, () => {
+    const z = 0.4 + q * 1.1;
+    const a = 1 - q * 0.8;
+    c.translate(50, 50);
+    c.scale(z, z);
+    c.rotate((q * 4 * 180) / Math.PI, 0, 0);
+    c.translate(-50, -50);
+    circ(c, p, 50, 50, 44, L.b, a, 5);
+    circ(c, p, 50, 50, 32, '#FFD84D', a, 4, E('d10'));
+    circ(c, p, 50, 50, 20, L.a, 0.5 * a);
+    fill(c, p, P('star5'), '#FFD84D', a);
+    line(c, p, P('star5'), BROWN, 1.5, a);
+  });
+  else if (id === 'timefreeze') {
+    // Argo: frost over the screen edges and a stopped clock at the top
+    const e = 22 * sc;
+    const { W, H } = o;
+    for (const [x, y, w, h] of [[0, 0, W, e], [0, H - e, W, e], [0, 0, e, H], [W - e, 0, e, H]]) {
+      rect(c, p, x, y, w, h, 0, '#9FE7FF', 0.42);
+      rect(c, p, x, y, w, h, 0, L.b, 1, 1.5 * sc);
+    }
+    c.save();
+    c.translate(W / 2 - 34 * o.k, H * 0.2);
+    c.scale((68 * o.k) / 100, (68 * o.k) / 100);
+    circ(c, p, 50, 50, 44, '#24365E', 0.85);
+    circ(c, p, 50, 50, 44, L.b, 1, 6);
+    for (let i = 0; i < 12; i++) { c.save(); c.rotate(i * 30, 50, 50); rect(c, p, 48, 10, 4, 9, 0, L.b); c.restore(); }
+    line(c, p, P('hands'), '#FFFFFF', 6);
+    line(c, p, P('ticks'), L.b, 4);
+    c.restore();
+  } else if (id === 'stairs') onHero(c, o, 130 * K, -20, () => {
+    const z = 0.6 + q * 0.7;
+    const a = 1 - q * 0.6;
+    c.translate(50, 50);
+    c.scale(z, z);
+    c.translate(-50, -50);
+    fill(c, p, P('crown'), L.b, a);
+    line(c, p, P('crown'), BROWN, 2.5, a);
+    rect(c, p, 28, 38, 44, 8, 2, L.b, a);
+    rect(c, p, 28, 38, 44, 8, 2, BROWN, a, 2.5);
+    circ(c, p, 50, 42, 3, '#C8343B', a);
+    [[12, 60], [88, 56], [20, 86], [80, 88], [50, 70]].forEach(([x, y], i) => {
+      c.save();
+      c.translate(x, y);
+      fill(c, p, P('spark'), i % 2 ? '#FFF2B8' : L.b, a);
+      c.restore();
+    });
+  });
+  else if (id === 'wings') onHero(c, o, 170 * K, -4, () => {
+    const f = 0.35 * Math.sin(t * 10);
+    // each wing is a 50 x 60 drawing at 0.5 x 0.6 of the box, hinged at its inner edge
+    for (const side of [-1, 1]) {
+      c.save();
+      if (side < 0) { c.translate(0, 20); c.rotate((-f * 180) / Math.PI, 50, 30); }
+      else { c.translate(100, 20); c.scale(-1, 1); c.rotate((-f * 180) / Math.PI, 50, 30); }
+      fill(c, p, P('wing'), L.a);
+      line(c, p, P('wing'), BROWN, 2);
+      line(c, p, P('wingLine'), L.b, 3);
+      c.restore();
+    }
+    const u = 100 / (170 * K);
+    const hw = 44 * sc * u, hh = 12 * sc * u;
+    const g = Skia.Paint();
+    g.setAntiAlias(true);
+    g.setStyle(1);
+    g.setStrokeWidth(3.5 * sc * u);
+    g.setColor(Skia.Color('#F5C542'));
+    g.setMaskFilter(Skia.MaskFilter.MakeBlur(0, 5 * sc * u, true));
+    c.drawOval(Skia.XYWHRect(50 - hw / 2, 12, hw, hh), g);
+    oval(c, p, 50, 12 + hh / 2, hw / 2, hh / 2, '#F5C542', 1, 3.5 * sc * u);
+  });
+}
