@@ -66,8 +66,10 @@ function CoopRunView({ game: def, you, mate, board }: { game: GameDef<any>; you:
   const helpEvery = coopHelpEvery(def, mate);
   // rival system: each countdown is set from your speed so a normal team clears the run about 60% of the time
   const limitFor = (i: number) => coopLimit(def, def.profile(levels[i]), def.pieces(levels[i]), helpEvery, def.formula.coop.clear[i]);
-  const [left, setLeft] = useState(() => limitFor(0));
-  const leftRef = useRef(left);
+  // the countdown lives in a ref; only the strip (CoopStrip) redraws each second, never the board (Yazan 2026-12-07)
+  const leftRef = useRef(limitFor(0));
+  const ticks = useRef(new Set<() => void>());
+  const tick = () => ticks.current.forEach((f) => f());
   const [assist, setAssist] = useState(0);
   const [sheet, setSheet] = useState<null | 'hearts' | 'ad'>(null);
   // paused = the pause sheet (Yazan 2026-12-02); boardBusy = a sheet of the board itself (helper ad, stuck)
@@ -91,10 +93,10 @@ function CoopRunView({ game: def, you, mate, board }: { game: GameDef<any>; you:
       // the countdown stops while the app is in the background
       if (busyRef.current || !appActive.current) return;
       leftRef.current -= 1;
-      setLeft(leftRef.current);
-      if (leftRef.current <= 0) { endRun(false); return; }
       helpClock.current += 1;
       if (helpClock.current >= helpEvery) { helpClock.current = 0; setAssist((a) => a + 1); }
+      tick();
+      if (leftRef.current <= 0) endRun(false);
     }, 1000);
     return () => clearInterval(id);
   }, [phase, game]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -118,9 +120,9 @@ function CoopRunView({ game: def, you, mate, board }: { game: GameDef<any>; you:
     setTimeout(() => {
       setGame((g) => g + 1);
       leftRef.current = limitFor(game + 1);
-      setLeft(leftRef.current);
       setHearts(HEARTS);
       helpClock.current = 0;
+      tick();
       phaseRef.current = 'play';
       setPhase('play');
     }, 1400);
@@ -142,7 +144,6 @@ function CoopRunView({ game: def, you, mate, board }: { game: GameDef<any>; you:
   const stripTop = topY + (def.fullScreen ? 68 : 92) * k;
   const areaTop = stripTop + 70 * k;
   const bottomPad = Math.max(20 * k, insets.bottom + 10 * k);
-  const urgent = left <= 10;
   const area = lv && phase !== 'hello' ? (
         <PlayArea
           key={`${game}-${restarts}`}
@@ -169,13 +170,15 @@ function CoopRunView({ game: def, you, mate, board }: { game: GameDef<any>; you:
       {/* a full-screen game (Meteor Slash) plays behind the header and strip */}
       {def.fullScreen ? area : null}
       <GameHeader k={k} title={`${t('game')} ${game + 1}/${SIZES.length}`} hearts={def.hearts ? hearts : undefined} pill={def.fullScreen} onBack={() => { if (phase === 'play') { setAskQuit(true); setPaused(true); } else router.canGoBack() ? router.back() : router.replace('/'); }} onPause={() => { if (phase === 'play') setPaused(true); }} />
-      <View style={{ position: 'absolute', top: stripTop, left: 16 * k, right: 16 * k, height: 64 * k, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <MateChip k={k} side={you} label={t('you')} />
-        <View style={{ alignItems: 'center', backgroundColor: urgent ? '#E8454F' : C.cream, borderRadius: 18 * k, paddingHorizontal: 16 * k, paddingVertical: 2 * k, boxShadow: `0px ${2 * k}px ${8 * k}px ${C.shadow}` }}>
-          <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 28 * k, lineHeight: 36 * k, color: urgent ? '#FFFFFF' : C.brownDark }}>{fmtTime(left)}</Text>
-        </View>
-        <MateChip k={k} side={mate} end label={mate.name[lang]} progress={helpClock.current / helpEvery} />
-      </View>
+      <CoopStrip k={k} top={stripTop} rtl={isRTL} ticks={ticks.current} left={leftRef} help={helpClock} helpEvery={helpEvery}>
+        {(progress) => (
+          <>
+            <MateChip k={k} side={you} label={t('you')} />
+            {progress.clock}
+            <MateChip k={k} side={mate} end label={mate.name[lang]} progress={progress.help} />
+          </>
+        )}
+      </CoopStrip>
       {!def.fullScreen ? area : null}
       {phase === 'between' ? (
         <Animated.View entering={appear()} exiting={disappear()} pointerEvents="none" style={{ position: 'absolute', top: H * 0.42, left: 0, right: 0, alignItems: 'center', zIndex: 40 }}>
@@ -291,3 +294,27 @@ function seedBoard(usedNames: string[]): CoopRun[] {
 }
 
 const s = StyleSheet.create({ root: { flex: 1, backgroundColor: '#F3E5CC', overflow: 'hidden' } });
+
+/** The Co-op strip: you, the countdown, your teammate's help bar. It alone redraws each second (the board does not). */
+function CoopStrip({ k, top, rtl, ticks, left, help, helpEvery, children }: {
+  k: number; top: number; rtl: boolean; ticks: Set<() => void>; left: { current: number }; help: { current: number }; helpEvery: number;
+  children: (p: { clock: React.ReactNode; help: number }) => React.ReactNode;
+}) {
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    const f = () => redraw((v) => v + 1);
+    ticks.add(f);
+    return () => { ticks.delete(f); };
+  }, [ticks]);
+  const urgent = left.current <= 10;
+  const clock = (
+    <View style={{ alignItems: 'center', backgroundColor: urgent ? '#E8454F' : C.cream, borderRadius: 18 * k, paddingHorizontal: 16 * k, paddingVertical: 2 * k, boxShadow: `0px ${2 * k}px ${8 * k}px ${C.shadow}` }}>
+      <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 28 * k, lineHeight: 36 * k, color: urgent ? '#FFFFFF' : C.brownDark }}>{fmtTime(Math.max(0, left.current))}</Text>
+    </View>
+  );
+  return (
+    <View style={{ position: 'absolute', top, left: 16 * k, right: 16 * k, height: 64 * k, flexDirection: rtl ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      {children({ clock, help: help.current / helpEvery })}
+    </View>
+  );
+}

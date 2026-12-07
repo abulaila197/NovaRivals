@@ -1,5 +1,4 @@
 import { useEffect, type ReactNode } from 'react';
-import { View } from 'react-native';
 import Animated, { Easing, measure, useAnimatedRef, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import { scheduleOnUI } from 'react-native-worklets';
 import { sparkle } from '@/features/engine/Sparkles';

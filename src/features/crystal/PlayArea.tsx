@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { LiveView, useLive } from '@/features/engine/live';
 import { Image } from 'expo-image';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -97,7 +98,7 @@ export function CrystalPlayArea(props: CrystalPlayProps) {
     return new Engine(b, 40);
   }, [level]); // eslint-disable-line react-hooks/exhaustive-deps
   const b = engine.board;
-  const [left, setLeft] = useState<number[]>(() => [...b.left]);
+  const left = useLive<number[]>([...b.left]); // goals left: only the pill redraws as gems land
   const [used, setUsed] = useState(0);
   const usedRef = useRef(0);
   const extra = useRef(0);
@@ -134,7 +135,7 @@ export function CrystalPlayArea(props: CrystalPlayProps) {
     let snd: SoundName | null = null;
     for (const e of ev) {
       if (e.type === 'goal') {
-        setLeft((l) => { const n = [...l]; n[e.gi] = Math.max(0, e.left); return n; });
+        { const n = [...left.v]; n[e.gi] = Math.max(0, e.left); left.set(n); }
         if (!finale.current) onAction?.({ kind: 'place' });
         snd = snd ?? 'matchPop';
       } else if (e.type === 'sound') snd = e.name as SoundName;
@@ -409,7 +410,7 @@ export function CrystalPlayArea(props: CrystalPlayProps) {
     <>
       {/* goal pill: each goal with what is left, then the moves */}
       <View style={{ position: 'absolute', top: y0, left: (W - pillW) / 2, width: pillW, height: pillH, borderRadius: pillH / 2, backgroundColor: C.cream, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', paddingHorizontal: 14 * k, gap: 12 * k, boxShadow: `0px ${3 * k}px ${10 * k}px ${C.shadow}` }}>
-        {b.goals.map((g, gi) => (
+        <LiveView live={left}>{(left) => b.goals.map((g, gi) => (
           <View key={gi} style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 3 * k }}>
             <GoalIcon kind={g.kind} c={g.c} size={32 * k} />
             {left[gi] > 0 ? (
@@ -420,7 +421,7 @@ export function CrystalPlayArea(props: CrystalPlayProps) {
               </Animated.View>
             )}
           </View>
-        ))}
+        ))}</LiveView>
         <View style={{ flex: 1 }} />
         {freeMoves ? null : (
           <View style={{ height: 42 * k, minWidth: 62 * k, borderRadius: 21 * k, backgroundColor: movesLeft > 0 ? C.brownDark : '#B8333C', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 * k }}>

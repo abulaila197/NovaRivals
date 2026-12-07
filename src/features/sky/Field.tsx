@@ -1,5 +1,6 @@
 import { Canvas, Picture, useFont, type SkFont } from '@shopify/react-native-skia';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { LiveList, useLive } from '@/features/engine/live';
+import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { Text } from '@/components/AppText';
@@ -59,7 +60,7 @@ export type FieldProps = {
 
 export function Field({ engine, W, H, oy, k, char, running, canSteer, fx, onEvents, children }: FieldProps) {
   const { t, titleFont } = useI18n();
-  const [pops, setPops] = useState<Pop[]>([]);
+  const pops = useLive<Pop[]>([]);
   const popId = useRef(1);
   const live = useRef({ running, canSteer, onEvents });
   live.current = { running, canSteer, onEvents };
@@ -83,7 +84,7 @@ export function Field({ engine, W, H, oy, k, char, running, canSteer, fx, onEven
   useEffect(() => { engine.resize(H / sc); }, [engine, H, sc]);
   // Play again hands in a new engine: the field stays mounted (no rebuild = no lag, Yazan 2026-12-06), only its words
   // clear and the clock starts again with the new rules
-  useEffect(() => { setPops([]); clock.value = 0; rt.current = 0; engine.dirty = true; }, [engine]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { pops.set([]); clock.value = 0; rt.current = 0; engine.dirty = true; }, [engine]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (process.env.EXPO_PUBLIC_SHOTS === '1') (globalThis as { __sky?: unknown }).__sky = { engine }; }, [engine]);
 
   // steering: relative drag (Yazan 2026-12-02). Put a finger anywhere and slide: the character moves as far as the
@@ -114,15 +115,20 @@ export function Field({ engine, W, H, oy, k, char, running, canSteer, fx, onEven
   // the app thread: the rules follow the UI clock, the screen gets their numbers, the game hears the events
   useEffect(() => {
     let raf = 0;
+    let sentAt = -1;
     const frame = () => {
       const L = live.current;
       readDrag();
       if (!L.canSteer) { engine.input = 0; engine.dragging = false; }
       const now = clock.value;
       if (now > rt.current) { if (L.running) engine.step(now - rt.current, true); rt.current = now; }
-      const P = engine.snap(rt.current - engine.acc);
-      if (engine.dirty) { engine.dirty = false; looks.value = engine.looks.map(parseLook); }
-      pack.value = P;
+      // a stopped clock (pause, sheets) changes nothing on screen: no new numbers to hand over
+      if (now !== sentAt || engine.dirty) {
+        sentAt = now;
+        const P = engine.snap(rt.current - engine.acc);
+        if (engine.dirty) { engine.dirty = false; looks.value = engine.looks.map(parseLook); }
+        pack.value = P;
+      }
       const ev = engine.drain();
       if (ev.length) {
         const add: Pop[] = [];
@@ -132,7 +138,7 @@ export function Field({ engine, W, H, oy, k, char, running, canSteer, fx, onEven
           add.push({ id: popId.current++, key: e.key, text, x: W / 2, y: H * 0.34, tone: e.tone, big: e.big });
         }
         // a new combo (or floor) line takes the place of the last one, so they never pile up
-        if (add.length) setPops((p) => [...p.filter((x) => !add.some((a) => a.key === x.key)).slice(-3), ...add.filter((a, j) => !add.slice(j + 1).some((b) => b.key === a.key))]);
+        if (add.length) pops.set([...pops.v.filter((x) => !add.some((a) => a.key === x.key)).slice(-3), ...add.filter((a, j) => !add.slice(j + 1).some((b) => b.key === a.key))]);
         L.onEvents(ev);
       }
       raf = requestAnimationFrame(frame);
@@ -147,11 +153,6 @@ export function Field({ engine, W, H, oy, k, char, running, canSteer, fx, onEven
     if (fx) engine.hexOn(fx.id, fx.ms / 1000);
     else engine.hexOff();
   }, [fx?.id, fx?.at]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (!pops.length) return;
-    const id = setTimeout(() => setPops((p) => p.slice(1)), 1500);
-    return () => clearTimeout(id);
-  }, [pops]);
 
   const S = Math.max(W, H);
   const fX = (S - W) / 2;
@@ -171,11 +172,11 @@ export function Field({ engine, W, H, oy, k, char, running, canSteer, fx, onEven
           <Canvas pointerEvents="none" style={{ pointerEvents: 'none', position: 'absolute', left: 0, top: 0, width: W, height: H }}>
             <Picture picture={frames.front} />
           </Canvas>
-          {pops.map((p) => (
+          <LiveList live={pops} ms={1500}>{(list) => list.map((p) => (
             <Animated.View key={p.id} entering={appear()} exiting={disappear()} style={{ position: 'absolute', left: W / 2 - 150 * k, top: Math.max(oy + 40 * k, p.y - 30 * k), width: 300 * k, alignItems: 'center' }}>
               <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: titleFont, fontSize: 44 * k, lineHeight: 60 * k, color: TONE[p.tone], textShadowColor: 'rgba(58,30,16,0.85)', textShadowOffset: { width: 0, height: 3 * k }, textShadowRadius: 4 * k }}>{p.text}</Text>
             </Animated.View>
-          ))}
+          ))}</LiveList>
         </View>
       </View>
       </GestureDetector>

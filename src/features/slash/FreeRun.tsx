@@ -23,6 +23,7 @@ import { effectMs, effectOf, makeRivals, type Rival } from '@/features/rivals/ri
 import { play } from '@/features/sound';
 import { OpeningChat } from '@/features/versus/Chat';
 import { useRivalFx } from '@/features/versus/director';
+import { LiveView, useLive } from '@/features/engine/live';
 import { FxClockContext } from '@/features/rivals/fxClock';
 import { SolveTimer } from '@/features/rivals/solveTime';
 import { useYou } from '@/features/versus/you';
@@ -82,12 +83,14 @@ function FreeRun({ best }: { best: number }) {
   const timer = useRef(new SolveTimer(SLASH_FORMULA.speed));
   const lastPoint = useRef(0);
   useEffect(() => { timer.current.reset(); lastPoint.current = 0; }, [run]);
-  const [score, setScore] = useState(0);
+  // score and clock change many times a run: only their own text redraws (engine/live)
+  const scoreL = useLive(0);
+  const score = scoreL.v;
   const [over, setOver] = useState<Over>(null);
   // the clock on screen (whole seconds left; the engine keeps the real one, so pauses hold it)
-  const [left, setLeft] = useState(RUN_S);
+  const leftL = useLive(RUN_S);
   useEffect(() => {
-    const id = setInterval(() => setLeft(Math.ceil(engine.timeLeft)), 200);
+    const id = setInterval(() => leftL.set(Math.ceil(engine.timeLeft)), 200);
     return () => clearInterval(id);
   }, [engine]);
   const [paused, setPaused] = useState(false);
@@ -138,7 +141,7 @@ function FreeRun({ best }: { best: number }) {
     helpers.seen(ev);
     soundOf(ev, snd.current);
     for (const e of ev) {
-      if (e.type === 'score') { setScore(e.total); lastPoint.current = engine.rt; timer.current.act(engine.rt); }
+      if (e.type === 'score') { scoreL.set(e.total); lastPoint.current = engine.rt; timer.current.act(engine.rt); }
       else if (e.type === 'blocked') helpers.setShield(false);
       else if (e.type === 'timeup' && !overRef.current) { overRef.current = true; play('win'); endRun(); }
     }
@@ -148,8 +151,8 @@ function FreeRun({ best }: { best: number }) {
   const overRef = useRef(false);
   const again = () => pay(() => {
     overRef.current = false;
-    setLeft(RUN_S);
-    setScore(0);
+    leftL.set(RUN_S);
+    scoreL.set(0);
     startBest.current = Math.max(startBest.current, engine.score);
     helpers.setShield(false);
     setOver(null);
@@ -183,12 +186,16 @@ function FreeRun({ best }: { best: number }) {
       >
         {/* score and best, top left */}
         <View pointerEvents="none" style={{ position: 'absolute', top: zoneTop + 2 * k, [isRTL ? 'right' : 'left']: 18 * k, alignItems: isRTL ? 'flex-end' : 'flex-start' }}>
-          <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 40 * k, lineHeight: 46 * k, color: C.brownDark, textShadowColor: 'rgba(255,248,236,0.9)', textShadowOffset: { width: 0, height: 2 * k }, textShadowRadius: 3 * k }}>{score.toLocaleString('en-US')}</Text>
-          <Text style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: (lang === 'ar' ? 24 : 18) * k, color: C.brownSoft }}>{`${t('best')} ${bestNow.toLocaleString('en-US')}`}</Text>
+          <LiveView live={scoreL}>{(sc) => (
+            <>
+              <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 40 * k, lineHeight: 46 * k, color: C.brownDark, textShadowColor: 'rgba(255,248,236,0.9)', textShadowOffset: { width: 0, height: 2 * k }, textShadowRadius: 3 * k }}>{sc.toLocaleString('en-US')}</Text>
+              <Text style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: (lang === 'ar' ? 24 : 18) * k, color: C.brownSoft }}>{`${t('best')} ${Math.max(startBest.current, sc).toLocaleString('en-US')}`}</Text>
+            </>
+          )}</LiveView>
         </View>
         {/* the run's clock on the header's hearts line, red in the final rush */}
         <View pointerEvents="none" style={{ position: 'absolute', top: hudMidY(topY, k) - 16 * k, left: 0, right: 0, alignItems: 'center' }}>
-          <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 26 * k, lineHeight: 32 * k, color: left <= 10 ? '#E5484D' : C.brownDark }}>{fmtTime(left)}</Text>
+          <LiveView live={leftL}>{(left) => <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 26 * k, lineHeight: 32 * k, color: left <= 10 ? '#E5484D' : C.brownDark }}>{fmtTime(left)}</Text>}</LiveView>
         </View>
         <SlashHud k={k} W={W} y={zoneTop + 2 * k} toast={helpers.toast} shield={helpers.shield} />
         <HelperRow k={k} y={H - bottomPad - helpH} h={helpH} isRTL={isRTL} counts={helpers.wallet.helpers} label={(h) => t(h)} onPress={(h) => { if (canCut) helpers.press(h); }} />

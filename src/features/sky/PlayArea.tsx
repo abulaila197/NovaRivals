@@ -1,3 +1,4 @@
+import { LiveView, useLive } from '@/features/engine/live';
 import { Image } from 'expo-image';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -211,12 +212,13 @@ export function PowerBanner({ k, W, y, char, name }: { k: number; W: number; y: 
 export function useSkyPower(engine: Engine, blocked: boolean, say: (s: string) => void) {
   const { t } = useI18n();
   const you = useYou();
-  const [meter, setMeter] = useState(0);
+  // the meter fills many times a climb: only the power button redraws (engine/live)
+  const meter = useLive(0);
   const [live, setLive] = useState(false);
   const [banner, setBanner] = useState<number | null>(null);
   useEffect(() => { if (banner === null) return; const id = setTimeout(() => setBanner(null), 1300); return () => clearTimeout(id); }, [banner]);
   const onEvent = (e: EngineEvent) => {
-    if (e.type === 'meter') setMeter(e.v);
+    if (e.type === 'meter') meter.set(e.v);
     else if (e.type === 'power') { setLive(true); setBanner(Date.now()); setTimeout(() => setLive(false), 600); }
   };
   const fire = () => {
@@ -239,7 +241,7 @@ export function SkyPlayArea({ k, W, top, hudY, height, level, locked, paused, bo
   const { t, isRTL } = useI18n();
   const you = useYou();
   const engine = useSkyEngine(() => new Engine(level.seed, { kind: 'match', n: level.n, goal: level.goal }, startD(level)), [level]);
-  const [floor, setFloor] = useState(0);
+  const floor = useLive(0);
   const reached = useRef(0);
   const solved = useRef(false);
   const mistakes = useRef(0);
@@ -256,7 +258,7 @@ export function SkyPlayArea({ k, W, top, hudY, height, level, locked, paused, bo
         const add = Math.min(e.best, level.goal) - reached.current;
         for (let i = 0; i < add; i++) onAction?.({ kind: 'place' });
         reached.current = Math.max(reached.current, Math.min(e.best, level.goal));
-        setFloor(reached.current);
+        floor.set(reached.current);
       } else if (e.type === 'goal' && !solved.current) {
         solved.current = true;
         play('win');
@@ -280,11 +282,11 @@ export function SkyPlayArea({ k, W, top, hudY, height, level, locked, paused, bo
 
   return (
     <Field engine={engine} W={W} H={H} oy={top} k={k} char={you.char} running={running} canSteer={running} fx={boardFx} onEvents={onEvents}>
-      <FloorPill k={k} W={W} mid={hudY ?? top + 20 * k} floor={floor} goal={level.goal} />
+      <LiveView live={floor}>{(f) => <FloorPill k={k} W={W} mid={hudY ?? top + 20 * k} floor={f} goal={level.goal} />}</LiveView>
       <SkyToast k={k} W={W} y={top + 4 * k} toast={helpers.toast} />
       {power.banner ? <PowerBanner key={power.banner} k={k} W={W} y={top + 50 * k} char={power.char} name={power.name} /> : null}
       <HelperRow k={k} y={helpY} h={helpH} isRTL={isRTL} counts={helpers.wallet.helpers} label={(h) => t(h)} onPress={(h) => { if (canUse) helpers.press(h); else if (boardFx) helpers.say(t('skyPowerWait')); }}
-        power={<PowerButton k={k} char={power.char} meter={power.meter} live={power.live} onPress={() => { if (running) power.fire(); }} />} />
+        power={<LiveView live={power.meter}>{(m) => <PowerButton k={k} char={power.char} meter={m} live={power.live} onPress={() => { if (running) power.fire(); }} />}</LiveView>} />
       {helpers.sheetEl(k)}
     </Field>
   );

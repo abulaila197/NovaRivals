@@ -22,6 +22,7 @@ import { effectMs, effectOf, makeRivals, type Rival } from '@/features/rivals/ri
 import { play } from '@/features/sound';
 import { OpeningChat } from '@/features/versus/Chat';
 import { useRivalFx } from '@/features/versus/director';
+import { LiveView, useLive } from '@/features/engine/live';
 import { FxClockContext } from '@/features/rivals/fxClock';
 import { SolveTimer } from '@/features/rivals/solveTime';
 import { useYou } from '@/features/versus/you';
@@ -75,7 +76,9 @@ function FreeRun({ best }: { best: number }) {
   const timer = useRef(new SolveTimer(SKY_FORMULA.speed));
   const lastPoint = useRef(0);
   useEffect(() => { timer.current.reset(); lastPoint.current = 0; }, [run]);
-  const [score, setScore] = useState(0);
+  // the floor changes many times a climb: only its own text redraws (engine/live)
+  const scoreL = useLive(0);
+  const score = scoreL.v;
   const [over, setOver] = useState<Over>(null);
   const continued = useRef(false);
   const [paused, setPaused] = useState(false);
@@ -126,7 +129,7 @@ function FreeRun({ best }: { best: number }) {
     helpers.seen(ev);
     soundOf(ev);
     for (const e of ev) {
-      if (e.type === 'floor') { setScore(e.best); lastPoint.current = engine.t; timer.current.act(engine.t); }
+      if (e.type === 'floor') { scoreL.set(e.best); lastPoint.current = engine.t; timer.current.act(engine.t); }
       else if (e.type === 'fall') {
         if (continued.current) endRun(); else setOver({ kind: 'fell' });
       }
@@ -136,7 +139,7 @@ function FreeRun({ best }: { best: number }) {
   const { pay } = useSparks();
   const again = () => pay(() => {
     continued.current = false;
-    setScore(0);
+    scoreL.set(0);
     startBest.current = Math.max(startBest.current, engine.best);
     setOver(null);
     setRun((r) => r + 1);
@@ -168,8 +171,12 @@ function FreeRun({ best }: { best: number }) {
       >
         {/* your floor and best, top left */}
         <View pointerEvents="none" style={{ position: 'absolute', top: zoneTop + 2 * k, [isRTL ? 'right' : 'left']: 18 * k, alignItems: isRTL ? 'flex-end' : 'flex-start' }}>
-          <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 40 * k, lineHeight: 46 * k, color: '#FFFFFF', textShadowColor: 'rgba(58,30,16,0.85)', textShadowOffset: { width: 0, height: 2 * k }, textShadowRadius: 4 * k }}>{score.toLocaleString('en-US')}</Text>
-          <Text style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: (lang === 'ar' ? 24 : 18) * k, color: '#FFFFFF', textShadowColor: 'rgba(58,30,16,0.8)', textShadowOffset: { width: 0, height: 1 * k }, textShadowRadius: 3 * k }}>{`${t('best')} ${bestNow.toLocaleString('en-US')}`}</Text>
+          <LiveView live={scoreL}>{(sc) => (
+            <>
+              <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 40 * k, lineHeight: 46 * k, color: '#FFFFFF', textShadowColor: 'rgba(58,30,16,0.85)', textShadowOffset: { width: 0, height: 2 * k }, textShadowRadius: 4 * k }}>{sc.toLocaleString('en-US')}</Text>
+              <Text style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: (lang === 'ar' ? 24 : 18) * k, color: '#FFFFFF', textShadowColor: 'rgba(58,30,16,0.8)', textShadowOffset: { width: 0, height: 1 * k }, textShadowRadius: 3 * k }}>{`${t('best')} ${Math.max(startBest.current, sc).toLocaleString('en-US')}`}</Text>
+            </>
+          )}</LiveView>
         </View>
         <SkyToast k={k} W={W} y={zoneTop + 64 * k} toast={helpers.toast} />
         <HelperRow k={k} y={H - bottomPad - helpH} h={helpH} isRTL={isRTL} counts={helpers.wallet.helpers} label={(h) => t(h)} onPress={(h) => { if (canUse) helpers.press(h); else if (fx) helpers.say(t('skyPowerWait')); }} />

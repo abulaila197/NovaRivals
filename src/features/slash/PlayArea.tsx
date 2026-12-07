@@ -1,3 +1,4 @@
+import { LiveView, useLive } from '@/features/engine/live';
 import { Image } from 'expo-image';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
@@ -179,7 +180,8 @@ export function SlashPlayArea({ k, W, top, hudY, height, level, locked, paused, 
     if (timed && level.secs) e.setClock(level.secs);
     return e;
   }, [level]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [score, setScore] = useState(0);
+  // points change on every cut: only the score pill redraws (engine/live)
+  const score = useLive(0);
   const scoreRef = useRef(0);
   const solved = useRef(false);
   const mistakes = useRef(0);
@@ -197,7 +199,7 @@ export function SlashPlayArea({ k, W, top, hudY, height, level, locked, paused, 
         scoreRef.current = e.total;
         const n = timed ? e.total - before : Math.min(e.total, level.target) - Math.min(before, level.target);
         for (let i = 0; i < Math.abs(n); i++) onAction?.({ kind: n > 0 ? 'place' : 'unplace' });
-        setScore(scoreRef.current);
+        score.set(scoreRef.current);
         if (!timed && scoreRef.current >= level.target) {
           solved.current = true;
           play('win');
@@ -238,7 +240,7 @@ export function SlashPlayArea({ k, W, top, hudY, height, level, locked, paused, 
 
   return (
     <Field engine={engine} W={W} H={H} oy={top} k={k} blade={blade} running={running} canCut={canCut} fx={boardFx} onEvents={onEvents}>
-      {timed && feed ? <FeedScorePill k={k} W={W} mid={hudY ?? top + 20 * k} score={score} feed={feed} /> : <ScorePill k={k} W={W} mid={hudY ?? top + 20 * k} score={score} target={level.target} />}
+      <LiveView live={score}>{(sc) => (timed && feed ? <FeedScorePill k={k} W={W} mid={hudY ?? top + 20 * k} score={sc} feed={feed} /> : <ScorePill k={k} W={W} mid={hudY ?? top + 20 * k} score={sc} target={level.target} />)}</LiveView>
       <SlashHud k={k} W={W} y={top + 2 * k} toast={helpers.toast} shield={helpers.shield} />
       <HelperRow k={k} y={helpY} h={helpH} isRTL={isRTL} counts={helpers.wallet.helpers} label={(h) => t(h)} onPress={(h) => { if (canCut) helpers.press(h); }} />
       {helpers.sheetEl(k)}

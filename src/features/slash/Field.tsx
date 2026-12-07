@@ -1,5 +1,6 @@
 import { Canvas, Picture } from '@shopify/react-native-skia';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { LiveList, useLive } from '@/features/engine/live';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
@@ -67,7 +68,7 @@ export function Field({ engine, W, H, oy, k, blade, running, canCut, fx, onEvent
   const run = useSharedValue(running);
   useEffect(() => { run.value = running; }, [running]); // eslint-disable-line react-hooks/exhaustive-deps
   const store = useSharedValue<SlashStore>(newSlashStore());
-  const [pops, setPops] = useState<Pop[]>([]);
+  const pops = useLive<Pop[]>([]);
   const popId = useRef(1);
   const placed = useRef<{ x: number; y: number; at: number }[]>([]);
   const live = useRef({ running, canCut, onEvents, W, k });
@@ -76,7 +77,7 @@ export function Field({ engine, W, H, oy, k, blade, running, canCut, fx, onEvent
   useEffect(() => { engine.resize(W, zoneH, k); }, [engine, W, zoneH, k]);
   // Play again hands in a new engine: the field stays mounted (no rebuild = no lag, Yazan 2026-12-06), only its words
   // and swipe clear, and the clock starts where the new rules start
-  useEffect(() => { setPops([]); placed.current = []; pts.value = []; clock.value = engine.rt; }, [engine]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { pops.set([]); placed.current = []; pts.value = []; clock.value = engine.rt; }, [engine]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { engine.blade = blade; }, [engine, blade]);
   // screenshot builds only: the test driver reads where the meteors are
   useEffect(() => { if (process.env.EXPO_PUBLIC_SHOTS === '1') (globalThis as { __slash?: unknown }).__slash = { engine, oy, offX: 0 }; }, [engine, oy]);
@@ -128,7 +129,7 @@ export function Field({ engine, W, H, oy, k, blade, running, canCut, fx, onEvent
           placed.current.push({ x: e.x, y, at: pnow });
           add.push({ id: popId.current++, text, x: e.x, y, tone: e.tone, big: e.big });
         }
-        if (add.length) setPops((p) => [...p.slice(-5), ...add]);
+        if (add.length) pops.set([...pops.v.slice(-5), ...add]);
         L.onEvents(ev);
       }
       raf = requestAnimationFrame(frame);
@@ -141,12 +142,6 @@ export function Field({ engine, W, H, oy, k, blade, running, canCut, fx, onEvent
     if (fx) engine.hexOn(fx.id, fx.ms / 1000, W / 2, H / 2 - oy);
     else engine.hexOff();
   }, [fx?.id, fx?.at]); // eslint-disable-line react-hooks/exhaustive-deps
-  // pops leave after a moment
-  useEffect(() => {
-    if (!pops.length) return;
-    const id = setTimeout(() => setPops((p) => p.slice(1)), 900);
-    return () => clearTimeout(id);
-  }, [pops]);
 
   // swipes (the field's own coordinates: every child ignores touches). The touch layer is the effects' square (S x S),
   // the field sits in it at (offX, offY). Each point carries the UI clock's time, so a cut lands where the meteor was
@@ -214,11 +209,11 @@ export function Field({ engine, W, H, oy, k, blade, running, canCut, fx, onEvent
           <Canvas pointerEvents="none" style={{ pointerEvents: 'none', position: 'absolute', left: 0, top: 0, width: W, height: zoneH }}>
             <Picture picture={frames.front} />
           </Canvas>
-          {pops.map((p) => (
+          <LiveList live={pops} ms={900}>{(list) => list.map((p) => (
             <Animated.View key={p.id} entering={appear()} exiting={disappear()} style={{ position: 'absolute', left: Math.max(8 * k, Math.min(W - 228 * k, p.x - 110 * k)), top: Math.max(4 * k, p.y - 24 * k), width: 220 * k, alignItems: 'center' }}>
               <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: titleFont, fontSize: (p.big ? 30 : 22) * k, lineHeight: (p.big ? 44 : 32) * k, color: TONE[p.tone], textShadowColor: 'rgba(58,30,16,0.75)', textShadowOffset: { width: 0, height: 2 * k }, textShadowRadius: 4 * k }}>{p.text}</Text>
             </Animated.View>
-          ))}
+          ))}</LiveList>
         </View>
       </View>
       </GestureDetector>

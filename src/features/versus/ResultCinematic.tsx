@@ -17,6 +17,7 @@ import { C } from '@/theme/colors';
 import { fitArts, fmtTime } from './art';
 import { VsLine } from './VsLine';
 import { Bubble } from './Chat';
+import { LiveView, useLive } from '@/features/engine/live';
 
 export type RoundResult = { you: { sec: number | null; score: number }; rival: { sec: number | null; score: number } };
 
@@ -93,17 +94,17 @@ type SideData = { who: Rival; total: number; win: boolean; col: readonly [string
 function SidePanel({ art, k, x, w, H, side, stage, isPlayer, youLabel, rounds, lang, label }: { art: ReturnType<typeof fitArts>[number]; k: number; x: number; w: number; H: number; side: SideData; stage: 'rows' | 'count' | 'winner'; isPlayer: boolean; youLabel: string; rounds: number; lang: 'en' | 'ar'; label?: string }) {
   const aw = art.w;
   const ahh = art.h;
-  const [shown, setShown] = useState(0);
+  const shown = useLive(0);
   // big score counts up (ease-out), with a soft tick
   useEffect(() => {
     if (stage === 'rows') return;
-    if (stage === 'winner') { setShown(side.total); return; }
+    if (stage === 'winner') { shown.set(side.total); return; }
     const t0 = Date.now();
     let last = 0;
     const id = setInterval(() => {
       const p = Math.min(1, (Date.now() - t0) / COUNT_MS);
       const v = Math.round(side.total * (1 - Math.pow(1 - p, 3)));
-      setShown(v);
+      shown.set(v);
       if (p - last > 0.12 && isPlayer) { last = p; play('tap'); }
       if (p >= 1) clearInterval(id);
     }, 33);
@@ -155,7 +156,7 @@ function SidePanel({ art, k, x, w, H, side, stage, isPlayer, youLabel, rounds, l
       {/* big score */}
       <View style={{ position: 'absolute', top: H * 0.13, left: 0, right: 0, alignItems: 'center' }}>
         <View>
-          <Text style={{ fontFamily: numFont, fontSize: 54 * k, lineHeight: 64 * k, color: '#FFFFFF', textShadowColor: 'rgba(58,30,16,0.45)', textShadowOffset: { width: 0, height: 4 * k }, textShadowRadius: 0 }}>{shown}</Text>
+          <Text style={{ fontFamily: numFont, fontSize: 54 * k, lineHeight: 64 * k, color: '#FFFFFF', textShadowColor: 'rgba(58,30,16,0.45)', textShadowOffset: { width: 0, height: 4 * k }, textShadowRadius: 0 }}><LiveView live={shown}>{(v) => v}</LiveView></Text>
           {/* crown sits tilted on the score's top corner, clear of the name above */}
           {stage === 'winner' && side.win ? (
             <Animated.View entering={appear()} style={{ position: 'absolute', top: -2 * k, left: -30 * k, transform: [{ rotate: '-22deg' }] }}>
