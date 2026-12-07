@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import Animated, { useAnimatedStyle, useFrameCallback, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -90,14 +90,16 @@ const CutInStage = memo(function CutInStage({ k, casters, cue, hold, onEnd }: { 
     who.value = cue.i;
     play('tap');
   }, [cue?.at]); // eslint-disable-line react-hooks/exhaustive-deps
-  useFrameCallback((fi) => {
+  const onFrame = useCallback((fi: { timeSincePreviousFrame: number | null }) => {
+    'worklet';
     if (who.value < 0) return;
     if (!hold.value) tm.value += Math.min(50, fi.timeSincePreviousFrame ?? 16);
     if (tm.value >= CUT_MS) {
       who.value = -1;
       scheduleOnRN(onEnd, at.value);
     }
-  });
+  }, [onEnd]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFrameCallback(onFrame);
   const dim = useAnimatedStyle(() => ({ opacity: who.value < 0 ? 0 : Math.min(1, tm.value / 150, (CUT_MS - tm.value) / OUT) }));
   const cur = cue ? casters[cue.i] : null;
   return (

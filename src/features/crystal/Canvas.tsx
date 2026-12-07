@@ -1,5 +1,5 @@
 import { Canvas, Picture, Skia, useFont, type SkCanvas, type SkFont, type SkImage, type SkPicture } from '@shopify/react-native-skia';
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useFrameCallback, useSharedValue } from 'react-native-reanimated';
 import { scheduleOnUI } from 'react-native-worklets';
 import { FACES } from '@/features/characters/faces';
@@ -130,7 +130,8 @@ export function CrystalCanvas({ engine, imgs, size, pad, S, ext, running, onEven
 
   // the UI thread: the clock, every motion and the drawing
   const tmp = useMemo(() => ({ v: { x: 0, y: 0, sx: 1, sy: 1, a: 1, r: 0 } as TV, pt: [0, 0] }), []);
-  useFrameCallback((fi) => {
+  const onFrame = useCallback((fi: { timeSincePreviousFrame: number | null }) => {
+    'worklet';
     const dt = Math.min(0.05, (fi.timeSincePreviousFrame ?? 16) / 1000);
     if (run.value) clock.value += dt;
     const now = clock.value;
@@ -193,7 +194,8 @@ export function CrystalCanvas({ engine, imgs, size, pad, S, ext, running, onEven
     }
     c.restore();
     pic.value = rec.finishRecordingAsPicture();
-  });
+  }, [W, H, ox, oy, innerW, innerH, cols, imgs]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFrameCallback(onFrame);
 
   return (
     <Canvas pointerEvents="none" style={{ position: 'absolute', left: -ext.l, top: -ext.t, width: W, height: H }}>

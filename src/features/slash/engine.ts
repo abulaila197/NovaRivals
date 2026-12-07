@@ -1,5 +1,6 @@
 import type { Blade } from './blades';
 import { rng, type Kind, type Script, type Throw } from './script';
+import { motionAt, type RateSeg, type SlashMsg, type UiBit, type UiBody, type UiSpark } from './ui';
 import { BLITZ_GAP_S, blitzBonus, comboBonus, COMBO_GAP_S, CORE_MS, CORE_SLOW, CRIT, FIRE_S, FRENZY_COUNT, FRENZY_S, ICE_S, ICE_SLOW, IRON_HITS, MIN_SWIPE_SPEED, MINE_PTS, PTS, RADIUS, RUSH_S, RUSH_X, SLOW_FACTOR, SLOW_S, SWARM_COUNT, SWARM_S, TIME_BONUS_S } from './tune';
 
 /**
@@ -9,6 +10,10 @@ import { BLITZ_GAP_S, blitzBonus, comboBonus, COMBO_GAP_S, CORE_MS, CORE_SLOW, C
  *
  * Two clocks: `rt` = game time (meteors are launched on it, so the board's schedule never changes) and the motion
  * clock, which Ice, Slow-mo and the Star Core slow down (meteors fly slower, nothing is launched later).
+ *
+ * Since 2026-12-07 (Yazan: smooth like the big slicing games) every flight is closed form from where it started (or
+ * last changed course), and the screen (Canvas.tsx) is told once (ui.ts): it plays everything on the UI thread's
+ * own clock. The motion clock is a schedule (segs) both sides read, so they always agree where a meteor is.
  */
 
 export const ROCK_COLS = ['coral', 'mint', 'violet', 'sky', 'pink', 'orange'] as const;
@@ -27,19 +32,13 @@ export const SPRITE_K = 2.56;
 
 type Body = {
   id: number; kind: Kind; col: string; x: number; y: number; vx: number; vy: number; g: number; rot: number; spin: number;
+  /** the flight: where it was at motion time m0 and how it flies from there (x, y, vx, vy, rot follow from it) */
+  x0: number; y0: number; vx0: number; vy0: number; r0: number; m0: number;
   r: number; view: number; slot: number; born: number; entered: boolean; stage: number; dulled?: number;
   /** iron: the blade is inside it now (a new hit each time the blade goes back in, Yazan 2026-12-06) */
   inBlade?: boolean;
   core?: { until: number; hits: number; lastHit: number };
 };
-type Half = { x: number; y: number; vx: number; vy: number; g: number; rot: number; spin: number; born: number; slot: number; view: number };
-type Part = { x: number; y: number; vx: number; vy: number; g: number; born: number; life: number; size: number; color: string };
-type Splat = { x: number; y: number; rot: number; scale: number; born: number; slot: number };
-type Boom = { x: number; y: number; born: number; r: number };
-/** a bit of the player's blade (hearts, gears, feathers...): sprite variant = slot % 3 */
-type Bit = { x: number; y: number; vx: number; vy: number; rot: number; spin: number; born: number; life: number; size: number; slot: number };
-type CutFx = { x: number; y: number; born: number; rot: number };
-
 export type Tone = 'plain' | 'combo' | 'gold' | 'bad' | 'ice' | 'fire' | 'swarm' | 'core' | 'blitz' | 'shield' | 'heart' | 'crit' | 'rush';
 export type EngineEvent =
   | { type: 'seen'; what: Kind }
@@ -58,7 +57,7 @@ export type EngineEvent =
   | { type: 'combo'; n: number }
   | { type: 'missed'; kind: Kind };
 
-/** What a slot shows (changes only when something is born or changes look; the field re-renders those slots). */
+/** What a body slot shows. */
 export type SlotLook = { sprite: string; tint?: string } | null;
 
 export const NB = 26;
@@ -91,39 +90,6 @@ const FAST_X = 1.5;
 /** a wall line: a point and an angle (radians) */
 type Wall = { x: number; y: number; a: number };
 
-/** Everything the field draws this frame (numbers only, so it moves to the UI thread cheaply). */
-export type Snap = {
-  /** per body slot: x, y, rot, scale (0 = hidden), tail angle, tail length, tail alpha, mine light */
-  b: number[];
-  /** per half slot: x, y, rot, alpha */
-  h: number[];
-  /** per spark: x, y, size, alpha */
-  p: number[];
-  pc: string[];
-  /** per splat slot: x, y, rot, scale, alpha */
-  s: number[];
-  /** per boom: x, y, age 0..1 (or -1), radius */
-  bo: number[];
-  /** swipe ribbon: one SVG path per blade layer */
-  tr: string[];
-  /** blade tip: x, y, alpha */
-  tip: number[];
-  /** per blade bit slot: x, y, rot, size, alpha */
-  bi: number[];
-  /** per cut flash slot: x, y, age 0..1 (or -1), rot */
-  cf: number[];
-  /** co-op laser: x1, y1, x2, y2, alpha */
-  lz: number[];
-  /** screen shake */
-  sx: number;
-  sy: number;
-  /** 0..1: how strongly the slow (ice / slow-mo / core) and fire (x2) tints show */
-  slow: number;
-  fire: number;
-};
-
-const EMPTY_TRAIL = 'M0 0';
-
 export class Engine {
   W: number;
   H: number;
@@ -138,26 +104,20 @@ export class Engine {
   fireUntil = 0;
   shakeUntil = 0;
   bodies: Body[] = [];
-  halves: Half[] = [];
-  parts: Part[] = [];
-  splats: Splat[] = [];
-  booms: Boom[] = [];
-  laser: { x1: number; y1: number; x2: number; y2: number; born: number } | null = null;
-  bits: Bit[] = [];
-  cuts: CutFx[] = [];
   /** the player's blade (their character's): ribbon layers, bits, tip and cut flash */
   blade: Blade | null = null;
   private bitDist = 0;
   private bitSlot = 0;
-  private cutSlot = 0;
   next = 0;
   pending: Throw[] = [];
   looksB: SlotLook[] = Array(NB).fill(null);
-  looksH: SlotLook[] = Array(NH).fill(null);
-  looksS: SlotLook[] = Array(NS).fill(null);
-  /** a slot look changed since the field last read them */
-  dirty = true;
   events: EngineEvent[] = [];
+  /** for the screen (uiSync) */
+  private ui: SlashMsg[] = [{ k: 'reset' }];
+  private sparksOut: UiSpark[] = [];
+  private bitsOut: UiBit[] = [];
+  /** the motion clock's schedule from the last change on */
+  segs: RateSeg[] = [{ rt: 0, m: 0, rate: 1 }];
   private trail: { x: number; y: number; t: number }[] = [];
   private touch: { x: number; y: number; at: number } | null = null;
   private stroke = 0;
@@ -192,12 +152,27 @@ export class Engine {
   }
   resize(W: number, H: number, k: number) { this.W = W; this.H = H; this.k = k; this.R = RADIUS * k; }
 
-  get slowFactor() {
+  /** how fast the motion clock runs at game time t (as things stand now) */
+  private rateAt(t: number) {
     let f = 1;
-    if (this.rt < this.slowUntil) f = Math.min(f, SLOW_FACTOR);
-    if (this.rt < this.iceUntil) f = Math.min(f, ICE_SLOW);
-    if (this.bodies.some((b) => b.core)) f = Math.min(f, CORE_SLOW);
-    return f;
+    if (t < this.slowUntil) f = Math.min(f, SLOW_FACTOR);
+    if (t < this.iceUntil) f = Math.min(f, ICE_SLOW);
+    if (this.bodies.some((b) => b.core && b.core.until > t)) f = Math.min(f, CORE_SLOW);
+    return f * (this.hex === 'fast' && t < this.hexUntil ? FAST_X : 1);
+  }
+  /** something changed the motion clock's future (Ice, Slow-mo, a Star Core, a fast effect): a new schedule from now */
+  private rerate() {
+    const m = motionAt(this.segs, this.rt);
+    const marks = [this.slowUntil, this.iceUntil, this.hex === 'fast' ? this.hexUntil : 0, ...this.bodies.map((b) => b.core?.until ?? 0)]
+      .filter((x) => x > this.rt).sort((a, b) => a - b);
+    const segs: RateSeg[] = [{ rt: this.rt, m, rate: this.rateAt(this.rt + 1e-6) }];
+    for (const t of marks) {
+      const last = segs[segs.length - 1];
+      if (t <= last.rt) continue;
+      segs.push({ rt: t, m: last.m + (t - last.rt) * last.rate, rate: this.rateAt(t + 1e-6) });
+    }
+    this.segs = segs;
+    this.ui.push({ k: 'rate', segs }, { k: 'tint', slowUntil: this.slowUntil, iceUntil: this.iceUntil, fireUntil: this.fireUntil, core: this.bodies.some((b) => !!b.core) });
   }
   get fire() { return this.rt < this.fireUntil; }
   get rush() { return this.rt >= this.endAt - RUSH_S; }
@@ -212,15 +187,14 @@ export class Engine {
   private get mult() { return (this.fire ? 2 : 1) * (this.rush ? RUSH_X : 1); }
 
   // ---------- time ----------
-  step(dtReal: number) {
-    const dt = Math.min(0.05, Math.max(0, dtReal));
+  /** `exact`: the screen's own clock sets the time (no cap); bots and tests step in small steps */
+  step(dtReal: number, exact = false) {
+    const dt = exact ? Math.max(0, dtReal) : Math.min(0.05, Math.max(0, dtReal));
     this.rt += dt;
-    const sf = this.slowFactor;
     if (this.hex && this.rt >= this.hexUntil) this.hexOff();
-    const dm = dt * sf * (this.hex === 'fast' ? FAST_X : 1);
     // the lagging blade: finger points land LAG_S late
     while (this.lagQ.length && this.lagQ[0].t <= this.rt - LAG_S) { const q = this.lagQ.shift() as (typeof this.lagQ)[number]; this.applyTouch(q.x, q.y, q.phase, true); }
-    this.mt += dm;
+    this.mt = motionAt(this.segs, this.rt);
     if (this.endAt < Infinity && !this.ended) {
       const left = this.endAt - this.rt;
       if (!this.rushOn && left <= RUSH_S) {
@@ -239,15 +213,12 @@ export class Engine {
       while (this.pending.length && this.pending[0].t <= this.rt) this.launch(this.pending.shift() as Throw);
     }
     const { W, H } = this;
-    for (const b of this.bodies) {
+    for (const b of [...this.bodies]) {
       if (b.core) {
         if (this.rt >= b.core.until) this.coreBurst(b);
         continue;
       }
-      b.vy += b.g * dm;
-      b.x += b.vx * dm;
-      b.y += b.vy * dm;
-      b.rot += b.spin * dm;
+      this.place(b);
       if (!b.entered && b.x > -b.r && b.x < W + b.r && b.y > -b.r && b.y < H + b.r) b.entered = true;
     }
     // gone off screen: missed (no cost, Yazan 2026-12-02)
@@ -256,28 +227,34 @@ export class Engine {
       if (gone) { this.freeBody(b); if (b.kind !== 'mine') this.events.push({ type: 'missed', kind: b.kind }); }
       return !gone;
     });
-    for (const h of this.halves) { h.vy += h.g * dm; h.x += h.vx * dm; h.y += h.vy * dm; h.rot += h.spin * dm; }
-    this.halves = this.halves.filter((h) => {
-      const gone = h.y > H + this.R * 3 || this.rt - h.born > 4;
-      if (gone) { this.looksH[h.slot] = null; this.dirty = true; }
-      return !gone;
-    });
-    for (const p of this.parts) { p.vy += p.g * dm; p.x += p.vx * dm; p.y += p.vy * dm; }
-    this.parts = this.parts.filter((p) => this.rt - p.born < p.life);
-    this.splats = this.splats.filter((s) => {
-      const gone = this.rt - s.born > 2.2;
-      if (gone) { this.looksS[s.slot] = null; this.dirty = true; }
-      return !gone;
-    });
-    this.booms = this.booms.filter((b) => this.rt - b.born < 0.8);
-    if (this.laser && this.rt - this.laser.born > 0.35) this.laser = null;
     this.trail = this.trail.filter((p) => this.rt - p.t < TRAIL_S);
-    for (const o of this.bits) { o.vy += this.H * 0.9 * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.rot += o.spin * dt; }
-    this.bits = this.bits.filter((o) => this.rt - o.born < o.life);
-    this.cuts = this.cuts.filter((o) => this.rt - o.born < 0.45);
     // a combo / blitz ends when no cut follows soon enough
     if (this.group && this.rt - this.group.last > COMBO_GAP_S) this.closeGroup();
     if (this.chain.n && this.rt - this.chain.last > BLITZ_GAP_S) this.closeChain();
+  }
+  /** a body where its flight puts it now */
+  private place(b: Body) {
+    const d = this.mt - b.m0;
+    b.x = b.x0 + b.vx0 * d;
+    b.y = b.y0 + b.vy0 * d + 0.5 * b.g * d * d;
+    b.vx = b.vx0;
+    b.vy = b.vy0 + b.g * d;
+    b.rot = b.r0 + b.spin * d;
+  }
+  /** a body changed course (a knock, a stop): its flight starts again from here, and the screen is told */
+  private rebase(b: Body) {
+    b.x0 = b.x; b.y0 = b.y; b.vx0 = b.vx; b.vy0 = b.vy; b.r0 = b.rot; b.m0 = this.mt;
+    this.sendBody(b);
+  }
+  private sendBody(b: Body) {
+    const look = this.looksB[b.slot];
+    if (!look) return;
+    const ub: UiBody = { id: b.id, spr: look.sprite, tint: look.tint ?? null, x0: b.x0, y0: b.y0, vx: b.vx0, vy: b.vy0, g: b.g, r0: b.r0, spin: b.spin, m0: b.m0, view: b.view };
+    this.ui.push({ k: 'body', slot: b.slot, b: ub });
+  }
+  private shakeTo(until: number) {
+    this.shakeUntil = Math.max(this.shakeUntil, until);
+    this.ui.push({ k: 'shake', until: this.shakeUntil });
   }
 
   // ---------- launching ----------
@@ -297,16 +274,20 @@ export class Engine {
     if (slot < 0) return;
     const col = t.kind === 'rock' || t.kind === 'mini' || t.kind === 'twin' ? ROCK_COLS[t.col % 6] : t.kind;
     const sz = SIZE[t.kind];
+    // it flies from its own launch time (a late frame never moves where a meteor is)
+    const x = t.x * this.W, y = t.y * this.H, vx = t.vx * this.W, vy = t.vy * this.H, rot = this.r() * 6;
     const b: Body = {
-      id: this.uid++, kind: t.kind, col, x: t.x * this.W, y: t.y * this.H, vx: t.vx * this.W, vy: t.vy * this.H, g: t.g * this.H,
-      rot: this.r() * 6, spin: t.kind === 'core' ? 0.6 : t.spin, r: sz.hit * this.R, view: sz.view * this.R, slot, born: this.rt, entered: false, stage: 0,
+      id: this.uid++, kind: t.kind, col, x, y, vx, vy, g: t.g * this.H, rot, spin: t.kind === 'core' ? 0.6 : t.spin,
+      x0: x, y0: y, vx0: vx, vy0: vy, r0: rot, m0: motionAt(this.segs, Math.min(t.t, this.rt)),
+      r: sz.hit * this.R, view: sz.view * this.R, slot, born: Math.min(t.t, this.rt), entered: false, stage: 0,
     };
     this.bodies.push(b);
+    this.place(b);
     // the first of a kind on screen (the play screen shows its new-thing tip; a disguised mine is not news)
     if (!this.seenKinds.has(t.kind) && !(this.hex === 'disguise' && t.kind === 'mine')) { this.seenKinds.add(t.kind); this.events.push({ type: 'seen', what: t.kind }); }
     const tint = t.kind === 'mine' ? undefined : (COL_HEX[col]?.[0] ?? '#FFFFFF');
     this.looksB[slot] = this.hex === 'disguise' && t.kind === 'mine' ? this.mask(b) : { sprite: this.spriteOf(t.kind, col), tint };
-    this.dirty = true;
+    this.sendBody(b);
   }
   /** a mine dressed as a rock */
   private mask(b: Body): SlotLook {
@@ -324,15 +305,18 @@ export class Engine {
     this.hex = h;
     this.hexUntil = this.rt + secs;
     this.lagQ = [];
+    if (h === 'fast') this.rerate();
     const deg = (d: number) => (d * Math.PI) / 180;
     this.walls = fx === 'groundPound' ? [{ x: cx, y: cy, a: 0 }, { x: cx, y: cy, a: deg(90) }] : fx === 'cautionTape' ? [{ x: cx, y: cy, a: deg(-38) }, { x: cx, y: cy, a: deg(38) }] : [];
-    if (h === 'disguise') for (const b of this.bodies) if (b.kind === 'mine') { this.looksB[b.slot] = this.mask(b); this.dirty = true; }
+    if (h === 'disguise') for (const b of this.bodies) if (b.kind === 'mine') { this.looksB[b.slot] = this.mask(b); this.sendBody(b); }
   }
   hexOff() {
-    if (this.hex === 'disguise') for (const b of this.bodies) if (b.kind === 'mine') { this.looksB[b.slot] = { sprite: 'mine' }; this.dirty = true; }
+    if (this.hex === 'disguise') for (const b of this.bodies) if (b.kind === 'mine') { this.looksB[b.slot] = { sprite: 'mine' }; this.sendBody(b); }
     if (this.hex === 'lag') { for (const q of this.lagQ) this.applyTouch(q.x, q.y, q.phase, true); this.lagQ = []; }
+    const wasFast = this.hex === 'fast';
     this.hex = null;
     this.walls = [];
+    if (wasFast) this.rerate();
   }
   private crossesWall(x1: number, y1: number, x2: number, y2: number) {
     for (const w of this.walls) {
@@ -400,6 +384,10 @@ export class Engine {
       const c = b.core;
       if (!c) {
         b.core = { until: this.rt + CORE_MS / 1000, hits: 1, lastHit: this.rt };
+        // it stops where it is while you hit it, and everything else slows down
+        b.vx = 0; b.vy = 0; b.g = 0; b.spin = 0;
+        this.rebase(b);
+        this.rerate();
         this.events.push({ type: 'power', kind: 'core' });
         this.addPoints(PTS.coreHit, b.x, b.y, true);
         this.sparks(b.x, b.y, 8, ['#FFFFFF', '#FFE08A'], 0.6);
@@ -420,9 +408,8 @@ export class Engine {
         this.sparks(b.x, b.y, 14, ['#BFE6FF', '#FFFFFF', '#4FB3E8'], 0.7);
         return;
       }
-      this.booms.push({ x: b.x, y: b.y, born: this.rt, r: b.r });
-      if (this.booms.length > NBOOM) this.booms.shift();
-      this.shakeUntil = this.rt + 0.45;
+      this.ui.push({ k: 'boom', x: b.x, y: b.y, r: b.r, t0: this.rt });
+      this.shakeTo(this.rt + 0.45);
       this.sparks(b.x, b.y, 18, ['#FF7A3A', '#FFD15A', '#6A5A6E'], 0.9, 1.6);
       // a mine costs points, never below 0 (Yazan 2026-12-06: timed games, no hearts)
       const lose = Math.min(this.score, MINE_PTS);
@@ -437,6 +424,7 @@ export class Engine {
         b.dulled = this.stroke;
         b.vy = Math.min(b.vy, 0) - this.H * 0.12;
         b.vx += Math.cos(ang) * this.W * 0.05;
+        this.rebase(b);
         this.sparks(b.x, b.y, 5, ['#FFFFFF', '#DDE3EA'], 0.35);
         return;
       }
@@ -447,7 +435,7 @@ export class Engine {
       b.vy = Math.min(b.vy, 0) - this.H * 0.22;
       b.vx += Math.cos(ang) * this.W * 0.08;
       this.looksB[b.slot] = { sprite: this.spriteOf('iron', 'iron', b.stage), tint: COL_HEX.iron[0] };
-      this.dirty = true;
+      this.rebase(b);
       this.sparks(b.x, b.y, 7, ['#FFFFFF', '#E6ECF3', '#FFD15A'], 0.45);
       this.events.push({ type: 'cut', kind: 'iron', by });
       return;
@@ -464,10 +452,10 @@ export class Engine {
     if (by === 'you' && b.kind !== 'heart' && this.swipeSpeed >= CRIT.speed * this.k && this.r() < CRIT.p) {
       this.addPoints(CRIT.pts, b.x, b.y, false);
       this.events.push({ type: 'pop', key: 'msCrit', n: CRIT.pts * this.mult, x: b.x, y: b.y - b.r * 1.6, tone: 'crit', big: true });
-      this.shakeUntil = Math.max(this.shakeUntil, this.rt + 0.15);
+      this.shakeTo(this.rt + 0.15);
     }
-    if (b.kind === 'ice') { this.iceUntil = this.rt + ICE_S; this.events.push({ type: 'power', kind: 'ice' }, { type: 'pop', key: 'msIce', x: b.x, y: b.y - b.r * 1.2, tone: 'ice', big: true }); }
-    if (b.kind === 'fire') { this.fireUntil = this.rt + FIRE_S; this.events.push({ type: 'power', kind: 'fire' }, { type: 'pop', key: 'msFire', x: b.x, y: b.y - b.r * 1.2, tone: 'fire', big: true }); }
+    if (b.kind === 'ice') { this.iceUntil = this.rt + ICE_S; this.rerate(); this.events.push({ type: 'power', kind: 'ice' }, { type: 'pop', key: 'msIce', x: b.x, y: b.y - b.r * 1.2, tone: 'ice', big: true }); }
+    if (b.kind === 'fire') { this.fireUntil = this.rt + FIRE_S; this.rerate(); this.events.push({ type: 'power', kind: 'fire' }, { type: 'pop', key: 'msFire', x: b.x, y: b.y - b.r * 1.2, tone: 'fire', big: true }); }
     if (b.kind === 'heart') {
       if (this.endAt < Infinity) { this.setClock(this.endAt - this.rt + TIME_BONUS_S); this.rushOn = this.rush; this.events.push({ type: 'time', s: TIME_BONUS_S }, { type: 'pop', key: 'msTime', n: TIME_BONUS_S, x: b.x, y: b.y - b.r * 1.2, tone: 'heart', big: true }); }
       else this.events.push({ type: 'heart' }, { type: 'pop', key: 'msHeart', x: b.x, y: b.y - b.r * 1.2, tone: 'heart' });
@@ -484,7 +472,7 @@ export class Engine {
   }
   private freeBody(b: Body) {
     this.looksB[b.slot] = null;
-    this.dirty = true;
+    this.ui.push({ k: 'body', slot: b.slot, b: null });
   }
   private cutLook(b: Body, ang: number) {
     const [main, inner] = COL_HEX[b.col] ?? ['#FFFFFF', '#FFFFFF'];
@@ -495,18 +483,10 @@ export class Engine {
       const ny = -Math.cos(ang);
       const sep = this.R * 2.4;
       for (const side of [1, -1]) {
-        const slot = this.slotFree(this.looksH);
-        if (slot < 0) break;
-        this.looksH[slot] = { sprite: `${base}-${side > 0 ? 'top' : 'bot'}` };
-        this.halves.push({ x: b.x, y: b.y, vx: b.vx * 0.45 + nx * side * sep, vy: Math.min(b.vy * 0.35, 0) + ny * side * sep - this.H * 0.12, g: this.H * 1.25, rot: ang, spin: side * (1.6 + this.r() * 1.6), born: this.rt, slot, view: b.view });
+        this.ui.push({ k: 'half', h: { spr: `${base}-${side > 0 ? 'top' : 'bot'}`, x0: b.x, y0: b.y, vx: b.vx * 0.45 + nx * side * sep, vy: Math.min(b.vy * 0.35, 0) + ny * side * sep - this.H * 0.12, g: this.H * 1.25, r0: ang, spin: side * (1.6 + this.r() * 1.6), m0: this.mt, t0: this.rt, view: b.view } });
       }
     }
-    const slot = this.slotFree(this.looksS);
-    if (slot >= 0) {
-      this.looksS[slot] = { sprite: `splat-${Math.floor(this.r() * 3)}`, tint: main };
-      this.splats.push({ x: b.x, y: b.y, rot: ang, scale: b.view / this.R, born: this.rt, slot });
-    }
-    this.dirty = true;
+    this.ui.push({ k: 'splat', s: { v: Math.floor(this.r() * 3), tint: main, x: b.x, y: b.y, rot: ang, scale: b.view / this.R, t0: this.rt } });
     this.sparks(b.x, b.y, 8, [inner, main, '#FFFFFF'], 0.7);
   }
   /** the blade drops its bits along the swipe (more with more stars) */
@@ -523,22 +503,15 @@ export class Engine {
     }
   }
   private addBit(x: number, y: number, vx: number, vy: number, life: number, size: number) {
-    if (this.bits.length >= NBIT) this.bits.shift();
     const slot = this.bitSlot;
     this.bitSlot = (this.bitSlot + 1) % NBIT;
-    this.bits = this.bits.filter((o) => o.slot !== slot);
-    this.bits.push({ x, y, vx, vy, rot: this.r() * 6, spin: (this.r() - 0.5) * 6, born: this.rt, life: life * (0.8 + this.r() * 0.4), size: size * (this.R / 34), slot });
+    this.bitsOut.push({ x0: x, y0: y, vx, vy, r0: this.r() * 6, spin: (this.r() - 0.5) * 6, t0: this.rt, life: life * (0.8 + this.r() * 0.4), size: size * (this.R / 34), v: slot % 3 });
   }
   /** a cut by the player: the blade's flash and a burst of its bits */
   private bladeCut(x: number, y: number, ang: number) {
     const bl = this.blade;
     if (!bl) return;
-    if (bl.cut) {
-      const slot = this.cutSlot;
-      this.cutSlot = (this.cutSlot + 1) % NCUT;
-      this.cuts = this.cuts.filter((o) => o !== this.cuts[slot]);
-      this.cuts[slot] = { x, y, born: this.rt, rot: ang };
-    }
+    if (bl.cut) this.ui.push({ k: 'cutfx', x, y, rot: ang, t0: this.rt });
     for (let i = 0; i < bl.burst; i++) {
       const a = (i / bl.burst) * Math.PI * 2 + this.r();
       const sp = this.R * (3 + this.r() * 2.5);
@@ -547,10 +520,9 @@ export class Engine {
   }
   private sparks(x: number, y: number, n: number, colors: string[], life: number, speed = 1) {
     for (let i = 0; i < n; i++) {
-      if (this.parts.length >= NP) this.parts.shift();
       const a = (i / n) * Math.PI * 2 + this.r() * 0.6;
       const sp = (0.32 + this.r() * 0.45) * this.H * 0.5 * speed;
-      this.parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.85 - this.H * 0.1, g: this.H * 1.1, born: this.rt, life: life * (0.6 + this.r() * 0.5), size: this.R * (0.1 + this.r() * 0.12), color: colors[i % colors.length] });
+      this.sparksOut.push({ x0: x, y0: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.85 - this.H * 0.1, g: this.H * 1.1, m0: this.mt, t0: this.rt, life: life * (0.6 + this.r() * 0.5), size: this.R * (0.1 + this.r() * 0.12), c: colors[i % colors.length] });
     }
   }
   private twinSplit(b: Body, ang: number) {
@@ -564,9 +536,11 @@ export class Engine {
     const slot = this.slotFree(this.looksB);
     if (slot < 0) return;
     const sz = SIZE[kind];
-    this.bodies.push({ id: this.uid++, kind, col, x, y, vx, vy, g: this.H * 1.1, rot: this.r() * 6, spin: (this.r() - 0.5) * 5, r: sz.hit * this.R, view: sz.view * this.R, slot, born: this.rt, entered: true, stage: 0 });
+    const rot = this.r() * 6;
+    const b: Body = { id: this.uid++, kind, col, x, y, vx, vy, g: this.H * 1.1, rot, spin: (this.r() - 0.5) * 5, x0: x, y0: y, vx0: vx, vy0: vy, r0: rot, m0: this.mt, r: sz.hit * this.R, view: sz.view * this.R, slot, born: this.rt, entered: true, stage: 0 };
+    this.bodies.push(b);
     this.looksB[slot] = { sprite: this.spriteOf(kind, col), tint: COL_HEX[col]?.[0] };
-    this.dirty = true;
+    this.sendBody(b);
   }
   /** Swarm: mini meteors from every side for a few seconds (made from the board's seed: the same for you and a rival). */
   private swarm(b: Body) {
@@ -602,11 +576,8 @@ export class Engine {
     const mult = this.mult;
     this.events.push({ type: 'pop', key: 'msCore', n: (n + PTS.coreBurst) * mult, x: this.W / 2, y: b.y - b.r * 1.6, tone: 'core', big: true });
     this.sparks(b.x, b.y, 26, ['#FFFFFF', '#FFE08A', '#F5B62E', '#FFB13B'], 1.0, 1.5);
-    const slot = this.slotFree(this.looksS);
-    if (slot >= 0) {
-      this.looksS[slot] = { sprite: 'splat-1', tint: '#FFD15A' };
-      this.splats.push({ x: b.x, y: b.y, rot: 0, scale: 1.6, born: this.rt, slot });
-    }
+    this.ui.push({ k: 'splat', s: { v: 1, tint: '#FFD15A', x: b.x, y: b.y, rot: 0, scale: 1.6, t0: this.rt } });
+    this.rerate();
   }
 
   // ---------- points ----------
@@ -644,7 +615,7 @@ export class Engine {
 
   // ---------- helpers + teammate ----------
   /** Slow-mo: everything at half speed for 6 s. */
-  slowMo() { this.slowUntil = this.rt + SLOW_S; }
+  slowMo() { this.slowUntil = this.rt + SLOW_S; this.rerate(); }
   /** Blast: every meteor on screen is cut (not mines, not a Star Core); one combo. False when there is nothing. */
   blast() {
     const list = this.bodies.filter((b) => b.kind !== 'mine' && b.kind !== 'core' && b.entered);
@@ -654,7 +625,7 @@ export class Engine {
       this.hit(b, this.r() * Math.PI, 'blast');
     }
     this.closeGroup();
-    this.shakeUntil = this.rt + 0.2;
+    this.shakeTo(this.rt + 0.2);
     return true;
   }
   /** Shield: the next mine is harmless. */
@@ -673,7 +644,7 @@ export class Engine {
       this.events.push({ type: 'pop', key: 'plus', n: this.mult, x: this.W / 2, y: this.H * 0.45, tone: 'plain' });
       return;
     }
-    this.laser = { x1, y1, x2: target.x, y2: target.y, born: this.rt };
+    this.ui.push({ k: 'laser', x1, y1, x2: target.x, y2: target.y, t0: this.rt });
     if (target.kind === 'iron') target.stage = IRON_HITS - 1;
     this.hit(target, Math.atan2(target.y - y1, target.x - x1), 'mate');
   }
@@ -684,80 +655,20 @@ export class Engine {
     return '#F3E5CC';
   }
 
-  // ---------- drawing ----------
-  snap(): Snap {
-    const b = new Array(NB * 8).fill(0);
-    for (const o of this.bodies) {
-      const i = o.slot * 8;
-      const sp = Math.hypot(o.vx, o.vy);
-      b[i] = o.x; b[i + 1] = o.y; b[i + 2] = o.rot; b[i + 3] = o.view;
-      b[i + 4] = Math.atan2(-o.vy, -o.vx);
-      b[i + 5] = o.core || (o.kind === 'mine' && this.hex !== 'disguise') ? 0 : Math.min(this.R * 4, sp * 0.16);
-      b[i + 6] = o.core ? 0 : Math.min(0.85, sp / (this.H * 0.9));
-      b[i + 7] = o.kind === 'mine' ? (Math.sin(this.rt * 11 + o.id) + 1) / 2 : o.core ? 0.6 + 0.4 * Math.sin(this.rt * 20) : 0;
-    }
-    const h = new Array(NH * 4).fill(0);
-    for (const o of this.halves) { const i = o.slot * 4; h[i] = o.x; h[i + 1] = o.y; h[i + 2] = o.rot; h[i + 3] = o.view * Math.max(0, Math.min(1, (4 - (this.rt - o.born)) / 0.5)); }
-    const p = new Array(NP * 4).fill(0);
-    const pc: string[] = new Array(NP).fill('#FFFFFF');
-    this.parts.forEach((o, j) => { const i = j * 4; const f = 1 - (this.rt - o.born) / o.life; p[i] = o.x; p[i + 1] = o.y; p[i + 2] = o.size * (0.4 + 0.6 * f); p[i + 3] = f; pc[j] = o.color; });
-    const s = new Array(NS * 5).fill(0);
-    for (const o of this.splats) {
-      const i = o.slot * 5;
-      const age = this.rt - o.born;
-      s[i] = o.x; s[i + 1] = o.y; s[i + 2] = o.rot; s[i + 3] = o.scale * Math.min(1, age / 0.1); s[i + 4] = 0.42 * Math.min(1, age / 0.06) * (age > 1.2 ? Math.max(0, 1 - (age - 1.2)) : 1);
-    }
-    const bo = new Array(NBOOM * 4).fill(-1);
-    this.booms.forEach((o, j) => { bo[j * 4] = o.x; bo[j * 4 + 1] = o.y; bo[j * 4 + 2] = (this.rt - o.born) / 0.8; bo[j * 4 + 3] = o.r; });
-    const lz = this.laser ? [this.laser.x1, this.laser.y1, this.laser.x2, this.laser.y2, 1 - (this.rt - this.laser.born) / 0.35] : [0, 0, 0, 0, 0];
-    let sx = 0;
-    let sy = 0;
-    if (this.rt < this.shakeUntil) { const f = (this.shakeUntil - this.rt) / 0.45; sx = Math.sin(this.rt * 80) * 9 * this.k * f; sy = Math.cos(this.rt * 65) * 6 * this.k * f; }
-    const slowLeft = Math.max(this.slowUntil, this.iceUntil) - this.rt;
-    const slow = this.bodies.some((x) => x.core) ? 1 : slowLeft > 0 ? Math.min(1, slowLeft / 0.4, (Math.max(SLOW_S, ICE_S) - slowLeft + 0.3) / 0.3) : 0;
-    const fireLeft = this.fireUntil - this.rt;
-    const bi = new Array(NBIT * 5).fill(0);
-    for (const o of this.bits) { const i = o.slot * 5; const f = 1 - (this.rt - o.born) / o.life; bi[i] = o.x; bi[i + 1] = o.y; bi[i + 2] = o.rot; bi[i + 3] = o.size; bi[i + 4] = Math.min(1, f * 1.4); }
-    const cf = new Array(NCUT * 4).fill(-1);
-    this.cuts.forEach((o, j) => { if (!o) return; cf[j * 4] = o.x; cf[j * 4 + 1] = o.y; cf[j * 4 + 2] = (this.rt - o.born) / 0.45; cf[j * 4 + 3] = o.rot; });
-    const head = this.trail[this.trail.length - 1];
-    const tip = !this.uiTrail && head && this.touch && this.trail.length > 2 ? [head.x, head.y, 1] : [0, 0, 0];
-    return { b, h, p, pc, s, bo, tr: this.uiTrail ? [] : this.trailPaths(), tip, bi, cf, lz, sx, sy, slow, fire: fireLeft > 0 ? Math.min(1, fireLeft / 0.4) : 0 };
+  // ---------- the screen ----------
+  /** what changed for the screen since the last call (ui.ts) */
+  uiSync(): SlashMsg[] {
+    if (this.sparksOut.length) { this.ui.push({ k: 'sparks', items: this.sparksOut }); this.sparksOut = []; }
+    if (this.bitsOut.length) { this.ui.push({ k: 'bits', items: this.bitsOut }); this.bitsOut = []; }
+    const out = this.ui;
+    this.ui = [];
+    return out;
   }
-  /** the swipe as tapered ribbons, one per blade layer: thin at the old end, wide at the finger */
-  private trailPaths(): string[] {
-    const layers = this.blade?.layers ?? [{ w: 1, c: '#FFFFFF' }];
-    const pts = this.trail;
-    if (pts.length < 2) return layers.map(() => EMPTY_TRAIL);
-    const n = pts.length;
-    const u = this.R / 34;
-    const base = (this.blade?.base ?? 7) * u;
-    const nx: number[] = [];
-    const ny: number[] = [];
-    const wf: number[] = [];
-    for (let i = 0; i < n; i++) {
-      const a = pts[Math.max(0, i - 1)];
-      const c = pts[Math.min(n - 1, i + 1)];
-      const dx = c.x - a.x;
-      const dy = c.y - a.y;
-      const l = Math.hypot(dx, dy) || 1;
-      nx.push(-dy / l);
-      ny.push(dx / l);
-      wf.push(Math.pow((i + 1) / n, 0.65) * Math.min(1, (TRAIL_S - (this.rt - pts[i].t)) / 0.05 + 0.3));
-    }
-    return layers.map((ly) => {
-      const L: string[] = [];
-      const Rr: string[] = [];
-      for (let i = 0; i < n; i++) {
-        const w = base * ly.w * wf[i];
-        const o = (ly.off ?? 0) * u * (0.4 + 0.6 * ((i + 1) / n));
-        const cx = pts[i].x + nx[i] * o;
-        const cy = pts[i].y + ny[i] * o;
-        L.push(`${(cx + nx[i] * w).toFixed(1)} ${(cy + ny[i] * w).toFixed(1)}`);
-        Rr.push(`${(cx - nx[i] * w).toFixed(1)} ${(cy - ny[i] * w).toFixed(1)}`);
-      }
-      return `M${L.join('L')}L${Rr.reverse().join('L')}Z`;
-    });
+  /** the engine's own swipe (only drawn while an effect bends the blade): x, y, time per point, and the finger is down */
+  trailNow(): { pts: number[]; down: boolean } {
+    const pts: number[] = [];
+    for (const p of this.trail) pts.push(p.x, p.y, p.t);
+    return { pts, down: !!this.touch };
   }
   /** events since the last call */
   drain() {

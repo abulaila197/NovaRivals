@@ -1,5 +1,5 @@
 import { Canvas, Picture, Skia, type SkImage, type SkPicture } from '@shopify/react-native-skia';
-import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { View, type GestureResponderEvent } from 'react-native';
 import { useFrameCallback, useSharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -82,7 +82,9 @@ export function BoardFx({ fx, S, radius, grid, colorAt, children, unit }: {
     cur.value = { id: fx.id, ms: fx.ms, at: fx.at, prep };
   }, [fx?.at]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useFrameCallback((fi) => {
+  // one callback for as long as the board's size stays (a new callback every render would re-send it to the UI thread)
+  const onFrame = useCallback((fi: { timeSincePreviousFrame: number | null }) => {
+    'worklet';
     const cu = cur.value;
     if (!cu) { if (pic.value !== empty) pic.value = empty; return; }
     const dt = Math.min(50, fi.timeSincePreviousFrame ?? 16);
@@ -101,7 +103,8 @@ export function BoardFx({ fx, S, radius, grid, colorAt, children, unit }: {
     drawFx(c, cu.id, t, cu.ms, cu.prep, shapes, noise.value, light.value);
     c.restore();
     pic.value = rec.finishRecordingAsPicture();
-  });
+  }, [S, radius]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFrameCallback(onFrame);
 
   const onTouch = (e: GestureResponderEvent) => { light.value = { x: e.nativeEvent.locationX, y: e.nativeEvent.locationY }; };
   const dark = fx?.id === 'blackout';
