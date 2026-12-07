@@ -162,13 +162,13 @@ export function Field({ engine, W, H, oy, k, char, running, canSteer, fx, onEven
       <GestureDetector gesture={pan}>
       <View style={{ position: 'absolute', left: -fX, top: -fY, width: S, height: S }}>
         <BoardFx fx={fx ?? null} S={S} radius={0} grid={{ n: 6, pad: 0, tile: S / 6, gap: 0 }} unit={(Math.min(W, 520) / 340) * 1.05} colorAt={(x, y) => colorAt(engine, (x - fX - offX) / sc, engine.cam + (H - (y - fY)) / sc)}>
-          <Canvas pointerEvents="none" style={{ position: 'absolute', left: fX, top: fY, width: W, height: H }}>
+          <Canvas pointerEvents="none" style={{ pointerEvents: 'none', position: 'absolute', left: fX, top: fY, width: W, height: H }}>
             <Picture picture={frames.world} />
           </Canvas>
         </BoardFx>
         {/* over any effect: you always see yourself, your power, bolts and sparks */}
         <View pointerEvents="none" style={{ position: 'absolute', left: fX, top: fY, width: W, height: H }}>
-          <Canvas pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: W, height: H }}>
+          <Canvas pointerEvents="none" style={{ pointerEvents: 'none', position: 'absolute', left: 0, top: 0, width: W, height: H }}>
             <Picture picture={frames.front} />
           </Canvas>
           {pops.map((p) => (

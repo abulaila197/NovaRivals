@@ -21,6 +21,7 @@ import { QuestsProvider } from '@/features/quests/store';
 import { SparksProvider } from '@/features/game/sparks';
 import { Reminders } from '@/features/game/Reminders';
 import { FpsMeter } from '@/features/admin/FpsMeter';
+import { SparkleLayer } from '@/features/engine/Sparkles';
 import { ShopProvider } from '@/features/shop/store';
 import { initAds } from '@/lib/ads';
 import { QuestBanner } from '@/features/quests/ui';
@@ -95,6 +96,8 @@ function AppShell({ loaded }: { loaded: boolean }) {
               </View>
             </BootDone.Provider>
           ) : null}
+          {/* the app's one sparkle layer (stamps, celebrations): over every page, drawn on the UI thread */}
+          {loaded ? <SparkleLayer /> : null}
           {go ? <QuestBanner /> : null}
         </SparksProvider>
         </QuestsProvider>

@@ -111,7 +111,7 @@ export function BoardFx({ fx, S, radius, grid, colorAt, children, unit }: {
   return (
     <View style={{ width: S, height: S }} onTouchStart={dark ? onTouch : undefined} onTouchMove={dark ? onTouch : undefined}>
       {children}
-      <Canvas pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: S, height: S }}>
+      <Canvas pointerEvents="none" style={{ pointerEvents: 'none', position: 'absolute', left: 0, top: 0, width: S, height: S }}>
         <Picture picture={pic} />
       </Canvas>
     </View>

@@ -197,7 +197,7 @@ export function Field({ engine, W, H, oy, k, blade, running, canCut, fx, onEvent
     }), [engine, W, H, oy]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const world = (
-    <Canvas pointerEvents="none" style={{ position: 'absolute', left: offX, top: offY, width: W, height: H }}>
+    <Canvas pointerEvents="none" style={{ pointerEvents: 'none', position: 'absolute', left: offX, top: offY, width: W, height: H }}>
       <Picture picture={frames.world} />
     </Canvas>
   );
@@ -211,7 +211,7 @@ export function Field({ engine, W, H, oy, k, blade, running, canCut, fx, onEvent
         </BoardFx>
         {/* the blade: over the meteors and over any effect, so you always see your swipe */}
         <View pointerEvents="none" style={{ position: 'absolute', left: offX, top: offY + oy, width: W, height: zoneH }}>
-          <Canvas pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: W, height: zoneH }}>
+          <Canvas pointerEvents="none" style={{ pointerEvents: 'none', position: 'absolute', left: 0, top: 0, width: W, height: zoneH }}>
             <Picture picture={frames.front} />
           </Canvas>
           {pops.map((p) => (

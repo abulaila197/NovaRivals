@@ -198,7 +198,7 @@ export function CrystalCanvas({ engine, imgs, size, pad, S, ext, running, onEven
   useFrameCallback(onFrame);
 
   return (
-    <Canvas pointerEvents="none" style={{ position: 'absolute', left: -ext.l, top: -ext.t, width: W, height: H }}>
+    <Canvas pointerEvents="none" style={{ pointerEvents: 'none', position: 'absolute', left: -ext.l, top: -ext.t, width: W, height: H }}>
       <Picture picture={pic} />
     </Canvas>
   );
