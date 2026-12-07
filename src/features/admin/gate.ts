@@ -10,7 +10,7 @@ const HASH = '2a4d06f47002a591cdbb925d3ddfa28d043e94a0b5e0bf616920fff76c470685';
 const KEY = 'nr.admin.v1';
 export const ADMIN_TAPS = 7;
 
-export type AdminFlags = { open?: boolean; unlimited?: boolean };
+export type AdminFlags = { open?: boolean; unlimited?: boolean; fps?: boolean };
 let flags: AdminFlags = {};
 const subs = new Set<(f: AdminFlags) => void>();
 AsyncStorage.getItem(KEY)

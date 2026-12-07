@@ -1,6 +1,6 @@
 {
   "name": "nova-rivals",
-  "main": "expo-router/entry",
+  "main": "index",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -25,6 +25,7 @@
     "@expo-google-fonts/rakkas": "^0.4.1",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-masked-view/masked-view": "0.3.2",
+    "@shopify/react-native-skia": "2.6.2",
     "expo": "~57.0.26",
     "expo-audio": "~57.0.5",
     "expo-build-properties": "~57.0.24",

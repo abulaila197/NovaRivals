@@ -1,23 +1,20 @@
 import { Image } from 'expo-image';
-import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
+import { memo, useEffect, useRef, type ReactNode } from 'react';
 import { View, type GestureResponderEvent } from 'react-native';
 import { Text } from '@/components/AppText';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming, type SharedValue } from 'react-native-reanimated';
-import { FACES } from '@/features/characters/faces';
-import { HELPER_ART } from '@/features/game/ui';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { BoardFx, type BoardEffect } from '@/features/rivals/effects';
-import { iceFrame, NFX, NPART, NPIECE, type Engine, type Look, type Out, type Snap } from './engine';
+import { CrystalCanvas, useCrystalPictures } from './Canvas';
+import type { Engine, Out } from './engine';
 import { GEM_HEX, type GoalKind } from './rules';
 import { SPR } from './sprites';
 
 /**
  * Crystal Rush's board on screen (look A, approved 2026-12-02): a white card, a sand inner frame, cream checker cells.
- * The engine (engine.ts) runs on the JS thread every frame and hands one snapshot of numbers to the UI thread; fixed
- * pools of views (pieces, effects, shards) only move, so nothing mounts while you play. Swipes and taps are read here
- * and handed to the play screen as cells.
+ * The card, its shape border and the floor are plain views drawn once; everything that moves is drawn by the Skia
+ * engine (Canvas.tsx) on the UI thread. Swipes and taps are read here and handed to the play screen as cells.
  */
 const NO_SELECT = { userSelect: 'none' } as object;
-const EMPTY: Snap = { p: new Array(NPIECE * 6).fill(0), f: new Array(NFX * 6).fill(0), q: new Array(NPART * 4).fill(0), qc: new Array(NPART).fill('#FFFFFF'), sx: 0, sy: 0 };
 
 /** the card's frame (white edge + sand inner frame) around the cells */
 export const boardPad = (k: number) => 11 * k;
@@ -43,32 +40,11 @@ export type BoardProps = {
 };
 
 export function CrystalBoard({ engine, k, size, running, fx, glow, onSwipe, onTap, onEvents, frame = 'wood', children }: BoardProps) {
-  const sv = useSharedValue<Snap>(EMPTY);
-  const [, setVer] = useState(0);
+  const imgs = useCrystalPictures();
   const b = engine.board;
   const pad = boardPad(k);
   const S = cellOf(size, b.cols, k);
-  const live = useRef({ running, onEvents });
-  live.current = { running, onEvents };
-  useEffect(() => { engine.resize(S); }, [S]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // the frame loop
-  useEffect(() => {
-    let raf = 0;
-    let last = 0;
-    const frame = (ts: number) => {
-      const dt = last ? (ts - last) / 1000 : 0;
-      last = ts;
-      if (live.current.running) engine.step(dt);
-      sv.value = engine.snap();
-      if (engine.dirty) { engine.dirty = false; setVer((v) => v + 1); }
-      const ev = engine.drain();
-      if (ev.length) live.current.onEvents(ev);
-      raf = requestAnimationFrame(frame);
-    };
-    raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
-  }, [engine]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { engine.resize(S); }, [engine, S]);
 
   // ---------- touch: a swipe of 0.35 cell picks the neighbour; a short touch is a tap ----------
   const touch = useRef<{ x: number; y: number; cell: number; used: boolean } | null>(null);
@@ -100,24 +76,14 @@ export function CrystalBoard({ engine, k, size, running, fx, glow, onSwipe, onTa
   };
 
   const inner = size - pad * 2;
-  const shake = useShake(sv);
   const world = (
     <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: size, height: size }}>
       <View style={{ position: 'absolute', left: 0, top: 0, width: size, height: size, borderRadius: 22 * k, backgroundColor: '#FFFFFF', boxShadow: `0px ${4 * k}px ${14 * k}px rgba(90,52,32,0.14)` }} />
       <View style={{ position: 'absolute', left: pad - 5 * k, top: pad - 5 * k, width: inner + 10 * k, height: inner + 10 * k, borderRadius: 14 * k, backgroundColor: '#F2E4CD' }} />
       <ShapeFrame engine={engine} S={S} pad={pad} style={frame} />
       <Floor engine={engine} S={S} pad={pad} k={k} />
-      {/* pieces are clipped to the board (new ones drop in from above it); effects may fly out (to the goals) */}
-      <Animated.View style={[{ position: 'absolute', left: pad, top: pad, width: inner, height: inner, overflow: 'hidden' }, shake]}>
-        {engine.pieces.map((a, i) => <PieceSlot key={`p${i}`} i={i} look={a.look} sv={sv} />)}
-        <IceFrames engine={engine} S={S} />
-        <Crates engine={engine} S={S} />
-        <Goo engine={engine} S={S} />
-      </Animated.View>
-      <Animated.View style={[{ position: 'absolute', left: pad, top: pad, width: inner, height: inner }, shake]}>
-        {engine.fx.map((a, i) => <FxSlot key={`f${i}`} i={i} look={a.look} sv={sv} />)}
-        <Shards sv={sv} />
-      </Animated.View>
+      {/* pieces, ice, crates, goo, effects and shards: one Skia picture a frame, played on the UI thread (Canvas.tsx) */}
+      {imgs ? <CrystalCanvas engine={engine} imgs={imgs} size={size} pad={pad} S={S} ext={{ l: 24 * k, t: 150 * k, r: 24 * k, b: 40 * k }} running={running} onEvents={onEvents} cols={b.cols} rows={b.rows} /> : null}
       {glow?.length ? glow.map((i) => {
         const [r, c] = b.rc(i);
         return <View key={`g${i}`} style={{ position: 'absolute', left: pad + c * S - 1 * k, top: pad + r * S - 1 * k, width: S + 2 * k, height: S + 2 * k, borderRadius: 10 * k, borderWidth: 3 * k, borderColor: '#F6B73C', boxShadow: `0px 0px ${12 * k}px rgba(246,183,60,0.75)` }} />;
@@ -155,10 +121,6 @@ export function CrystalBoard({ engine, k, size, running, fx, glow, onSwipe, onTa
       {children}
     </View>
   );
-}
-
-function useShake(sv: SharedValue<Snap>) {
-  return useAnimatedStyle(() => ({ transform: [{ translateX: sv.value.sx }, { translateY: sv.value.sy }] }));
 }
 
 /**
@@ -219,45 +181,6 @@ function Wormhole({ spr, size, dir }: { spr: string; size: number; dir: number }
     </Animated.View>
   );
 }
-/** ice frames over frozen crystals: clean (not hit), icicles (hit once), cracked (hit twice) */
-function IceFrames({ engine, S }: { engine: Engine; S: number }) {
-  const b = engine.board;
-  return (
-    <>
-      {engine.ice.map((n, i) => {
-        if (n <= 0) return null;
-        const [r, c] = b.rc(i);
-        return <Image key={i} source={SPR[`ice${iceFrame(n)}`]} style={{ position: 'absolute', left: c * S, top: r * S, width: S, height: S }} contentFit="contain" transition={0} />;
-      })}
-    </>
-  );
-}
-/** crates fill their cell (drawn over the pieces' layer, so a blast's shake moves them too) */
-function Crates({ engine, S }: { engine: Engine; S: number }) {
-  const b = engine.board;
-  return (
-    <>
-      {engine.crate.map((n, i) => {
-        if (!n) return null;
-        const [r, c] = b.rc(i);
-        return <Image key={i} source={SPR[`crate${Math.min(3, n)}`]} style={{ position: 'absolute', left: c * S, top: r * S, width: S, height: S }} contentFit="contain" transition={0} />;
-      })}
-    </>
-  );
-}
-/** space goo fills its cell */
-function Goo({ engine, S }: { engine: Engine; S: number }) {
-  const b = engine.board;
-  return (
-    <>
-      {engine.goo.map((on, i) => {
-        if (!on) return null;
-        const [r, c] = b.rc(i);
-        return <Image key={i} source={SPR.goo} style={{ position: 'absolute', left: c * S, top: r * S, width: S, height: S }} contentFit="contain" transition={0} />;
-      })}
-    </>
-  );
-}
 /** a countdown meteor's number (red at 2 and under), over the rock, in a box of `size` */
 export function CountBadge({ n, size }: { n: number; size: number }) {
   const R = size * 0.2;
@@ -279,59 +202,3 @@ export function GoalIcon({ kind, c, size }: { kind: GoalKind; c?: number; size: 
     </View>
   );
 }
-
-// ---------- pools ----------
-
-/** a rescued character's face in the pod's window: [offset, size] of the cell */
-const POD_FACE = [0.185, 0.63] as const;
-
-const PieceSlot = memo(function PieceSlot({ i, look, sv }: { i: number; look: Look; sv: SharedValue<Snap> }) {
-  const w = look?.w ?? 1, h = look?.h ?? 1;
-  const st = useAnimatedStyle(() => {
-    const p = sv.value.p;
-    const j = i * 6;
-    return { opacity: p[j + 4], transform: [{ translateX: p[j] - w / 2 }, { translateY: p[j + 1] - h / 2 }, { rotate: `${p[j + 5]}rad` }, { scaleX: p[j + 2] }, { scaleY: p[j + 3] }] };
-  });
-  if (!look) return null;
-  const f = look.face ? FACES[look.face] : null;
-  return (
-    <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: w, height: h }, st]}>
-      {look.glow ? <Image source={SPR.glow} style={{ position: 'absolute', left: -w * 0.2, top: -h * 0.2, width: w * 1.4, height: h * 1.4 }} contentFit="contain" transition={0} /> : null}
-      <Image source={SPR[look.spr]} style={{ width: w, height: h }} contentFit="contain" transition={0} />
-      {f ? <Image source={f} style={{ position: 'absolute', left: w * POD_FACE[0], top: h * POD_FACE[0], width: w * POD_FACE[1], height: h * POD_FACE[1] }} contentFit="contain" transition={0} /> : null}
-      {f && look.spr === 'pod' ? <Image source={SPR['pod-glass']} style={{ position: 'absolute', left: 0, top: 0, width: w, height: h }} contentFit="contain" transition={0} /> : null}
-      {look.n !== undefined ? <CountBadge n={look.n} size={w} /> : null}
-    </Animated.View>
-  );
-});
-
-const FxSlot = memo(function FxSlot({ i, look, sv }: { i: number; look: Look; sv: SharedValue<Snap> }) {
-  const w = look?.w ?? 1, h = look?.h ?? 1;
-  const st = useAnimatedStyle(() => {
-    const f = sv.value.f;
-    const j = i * 6;
-    return { opacity: f[j + 4], transform: [{ translateX: f[j] - w / 2 }, { translateY: f[j + 1] - h / 2 }, { rotate: `${f[j + 5]}rad` }, { scaleX: f[j + 2] }, { scaleY: f[j + 3] }] };
-  });
-  if (!look) return null;
-  const src = look.spr.startsWith('h:') ? HELPER_ART[look.spr.slice(2) as keyof typeof HELPER_ART] : SPR[look.spr];
-  if (!src) return null;
-  return (
-    <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: w, height: h }, st]}>
-      <Image source={src} style={{ width: w, height: h }} contentFit="fill" transition={0} />
-      {look.face ? <Image source={FACES[look.face]} style={{ position: 'absolute', left: w * POD_FACE[0], top: h * POD_FACE[0], width: w * POD_FACE[1], height: h * POD_FACE[1] }} contentFit="contain" transition={0} /> : null}
-      {look.face && look.spr === 'pod' ? <Image source={SPR['pod-glass']} style={{ position: 'absolute', left: 0, top: 0, width: w, height: h }} contentFit="contain" transition={0} /> : null}
-    </Animated.View>
-  );
-});
-
-function Shard({ i, sv }: { i: number; sv: SharedValue<Snap> }) {
-  const st = useAnimatedStyle(() => {
-    const q = sv.value.q;
-    const j = i * 4;
-    return { opacity: q[j + 3], backgroundColor: sv.value.qc[i], transform: [{ translateX: q[j] - 10 }, { translateY: q[j + 1] - 10 }, { rotate: '45deg' }, { scale: Math.max(0.01, q[j + 2] / 10) }] };
-  });
-  return <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: 20, height: 20, borderRadius: 4 }, st]} />;
-}
-const Shards = memo(function Shards({ sv }: { sv: SharedValue<Snap> }) {
-  return <>{Array.from({ length: NPART }, (_, i) => <Shard key={i} i={i} sv={sv} />)}</>;
-});

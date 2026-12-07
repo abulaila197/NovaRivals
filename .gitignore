@@ -8,3 +8,4 @@ ios/
 .env
 .env.*
 __pycache__/
+public/canvaskit.wasm

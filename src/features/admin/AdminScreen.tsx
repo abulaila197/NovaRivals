@@ -40,6 +40,7 @@ function AdminPage() {
   const [levels, setLevels] = useState<Partial<Record<GameId, number>>>({});
   const [upd, setUpd] = useState<UpdateInfo | null>(null);
   const [unlimited, setUnlimited] = useState(!!adminFlags().unlimited);
+  const [fps, setFps] = useState(!!adminFlags().fps);
   const [sure, setSure] = useState(false);
 
   const load = async () => {
@@ -113,6 +114,7 @@ function AdminPage() {
             <Btn label="+10 every helper" onPress={run('+10 of every helper.', () => A.addHelpers(10))} />
           </Row>
           <Row>
+            <Btn tone={fps ? 'go' : 'plain'} label={fps ? 'Frame meter: ON' : 'Frame meter: OFF'} onPress={() => { setAdminFlags({ fps: !fps }); setFps(!fps); setNote('Top corner: frames per second of the game (UI) and of the app (JS), and the worst frame of the last second.'); }} />
             <Btn tone={unlimited ? 'go' : 'plain'} label={unlimited ? 'Unlimited Sparks test: ON' : 'Unlimited Sparks test: OFF'} onPress={() => { setAdminFlags({ unlimited: !unlimited }); setUnlimited(!unlimited); setNote('Shows the Unlimited Sparks view on this phone. Nothing is bought.'); }} />
           </Row>
         </Card>
