@@ -8,7 +8,7 @@ import Animated from 'react-native-reanimated';
 import { HelperButton } from '@/features/game/helpers';
 import { AdBadge, AdBreak, BigButton, HELPER_ART, Sheet, SheetTitle } from '@/features/game/ui';
 import { useWallet, type HelperId } from '@/features/game/wallet';
-import type { GamePlayProps } from '@/features/games/types';
+import type { GamePlayProps, MatchFeed } from '@/features/games/types';
 import { useYou } from '@/features/versus/you';
 import { buzz, play } from '@/features/sound';
 import { NewThingSheet, useNewThings } from '@/features/games/NewThing';
@@ -122,6 +122,12 @@ export function SlashHud({ k, W, y, toast, shield }: { k: number; W: number; y: 
 
 /** The score pill on the header's hearts line (Meteor Slash has no hearts): a gold star and your points; in a timed
  * round also the rival's points (who leads shows all through), in Co-op "points / target" and a line that fills. */
+/** the score pill of a timed match round: the rival's points come from the match's clock (only this pill redraws) */
+function FeedScorePill({ feed, ...p }: { k: number; W: number; mid: number; score: number; feed: MatchFeed }) {
+  const [rival, setRival] = useState(feed.rivalScore());
+  useEffect(() => feed.subscribe(() => setRival(feed.rivalScore())), [feed]);
+  return <ScorePill {...p} rival={rival} />;
+}
 export function ScorePill({ k, W, mid, score, target, rival }: { k: number; W: number; mid: number; score: number; target?: number; rival?: number }) {
   const { t, heavyFont, isRTL, lang } = useI18n();
   const w = (HUD_PILL_W + HUD_GAP + HUD_HEARTS_W) * k;
@@ -162,7 +168,7 @@ export function ScorePill({ k, W, mid, score, target, rival }: { k: number; W: n
  * field; the mode's header and strip sit on top. A mine costs 10 points (missed meteors cost nothing). Rival effects
  * play over the field and you can keep cutting through them, except Argo's freeze.
  */
-export function SlashPlayArea({ k, W, top, hudY, height, level, locked, paused, boardFx, onSolved, onAction, assistTick, rivalScore, timeLeft, onTimeUp, onBusy }: GamePlayProps<SlashLevel>) {
+export function SlashPlayArea({ k, W, top, hudY, height, level, locked, paused, boardFx, onSolved, onAction, assistTick, feed, onTimeUp, onBusy }: GamePlayProps<SlashLevel>) {
   const { H } = useFrame();
   const { t, isRTL } = useI18n();
   const you = useYou();
@@ -217,15 +223,22 @@ export function SlashPlayArea({ k, W, top, hudY, height, level, locked, paused, 
   const helpH = 66 * k;
   const helpY = top + height - helpH;
   // the match runs the round's clock; the engine follows it (for the final rush and the last-second ticks)
+  // (read on each tick of the match, without re-drawing this screen)
+  const timeUp = useRef(onTimeUp);
+  timeUp.current = onTimeUp;
   useEffect(() => {
-    if (!timed || timeLeft === undefined || solved.current) return;
-    if (timeLeft <= 0) { solved.current = true; onTimeUp?.(scoreRef.current); return; }
-    engine.setClock(timeLeft);
-  }, [timeLeft]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!timed || !feed) return;
+    return feed.subscribe(() => {
+      const left = feed.timeLeft();
+      if (left === null || solved.current) return;
+      if (left <= 0) { solved.current = true; timeUp.current?.(scoreRef.current); return; }
+      engine.setClock(left);
+    });
+  }, [feed, engine]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <Field engine={engine} W={W} H={H} oy={top} k={k} blade={blade} running={running} canCut={canCut} fx={boardFx} onEvents={onEvents}>
-      <ScorePill k={k} W={W} mid={hudY ?? top + 20 * k} score={score} target={timed ? undefined : level.target} rival={timed ? rivalScore ?? 0 : undefined} />
+      {timed && feed ? <FeedScorePill k={k} W={W} mid={hudY ?? top + 20 * k} score={score} feed={feed} /> : <ScorePill k={k} W={W} mid={hudY ?? top + 20 * k} score={score} target={level.target} />}
       <SlashHud k={k} W={W} y={top + 2 * k} toast={helpers.toast} shield={helpers.shield} />
       <HelperRow k={k} y={helpY} h={helpH} isRTL={isRTL} counts={helpers.wallet.helpers} label={(h) => t(h)} onPress={(h) => { if (canCut) helpers.press(h); }} />
       {helpers.sheetEl(k)}

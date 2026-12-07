@@ -53,10 +53,11 @@ export type GamePlayProps<L extends BaseLevel> = {
   mate?: CharId;
   /** Free play: no power button (powers are for rival modes only, Yazan 2026-12-03) */
   noPower?: boolean;
-  /** a timed match round (GameDef.timed): the rival's points now, shown beside yours */
-  rivalScore?: number;
-  /** a timed match round: seconds left on the match's clock (the board ends the round at 0 with onTimeUp) */
-  timeLeft?: number;
+  /**
+   * a timed match round (GameDef.timed): the match's clock and the rival's points, read when they change (10 times a
+   * second) without re-drawing the board (Yazan 2026-12-07: smooth games). The board ends the round at 0 with onTimeUp.
+   */
+  feed?: MatchFeed;
   /** a timed match round: the clock ran out, with your final points */
   onTimeUp?: (score: number) => void;
 };
@@ -107,3 +108,7 @@ export type GameDef<L extends BaseLevel = BaseLevel> = {
   /** optional: the Free play card shows this label beside the saved score (Meteor Slash: best score) */
   freeLabel?: StringKey;
 };
+
+/** A match's live numbers for the board: subscribe() calls back on every clock tick. timeLeft() is null when the
+ * round is not running. */
+export type MatchFeed = { subscribe: (fn: () => void) => () => void; timeLeft: () => number | null; rivalScore: () => number };
