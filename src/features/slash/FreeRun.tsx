@@ -21,7 +21,9 @@ import { recordSolve } from '@/features/rivals/brain';
 import { cutInLine, say } from '@/features/rivals/chats';
 import { effectMs, effectOf, makeRivals, type Rival } from '@/features/rivals/rival';
 import { play } from '@/features/sound';
-import { CutIn, OpeningChat, WarmArt } from '@/features/versus/Chat';
+import { OpeningChat } from '@/features/versus/Chat';
+import { useRivalFx } from '@/features/versus/director';
+import { FxClockContext } from '@/features/rivals/fxClock';
 import { SolveTimer } from '@/features/rivals/solveTime';
 import { useYou } from '@/features/versus/you';
 import { parseChallenge } from '@/features/social/links';
@@ -98,10 +100,12 @@ function FreeRun({ best }: { best: number }) {
   // the first run: the game's first character (Ember) breaks in with its effect and one line, then leaves
   const firstRun = (runs ?? 0) === 0 && run === 0;
   const caster = useMemo<Rival | null>(() => (firstRun ? makeRivals(1, { first: you.char !== 'ember' ? 'ember' : undefined, not: [you.char], usedNames: [you.name.en, you.name.ar] })[0] : null), []); // eslint-disable-line react-hooks/exhaustive-deps
-  const [cast, setCast] = useState<{ at: number; line: string } | null>(null);
-  const [fx, setFx] = useState<{ at: number; ms: number; end: number } | null>(null);
   const [talk, setTalk] = useState<string | null>(null);
   const gc = useGameClock(paused || !!over);
+  // the cut-in, then the effect, on the UI thread; a pause holds them where they are (director.tsx)
+  const fxd = useRivalFx(k, [caster ? { side: caster, fromEnd: true } : null], paused || !!over);
+  const cast = fxd.cutting;
+  const fx = fxd.fx;
   const cutDone = useRef(false);
   useEffect(() => {
     if (!caster) return;
@@ -109,14 +113,10 @@ function FreeRun({ best }: { best: number }) {
       if (cutDone.current) return;
       cutDone.current = true;
       const ms = effectMs(caster, you);
-      setCast({ at: Date.now(), line: say(caster, 'taunt', lang) });
-      gc.after(1500, () => { setCast(null); setFx({ at: Date.now(), ms, end: gc.now() + ms }); });
-      gc.after(1500 + ms, () => { setFx(null); setTalk(cutInLine('meteor-slash', caster, lang, 0)); });
+      fxd.cast({ side: caster, fromEnd: true }, say(caster, 'taunt', lang), { id: effectOf(caster), ms }, { onFx: () => setTalk(cutInLine('meteor-slash', caster, lang, 0)) });
     });
     return () => gc.clear();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  // back from a pause: the effect plays on for the time it had left
-  useEffect(() => { if (!paused) setFx((x) => (x ? { ...x, at: Date.now(), ms: Math.max(300, x.end - gc.now()) } : x)); }, [paused]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const endRun = () => {
     const final = engine.score;
@@ -166,6 +166,7 @@ function FreeRun({ best }: { best: number }) {
   const newBest = score > startBest.current && startBest.current > 0;
 
   return (
+    <FxClockContext.Provider value={fxd.clock}>
     <View style={s.root}>
       <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
       <Field
@@ -177,7 +178,7 @@ function FreeRun({ best }: { best: number }) {
         blade={blade}
         running={running}
         canCut={canCut}
-        fx={caster && fx ? { id: effectOf(caster), ms: fx.ms, at: fx.at } : null}
+        fx={fx}
         onEvents={onEvents}
       >
         {/* score and best, top left */}
@@ -195,8 +196,7 @@ function FreeRun({ best }: { best: number }) {
       </Field>
       <GameHeader k={k} title={t('meteorSlash')} onBack={() => { setAskQuit(true); setPaused(true); }} onPause={() => { if (!over) setPaused(true); }} />
 
-      <WarmArt k={k} sides={[caster]} />
-      {cast && caster ? <CutIn key={cast.at} k={k} W={W} side={caster} fromEnd line={cast.line} /> : null}
+      {fxd.stage}
       {talk && caster ? <OpeningChat k={k} W={W} H={H} rival={caster} say={talk} onDone={() => setTalk(null)} /> : null}
 
       {over?.kind === 'end' ? (
@@ -221,6 +221,7 @@ function FreeRun({ best }: { best: number }) {
       {kit.host}
       {paused ? <PauseSheet k={k} howTo={SlashTutorial} askQuit={askQuit} onContinue={() => { setPaused(false); setAskQuit(false); }} onRestart={() => { setPaused(false); again(); }} onQuit={() => (router.canGoBack() ? router.back() : router.replace('/'))} /> : null}
     </View>
+    </FxClockContext.Provider>
   );
 }
 

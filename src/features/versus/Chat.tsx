@@ -43,7 +43,7 @@ export const SIDE_ART_H = 150;
  * the side, its top at 46% of the screen (never so low that it meets the reply buttons), and its words sit ABOVE its
  * head, never over it.
  */
-function useStage(k: number, side: Rival, fromEnd: boolean) {
+export function useStage(k: number, side: Rival, fromEnd: boolean) {
   const { isRTL } = useI18n();
   const { W, H } = useFrame();
   const art = artOf(side);
@@ -69,48 +69,11 @@ function StageArt({ k, st }: { k: number; st: ReturnType<typeof useStage> }) {
   );
 }
 
-/**
- * Draws the stage pictures of these sides once, unseen, when a game opens, so a cut-in later shows its character at
- * once (it lasts only 1.5 s).
- */
-export function WarmArt({ k, sides }: { k: number; sides: (Rival | null | undefined)[] }) {
-  return (
-    <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, opacity: 0.01, width: 1, height: 1, overflow: 'hidden' }}>
-      {sides.filter((x): x is Rival => !!x).map((sd, i) => <WarmOne key={i} k={k} side={sd} />)}
-    </View>
-  );
-}
-function WarmOne({ k, side }: { k: number; side: Rival }) {
-  const st = useStage(k, side, true);
-  return <Image source={st.art.src} style={{ position: 'absolute', width: st.w, height: st.h }} contentFit="contain" transition={0} />;
-}
-
 /** Character chats on? (Settings: Chats) When off, no chat bubbles show and opening chats are skipped. */
 export const useChatOn = () => usePrefs().chat;
 
 /** where the words start from the side, so the bubble's tail points down at the character's head */
-const inset = (k: number, w: number) => Math.max(12 * k, w * 0.5 - 30 * k);
-
-/**
- * 1.5 s cut-in before a special effect (Yazan 2026-11-27): the caster appears at the side with a taunt above its head.
- * The board is locked meanwhile.
- */
-export function CutIn({ k, side, fromEnd, line }: { k: number; W?: number; side: Rival; fromEnd: boolean; line: string; y?: number }) {
-  const { isRTL, lang } = useI18n();
-  const st = useStage(k, side, fromEnd);
-  useEffect(() => { play('tap'); }, []);
-  return (
-    <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, width: st.W, height: st.H, zIndex: 60, overflow: 'hidden' }}>
-      <Animated.View entering={appear()} exiting={disappear()} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(58,30,16,0.28)' }} />
-      <Animated.View exiting={disappear()} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
-        <StageArt k={k} st={st} />
-      </Animated.View>
-      <Animated.View entering={appear(120)} exiting={disappear()} style={{ position: 'absolute', bottom: st.H - st.top + 14 * k, [st.onRight ? 'right' : 'left']: inset(k, st.w), maxWidth: st.W - inset(k, st.w) - 16 * k }}>
-        <Bubble k={k} text={line} name={side.name[lang]} tail={st.onRight !== isRTL ? 'end' : 'start'} maxW={st.W * 0.72} />
-      </Animated.View>
-    </View>
-  );
-}
+export const inset = (k: number, w: number) => Math.max(12 * k, w * 0.5 - 30 * k);
 
 type Said = { who: 'them' | 'you'; text: string };
 

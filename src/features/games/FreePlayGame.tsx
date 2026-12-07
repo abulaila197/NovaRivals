@@ -22,7 +22,9 @@ import { useI18n } from '@/i18n';
 import { useFrame } from '@/theme/scale';
 import { cutInLine, say } from '@/features/rivals/chats';
 import { effectMs, effectOf, makeRivals, type Rival } from '@/features/rivals/rival';
-import { CutIn, OpeningChat, WarmArt } from '@/features/versus/Chat';
+import { OpeningChat } from '@/features/versus/Chat';
+import { useRivalFx } from '@/features/versus/director';
+import { FxClockContext } from '@/features/rivals/fxClock';
 import { useYou } from '@/features/versus/you';
 import { recordSolve } from '@/features/rivals/brain';
 import { SolveTimer } from '@/features/rivals/solveTime';
@@ -114,22 +116,15 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
     if (!caster) return;
     const ms = effectMs(caster, you);
     setTalkLine(intro ? t('introLine') : cutInLine(game.id, caster, lang, level));
-    setCast({ at: Date.now(), line: say(caster, 'taunt', lang) });
-    // on game time: a pause in the middle holds the effect with the time it has left
-    gc.after(1500, () => { setCast(null); setFx({ at: Date.now(), ms, end: gc.now() + ms }); });
-    gc.after(1500 + ms, () => { setFx(null); if (!solvedRef.current) setIntroTalk(true); });
+    // the cut-in, then the effect, on the UI thread; a pause holds them where they are (director.tsx)
+    fxd.cast({ side: caster, fromEnd: true }, say(caster, 'taunt', lang), { id: effectOf(caster), ms }, { onFx: () => { if (!solvedRef.current) setIntroTalk(true); } });
   };
-  const [cast, setCast] = useState<{ at: number; line: string } | null>(null);
-  const [fx, setFx] = useState<{ at: number; ms: number; end: number } | null>(null);
-  // back from a pause: the effect plays on for exactly the time it had left
-  useEffect(() => {
-    if (!paused) setFx((x) => (x ? { ...x, at: Date.now(), ms: Math.max(300, x.end - gc.now()) } : x));
-  }, [paused]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fxd = useRivalFx(k, [caster ? { side: caster, fromEnd: true } : null], paused || !!overlay);
   const solvedRef = useRef(false);
   const lastSecs = useRef(0);
   const kit = useShareKit();
   useAutoPause(() => setPaused(true), !solvedRef.current && !overlay);
-  useEffect(() => { solvedRef.current = false; placed.current = 0; introFired.current = false; gc.clear(); clock.reset(); timer.current.reset(); }, [level]);
+  useEffect(() => { solvedRef.current = false; placed.current = 0; introFired.current = false; gc.clear(); fxd.clear(); clock.reset(); timer.current.reset(); }, [level]); // eslint-disable-line react-hooks/exhaustive-deps
   const areaTop = topY + 96 * k;
   const bottomPad = Math.max(24 * k, insets.bottom + 14 * k);
 
@@ -150,8 +145,7 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
   /** Pause > Restart: the board from the start, no rank cost; the clock starts again and this board teaches nothing. */
   const restartFromPause = () => {
     gc.clear();
-    setCast(null);
-    setFx(null);
+    fxd.clear();
     setIntroTalk(false);
     placed.current = 0;
     setHearts(HEARTS);
@@ -168,6 +162,7 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
   };
 
   return (
+    <FxClockContext.Provider value={fxd.clock}>
     <View style={s.root}>
       <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
       <GameHeader k={k} title={`${t('level')} ${lv.number}`} hearts={game.hearts ? hearts : undefined} onBack={() => { setAskQuit(true); setPaused(true); }} onPause={() => { if (!solvedRef.current) setPaused(true); }} />
@@ -181,8 +176,8 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
         level={lv}
         hearts={hearts}
         setHearts={setHearts}
-        locked={paused || !!overlay || !!cast || !!fx || introTalk}
-        boardFx={caster && fx ? { id: effectOf(caster), ms: fx.ms, at: fx.at } : null}
+        locked={paused || !!overlay || fxd.cutting || !!fxd.fx || introTalk}
+        boardFx={fxd.fx}
         onSolved={({ mistakes, bonus }) => {
           const secs = clock.now();
           lastSecs.current = secs;
@@ -194,7 +189,7 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
           addScore(roundScore(secs, par, mistakes, true) + (bonus ?? 0));
           setRankMove({ from: rank, to });
           setRank(to);
-          solvedRef.current = true; setCast(null); setFx(null); setIntroTalk(false);
+          solvedRef.current = true; fxd.clear(); setIntroTalk(false);
           // level 1 of the first open: Bibo joins you (name it), then Moon Camp goes on at level 2
           if (intro) { setTimeout(() => { advance(); router.replace('/first'); }, 900); return; }
           track({ t: 'free', game: game.id }); boxDue.current = countGame(game.id); setDrops(grant(freePieces())); setTimeout(() => setOverlay({ kind: 'win' }), 650); }}
@@ -208,8 +203,7 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
         }}
         onOutOfHearts={() => setOverlay({ kind: 'hearts' })}
       />
-      <WarmArt k={k} sides={[caster]} />
-      {cast && caster ? <CutIn key={cast.at} k={k} W={W} side={caster} fromEnd line={cast.line} /> : null}
+      {fxd.stage}
       {introTalk && caster ? <OpeningChat force={intro} k={k} W={W} H={H} rival={caster} say={talkLine} onDone={() => setIntroTalk(false)} /> : null}
       {overlay?.kind === 'hearts' ? (
         <Sheet k={k}>
@@ -256,6 +250,7 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
       {kit.host}
       {overlay?.kind === 'box' ? <BoxSheet k={k} prize={overlay.prize} drops={overlay.drops} onCollect={() => { claimBox(overlay.prize); next(); }} /> : null}
     </View>
+    </FxClockContext.Provider>
   );
 }
 
