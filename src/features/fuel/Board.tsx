@@ -1,7 +1,10 @@
 import { Image } from 'expo-image';
-import { memo, useEffect, useRef, useState } from 'react';
+import { Canvas, Picture, Skia, type SkCanvas, type SkImage, type SkPicture } from '@shopify/react-native-skia';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useFrameCallback, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
+import { useSkImages } from '@/features/engine/images';
 import Svg, { ClipPath, Defs, Ellipse, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { FACES } from '@/features/characters/faces';
 import { StampPop } from '@/features/game/StampPop';
@@ -52,6 +55,7 @@ export function layoutTubes(S: number, count: number, k: number): Slot[] {
 
 /** Window and fuel sizes, in the rocket's own coordinates (0,0 = its top-left, w = body width, h = 4w). */
 const geo = (w: number, _h: number) => {
+  'worklet';
   const s = w / ART.bodyW;
   const wx = (ART.winX - ART.bodyX) * s;
   const ww = ART.winW * s;
@@ -78,6 +82,7 @@ export const runsOf = (t: Tube): Run[] => {
 // ---------- geometry for a tilted capsule (world space) ----------
 type Pt = [number, number];
 function clipHalf(poly: Pt[], f: (p: Pt) => number): Pt[] {
+  'worklet';
   const out: Pt[] = [];
   for (let i = 0; i < poly.length; i++) {
     const P = poly[i], Q = poly[(i + 1) % poly.length];
@@ -88,15 +93,171 @@ function clipHalf(poly: Pt[], f: (p: Pt) => number): Pt[] {
   return out;
 }
 function area(p: Pt[]) {
+  'worklet';
   let a = 0;
   for (let i = 0; i < p.length; i++) { const P = p[i], Q = p[(i + 1) % p.length]; a += P[0] * Q[1] - Q[0] * P[1]; }
   return Math.abs(a) / 2;
 }
 function levelFor(poly: Pt[], want: number) {
+  'worklet';
   let lo = Math.min(...poly.map((p) => p[1])), hi = Math.max(...poly.map((p) => p[1]));
   if (want <= 0) return hi;
   for (let i = 0; i < 32; i++) { const m = (lo + hi) / 2; if (area(clipHalf(poly, (q) => q[1] - m)) > want) lo = m; else hi = m; }
   return (lo + hi) / 2;
+}
+
+/** a colour's liquid looks: the side shading stops, the lighter surface, the stream's splash */
+type Looks = { grad: string[][]; surf: string[]; splash: string[]; col: string[] };
+const looksOf = (colors: string[]): Looks => ({
+  grad: colors.map((c) => [mix(c, 0.18), c, mix(c, 0.28, 0)]),
+  surf: colors.map((c) => mix(c, 0.35)),
+  splash: colors.map((c) => mix(c, 0.3)),
+  col: colors,
+});
+
+/** fuelParts on the UI thread (Skia): the same liquid, for the rocket that pours and the one it pours into */
+function drawFuel(c: SkCanvas, cx: number, cy: number, ang: number, w: number, h: number, runs: Run[], L: Looks) {
+  'worklet';
+  const g = geo(w, h);
+  const rad = (ang * Math.PI) / 180;
+  const co = Math.cos(rad), si = Math.sin(rad);
+  const P = (lx: number, ly: number): Pt => { const x = lx - w / 2, y = ly - h / 2; return [cx + x * co - y * si, cy + x * si + y * co]; };
+  const poly: Pt[] = [P(g.wx, g.wy), P(g.wx + g.ww, g.wy), P(g.wx + g.ww, g.wy + g.wh), P(g.wx, g.wy + g.wh)];
+  let total = 0;
+  for (const r of runs) total += r.v;
+  if (total <= 1e-3) return;
+  const Lp = P(g.wx, 0), Rp = P(g.wx + g.ww, 0);
+  const lv = levelFor(poly, total * g.L * g.ww);
+  const R = clipHalf(poly, (q) => q[1] - lv);
+  const base = P(w / 2, g.wy + g.wh);
+  const u: Pt = [si, -co];
+  const sOf = (q: Pt) => (q[0] - base[0]) * u[0] + (q[1] - base[1]) * u[1];
+  let smin = Infinity, smax = -Infinity;
+  for (const q of R) { const v = sOf(q); if (v < smin) smin = v; if (v > smax) smax = v; }
+  smin -= 1; smax += 1;
+  const sFor = (a: number) => { let lo = smin, hi = smax; for (let i = 0; i < 28; i++) { const m = (lo + hi) / 2; if (area(clipHalf(R, (q) => m - sOf(q))) < a) lo = m; else hi = m; } return (lo + hi) / 2; };
+  c.save();
+  // the window, turned with the rocket
+  c.translate(cx, cy);
+  c.rotate(ang, 0, 0);
+  c.clipRRect(Skia.RRectXY(Skia.XYWHRect(g.wx - w / 2, g.wy - h / 2, g.ww, g.wh), g.rr, g.rr), 1, true);
+  c.rotate(-ang, 0, 0);
+  c.translate(-cx, -cy);
+  const p = Skia.Paint();
+  p.setAntiAlias(true);
+  let cum = 0, s0 = smin;
+  for (let i = 0; i < runs.length; i++) {
+    const r = runs[i];
+    cum += r.v;
+    const top = i === runs.length - 1;
+    const s1 = top ? smax : sFor(cum * g.L * g.ww);
+    const lo = s0 - (i ? 0.6 : 0);
+    const band = clipHalf(clipHalf(R, (q) => sOf(q) - lo), (q) => s1 - sOf(q));
+    if (band.length > 2) {
+      const path = Skia.Path.Make();
+      path.moveTo(band[0][0], band[0][1]);
+      for (let j = 1; j < band.length; j++) path.lineTo(band[j][0], band[j][1]);
+      path.close();
+      const gr = L.grad[r.c];
+      p.setShader(Skia.Shader.MakeLinearGradient({ x: Lp[0], y: Lp[1] }, { x: Rp[0], y: Rp[1] }, [Skia.Color(gr[0]), Skia.Color(gr[1]), Skia.Color(gr[2])], [0, 0.45, 1], 0));
+      c.drawPath(path, p);
+    }
+    s0 = s1;
+  }
+  p.setShader(null);
+  if (Math.abs(ang) < 8) {
+    const ry = Math.max(2, g.ww * 0.09);
+    p.setColor(Skia.Color(L.surf[runs[runs.length - 1].c]));
+    c.drawOval(Skia.XYWHRect(cx - g.ww / 2, lv - ry, g.ww, ry * 2), p);
+  }
+  c.restore();
+}
+
+/** the layers in the two rockets of a pour at progress p (part layers moving from a to b) */
+function pourRuns(an: PourAnim, p: number): [Run[], Run[]] {
+  'worklet';
+  const pp = Math.max(0, Math.min(1, (p - 0.25) / 0.45));
+  const runs = (t: Tube) => {
+    const r: Run[] = [];
+    for (const c of t) { const last = r[r.length - 1]; if (last && last.c === c) last.v += 1; else r.push({ c, v: 1 }); }
+    return r;
+  };
+  const ra = runs(an.before[an.a]);
+  ra[ra.length - 1].v -= an.m * pp;
+  if (ra[ra.length - 1].v <= 1e-3) ra.pop();
+  const rb = runs(an.before[an.b]);
+  if (pp > 0) { const top = rb[rb.length - 1]; if (top && top.c === an.c) top.v += an.m * pp; else rb.push({ c: an.c, v: an.m * pp }); }
+  return [ra, rb];
+}
+
+/**
+ * A pour, drawn by Skia on the UI thread (2026-12-07: smooth games): the rocket flies over the target, tilts, pours and
+ * flies back; the target's fuel rises under the stream. Nothing re-renders on the app thread while it plays.
+ */
+function drawPour(c: SkCanvas, an: PourAnim, p: number, slots: Slot[], S: number, k: number, lifted: number, img: SkImage, L: Looks) {
+  'worklet';
+  const sa = slots[an.a], sb = slots[an.b];
+  const { w, h } = sa;
+  const g = geo(w, h);
+  const [ra, rb] = pourRuns(an, p);
+  // the target first: its whole fuel over its standing picture
+  drawFuel(c, sb.x + sb.w / 2, sb.y + sb.h / 2, 0, sb.w, sb.h, rb, L);
+  const home = { cx: sa.x + w / 2, cy: sa.y + h / 2 + lifted };
+  const tcx = sb.x + sb.w / 2;
+  const dir = tcx < S / 2 ? -1 : 1;
+  const vb = an.before[an.a].length;
+  const remain = an.after[an.a].length;
+  const a0 = Math.min(124, 102 + (CAP - vb) * 6);
+  const ang0 = dir * a0;
+  const angP = dir * Math.min(134, a0 + (vb - remain) * 5);
+  const LX = dir * g.ww * 0.4, LY = -h / 2;
+  const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+  const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+  const target = (deg: number) => {
+    const r = (deg * Math.PI) / 180, cs = Math.cos(r), sn = Math.sin(r);
+    const mx = tcx, my = sb.y - sb.w * 0.32;
+    return { cx: mx - (LX * cs - LY * sn), cy: my - (LX * sn + LY * cs) };
+  };
+  let ang = 0, cx = home.cx, cy = home.cy;
+  if (p < 0.25) { const q = ease(p / 0.25); ang = ang0 * q; const T = target(ang0); cx = lerp(home.cx, T.cx, q); cy = lerp(home.cy, T.cy, q); }
+  else if (p < 0.7) { const q = (p - 0.25) / 0.45; ang = lerp(ang0, angP, ease(q)); const T = target(ang); cx = T.cx; cy = T.cy; }
+  else { const q = ease((p - 0.7) / 0.3); const T = target(angP); ang = angP * (1 - q); cx = lerp(T.cx, home.cx, q); cy = lerp(T.cy, sa.y + h / 2, q); }
+  // the rocket picture
+  const iw = (ART.w * w) / ART.bodyW, ih = (ART.h * w) / ART.bodyW;
+  c.save();
+  c.translate(cx, cy);
+  c.rotate(ang, 0, 0);
+  c.drawImageRect(img, Skia.XYWHRect(0, 0, img.width(), img.height()), Skia.XYWHRect(-iw / 2, -ih / 2, iw, ih), Skia.Paint());
+  c.restore();
+  // the stream from the lip down to the fuel in the target
+  if (p > 0.25 && p < 0.72) {
+    const q = (p - 0.25) / 0.47;
+    const r = (ang * Math.PI) / 180, cs = Math.cos(r), sn = Math.sin(r);
+    const mx = cx + (LX * cs - LY * sn), my = cy + (LX * sn + LY * cs);
+    const gb = geo(sb.w, sb.h);
+    const filled = an.before[an.b].length + an.m * Math.min(1, Math.max(0, q));
+    const lvB = sb.y + gb.wy + gb.wh - filled * gb.L;
+    const sw = Math.max(0.5, g.ww * 0.26 * (q < 0.08 ? q / 0.08 : q > 0.92 ? (1 - q) / 0.08 : 1));
+    const top = q > 0.9 ? lerp(my, lvB, (q - 0.9) / 0.1) : my;
+    const bot = q < 0.12 ? lerp(my, lvB, q / 0.12) : lvB;
+    const path = Skia.Path.Make();
+    path.moveTo(mx, top);
+    path.quadTo(tcx, top, tcx, Math.min(top + 6 * k, bot));
+    path.lineTo(tcx, bot);
+    const st = Skia.Paint();
+    st.setAntiAlias(true);
+    st.setStyle(1);
+    st.setStrokeCap(1);
+    st.setStrokeWidth(sw);
+    st.setColor(Skia.Color(L.col[an.c]));
+    c.drawPath(path, st);
+    const sp = Skia.Paint();
+    sp.setAntiAlias(true);
+    sp.setColor(Skia.Color(L.splash[an.c]));
+    sp.setAlphaf(0.8);
+    c.drawOval(Skia.XYWHRect(tcx - gb.ww * 0.3, lvB - 2 * k, gb.ww * 0.6, 4 * k), sp);
+  }
+  drawFuel(c, cx, cy, ang, w, h, ra, L);
 }
 
 /**
@@ -187,9 +348,6 @@ type Props = {
   onTap: (i: number) => void;
 };
 
-const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
-const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 let boardCount = 0;
 
 export function Board({ k, size, level, tubes, selected, anim, onAnimEnd, glow, shake, locked, onTap }: Props) {
@@ -197,41 +355,46 @@ export function Board({ k, size, level, tubes, selected, anim, onAnimEnd, glow, 
   const [uid] = useState(() => `fu${++boardCount}`);
   const slots = layoutTubes(S, tubes.length, k);
   const w = slots[0]?.w ?? 40;
-  // pour animation: one frame per screen refresh while a pour plays
-  const [now, setNow] = useState(0);
-  const raf = useRef<number | null>(null);
+  // a pour plays on the UI thread (drawPour); the app thread only hears when it ends
   const endRef = useRef(onAnimEnd);
   endRef.current = onAnimEnd;
-  useEffect(() => {
-    if (!anim) return;
-    const tick = () => {
-      const t = Date.now();
-      setNow(t);
-      if (t - anim.at >= anim.ms) { raf.current = null; endRef.current(); return; }
-      raf.current = requestAnimationFrame(tick);
-    };
-    raf.current = requestAnimationFrame(tick);
-    return () => { if (raf.current !== null) cancelAnimationFrame(raf.current); };
-  }, [anim]);
+  const ended = useCallback(() => endRef.current(), []);
+  const img = useSkImages(useMemo(() => ({ rocket: ROCKET }), []));
+  const looks = useMemo(() => looksOf(level.colors), [level.colors]);
+  const pour = useSharedValue<{ an: PourAnim; t0: number; done: boolean } | null>(null);
+  useEffect(() => { pour.value = anim ? { an: anim, t0: -1, done: false } : null; }, [anim]); // eslint-disable-line react-hooks/exhaustive-deps
+  const empty = useMemo(() => { const r = Skia.PictureRecorder(); r.beginRecording(Skia.XYWHRect(0, 0, 1, 1)); return r.finishRecordingAsPicture(); }, []);
+  const pic = useSharedValue<SkPicture>(empty);
+  const drawn = useSharedValue(false);
+  const lifted = -0.4 * w;
+  const rocketImg = img?.rocket ?? null;
+  const onFrame = useCallback((fi: { timestamp: number }) => {
+    'worklet';
+    const cur = pour.value;
+    if (!cur || !rocketImg) {
+      if (drawn.value) { drawn.value = false; pic.value = empty; }
+      return;
+    }
+    if (cur.t0 < 0) cur.t0 = fi.timestamp;
+    const p = Math.min(1, (fi.timestamp - cur.t0) / cur.an.ms);
+    const rec = Skia.PictureRecorder();
+    const c = rec.beginRecording(Skia.XYWHRect(-S, -S, S * 3, S * 3));
+    // the last frame stays (rocket home, target filled) until the board shows the new fuel itself
+    drawPour(c, cur.an, p, slots, S, k, lifted, rocketImg, looks);
+    pic.value = rec.finishRecordingAsPicture();
+    drawn.value = true;
+    if (p >= 1 && !cur.done) { cur.done = true; scheduleOnRN(ended); }
+  }, [S, k, w, rocketImg, looks, tubes.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFrameCallback(onFrame);
 
-  const p = anim ? clamp((Math.max(now, anim.at) - anim.at) / anim.ms) : 0;
-  // fuel in every capsule this frame (during a pour: part layers moving from a to b)
-  const pp = anim ? clamp((p - 0.25) / 0.45) : 0;
   const runsNow: Run[][] = (anim ? anim.before : tubes).map((t) => runsOf(t));
-  if (anim) {
-    const ra = runsNow[anim.a];
-    ra[ra.length - 1].v -= anim.m * pp;
-    if (ra[ra.length - 1].v <= 1e-3) ra.pop();
-    const rb = runsNow[anim.b];
-    if (pp > 0) { const top = rb[rb.length - 1]; if (top && top.c === anim.c) top.v += anim.m * pp; else rb.push({ c: anim.c, v: anim.m * pp }); }
-  }
-  const shown = anim && p >= 1 ? anim.after : tubes;
+  const shown = tubes;
 
   return (
     <View style={{ width: S, height: S, borderRadius: 22 * k, backgroundColor: '#FFFFFF', padding: 9 * k, boxShadow: `0px ${4 * k}px ${14 * k}px rgba(90,52,32,0.14)` }}>
       <View style={{ position: 'absolute', left: 9 * k, top: 9 * k, right: 9 * k, bottom: 9 * k, borderRadius: 14 * k, backgroundColor: BG }} />
       {slots.map((sl, i) => {
-        const moving = anim && anim.a === i && p < 1;
+        const moving = anim && anim.a === i;
         const full = isFull(shown[i]);
         return (
           <TubeSpot
@@ -250,7 +413,9 @@ export function Board({ k, size, level, tubes, selected, anim, onAnimEnd, glow, 
           </TubeSpot>
         );
       })}
-      {anim && p < 1 ? <Flying uid={uid} k={k} S={S} slots={slots} anim={anim} p={p} runs={runsNow[anim.a]} colors={level.colors} lifted={-0.4 * w} /> : null}
+      <Canvas pointerEvents="none" style={{ pointerEvents: 'none', position: 'absolute', left: 0, top: 0, width: S, height: S, overflow: 'visible' }}>
+        <Picture picture={pic} />
+      </Canvas>
     </View>
   );
 }
@@ -285,60 +450,6 @@ function TubeSpot({ k, sl, up, hidden, glow, shakeAt, onPress, face, faceColor, 
         </View>
       ) : null}
       <Pressable accessibilityRole="button" onPress={onPress} style={{ position: 'absolute', left: sl.x - sl.w * 0.15, top: sl.y - sl.w * 0.5, width: sl.w * 1.3, height: sl.h + sl.w * 0.5 }} />
-    </>
-  );
-}
-
-/** The capsule that is pouring: flies over the target, tilts, pours, flies back. Drawn over the whole board. */
-function Flying({ uid, k, S, slots, anim, p, runs, colors, lifted }: { uid: string; k: number; S: number; slots: Slot[]; anim: PourAnim; p: number; runs: Run[]; colors: string[]; lifted: number }) {
-  const sa = slots[anim.a], sb = slots[anim.b];
-  const { w, h } = sa;
-  const g = geo(w, h);
-  const home = { cx: sa.x + w / 2, cy: sa.y + h / 2 + lifted };
-  const tcx = sb.x + sb.w / 2;
-  // the capsule leans toward the side with more room
-  const dir = tcx < S / 2 ? -1 : 1;
-  const vb = anim.before[anim.a].length;
-  const remain = anim.after[anim.a].length;
-  const a0 = Math.min(124, 102 + (CAP - vb) * 6);
-  const ang0 = dir * a0;
-  const angP = dir * Math.min(134, a0 + (vb - remain) * 5);
-  const LX = dir * g.ww * 0.4, LY = -h / 2;
-  const target = (deg: number) => {
-    const r = (deg * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r);
-    const mx = tcx, my = sb.y - sb.w * 0.32;
-    return { cx: mx - (LX * c - LY * s), cy: my - (LX * s + LY * c) };
-  };
-  let ang = 0, cx = home.cx, cy = home.cy;
-  if (p < 0.25) { const q = ease(p / 0.25); ang = ang0 * q; const T = target(ang0); cx = lerp(home.cx, T.cx, q); cy = lerp(home.cy, T.cy, q); }
-  else if (p < 0.7) { const q = (p - 0.25) / 0.45; ang = lerp(ang0, angP, ease(q)); const T = target(ang); cx = T.cx; cy = T.cy; }
-  else { const q = ease((p - 0.7) / 0.3); const T = target(angP); ang = angP * (1 - q); cx = lerp(T.cx, home.cx, q); cy = lerp(T.cy, sa.y + h / 2, q); }
-  // the stream from the lip down to the fuel in the target
-  let stream: React.ReactNode = null;
-  if (p > 0.25 && p < 0.72) {
-    const q = (p - 0.25) / 0.47;
-    const r = (ang * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r);
-    const mx = cx + (LX * c - LY * s), my = cy + (LX * s + LY * c);
-    const gb = geo(sb.w, sb.h);
-    const filled = anim.before[anim.b].length + anim.m * clamp(q);
-    const lvB = sb.y + gb.wy + gb.wh - filled * gb.L;
-    const sw = Math.max(0.5, g.ww * 0.26 * (q < 0.08 ? q / 0.08 : q > 0.92 ? (1 - q) / 0.08 : 1));
-    const top = q > 0.9 ? lerp(my, lvB, (q - 0.9) / 0.1) : my;
-    const bot = q < 0.12 ? lerp(my, lvB, q / 0.12) : lvB;
-    stream = (
-      <>
-        <Path d={`M${mx} ${top} Q${tcx} ${top} ${tcx} ${Math.min(top + 6 * k, bot)} L${tcx} ${bot}`} stroke={colors[anim.c]} strokeWidth={sw} strokeLinecap="round" fill="none" />
-        <Ellipse cx={tcx} cy={lvB} rx={gb.ww * 0.3} ry={2 * k} fill={mix(colors[anim.c], 0.3)} opacity={0.8} />
-      </>
-    );
-  }
-  return (
-    <>
-      <RocketArt cx={cx} cy={cy} w={w} ang={ang} />
-      <Svg width={S} height={S} style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible' }} pointerEvents="none">
-        {stream}
-        {fuelParts(`${uid}fly`, cx, cy, ang, w, h, runs, colors)}
-      </Svg>
     </>
   );
 }

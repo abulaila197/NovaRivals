@@ -22,7 +22,8 @@ import { canPour, freePours, fullColours, isFull, isSolved, pour, pourAmount, ru
 /** Fuel Up's helpers (Yazan 2026-12-02). */
 export const FUEL_HELPERS: HelperId[] = ['reveal', 'undo', 'extra'];
 /** one pour on screen */
-const POUR_MS = 950;
+/** screenshot builds: ?pour=8 plays pours 8 times slower (to see one) */
+const POUR_MS = 950 * (process.env.EXPO_PUBLIC_SHOTS === '1' && typeof location !== 'undefined' ? Number(new URLSearchParams(location.search).get('pour')) || 1 : 1);
 
 export type FuelPlayProps = GamePlayProps<FuelLevel> & {
   hideHelpers?: boolean;

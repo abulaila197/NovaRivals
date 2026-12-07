@@ -1,8 +1,10 @@
 import { Image } from 'expo-image';
-import { memo, useEffect, useRef, useState } from 'react';
-import { View, type GestureResponderEvent } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
-import Svg, { Circle, Line, Polyline, Rect } from 'react-native-svg';
+import { Canvas, Picture, Skia } from '@shopify/react-native-skia';
+import { memo, useCallback, useEffect, useMemo, useRef } from 'react';
+import { View } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, { Easing, useAnimatedStyle, useDerivedValue, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { FACES } from '@/features/characters/faces';
 import { StampPop } from '@/features/game/StampPop';
 import { type StarLevel } from './levels';
@@ -39,27 +41,15 @@ type Props = {
  * Each pair of faces sits on a full circle of its character's colour. Trails are thick rounded lines in that colour, and
  * the tiles they cover take one even, solid tint of it drawn over the grid lines, so a trail that folds back and forth
  * reads as one smooth band (Yazan 2026-12-06: no halo, no light cuts between parallel strands).
+ * Since 2026-12-07 (smooth games) the grid, tints and trails are one Skia picture redrawn on the UI thread only when
+ * they change, and the finger is read there too: the trail's live end follows it with no app-thread work, and the game
+ * hears only when the finger enters a new tile.
  */
 export function Board({ k, size, level, paths, linked, head, pulseEmpty, locked, onDown, onMove, onUp }: Props) {
   const { n } = level;
   const pad = boardPad(k, n);
   const inn = size - pad * 2;
   const t = inn / n;
-  const ref = useRef<View>(null);
-  const origin = useRef({ x: 0, y: 0 });
-  const down = useRef(false);
-  // the finger's spot on the grid, for the short line from the trail's end to the finger (only that line redraws)
-  const finger = useRef<((p: { x: number; y: number } | null) => void) | null>(null);
-  const fingerAt = (e: GestureResponderEvent) => finger.current?.({ x: e.nativeEvent.pageX - origin.current.x - pad, y: e.nativeEvent.pageY - origin.current.y - pad });
-  const measure = () => ref.current?.measureInWindow((x, y) => { origin.current = { x, y }; });
-  const cellAt = (e: GestureResponderEvent): number | null => {
-    const x = e.nativeEvent.pageX - origin.current.x - pad;
-    const y = e.nativeEvent.pageY - origin.current.y - pad;
-    const c = Math.floor(x / t);
-    const r = Math.floor(y / t);
-    if (r < 0 || c < 0 || r >= n || c >= n) return null;
-    return r * n + c;
-  };
   const cx = (i: number) => (i % n) * t + t / 2;
   const cy = (i: number) => Math.floor(i / n) * t + t / 2;
   const owner = new Array<number>(n * n).fill(-1);
@@ -68,44 +58,120 @@ export function Board({ k, size, level, paths, linked, head, pulseEmpty, locked,
   level.ends.forEach(([a, b], j) => { faceAt.set(a, j); faceAt.set(b, j); });
   const w = t * 0.4;
 
+  // what the Skia board draws: the board's state comes from the game; the finger is read on the UI thread
+  const pathsSV = useSharedValue<number[][]>(paths);
+  const headSV = useSharedValue<{ k: number; cell: number } | null>(head);
+  const finger = useSharedValue<{ x: number; y: number } | null>(null);
+  useEffect(() => { pathsSV.value = paths; }, [paths]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { headSV.value = head; }, [head?.k, head?.cell]); // eslint-disable-line react-hooks/exhaustive-deps
+  const colors = level.colors;
+  const tints = useMemo(() => colors.map(tintOf), [colors]);
+  const lineW = Math.max(1, 1.5 * k);
+  const picture = useDerivedValue(() => {
+    const rec = Skia.PictureRecorder();
+    const c = rec.beginRecording(Skia.XYWHRect(0, 0, inn, inn));
+    const p = Skia.Paint();
+    p.setAntiAlias(true);
+    p.setColor(Skia.Color(GRID_LINE));
+    for (let i = 1; i < n; i++) { c.drawRect(Skia.XYWHRect(i * t - lineW / 2, 0, lineW, inn), p); c.drawRect(Skia.XYWHRect(0, i * t - lineW / 2, inn, lineW), p); }
+    const ps = pathsSV.value;
+    // tiles a trail covers take an even tint of its colour, over the grid lines (a hair bigger: no seams)
+    for (let j = 0; j < ps.length; j++) {
+      p.setColor(Skia.Color(tints[j]));
+      for (const cell of ps[j]) c.drawRect(Skia.XYWHRect((cell % n) * t - 0.5, Math.floor(cell / n) * t - 0.5, t + 1, t + 1), p);
+    }
+    const hd = headSV.value;
+    if (hd) {
+      p.setColor(Skia.Color(colors[hd.k]));
+      p.setAlphaf(0.25);
+      c.drawCircle((hd.cell % n) * t + t / 2, Math.floor(hd.cell / n) * t + t / 2, t * 0.62, p);
+      p.setAlphaf(1);
+    }
+    const st = Skia.Paint();
+    st.setAntiAlias(true);
+    st.setStyle(1);
+    st.setStrokeWidth(w);
+    st.setStrokeCap(1);
+    st.setStrokeJoin(1);
+    for (let j = 0; j < ps.length; j++) {
+      const q = ps[j];
+      if (q.length < 2) continue;
+      const path = Skia.Path.Make();
+      path.moveTo((q[0] % n) * t + t / 2, Math.floor(q[0] / n) * t + t / 2);
+      for (let i = 1; i < q.length; i++) path.lineTo((q[i] % n) * t + t / 2, Math.floor(q[i] / n) * t + t / 2);
+      st.setColor(Skia.Color(colors[j]));
+      c.drawPath(path, st);
+    }
+    // the live end of the trail: a short line from the last tile toward the finger (never longer than a tile)
+    const f = finger.value;
+    if (hd && f) {
+      const x = (hd.cell % n) * t + t / 2, y = Math.floor(hd.cell / n) * t + t / 2;
+      let dx = Math.min(inn, Math.max(0, f.x)) - x;
+      let dy = Math.min(inn, Math.max(0, f.y)) - y;
+      if (Math.abs(dx) >= Math.abs(dy)) dy = 0; else dx = 0;
+      const len = Math.hypot(dx, dy);
+      if (len >= 2) {
+        const s2 = Math.min(1, (t * 0.9) / len);
+        st.setColor(Skia.Color(colors[hd.k]));
+        c.drawLine(x, y, x + dx * s2, y + dy * s2, st);
+      }
+    }
+    return rec.finishRecordingAsPicture();
+  });
+
+  // the finger on the UI thread: the game only hears when it enters a new tile
+  const live = useRef({ onDown, onMove, onUp });
+  live.current = { onDown, onMove, onUp };
+  const jsDown = useCallback((c: number) => live.current.onDown(c), []);
+  const jsMove = useCallback((c: number) => live.current.onMove(c), []);
+  const jsUp = useCallback(() => live.current.onUp(), []);
+  const down = useSharedValue(false);
+  const lastCell = useSharedValue(-1);
+  const pan = useMemo(() => {
+    const cellOf = (x: number, y: number) => {
+      'worklet';
+      const c = Math.floor(x / t), r = Math.floor(y / t);
+      return r < 0 || c < 0 || r >= n || c >= n ? -1 : r * n + c;
+    };
+    return Gesture.Pan()
+      .minDistance(0)
+      .maxPointers(1)
+      .shouldCancelWhenOutside(false)
+      .enabled(!locked)
+      .onBegin((e) => {
+        const x = e.x - pad, y = e.y - pad;
+        const c = cellOf(x, y);
+        down.value = c >= 0;
+        lastCell.value = c;
+        finger.value = { x, y };
+        if (c >= 0) scheduleOnRN(jsDown, c);
+      })
+      .onUpdate((e) => {
+        const x = e.x - pad, y = e.y - pad;
+        finger.value = { x, y };
+        const c = cellOf(x, y);
+        if (c < 0 || c === lastCell.value) return;
+        lastCell.value = c;
+        if (!down.value) { down.value = true; scheduleOnRN(jsDown, c); return; }
+        scheduleOnRN(jsMove, c);
+      })
+      .onFinalize(() => {
+        finger.value = null;
+        if (down.value) scheduleOnRN(jsUp);
+        down.value = false;
+      });
+  }, [n, t, pad, locked]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
+    <GestureDetector gesture={pan}>
     <View
-      ref={ref}
       testID="board"
-      onLayout={measure}
-      onStartShouldSetResponder={() => !locked}
-      onMoveShouldSetResponder={() => !locked}
-      onResponderTerminationRequest={() => false}
-      onResponderGrant={(e) => {
-        measure();
-        const c = cellAt(e);
-        down.current = c !== null;
-        if (c !== null) onDown(c);
-        fingerAt(e);
-      }}
-      onResponderMove={(e) => {
-        fingerAt(e);
-        if (!down.current) { const c = cellAt(e); if (c !== null) { down.current = true; onDown(c); } return; }
-        const c = cellAt(e);
-        if (c !== null) onMove(c);
-      }}
-      onResponderRelease={() => { finger.current?.(null); if (down.current) onUp(); down.current = false; }}
-      onResponderTerminate={() => { finger.current?.(null); if (down.current) onUp(); down.current = false; }}
       style={{ width: size, height: size, borderRadius: 22 * k, backgroundColor: '#FFFFFF', padding: pad, ...NO_SELECT, boxShadow: `0px ${6 * k}px ${18 * k}px rgba(90,52,32,0.16)` }}
     >
       <View pointerEvents="none" style={{ width: inn, height: inn, borderRadius: 12 * k, overflow: 'hidden', backgroundColor: GRID_BG }}>
-        <Svg width={inn} height={inn}>
-          <Grid n={n} t={t} inn={inn} k={k} />
-          {/* tiles a trail covers take an even tint of its colour, over the grid lines */}
-          <Tints own={owner.join(',')} n={n} t={t} colors={level.colors} />
-          {head ? <Circle cx={cx(head.cell)} cy={cy(head.cell)} r={t * 0.62} fill={level.colors[head.k]} opacity={0.25} /> : null}
-          {paths.map((p, j) =>
-            p.length > 1 ? (
-              <Trail key={`p${j}`} pts={p.map((c) => `${cx(c)},${cy(c)}`).join(' ')} color={level.colors[j]} w={w} />
-            ) : null,
-          )}
-        </Svg>
-        {head ? <FingerTail bind={finger} x={cx(head.cell)} y={cy(head.cell)} t={t} w={w} inn={inn} color={level.colors[head.k]} /> : null}
+        <Canvas pointerEvents="none" style={{ pointerEvents: 'none', position: 'absolute', left: 0, top: 0, width: inn, height: inn }}>
+          <Picture picture={picture} />
+        </Canvas>
         {pulseEmpty ? owner.map((o, i) => (o < 0 && !faceAt.has(i) ? <EmptyPulse key={`e${i}`} x={(i % n) * t} y={Math.floor(i / n) * t} t={t} /> : null)) : null}
         {/* the faces on a full circle of the character's colour; a linked pair's faces pop like Moon Camp's stamps */}
         {[...faceAt.entries()].map(([i, j]) => (
@@ -113,6 +179,7 @@ export function Board({ k, size, level, paths, linked, head, pulseEmpty, locked,
         ))}
       </View>
     </View>
+    </GestureDetector>
   );
 }
 
@@ -121,50 +188,6 @@ const tintOf = (c: string) => {
   const h = (x: string, i: number) => parseInt(x.slice(1 + i * 2, 3 + i * 2), 16);
   return `#${[0, 1, 2].map((i) => Math.round(h(GRID_BG, i) + (h(c, i) - h(GRID_BG, i)) * 0.16).toString(16).padStart(2, '0')).join('')}`;
 };
-
-const Tints = memo(function Tints({ own, n, t, colors }: { own: string; n: number; t: number; colors: string[] }) {
-  const fill = colors.map(tintOf);
-  // a hair bigger than the tile so neighbours of the same colour meet without a seam
-  return <>{own.split(',').map((v, i) => (v !== '-1' ? <Rect key={`t${i}`} x={(i % n) * t - 0.5} y={Math.floor(i / n) * t - 0.5} width={t + 1} height={t + 1} fill={fill[+v]} /> : null))}</>;
-});
-
-const Grid = memo(function Grid({ n, t, inn, k }: { n: number; t: number; inn: number; k: number }) {
-  const sw = Math.max(1, 1.5 * k);
-  return (
-    <>
-      {Array.from({ length: n - 1 }, (_, i) => <Line key={`v${i}`} x1={(i + 1) * t} y1={0} x2={(i + 1) * t} y2={inn} stroke={GRID_LINE} strokeWidth={sw} />)}
-      {Array.from({ length: n - 1 }, (_, i) => <Line key={`h${i}`} x1={0} y1={(i + 1) * t} x2={inn} y2={(i + 1) * t} stroke={GRID_LINE} strokeWidth={sw} />)}
-    </>
-  );
-});
-
-/**
- * The live end of the trail: a short line from the last tile to the finger, so the trail follows the finger smoothly
- * between tiles (it is never longer than one tile and stays on the board). Only this redraws while the finger moves.
- */
-function FingerTail({ bind, x, y, t, w, inn, color }: { bind: { current: ((p: { x: number; y: number } | null) => void) | null }; x: number; y: number; t: number; w: number; inn: number; color: string }) {
-  const [p, setP] = useState<{ x: number; y: number } | null>(null);
-  useEffect(() => { bind.current = setP; return () => { bind.current = null; }; }, [bind]);
-  if (!p) return null;
-  let dx = Math.min(inn, Math.max(0, p.x)) - x;
-  let dy = Math.min(inn, Math.max(0, p.y)) - y;
-  // trails only go up/down/left/right: the line follows the finger's main direction
-  if (Math.abs(dx) >= Math.abs(dy)) dy = 0; else dx = 0;
-  const len = Math.hypot(dx, dy);
-  if (len < 2) return null;
-  const s = Math.min(1, (t * 0.9) / len);
-  return (
-    <Svg pointerEvents="none" width={inn} height={inn} style={{ position: 'absolute', left: 0, top: 0 }}>
-      <Line x1={x} y1={y} x2={x + dx * s} y2={y + dy * s} stroke={color} strokeWidth={w} strokeLinecap="round" />
-    </Svg>
-  );
-}
-
-const Trail = memo(function Trail({ pts, color, w }: { pts: string; color: string; w: number }) {
-  return (
-    <Polyline points={pts} fill="none" stroke={color} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />
-  );
-});
 
 const Face = memo(function Face({ x, y, r, color, face, pop }: { x: number; y: number; r: number; color: string; face: number; pop: boolean }) {
   const disc = (
