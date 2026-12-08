@@ -1,10 +1,9 @@
 import { Image } from 'expo-image';
 import { View } from 'react-native';
-import { Text } from '@/components/AppText';
 import Svg, { Path } from 'react-native-svg';
 import { SPRITES } from './sprites';
 
-/** A white card with the Flow meteors, one cut in two by the blade, and the 0:45 round clock (Yazan 2026-12-06, card A). */
+/** A white card with the Flow meteors, one cut in two by the blade (Yazan 2026-12-06, card A; the clock badge removed 2026-12-08). */
 export function SlashCardArt({ k, size }: { k: number; size: number }) {
   const m = size * 0.4;
   const rock = (name: string, x: number, y: number, z: number, rot: number) => (
@@ -23,9 +22,6 @@ export function SlashCardArt({ k, size }: { k: number; size: number }) {
           <Path d={`M${S * 0.08} ${S * 0.92} Q${S * 0.45} ${S * 0.62} ${S * 0.94} ${S * 0.42} L${S * 0.92} ${S * 0.47} Q${S * 0.47} ${S * 0.68} ${S * 0.08} ${S * 0.92} Z`} fill="#A8E8F5" fillOpacity={0.6} />
           <Path d={`M${S * 0.08} ${S * 0.92} Q${S * 0.45} ${S * 0.64} ${S * 0.94} ${S * 0.43} L${S * 0.93} ${S * 0.455} Q${S * 0.46} ${S * 0.66} ${S * 0.08} ${S * 0.92} Z`} fill="#FFFFFF" />
         </Svg>
-        <View style={{ position: 'absolute', top: S * 0.05, alignSelf: 'center', backgroundColor: '#3A1E10', borderRadius: 12 * k, paddingHorizontal: 9 * k, paddingVertical: 1 * k }}>
-          <Text numberOfLines={1} style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 13 * k, lineHeight: 18 * k, color: '#FFFFFF' }}>0:45</Text>
-        </View>
       </View>
     </View>
   );
