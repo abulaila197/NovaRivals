@@ -1,10 +1,16 @@
 /**
- * Store and ad keys. Empty = not made yet (Yazan makes the AdMob app and the RevenueCat project at store setup).
- * - AdMob: real rewarded units ("Game reward", Yazan 2026-12-03); dev builds still play Google's test ad.
+ * Store and ad keys.
+ * - Unity LevelPlay (Yazan 2026-12-08): app keys + the rewarded ad unit of each app ("Rewarded", no capping;
+ *   the app caps ads itself). Test ads: switch on test mode for the app in the LevelPlay dashboard.
  * - RevenueCat: public SDK keys of the Nova Rivals project (Yazan 2026-12-03).
- * The AdMob APP ids live in app.json (react-native-google-mobile-ads plugin).
+ * The AdMob app ids in app.json only serve Google's consent form now (no AdMob ads).
  */
-export const AD_UNITS = { android: 'ca-app-pub-3390074715930067/8362911916', ios: 'ca-app-pub-3390074715930067/8171340222' };
+export const LEVELPLAY = {
+  android: '2a587bac5',
+  ios: '2a587f44d',
+  rewardedAndroid: 'teb2zp878lnyc0vr',
+  rewardedIos: '1gxti403ui0v0751',
+};
 export const RC_KEYS = { android: 'goog_rYikgPDUamOnNGiBZGGdAxHTMZi', ios: 'appl_OnhqKVRJSknuLHjeumOVVXJqGHS' };
 /** RevenueCat entitlement that the Unlimited Sparks subscription grants */
 export const UNLIMITED_ENTITLEMENT = 'unlimited';

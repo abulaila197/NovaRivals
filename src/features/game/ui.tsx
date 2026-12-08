@@ -157,7 +157,7 @@ export function BarLoader({ k, ms }: { k: number; ms: number }) {
 }
 
 /**
- * Plays one rewarded ad (AdMob on phones; a short pretend ad on the web build). A line loader shows while it loads.
+ * Plays one rewarded ad (Unity LevelPlay on phones; a short pretend ad on the web build). A line loader shows while it loads.
  * onDone(true) only when the ad was watched to the end, so the reward is given only then; closed early = false.
  * When no ad can load, the player is told so and onDone(false) follows their OK.
  */

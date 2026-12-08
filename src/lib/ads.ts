@@ -1,5 +1,5 @@
 /**
- * Rewarded ads on the web build (testing only): no AdMob there, so a short pretend ad always pays out.
+ * Rewarded ads on the web build (testing only): no ad SDK there, so a short pretend ad always pays out.
  * The phone version is ads.native.ts.
  */
 export async function initAds(): Promise<void> {}
