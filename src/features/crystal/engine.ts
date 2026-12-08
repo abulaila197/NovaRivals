@@ -15,7 +15,10 @@ export const NPART = 150;
 /** n: a countdown meteor's number (drawn on its badge) */
 export type Look = { spr: string; face?: CharId; glow?: boolean; n?: number; w: number; h: number } | null;
 /** which ice frame shows for `left` layers (3 = not hit yet: frame 0, the clean one) */
-export const iceFrame = (left: number) => Math.min(2, Math.max(0, 3 - left));
+export const iceFrame = (left: number) => {
+  'worklet';
+  return Math.min(2, Math.max(0, 3 - left));
+};
 type V = { x: number; y: number; sx: number; sy: number; a: number; r: number };
 type Ease = (u: number) => number;
 const lin: Ease = (u) => u;
@@ -261,14 +264,24 @@ export class Engine {
       case 'pop': {
         const A = this.byId.get(e.id);
         const [x, y] = this.xy(e.cell);
+        // a plain crystal breaks into pieces of its own picture (Yazan 2026-12-08, look C)
+        const breaks = !!A && !!A.look && /^g\d$/.test(A.look.spr);
+        const spr = breaks && A && A.look ? A.look.spr : undefined;
         if (A) {
-          A.segs.push({ t0: t, t1: t + 0.07, to: { sx: 1.22, sy: 1.22 }, ease: outQ });
-          A.segs.push({ t0: t + 0.07, t1: t + T.pop, to: { sx: 0.1, sy: 0.1, a: 0 }, ease: inQ });
-          A.killAt = t + T.pop;
+          if (breaks) {
+            A.segs.push({ t0: t, t1: t + 0.06, to: { sx: 1.14, sy: 1.14 }, ease: outQ });
+            A.segs.push({ t0: t + 0.06, t1: t + 0.07, to: { a: 0 }, ease: lin });
+            A.killAt = t + 0.07;
+          } else {
+            A.segs.push({ t0: t, t1: t + 0.07, to: { sx: 1.22, sy: 1.22 }, ease: outQ });
+            A.segs.push({ t0: t + 0.07, t1: t + T.pop, to: { sx: 0.1, sy: 0.1, a: 0 }, ease: inQ });
+            A.killAt = t + T.pop;
+          }
           this.byId.delete(e.id);
         }
         const col = e.c >= 0 ? GEM_HEX[e.c] : e.c === -3 ? '#C98B5A' : '#FFE27A';
-        this.vis(t + 0.06, () => this.burst(x, y, col, e.sp ? 14 : 8, e.sp ? 1.2 : 0.9));
+        if (spr) this.vis(t + 0.06, () => this.breakApart(x, y, spr));
+        else this.vis(t + 0.06, () => this.burst(x, y, col, e.sp ? 14 : 8, e.sp ? 1.2 : 0.9));
         if (e.big || e.sp) this.flash(x, y, t, 1.4);
         // a light twinkle where a matched crystal was (Yazan 2026-12-06: light motion on every match)
         else this.sparkle(x, y, t + 0.08, 0.75);
@@ -632,7 +645,24 @@ export class Engine {
     s.segs.push({ t0: t, t1: t + 0.15, to: { sx: size, sy: size, r: 0.6 }, ease: outQ });
     s.segs.push({ t0: t + 0.15, t1: t + 0.4, to: { a: 0, sx: size * 0.6, sy: size * 0.6 }, ease: lin });
   }
-  /** shards flying out of a pop */
+  /** a crystal's picture breaks into 4 jagged pieces that fly apart and fall, spinning, with two tiny glints */
+  breakApart(x: number, y: number, spr: string) {
+    const S = this.S;
+    const t0 = this.curT ?? this.now;
+    const out: Shard[] = [];
+    const dirs = [[-0.35, -1], [1, -0.45], [0.4, 1], [-1, 0.35]];
+    for (let k = 0; k < 4; k++) {
+      const [dx, dy] = dirs[k];
+      const v = S * (0.9 + Math.random() * 0.5);
+      out.push({ x, y, vx: dx * v, vy: dy * v * 0.7 - S * 1.6, s: S * 0.6, t0, life: 0.55 + Math.random() * 0.1, c: '#FFFFFF', f: 5, spr, pc: k, w: (k % 2 ? 1 : -1) * (90 + Math.random() * 120), g: 0.8 });
+    }
+    for (let k = 0; k < 2; k++) {
+      const a = k * Math.PI + 0.4;
+      out.push({ x: x + Math.cos(a) * S * 0.3, y: y + Math.sin(a) * S * 0.3, vx: Math.cos(a) * S * 0.6, vy: Math.sin(a) * S * 0.6 - S * 0.6, s: S * 0.16, t0: t0 + 0.03 * k, life: 0.36, c: '#FFFFFF', f: 3, g: 0 });
+    }
+    this.ui.push({ k: 'shards', items: out });
+  }
+  /** shards flying out of a pop (specials, crates, ice, goo...) */
   burst(x: number, y: number, col: string, n: number, power: number) {
     const S = this.S;
     const t0 = this.curT ?? this.now;

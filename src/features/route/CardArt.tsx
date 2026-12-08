@@ -23,7 +23,7 @@ export function RouteCardArt({ k, size }: { k: number; size: number }) {
   const line = ROUTE.path.slice(0, 15);
   return (
     <View pointerEvents="none" style={{ transform: [{ rotate: '-4deg' }] }}>
-      <Board k={k * 0.7} size={size} rules={level.rules} faces={level.faces} line={line} reached={reachedOf(level.rules, line)} marks={{}} locked onDown={noop} onMove={noop} onUp={noop} />
+      <Board k={k * 0.7} size={size} rules={level.rules} faces={level.faces} line={line} reached={reachedOf(level.rules, line)} marks={{}} locked still onDown={noop} onMove={noop} onUp={noop} />
     </View>
   );
 }

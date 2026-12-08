@@ -26,12 +26,15 @@ export type SlashStore = {
   shake: number;
   tint: { slowUntil: number; iceUntil: number; fireUntil: number; core: boolean };
 };
-export const newSlashStore = (): SlashStore => ({
+export const newSlashStore = (): SlashStore => {
+  'worklet';
+  return {
   segs: [{ rt: 0, m: 0, rate: 1 }],
   bodies: Array.from({ length: NB }, () => null),
   halves: [], sparks: [], splats: [], booms: [], bits: [], cuts: [], laser: null, shake: 0,
   tint: { slowUntil: 0, iceUntil: 0, fireUntil: 0, core: false },
-});
+  };
+};
 
 /** applies the rules' news (UI thread); `now` = game time, for dropping what is over */
 export function applySlash(st: SlashStore, msgs: SlashMsg[], now: number) {

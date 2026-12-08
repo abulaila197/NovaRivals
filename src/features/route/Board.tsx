@@ -1,12 +1,15 @@
+import { Canvas, Picture, Skia } from '@shopify/react-native-skia';
 import { Image } from 'expo-image';
-import { memo, useEffect, useRef } from 'react';
-import { View, type GestureResponderEvent } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
+import { memo, useCallback, useEffect, useMemo, useRef } from 'react';
+import { View } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, { Easing, useDerivedValue, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, G, Line, Path, Rect } from 'react-native-svg';
 import { CHAR_BY_ID, type CharId } from '@/features/characters/data';
 import { FACES } from '@/features/characters/faces';
 import { BrickStrip, GearMark, MiniCurtains, PaintEdge } from '@/features/rivals/stays';
 import { CHAR_COLOR, lighten } from '@/features/star/levels';
+import { scheduleOnRN } from 'react-native-worklets';
 import { DX, DY, type Rules } from './model';
 
 /**
@@ -55,29 +58,18 @@ type Props = {
   /** Cortex: the board is drawn flipped (touches follow the drawing) */
   mirror?: boolean;
   locked?: boolean;
+  /** a still picture (the game card): drawn with plain shapes, no Skia canvas, no touches */
+  still?: boolean;
   onDown: (cell: number) => void;
   onMove: (cell: number) => void;
   onUp: () => void;
 };
 
-export function Board({ k, size, rules, faces, line, reached, marks, rings, wave, shake, mirror, locked, onDown, onMove, onUp }: Props) {
+export function Board({ k, size, rules, faces, line, reached, marks, rings, wave, shake, mirror, locked, still, onDown, onMove, onUp }: Props) {
   const n = rules.n;
   const pad = boardPad(k);
   const inn = size - pad * 2;
   const T = inn / n;
-  const ref = useRef<View>(null);
-  const origin = useRef({ x: 0, y: 0 });
-  const down = useRef(false);
-  const measure = () => ref.current?.measureInWindow((x, y) => { origin.current = { x, y }; });
-  const cellAt = (e: GestureResponderEvent): number | null => {
-    let x = e.nativeEvent.pageX - origin.current.x - pad;
-    const y = e.nativeEvent.pageY - origin.current.y - pad;
-    if (mirror) x = inn - x;
-    const c = Math.floor(x / T);
-    const r = Math.floor(y / T);
-    if (r < 0 || c < 0 || r >= n || c >= n) return null;
-    return r * n + c;
-  };
   const cx = (i: number) => (i % n) * T + T / 2;
   const cy = (i: number) => Math.floor(i / n) * T + T / 2;
 
@@ -91,42 +83,186 @@ export function Board({ k, size, rules, faces, line, reached, marks, rings, wave
   const w = T * 0.42;
   const head = line[line.length - 1];
 
+  // Since 2026-12-08 (Yazan: smooth games) the grid, tints, arrows, line and walls are one Skia picture redrawn on the
+  // UI thread only when the line changes, and the finger is read there too: the line's live end follows it, and the
+  // game hears only when the finger enters a new cell.
+  const lineSV = useSharedValue<{ cells: number[]; cols: string[]; tints: string[] }>({ cells: [], cols: [], tints: [] });
+  const lineKey = line.join(',');
+  const colKey = colOf.join(',');
+  useEffect(() => { lineSV.value = { cells: line, cols: colOf, tints: colOf.map((c) => lighten(c, 0.8)) }; }, [lineKey, colKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const finger = useSharedValue<{ x: number; y: number } | null>(null);
+  const walls = useMemo(() => {
+    const out: number[] = [];
+    for (let c = 0; c < n * n; c++) for (const d of [1, 2]) if (rules.wall[c * 4 + d]) out.push(c, d);
+    return out;
+  }, [rules, n]);
+  const arrows = useMemo(() => {
+    const out: number[] = [];
+    for (let c = 0; c < n * n; c++) if (rules.arrow[c]) out.push(c, rules.arrow[c] - 1);
+    return out;
+  }, [rules, n]);
+  const gridW = Math.max(1, 1.5 * k);
+  const wallW = Math.max(4, T * 0.12);
+  const picture = useDerivedValue(() => {
+    const rec = Skia.PictureRecorder();
+    const c = rec.beginRecording(Skia.XYWHRect(0, 0, inn, inn));
+    const L = lineSV.value;
+    const p = Skia.Paint();
+    p.setAntiAlias(true);
+    // tiles under the line: a light tint of its leg's colour, then the grid lines
+    for (let j = 0; j < L.cells.length; j++) {
+      const v = L.cells[j];
+      p.setColor(Skia.Color(L.tints[j]));
+      c.drawRect(Skia.XYWHRect((v % n) * T, Math.floor(v / n) * T, T, T), p);
+    }
+    p.setColor(Skia.Color(GRID_LINE));
+    for (let i = 1; i < n; i++) { c.drawRect(Skia.XYWHRect(i * T - gridW / 2, 0, gridW, inn), p); c.drawRect(Skia.XYWHRect(0, i * T - gridW / 2, inn, gridW), p); }
+    const st = Skia.Paint();
+    st.setAntiAlias(true);
+    st.setStyle(1);
+    st.setStrokeCap(1);
+    st.setStrokeJoin(1);
+    // one-way cells: a chevron (brown; white once the line runs over it)
+    for (let i = 0; i < arrows.length; i += 2) {
+      const cell = arrows[i];
+      const on = L.cells.indexOf(cell) >= 0;
+      const ch = Skia.Path.Make();
+      ch.moveTo(-T * 0.26, T * 0.1); ch.lineTo(0, -T * 0.18); ch.lineTo(T * 0.26, T * 0.1);
+      st.setStrokeWidth(T * 0.11);
+      st.setColor(Skia.Color(on ? '#FFFFFF' : '#8A5A3A'));
+      st.setAlphaf(on ? 0.95 : 0.8);
+      c.save();
+      c.translate((cell % n) * T + T / 2, Math.floor(cell / n) * T + T / 2);
+      c.rotate(arrows[i + 1] * 90, 0, 0);
+      c.drawPath(ch, st);
+      c.restore();
+    }
+    st.setAlphaf(1);
+    // the line: each step in its leg's colour, a soft glow under it
+    const cs = L.cells;
+    for (let pass = 0; pass < 2; pass++) {
+      st.setStrokeWidth(pass ? w : w + T * 0.16);
+      st.setAlphaf(pass ? 1 : 0.22);
+      for (let j = 1; j < cs.length; j++) {
+        st.setColor(Skia.Color(L.cols[j]));
+        st.setAlphaf(pass ? 1 : 0.22);
+        c.drawLine((cs[j - 1] % n) * T + T / 2, Math.floor(cs[j - 1] / n) * T + T / 2, (cs[j] % n) * T + T / 2, Math.floor(cs[j] / n) * T + T / 2, st);
+      }
+    }
+    // the live end: a short line from the last cell toward the finger (never longer than a cell)
+    const f = finger.value;
+    const hd = cs.length ? cs[cs.length - 1] : -1;
+    if (hd >= 0 && f) {
+      const x = (hd % n) * T + T / 2, y = Math.floor(hd / n) * T + T / 2;
+      let dx = Math.min(inn, Math.max(0, f.x)) - x;
+      let dy = Math.min(inn, Math.max(0, f.y)) - y;
+      if (Math.abs(dx) >= Math.abs(dy)) dy = 0; else dx = 0;
+      const len = Math.hypot(dx, dy);
+      if (len >= 2) {
+        const s2 = Math.min(1, (T * 0.9) / len);
+        st.setStrokeWidth(w);
+        st.setColor(Skia.Color(L.cols[cs.length - 1]));
+        c.drawLine(x, y, x + dx * s2, y + dy * s2, st);
+      }
+    }
+    // walls: a dark bar on a cell side
+    st.setColor(Skia.Color(WALL));
+    st.setStrokeWidth(wallW);
+    for (let i = 0; i < walls.length; i += 2) {
+      const cell = walls[i], d = walls[i + 1];
+      const x = cell % n, y = Math.floor(cell / n);
+      if (d === 1) c.drawLine((x + 1) * T, y * T + 2 * k, (x + 1) * T, (y + 1) * T - 2 * k, st);
+      else c.drawLine(x * T + 2 * k, (y + 1) * T, (x + 1) * T - 2 * k, (y + 1) * T, st);
+    }
+    // the line's end: a white dot ringed in the leg's colour
+    if (hd >= 0) {
+      const x = (hd % n) * T + T / 2, y = Math.floor(hd / n) * T + T / 2;
+      p.setColor(Skia.Color('#FFFFFF'));
+      c.drawCircle(x, y, w * 0.62, p);
+      st.setColor(Skia.Color(L.cols[cs.length - 1]));
+      const bw = Math.max(2.5, w * 0.2);
+      st.setStrokeWidth(bw);
+      c.drawCircle(x, y, w * 0.62 - bw / 2, st);
+    }
+    return rec.finishRecordingAsPicture();
+  });
+
+  // the finger on the UI thread: the game only hears when it enters a new cell (Cortex: the board is drawn flipped,
+  // so touches flip too)
+  const live = useRef({ onDown, onMove, onUp });
+  live.current = { onDown, onMove, onUp };
+  const jsDown = useCallback((c: number) => live.current.onDown(c), []);
+  const jsMove = useCallback((c: number) => live.current.onMove(c), []);
+  const jsUp = useCallback(() => live.current.onUp(), []);
+  const down = useSharedValue(false);
+  const lastCell = useSharedValue(-1);
+  const pan = useMemo(() => {
+    const at = (ex: number, ey: number) => {
+      'worklet';
+      const x = mirror ? inn - (ex - pad) : ex - pad;
+      return { x, y: ey - pad };
+    };
+    const cellOf = (x: number, y: number) => {
+      'worklet';
+      const c = Math.floor(x / T), r = Math.floor(y / T);
+      return r < 0 || c < 0 || r >= n || c >= n ? -1 : r * n + c;
+    };
+    return Gesture.Pan()
+      .minDistance(0)
+      .maxPointers(1)
+      .shouldCancelWhenOutside(false)
+      .enabled(!locked && !still)
+      .onBegin((e) => {
+        const q = at(e.x, e.y);
+        const c = cellOf(q.x, q.y);
+        down.value = c >= 0;
+        lastCell.value = c;
+        finger.value = q;
+        if (c >= 0) scheduleOnRN(jsDown, c);
+      })
+      .onUpdate((e) => {
+        const q = at(e.x, e.y);
+        finger.value = q;
+        const c = cellOf(q.x, q.y);
+        if (c < 0 || c === lastCell.value) return;
+        lastCell.value = c;
+        if (!down.value) { down.value = true; scheduleOnRN(jsDown, c); return; }
+        scheduleOnRN(jsMove, c);
+      })
+      .onFinalize(() => {
+        finger.value = null;
+        if (down.value) scheduleOnRN(jsUp);
+        down.value = false;
+      });
+  }, [n, T, pad, inn, mirror, locked, still]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
+    <GestureDetector gesture={pan}>
     <View
-      ref={ref}
       testID="board"
-      onLayout={measure}
-      onStartShouldSetResponder={() => !locked}
-      onMoveShouldSetResponder={() => !locked}
-      onResponderTerminationRequest={() => false}
-      onResponderGrant={(e) => {
-        measure();
-        const c = cellAt(e);
-        down.current = c !== null;
-        if (c !== null) onDown(c);
-      }}
-      onResponderMove={(e) => {
-        const c = cellAt(e);
-        if (c === null) return;
-        if (!down.current) { down.current = true; onDown(c); return; }
-        onMove(c);
-      }}
-      onResponderRelease={() => { if (down.current) onUp(); down.current = false; }}
-      onResponderTerminate={() => { if (down.current) onUp(); down.current = false; }}
       style={{ width: size, height: size, borderRadius: 22 * k, backgroundColor: '#FFFFFF', padding: pad, ...NO_SELECT, boxShadow: `0px ${6 * k}px ${18 * k}px rgba(90,52,32,0.16)` }}
     >
       <View pointerEvents="none" style={{ width: inn, height: inn, borderRadius: 13 * k, overflow: 'hidden', backgroundColor: GRID_BG, transform: mirror ? [{ scaleX: -1 }] : undefined }}>
-        <Svg width={inn} height={inn}>
-          <Tints line={line.join(',')} cols={colOf.join(',')} n={n} T={T} />
-          <Grid n={n} T={T} inn={inn} k={k} />
-          <Arrows rules={rules} T={T} line={line} />
-          <Legs line={line.join(',')} cols={colOf.join(',')} n={n} T={T} w={w} />
-          <Walls rules={rules} T={T} k={k} />
-          {(marks.tape ?? []).map(([c, d], j) => <PaintEdge key={`t${j}`} c={c} d={d} n={n} T={T} j={j} DX={DX} DY={DY} />)}
-        </Svg>
+        {still ? (
+          <Svg width={inn} height={inn}>
+            <Tints line={lineKey} cols={colKey} n={n} T={T} />
+            <Grid n={n} T={T} inn={inn} k={k} />
+            <Arrows rules={rules} T={T} line={line} />
+            <Legs line={lineKey} cols={colKey} n={n} T={T} w={w} />
+            <Walls rules={rules} T={T} k={k} />
+          </Svg>
+        ) : (
+          <Canvas pointerEvents="none" style={{ pointerEvents: 'none', position: 'absolute', left: 0, top: 0, width: inn, height: inn }}>
+            <Picture picture={picture} />
+          </Canvas>
+        )}
+        {marks.tape?.length ? (
+          <Svg width={inn} height={inn} style={{ position: 'absolute', left: 0, top: 0 }}>
+            {marks.tape.map(([c, d], j) => <PaintEdge key={`t${j}`} c={c} d={d} n={n} T={T} j={j} DX={DX} DY={DY} />)}
+          </Svg>
+        ) : null}
         {marks.closedRow !== null && marks.closedRow !== undefined ? <BrickStrip y={marks.closedRow * T} w={inn} h={T} /> : null}
-        {/* the line's end: a white dot in the leg's colour */}
-        <View style={{ position: 'absolute', left: cx(head) - w * 0.62, top: cy(head) - w * 0.62, width: w * 1.24, height: w * 1.24, borderRadius: w, backgroundColor: '#FFFFFF', borderWidth: Math.max(2.5, w * 0.2), borderColor: colOf[colOf.length - 1] }} />
+        {still ? <View style={{ position: 'absolute', left: cx(head) - w * 0.62, top: cy(head) - w * 0.62, width: w * 1.24, height: w * 1.24, borderRadius: w, backgroundColor: '#FFFFFF', borderWidth: Math.max(2.5, w * 0.2), borderColor: colOf[colOf.length - 1] }} /> : null}
         {/* the characters */}
         {rules.stopCells.map((c, j) => {
           const shown = marks.decoy?.get(c) ?? faces[j];
@@ -144,6 +280,7 @@ export function Board({ k, size, rules, faces, line, reached, marks, rings, wave
         {shake ? <Shake key={`k${shake.at}`} x={(shake.cell % n) * T} y={Math.floor(shake.cell / n) * T} T={T} /> : null}
       </View>
     </View>
+    </GestureDetector>
   );
 }
 

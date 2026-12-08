@@ -3,7 +3,7 @@ import { useFonts } from 'expo-font';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useState, type ReactNode } from 'react';
+import { createContext, useEffect, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View, type TextStyle } from 'react-native';
 import { Text } from '@/components/AppText';
 import { appear, disappear } from '@/theme/motion';
@@ -191,7 +191,7 @@ export function ModeIntro({ mode, children }: { mode: ModeKey; children: ReactNo
   const pageSt = useAnimatedStyle(() => ({ opacity: show.value }));
   return (
     <View style={{ flex: 1, backgroundColor: '#1B1A2E' }}>
-      {content ? <Animated.View style={[{ flex: 1 }, pageSt]}>{children}</Animated.View> : null}
+      {content ? <Animated.View style={[{ flex: 1 }, pageSt]}><UnderCover.Provider value={intro === '1'}>{children}</UnderCover.Provider></Animated.View> : null}
       {cover ? (
         <Animated.View exiting={disappear()} style={[StyleSheet.absoluteFill, { zIndex: 1000, elevation: 1000 }]}>
           <ModeLoading mode={mode} />
@@ -200,6 +200,13 @@ export function ModeIntro({ mode, children }: { mode: ModeKey; children: ReactNo
     </View>
   );
 }
+
+/**
+ * True while a mode page builds under its loading page: its game cards then mount one at a time (GameGrid), so the
+ * build is many small steps instead of one long one (Yazan 2026-12-08: a 250 ms stutter halfway through the loading
+ * page was all 8 cards mounting in one go).
+ */
+export const UnderCover = createContext(false);
 
 /** Where each Home mode button goes: the mode page, opened under its loading page. */
 export const MODE_ROUTE: Record<ModeKey, string> = { free: '/free?intro=1', league: '/league?intro=1', tournament: '/tournament?intro=1', race: '/coop?intro=1' };

@@ -85,4 +85,5 @@ export function evalTrack(tr: Track, now: number, out: TV, pt: number[]): boolea
 }
 
 /** shards: they fly from a spawn time on a fixed throw (no frame-by-frame step needed) */
-export type Shard = { x: number; y: number; vx: number; vy: number; s: number; t0: number; life: number; c: string };
+/** a flying bit: f = its form (0 diamond, 3 star glint, 5 a piece `pc` (0-3) of picture `spr` broken off), w = turn speed (deg/s), g = gravity share */
+export type Shard = { x: number; y: number; vx: number; vy: number; s: number; t0: number; life: number; c: string; f?: number; w?: number; g?: number; spr?: string; pc?: number };

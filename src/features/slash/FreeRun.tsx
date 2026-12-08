@@ -109,6 +109,8 @@ function FreeRun({ best }: { best: number }) {
   const fxd = useRivalFx(k, [caster ? { side: caster, fromEnd: true } : null], paused || !!over);
   const cast = fxd.cutting;
   const fx = fxd.fx;
+  // a run that ends stops any cut-in or effect where it is, so nothing carries on into the next run (Yazan 2026-12-08)
+  useEffect(() => { if (over) { fxd.clear(); setTalk(null); } }, [over]); // eslint-disable-line react-hooks/exhaustive-deps
   const cutDone = useRef(false);
   useEffect(() => {
     if (!caster) return;

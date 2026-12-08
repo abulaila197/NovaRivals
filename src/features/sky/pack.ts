@@ -7,9 +7,7 @@
 export const NPL = 30;
 export const ND = 3;
 export const NBO = 5;
-export const NPA = 40;
-/** the big-jump trail: ghost copies of the character behind it */
-export const NGH = 5;
+export const NPA = 60;
 
 /** header slots */
 export const SK = {
@@ -63,12 +61,11 @@ export const BO0 = DR0 + ND * DR;
 /** particles: x, y, vx, vy, r, age, life, colour */
 export const PA = 8;
 export const PA0 = BO0 + NBO * BO;
-/** ghosts: x, y, turn, alpha */
-export const GH = 4;
-export const GH0 = PA0 + NPA * PA;
-export const PACK_N = GH0 + NGH * GH;
+export const PACK_N = PA0 + NPA * PA;
 
 /** particle colours (by number) */
+/** particle colours (an index + STAR = the same colour drawn as a spinning star) */
+export const STAR = 100;
 export const PCOL = ['#FFFFFF', '#FFE45C', '#9B7BFF', '#BFE6FF', '#C98E57', '#FFC94A', '#7FB2FF', '#FF7AD9', '#FFD84D', '#FFD23F', '#FFB23E', '#9EE7FF', '#E8F6FF', '#FF7A2E', '#FFB13B'];
 
 export const emptyPack = () => {

@@ -129,6 +129,7 @@ export function CrystalCanvas({ engine, imgs, size, pad, S, ext, running, onEven
   useEffect(() => { engine.now = clock.value; engine.rev++; }, [engine]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // the UI thread: the clock, every motion and the drawing
+  const pieceClips = useMemo(pieceClipsOf, []);
   const tmp = useMemo(() => ({ v: { x: 0, y: 0, sx: 1, sy: 1, a: 1, r: 0 } as TV, pt: [0, 0] }), []);
   const onFrame = useCallback((fi: { timeSincePreviousFrame: number | null }) => {
     'worklet';
@@ -177,24 +178,61 @@ export function CrystalCanvas({ engine, imgs, size, pad, S, ext, running, onEven
       drawActor(c, paint, tr, v, imgs, null, true);
     }
     const g = S2 * 22;
+    // the glint shape (unit size)
+    const glint = Skia.Path.Make();
+    glint.moveTo(0, -1); glint.quadTo(0.12, -0.12, 1, 0); glint.quadTo(0.12, 0.12, 0, 1); glint.quadTo(-0.12, 0.12, -1, 0); glint.quadTo(-0.12, -0.12, 0, -1); glint.close();
     for (let i = 0; i < st.sh.length; i++) {
       const q = st.sh[i];
       const tt = now - q.t0;
       if (tt < 0 || tt >= q.life) continue;
       const a = Math.min(1, (q.life - tt) / (q.life * 0.5));
       const x = q.x + q.vx * tt;
-      const y = q.y + q.vy * tt + 0.5 * g * tt * tt;
+      const y = q.y + q.vy * tt + 0.5 * g * (q.g ?? 1) * tt * tt;
       paint.setColor(Skia.Color(q.c));
+      const f = q.f ?? 0;
+      if (f === 5) {
+        // a piece of the crystal's own picture, broken off along a jagged line, spinning as it falls
+        const img = q.spr ? imgs[q.spr] : undefined;
+        if (!img) continue;
+        const u = tt / q.life;
+        const pa = u < 0.6 ? 1 : Math.max(0, 1 - (u - 0.6) / 0.4);
+        const box = q.s;
+        const pc = q.pc ?? 0;
+        const ox = PIECE_OFF[pc * 2] * box, oy = PIECE_OFF[pc * 2 + 1] * box;
+        c.save();
+        c.translate(x + ox, y + oy);
+        c.rotate((q.w ?? 0) * tt, 0, 0);
+        c.scale(1 - u * 0.25, 1 - u * 0.25);
+        c.translate(-ox - box / 2, -oy - box / 2);
+        c.scale(box, box);
+        c.clipPath(pieceClips[pc], 1, true);
+        paint.setAlphaf(pa);
+        // the crystal fills the middle of its picture: break that part, at the size it is drawn
+        const iw = img.width(), ih = img.height();
+        c.drawImageRect(img, Skia.XYWHRect(iw * 0.2, ih * 0.2, iw * 0.6, ih * 0.6), Skia.XYWHRect(0, 0, 1, 1), paint);
+        c.restore();
+        continue;
+      }
       paint.setAlphaf(a);
       c.save();
       c.translate(x, y);
+      if (f === 3) {
+        // a four-point star glint: opens and closes
+        const z = q.s * Math.sin(Math.PI * Math.min(1, tt / q.life));
+        c.rotate(tt * 90, 0, 0);
+        c.scale(z, z);
+        paint.setAlphaf(1);
+        c.drawPath(glint, paint);
+        c.restore();
+        continue;
+      }
       c.rotate(45, 0, 0);
       c.drawRRect(Skia.RRectXY(Skia.XYWHRect(-q.s, -q.s, q.s * 2, q.s * 2), q.s * 0.4, q.s * 0.4), paint);
       c.restore();
     }
     c.restore();
     pic.value = rec.finishRecordingAsPicture();
-  }, [W, H, ox, oy, innerW, innerH, cols, imgs]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [W, H, ox, oy, innerW, innerH, cols, imgs, pieceClips]); // eslint-disable-line react-hooks/exhaustive-deps
   useFrameCallback(onFrame);
 
   return (
@@ -203,6 +241,22 @@ export function CrystalCanvas({ engine, imgs, size, pad, S, ext, running, onEven
     </Canvas>
   );
 }
+
+/** the 4 jagged pieces a crystal breaks into (unit box, the picture's own square), and where each one's middle sits
+ *  from the box centre */
+const MID = [0.52, 0.47];
+const EDGE = [[0.44, 0], [1, 0.56], [0.57, 1], [0, 0.4]];
+const CORNER = [[1, 0], [1, 1], [0, 1], [0, 0]];
+const PIECES: number[][] = [0, 1, 2, 3].map((k) => [MID[0], MID[1], EDGE[k][0], EDGE[k][1], CORNER[k][0], CORNER[k][1], EDGE[(k + 1) % 4][0], EDGE[(k + 1) % 4][1]]);
+/** the pieces' outlines (unit box), made once */
+const pieceClipsOf = () => PIECES.map((pts) => {
+  const p = Skia.Path.Make();
+  p.moveTo(pts[0], pts[1]);
+  for (let i = 2; i < pts.length; i += 2) p.lineTo(pts[i], pts[i + 1]);
+  p.close();
+  return p;
+});
+const PIECE_OFF: number[] = PIECES.flatMap((p) => [(p[0] + p[2] + p[4] + p[6]) / 4 - 0.5, (p[1] + p[3] + p[5] + p[7]) / 4 - 0.5]);
 
 /** a blank picture, shown until the first frame is drawn */
 function emptyPicture() {

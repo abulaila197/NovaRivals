@@ -4,7 +4,7 @@ import { useFrameCallback, useSharedValue, type SharedValue } from 'react-native
 import type { CharId } from '@/features/characters/data';
 import { gearPath, SPLAT } from '@/features/rivals/fxDraw';
 import { GEAR, PAINT } from '@/features/rivals/stays';
-import { BO, BO0, DR, DR0, F_LAND, F_SPRING, F_TAPE, F_VISOR, GH, GH0, NBO, ND, NGH, NPA, NPL, PA, PA0, PCOL, PL, PL0, SK } from './pack';
+import { BO, BO0, DR, DR0, F_LAND, F_SPRING, F_TAPE, F_VISOR, NBO, ND, NPA, NPL, PA, PA0, PCOL, PL, PL0, SK, STAR } from './pack';
 import { drawPower, powerShapes, type PowerShapes } from './powerFx';
 import { THEMES, themeAt, themeColor } from './themes';
 import { FOLLOW, HALF, HERO_H, INNER_L, INNER_R, WALL, WORLD_W } from './tune';
@@ -399,6 +399,7 @@ function drawPlanks(c: SkCanvas, sh: Shapes, v: SkyView, o: number[], looks: Sky
   }
 }
 
+
 function drawHero(c: SkCanvas, sh: Shapes, v: SkyView, o: number[], n: Now, img: SkImage) {
   'worklet';
   const { H, sc, offX, ar } = v;
@@ -512,19 +513,7 @@ export function useSkyFrames(o: {
     p.setAlphaf(1);
     drawWalls(c, v, n.cam);
     drawPower(c, P[SK.PW], true, pc, sh.power);
-    // the big-jump trail: fading copies of the character along its last places, turned as it was
     const hero = imgs.hero;
-    const hh = HERO_H * sc, hw = hh * ar;
-    for (let g = 0; g < NGH; g++) {
-      const j = GH0 + g * GH;
-      if (P[j + 3] <= 0.003) continue;
-      c.save();
-      c.translate(offX + P[j] * sc, sy(P[j + 1]) - hh / 2);
-      c.rotate((P[j + 2] * 180) / Math.PI, 0, 0);
-      p.setAlphaf(P[j + 3]);
-      c.drawImageRect(hero, Skia.XYWHRect(0, 0, hero.width(), hero.height()), Skia.XYWHRect(-hw / 2, -hh / 2, hw, hh), p);
-      c.restore();
-    }
     p.setAlphaf(1);
     drawHero(c, sh, v, P, n, hero);
     world.value = rec.finishRecordingAsPicture();
@@ -557,6 +546,18 @@ export function useSkyFrames(o: {
     ring.setAntiAlias(true);
     ring.setStyle(1);
     ring.setStrokeWidth(1);
+    const starPath = Skia.Path.Make();
+    for (let i = 0; i < 10; i++) {
+      const rr = i % 2 ? 0.48 : 1;
+      const aa = -Math.PI / 2 + (i * Math.PI) / 5;
+      if (i === 0) starPath.moveTo(Math.cos(aa) * rr, Math.sin(aa) * rr);
+      else starPath.lineTo(Math.cos(aa) * rr, Math.sin(aa) * rr);
+    }
+    starPath.close();
+    const starEdge = Skia.Paint();
+    starEdge.setAntiAlias(true);
+    starEdge.setStyle(1);
+    starEdge.setStrokeWidth(0.16);
     for (let q = 0; q < NPA; q++) {
       const j = PA0 + q * PA;
       const life = P[j + 6];
@@ -568,7 +569,21 @@ export function useSkyFrames(o: {
       const y = sy(P[j + 1] + P[j + 3] * d - 300 * d * d);
       const r = P[j + 4] * sc;
       const a = 1 - age / life;
-      col(p, PCOL[P[j + 7]] ?? '#FFFFFF', a);
+      const ci = P[j + 7];
+      if (ci >= STAR) {
+        // a tumbling star (the big jump): bright, with a thin brown edge so it reads on every sky
+        col(p, PCOL[ci - STAR] ?? '#FFFFFF', Math.min(1, a * 1.6));
+        f.save();
+        f.translate(x, y);
+        f.rotate(age * 420 + q * 47, 0, 0);
+        f.scale(r, r);
+        f.drawPath(starPath, p);
+        col(starEdge, '#4A2A18', 0.55 * Math.min(1, a * 1.6));
+        f.drawPath(starPath, starEdge);
+        f.restore();
+        continue;
+      }
+      col(p, PCOL[ci] ?? '#FFFFFF', a);
       f.drawCircle(x, y, r, p);
       col(ring, '#4A2A18', 0.35 * a);
       f.drawCircle(x, y, r - 0.5, ring);

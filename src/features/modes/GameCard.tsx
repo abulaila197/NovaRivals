@@ -1,8 +1,9 @@
 import { Image } from 'expo-image';
-import type { ReactNode } from 'react';
+import { Children, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { Text } from '@/components/AppText';
 import type { GameDef } from '@/features/games/types';
+import { UnderCover } from '@/features/loading/ModeLoading';
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
 import { cardGrid, cardScale, useFrame } from '@/theme/scale';
@@ -40,5 +41,14 @@ export function GameCard({ game, side, onPress }: { game: GameDef<any>; side?: R
 export function GameGrid({ children }: { children: ReactNode }) {
   const { k, W } = useFrame();
   const { gap } = cardGrid(k, W);
-  return <View style={{ width: W, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap }}>{children}</View>;
+  // under a loading page the cards mount one per frame pair (UnderCover), never all at once
+  const items = Children.toArray(children);
+  const staged = useContext(UnderCover);
+  const [shown, setShown] = useState(staged ? 1 : items.length);
+  useEffect(() => {
+    if (shown >= items.length) return;
+    let raf = requestAnimationFrame(() => { raf = requestAnimationFrame(() => setShown((x) => x + 1)); });
+    return () => cancelAnimationFrame(raf);
+  }, [shown, items.length]);
+  return <View style={{ width: W, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap }}>{shown >= items.length ? items : items.slice(0, shown)}</View>;
 }

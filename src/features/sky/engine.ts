@@ -1,7 +1,7 @@
 import type { CharId } from '@/features/characters/data';
 import type { EffectId } from '@/features/rivals/effects';
 import { droneX, hash, platX, rng, Tower, type Drone, type Plat, type PlatKind } from './tower';
-import { BO, BO0, DR, DR0, emptyPack, F_LAND, F_SPRING, F_TAPE, F_VISOR, GH, GH0, NBO, ND, NGH, NPA, NPL, PA, PA0, PCOL, PL, PL0, SK } from './pack';
+import { BO, BO0, DR, DR0, emptyPack, F_LAND, F_SPRING, F_TAPE, F_VISOR, NBO, ND, NPA, NPL, PA, PA0, PCOL, PL, PL0, SK, STAR } from './pack';
 import {
   ACCEL, BOOTS_BOUNCES, BOOTS_X, clamp, COMBO_MIN, COMBO_S, DECEL, DRONE_R, FALL_BACK, FL, FOLLOW, G, HALF, HERO_K, INNER_L, INNER_R, JETPACK_FLOORS, JETPACK_S,
   JUMP, JUMP_RUN, MAX_VX, LAND_HOLD, DRAG_GAIN, DRAG_MAX, DRAG_FOLLOW, METER_FULL, rise, SAFE_S, SPRING_JUMP, STOMP_JUMP, WALL_KEEP, BIG_JUMP_FLOORS, dFree, THEME_EVERY,
@@ -48,7 +48,7 @@ export type EngineEvent =
 
 type Lift = { kind: PowerId | 'jetpack'; until: number; vy: number; from: number };
 type Hex = { id: EffectId; until: number; start: number; dir: number };
-type Part = { x: number; y: number; vx: number; vy: number; r: number; life: number; age: number; c: string };
+type Part = { x: number; y: number; vx: number; vy: number; r: number; life: number; age: number; c: string; star?: boolean };
 
 export type EngineOpts = { kind: 'free' } | { kind: 'match'; n: number; goal: number } | { kind: 'tutorial' };
 
@@ -97,8 +97,8 @@ export class Engine {
   /** a big jump (BIG_JUMP_FLOORS+ floors) spins once over its rise and leaves a trail */
   private spinRate = 1.4;
   bigUntil = -1;
-  private ghosts: number[] = [];
-  private ghostT = 0;
+  private starT = 0;
+  private starN = 0;
   landedAt = -9;
   goalHit = false;
   hex: Hex | null = null;
@@ -365,16 +365,13 @@ export class Engine {
       if (this.vy < 0 && this.t >= this.knockUntil) this.landCheck(py, jumpX);
     }
     this.spin = Math.max(0, this.spin - dt * this.spinRate);
-    // the big-jump trail: a ghost every 35 ms while it lasts, and a few gold sparks
-    if (this.t < this.bigUntil) {
-      if (this.t - this.ghostT > 0.035) {
-        this.ghostT = this.t;
-        this.ghosts.push(this.x, this.y, this.spin > 0 ? (1 - this.spin) * Math.PI * 2 * this.face : 0, this.t);
-        if (this.ghosts.length > NGH * 4) this.ghosts.splice(0, 4);
-        if (!this.headless && this.rand() < 0.5) this.parts.push({ x: this.x + (this.rand() - 0.5) * 30 * HERO_K, y: this.y + 28 * HERO_K, vx: (this.rand() - 0.5) * 60, vy: -40 - this.rand() * 60, r: 2.2 + this.rand() * 2, life: 0.4, age: 0, c: this.rand() < 0.5 ? '#FFD23F' : '#FFFFFF' });
-      }
-    } else if (this.ghosts.length && this.t - this.ghosts[this.ghosts.length - 1] > 0.2) this.ghosts = [];
-
+    // the big jump (Yazan 2026-12-08, like the classic tower climbers' spinning star jump): bright stars spill out
+    // behind the spinning character and tumble down
+    if (this.t < this.bigUntil && !this.headless && this.t - this.starT > 0.035) {
+      this.starT = this.t;
+      const c = BIG_STARS[this.starN++ % BIG_STARS.length];
+      this.parts.push({ x: this.x + (this.rand() - 0.5) * 34 * HERO_K, y: this.y + (10 + this.rand() * 40) * HERO_K, vx: (this.rand() - 0.5) * 110, vy: this.vy * 0.6 - this.rand() * 60, r: 6 + this.rand() * 2.5, life: 0.32 + this.rand() * 0.12, age: 0, c, star: true });
+    }
     // drones: stomp from above, a side touch knocks you down
     for (const d of this.dronesNear()) {
       if (d.dead >= 0) continue;
@@ -508,7 +505,6 @@ export class Engine {
       this.spin = 1;
       this.spinRate = 1 / Math.max(0.35, rise * 0.9);
       this.bigUntil = this.t + rise;
-      this.ghostT = 0;
     }
   }
 
@@ -636,7 +632,7 @@ export class Engine {
       const p = this.parts[i];
       const j = PA0 + i * PA;
       o[j] = p.x; o[j + 1] = p.y; o[j + 2] = p.vx; o[j + 3] = p.vy; o[j + 4] = p.r; o[j + 5] = p.age; o[j + 6] = p.life;
-      o[j + 7] = Math.max(0, PCOL.indexOf(p.c));
+      o[j + 7] = Math.max(0, PCOL.indexOf(p.c)) + (p.star ? STAR : 0);
     }
     // the character: squash right after landing, stretch when rising fast, spin on a long combo bounce
     const since = this.t - this.landedAt;
@@ -667,19 +663,12 @@ export class Engine {
     o[SK.T] = this.t;
     o[SK.DANGER] = this.t > 3 ? 1 : 0;
     o[SK.FROZEN] = frozen ? 1 : 0;
-    const ng = this.ghosts.length / 4;
-    for (let i = 0; i < ng; i++) {
-      const j = i * 4;
-      const k = GH0 + i * GH;
-      const age = this.t - this.ghosts[j + 3];
-      o[k] = this.ghosts[j];
-      o[k + 1] = this.ghosts[j + 1];
-      o[k + 2] = this.ghosts[j + 2];
-      o[k + 3] = Math.max(0, 0.42 * ((i + 1) / ng) * (1 - age / 0.35));
-    }
     return o;
   }
 }
+
+/** the big jump's star colours */
+const BIG_STARS = ['#FFE45C', '#FF7AD9', '#9EE7FF', '#9B7BFF', '#FFFFFF', '#FFB23E'];
 
 const TRAIL: Partial<Record<PowerId | 'jetpack', string>> = {
   jetpack: '#FFB23E', bubble: '#9EE7FF', tailwind: '#E8F6FF', rocket: '#FF7A2E', claw: '#FFB13B', wings: '#FFFFFF',
