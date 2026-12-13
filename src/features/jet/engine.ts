@@ -153,7 +153,7 @@ export class Engine {
   }
   hexOn(id: EffectId, s: number) {
     const x = s / 3;
-    const k = this.nextGate(id === 'underwater' ? -SPACING : 60);
+    const k = this.nextGate(id === 'underwater' ? -SPACING : id === 'pixelate' ? 200 : 60);
     const gs = [k, k + 1, k + 2];
     this.hex = { id, start: this.t, until: this.t + (BASE_S[id] ?? 14) * (BASE_S[id] ? x : 1), k, gs, ended: false };
     this.lift = []; this.liftAt = []; this.spring = []; this.springAt = []; this.orbSide = []; this.twins = []; this.vents = []; this.bolts = [];

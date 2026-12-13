@@ -21,6 +21,7 @@ import { JetField } from './Field';
 import { JetHost, type JetSpec } from './host';
 import type { JetLevel } from './levels';
 import { JET_TIPS } from './tips';
+import { TapHint } from './TapHint';
 
 /** Jet Hop's helpers (Yazan 2026-12-13): Shield (your next crash does nothing), Magnet (6 s: pulls you to the next gap's
  * middle and reaches the speed rings), Slow-mo (5 s: the world slows down). No character powers in Jet Hop. */
@@ -143,7 +144,7 @@ export function JetPlayArea({ k, W, top, hudY, height, level, locked, paused, bo
   const { H } = useFrame();
   const { t, isRTL } = useI18n();
   const you = useYou();
-  const engine = useJetHost(() => ({ seed: level.seed, opts: { kind: 'match', start: level.free ? 0 : level.start, goal: level.goal } }), [level]);
+  const engine = useJetHost(() => ({ seed: level.seed, opts: { kind: 'match', start: level.free ? 0 : level.start, goal: level.goal }, waiting: true }), [level]);
   const gate = useLive(0);
   const reached = useRef(0);
   const solved = useRef(false);
@@ -151,10 +152,12 @@ export function JetPlayArea({ k, W, top, hudY, height, level, locked, paused, bo
   const helpers = useJetHelpers(engine, (h) => onAction?.({ kind: 'helper', helper: h }));
   useEffect(() => { onBusy?.(helpers.busy); }, [helpers.busy]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const [started, setStarted] = useState(false);
   const onEvents = (ev: JetEvent[]) => {
     helpers.seen(ev);
     soundOf(ev);
     for (const e of ev) {
+      if (e.type === 'tap' && !started) setStarted(true);
       if (e.type === 'gate' && !solved.current) {
         const add = Math.min(e.best, level.goal) - reached.current;
         for (let i = 0; i < add; i++) onAction?.({ kind: 'place' });
@@ -184,6 +187,7 @@ export function JetPlayArea({ k, W, top, hudY, height, level, locked, paused, bo
   return (
     <JetField host={engine} W={W} H={H} top={top + 8 * k} ground={helpY} k={k} char={you.char} running={running} canTap={running} fx={boardFx} onEvents={onEvents}>
       <LiveView live={gate}>{(g) => <GatePill k={k} W={W} mid={hudY ?? top + 20 * k} gate={g} goal={level.goal} />}</LiveView>
+      {!started && running ? <TapHint k={k} W={W} H={H} /> : null}
       <SkyToast k={k} W={W} y={top + 4 * k} toast={helpers.toast} />
       <JetHelperRow k={k} y={helpY} h={helpH} isRTL={isRTL} counts={helpers.wallet.helpers} label={(h) => t(h)} onPress={(h) => { if (canUse) helpers.press(h); else if (boardFx) helpers.say(t('skyPowerWait')); }} />
       {helpers.sheetEl(k)}

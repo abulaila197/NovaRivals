@@ -41,6 +41,7 @@ import { freeRunLevel } from './levels';
 import { jetProfile } from './profile';
 import { JET_HELPERS, JetHelperRow, soundOf, useJetHelpers, useJetHost } from './PlayArea';
 import { JetTutorial } from './Tutorial';
+import { TapHint } from './TapHint';
 
 /** the game's own first character (Argo) breaks into the first flight, this many seconds in */
 const FIRST_CUT_IN_S = 18;
@@ -73,7 +74,7 @@ function FreeRun({ best }: { best: number }) {
   const [run, setRun] = useState(0);
   // a challenge plays the friend's run (same seed) every time; otherwise each run is new
   const seed = useMemo(() => (ch ? ch.s : (Date.now() ^ (run * 0x9e3779b9)) >>> 0), [run]); // eslint-disable-line react-hooks/exhaustive-deps
-  const engine = useJetHost(() => ({ seed, opts: { kind: 'free' } }), [run]);
+  const engine = useJetHost(() => ({ seed, opts: { kind: 'free' }, waiting: true }), [run]);
   // the rival system learns your speed from Free play too: the time you passed your last new gate
   const timer = useRef(new SolveTimer(JET_FORMULA.speed));
   const lastPoint = useRef(0);
@@ -129,13 +130,17 @@ function FreeRun({ best }: { best: number }) {
     setOver({ kind: 'end' });
   };
   const timers = useTimers([run]);
+  // the flight waits for your first tap (the course holds still, the hero hovers)
+  const [started, setStarted] = useState(false);
+  useEffect(() => { setStarted(false); }, [run]);
   const onEvents = (ev: JetEvent[]) => {
     helpers.seen(ev);
     soundOf(ev);
     for (const e of ev) {
+      if (e.type === 'tap' && !started) setStarted(true);
       if (e.type === 'gate') { scoreL.set(e.best); lastPoint.current = engine.t; timer.current.act(engine.t); }
       // a crash ends the flight: a moment to see it, then the end sheet
-      else if (e.type === 'crash') timers.after(endRun, 750);
+      else if (e.type === 'crash' && engine.m.dead) timers.after(endRun, 750);
     }
   };
   // a new run is a new game: it costs Sparks (Yazan 2026-12-03)
@@ -181,6 +186,7 @@ function FreeRun({ best }: { best: number }) {
             </>
           )}</LiveView>
         </View>
+        {!started && !over ? <TapHint k={k} W={W} H={H} /> : null}
         <SkyToast k={k} W={W} y={zoneTop + 64 * k} toast={helpers.toast} />
         <JetHelperRow k={k} y={H - bottomPad - helpH} h={helpH} isRTL={isRTL} counts={helpers.wallet.helpers} label={(h) => t(h)} onPress={(h) => { if (canUse) helpers.press(h); else if (fx) helpers.say(t('skyPowerWait')); }} />
         {helpers.sheetEl(k)}

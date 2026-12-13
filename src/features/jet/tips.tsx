@@ -12,7 +12,7 @@ const svg = (s: number, body: React.ReactNode) => (
 );
 /** one gate (the cream set): the bottom pipe as drawn, the top one flipped */
 function Gate({ s, x, gapY, gap }: { s: number; x: number; gapY: number; gap: number }) {
-  const w = s * 0.3;
+  const w = s * 0.42;
   const h = w * (1308 / 218);
   return (
     <>
@@ -24,7 +24,7 @@ function Gate({ s, x, gapY, gap }: { s: number; x: number; gapY: number; gap: nu
 export const JET_TIPS: Record<string, NewThing> = {
   move: {
     title: 'jhTipMove', line: 'jhTipMoveLine',
-    art: (s) => <View style={{ width: s, height: s, overflow: 'hidden' }}><Gate s={s} x={0.5} gapY={0.5} gap={0.34} />{svg(s, <Path d="M86 30 V70 M78 38 L86 30 L94 38 M78 62 L86 70 L94 62" stroke="#3E6FD8" strokeWidth={5} fill="none" strokeLinecap="round" strokeLinejoin="round" />)}</View>,
+    art: (s) => <View style={{ width: s, height: s, overflow: 'hidden' }}><Gate s={s} x={0.5} gapY={0.5} gap={0.3} />{svg(s, <Path d="M86 30 V70 M78 38 L86 30 L94 38 M78 62 L86 70 L94 62" stroke="#3E6FD8" strokeWidth={5} fill="none" strokeLinecap="round" strokeLinejoin="round" />)}</View>,
   },
   bars: {
     title: 'jhTipBars', line: 'jhTipBarsLine',
