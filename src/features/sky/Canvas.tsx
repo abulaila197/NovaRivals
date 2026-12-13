@@ -417,51 +417,31 @@ function drawNewThings(c: SkCanvas, v: SkyView, o: number[], n: Now) {
   const st = Skia.Paint();
   st.setAntiAlias(true);
   st.setStyle(1);
-  // wind, look B (Yazan 2026-12-13): a spinning fan on the wall the wind blows from, soft arrows moving its way
+  // wind, look B (Yazan 2026-12-13): fans set in the wall it blows from (drawWindFans, over the walls) and a few
+  // faint small arrows drifting its way
   if (o[WI0 + 2]) {
     const y0 = sy(o[WI0 + 1]), y1 = sy(o[WI0]);
     const dir = o[WI0 + 2];
     const L = offX + INNER_L * sc, R = offX + INNER_R * sc, span = R - L;
     c.save();
     c.clipRect(Skia.XYWHRect(0, y0, W, y1 - y0), 1, true);
-    st.setStrokeWidth(5 * sc);
+    st.setStrokeWidth(3.2 * sc);
     st.setStrokeCap(1);
     st.setStrokeJoin(1);
-    const rows = Math.max(2, Math.round((y1 - y0) / (90 * sc)));
+    const rows = Math.max(1, Math.round((y1 - y0) / (150 * sc)));
     for (let row = 0; row < rows; row++) {
       const yy = y0 + ((row + 0.5) / rows) * (y1 - y0);
-      for (let k = 0; k < 5; k++) {
-        const u = (((n.t * 110 * sc + k * span / 5 + row * 35 * sc) % span) + span) % span;
+      for (let k = 0; k < 3; k++) {
+        const u = (((n.t * 90 * sc + (k * span) / 3 + row * 55 * sc) % span) + span) % span;
         const xx = dir > 0 ? L + u : R - u;
         const a = Math.max(0, Math.sin((u / span) * Math.PI));
-        col(st, '#FFFFFF', 0.75 * a);
+        col(st, '#FFFFFF', 0.38 * a);
         const ap = Skia.Path.Make();
-        ap.moveTo(xx - 8 * dir * sc, yy - 10 * sc); ap.lineTo(xx + 4 * dir * sc, yy); ap.lineTo(xx - 8 * dir * sc, yy + 10 * sc);
+        ap.moveTo(xx - 5 * dir * sc, yy - 6.5 * sc); ap.lineTo(xx + 2.5 * dir * sc, yy); ap.lineTo(xx - 5 * dir * sc, yy + 6.5 * sc);
         c.drawPath(ap, st);
       }
     }
     c.restore();
-    // the fan, on the side it blows from, kept on screen while the band is
-    const fy = Math.min(Math.max((y0 + y1) / 2, Math.max(y0, 0) + 60 * sc), Math.min(y1, H) - 60 * sc);
-    const fx = dir > 0 ? L + 2 * sc : R - 32 * sc;
-    const box = rr(fx, fy - 34 * sc, 30 * sc, 68 * sc, 8 * sc);
-    col(p, '#2B2F3A');
-    c.drawRRect(box, p);
-    st.setStrokeWidth(2.5 * sc);
-    col(st, '#14161C');
-    c.drawRRect(box, st);
-    c.save();
-    c.translate(fx + 15 * sc, fy);
-    c.scale(0.45, 1);
-    c.rotate(((n.t * 14) * 180) / Math.PI, 0, 0);
-    col(p, '#BFC7D6');
-    for (let bl = 0; bl < 4; bl++) {
-      c.rotate(90, 0, 0);
-      c.drawOval(Skia.XYWHRect(-7 * sc, -28 * sc, 14 * sc, 28 * sc), p);
-    }
-    c.restore();
-    col(p, '#FFC83D');
-    c.drawCircle(fx + 15 * sc, fy, 4 * sc, p);
   }
   // rings: a gold hoop with a white inner line; it swells and fades once you fly through
   for (let i = 0; i < NRI; i++) {
@@ -536,6 +516,51 @@ function drawNewThings(c: SkCanvas, v: SkyView, o: number[], n: Now) {
       c.drawCircle(cx, y, 4.5 * sc, p);
       c.drawCircle(cx, y, 4.5 * sc, st);
     }
+  }
+}
+
+/** The wind's fans (Yazan 2026-12-13: set into the wall): a round vent in the wall it blows from, every so often
+ * along the band, with blades spinning face-on. Drawn after the walls. */
+function drawWindFans(c: SkCanvas, v: SkyView, o: number[], n: Now) {
+  'worklet';
+  if (!o[WI0 + 2]) return;
+  const { W, H, sc, offX } = v;
+  const sy = (wy: number) => H - (wy - n.cam) * sc;
+  const y0 = sy(o[WI0 + 1]), y1 = sy(o[WI0]);
+  const dir = o[WI0 + 2];
+  const cx = dir > 0 ? offX + WALL * sc * 0.5 : W - offX - WALL * sc * 0.5;
+  const r = WALL * sc * 0.42;
+  const p = Skia.Paint();
+  p.setAntiAlias(true);
+  const st = Skia.Paint();
+  st.setAntiAlias(true);
+  st.setStyle(1);
+  const count = Math.max(1, Math.round((y1 - y0) / (170 * sc)));
+  for (let f = 0; f < count; f++) {
+    const cy = y0 + ((f + 0.5) / count) * (y1 - y0);
+    if (cy < -r * 2 || cy > H + r * 2) continue;
+    // the vent: a dark hole with a metal rim
+    col(p, '#1E2230');
+    c.drawCircle(cx, cy, r, p);
+    st.setStrokeWidth(2.4 * sc);
+    col(st, '#9AA3B5');
+    c.drawCircle(cx, cy, r, st);
+    // blades
+    c.save();
+    c.translate(cx, cy);
+    c.rotate((n.t * 14 * dir * 180) / Math.PI + f * 30, 0, 0);
+    col(p, '#C9D1DF');
+    for (let bl = 0; bl < 4; bl++) {
+      c.rotate(90, 0, 0);
+      c.drawOval(Skia.XYWHRect(-r * 0.26, -r * 0.86, r * 0.52, r * 0.8), p);
+    }
+    c.restore();
+    col(p, '#FFC83D');
+    c.drawCircle(cx, cy, r * 0.2, p);
+    // a grille over it
+    st.setStrokeWidth(1.2 * sc);
+    col(st, '#1E2230', 0.7);
+    c.drawLine(cx - r, cy, cx + r, cy, st);
   }
 }
 
@@ -730,6 +755,7 @@ export function useSkyFrames(o: {
     }
     p.setAlphaf(1);
     drawWalls(c, v, n.cam);
+    drawWindFans(c, v, P, n);
     drawPower(c, P[SK.PW], true, pc, sh.power);
     const hero = imgs.hero;
     p.setAlphaf(1);
