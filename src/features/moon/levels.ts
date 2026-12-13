@@ -7,6 +7,7 @@ import type { CharId } from '@/features/characters/data';
  * simple rules, 4 = the group rule, 5 = needs trying a tile. 4 and 5 are the hard boards (Yazan 2026-12-06: at least
  * half from level 21 on).
  */
+import { loopOf } from '@/features/games/loop';
 const RAW: string[] = require('../../../assets/levels/moon-camp.json');
 export const LEVEL_COUNT = RAW.length;
 /** grade of a board (1-5) by its 0-based index in the list */
@@ -68,10 +69,12 @@ function transform(n: number, reg: number[][], sol: number[], t: number) {
  * flipped a different way and with new colours and faces, so it never looks the same (Yazan 2026-11-28).
  */
 export function getLevel(index: number): Level {
-  const i = ((index % LEVEL_COUNT) + LEVEL_COUNT) % LEVEL_COUNT;
-  const round = Math.floor(index / LEVEL_COUNT);
+  // past the 500: no teaching boards and no easy ones (grade 1-2) come round again (games/loop.ts)
+  const { i, round } = loopOf('moon-camp', index, LEVEL_COUNT, (j) => gradeOf(j) <= 2);
   return parseLevel(RAW[i], index + 1, index * 7919 + 17, round % 8);
 }
+/** board i as a turned + recoloured copy (round 1..7), for rival games */
+const copyOf = (i: number, round: number) => parseLevel(RAW[i], i + LEVEL_COUNT * round + 1, (i + LEVEL_COUNT * round) * 7919 + 17, round % 8);
 
 /** Builds a Level from "<sector digits>|<solution>" with colours and faces picked by `seed`. */
 export function parseLevel(raw: string, number: number, seed: number, turn = 0, firstFaces?: CharId[]): Level {
@@ -100,5 +103,5 @@ export function boardOfSize(n: number, salt: number, hard?: number): Level {
   const want = hard === undefined ? null : Math.random() < hard;
   const list = want === null ? [...b.hard, ...b.normal] : (want ? b.hard : b.normal).length ? (want ? b.hard : b.normal) : [...b.hard, ...b.normal];
   const i = list[Math.abs(Math.floor(salt * 7919 + Date.now() / 1000)) % list.length];
-  return getLevel(i + LEVEL_COUNT * (1 + (Math.abs(Math.floor(salt)) % 7)));
+  return copyOf(i, 1 + (Math.abs(Math.floor(salt)) % 7));
 }

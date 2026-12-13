@@ -7,6 +7,7 @@ import type { CharId } from '@/features/characters/data';
  * (from, to); H = a hard board (a player who pours without planning gets stuck at least 75% of the time; Yazan
  * 2026-12-06: at least half from level 16 on). The app never searches for a solution while a level loads.
  */
+import { loopOf } from '@/features/games/loop';
 const RAW: string[] = require('../../../assets/levels/fuel-up.json');
 export const LEVEL_COUNT = RAW.length;
 
@@ -94,11 +95,15 @@ export function parseLevel(raw: string, number: number, seed: number, mixUp = 0,
  * Level by its 0-based index. Free play never ends: after the 500 boards the list starts again, each round with the
  * capsules in another order and new faces (and so new colours), so it never looks the same.
  */
+/** colours on board j (the distinct letters of its tubes) */
+const coloursOf = (j: number) => new Set(RAW[j].split(' ')[0].replace(/\./g, '')).size;
 export function getLevel(index: number): FuelLevel {
-  const i = ((index % LEVEL_COUNT) + LEVEL_COUNT) % LEVEL_COUNT;
-  const round = Math.floor(index / LEVEL_COUNT);
+  // past the 500: no teaching boards and no easy ones (5 colours or fewer, not hard) come round again (games/loop.ts)
+  const { i, round } = loopOf('fuel-up', index, LEVEL_COUNT, (j) => coloursOf(j) <= 5 && RAW[j].split(' ')[3] !== 'H');
   return parseLevel(RAW[i], index + 1, index * 7919 + 31, round);
 }
+/** board i with its capsules mixed again (round 1..7), for rival games */
+const copyOf = (i: number, round: number) => parseLevel(RAW[i], i + LEVEL_COUNT * round + 1, (i + LEVEL_COUNT * round) * 7919 + 31, round);
 
 /** Boards for rival games: picked from the 500 by colour count (hard or normal), capsules mixed and fresh faces. */
 const byColours: Record<number, { hard: number[]; normal: number[] }> = {};
@@ -112,5 +117,5 @@ export function boardOfSize(n: number, salt: number, hard?: number): FuelLevel {
   const want = hard === undefined ? null : Math.random() < hard;
   const list = want === null ? [...b.hard, ...b.normal] : (want ? b.hard : b.normal).length ? (want ? b.hard : b.normal) : [...b.hard, ...b.normal];
   const i = list[Math.abs(Math.floor(salt * 7919 + Date.now() / 1000)) % list.length];
-  return getLevel(i + LEVEL_COUNT * (1 + (Math.abs(Math.floor(salt)) % 7)));
+  return copyOf(i, 1 + (Math.abs(Math.floor(salt)) % 7));
 }

@@ -148,6 +148,8 @@ export function PuzzleScreen({ photo }: { photo: PhotoDef }) {
   const onPlace = (i: number) => { place(photo.id, i); play('place'); buzz('light'); };
   const onMiss = () => play('wrong');
   const toHolder = () => router.replace({ pathname: '/albums', params: { tab: 'holder' } });
+  // Back (Yazan 2026-12-13): to the page this photo was opened from (a game's win sheet or the album)
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/albums'));
 
   return (
     <View style={s.root}>
@@ -168,6 +170,7 @@ export function PuzzleScreen({ photo }: { photo: PhotoDef }) {
         <Animated.View entering={appear(200)} style={{ position: 'absolute', left: trayX, width: trayW, top: trayY + 20 * k, gap: 12 * k }}>
           <BigButton k={k} tone="cream" label={t('share')} onPress={() => share(photo)} />
           <BigButton k={k} label={t('cardHolder')} onPress={toHolder} />
+          <BigButton k={k} tone="cream" label={t('back')} onPress={goBack} />
         </Animated.View>
       ) : (
         <>
@@ -206,6 +209,7 @@ export function PuzzleScreen({ photo }: { photo: PhotoDef }) {
           </Animated.View>
           <BigButton k={k} tone="cream" label={t('share')} onPress={() => share(photo)} />
           <BigButton k={k} label={t('cardHolder')} onPress={toHolder} />
+          <BigButton k={k} tone="cream" label={t('back')} onPress={goBack} />
         </Sheet>
       ) : null}
       {host}

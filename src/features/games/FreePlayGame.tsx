@@ -63,12 +63,15 @@ export function FreePlayGame({ game }: { game: GameDef<any> }) {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: GameDef<any>; level: number; advance: () => void; rank: number; setRank: (r: number) => void; addScore: (pts: number) => void }) {
+function FreeGame({ game, level: savedLevel, advance, rank, setRank, addScore }: { game: GameDef<any>; level: number; advance: () => void; rank: number; setRank: (r: number) => void; addScore: (pts: number) => void }) {
+  // the board on screen. The saved level moves on the moment a board is won (Yazan 2026-12-13: Back to games after a
+  // win used to bring the same level back, because only Next saved it); this one moves on when Next opens the new board.
+  const [level, setLevel] = useState(savedLevel);
   const PlayArea = game.PlayArea;
   const { k, W, H } = useFrame();
   const insets = useSafeAreaInsets();
   const { t } = useI18n();
-  const { countGame, claimBox } = useWallet();
+  const { chestFor, claimBox } = useWallet();
   const { grant } = useAlbums();
   // puzzle pieces this win gave (shown on the win sheet)
   const [drops, setDrops] = useState<Drop[]>([]);
@@ -76,7 +79,6 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
   const [hearts, setHearts] = useState(HEARTS);
   const [attempt, setAttempt] = useState(0);
   const [overlay, setOverlay] = useState<Overlay>(null);
-  const boxDue = useRef(false);
   // play time stops while paused or in the background (game clock); the brain learns from the clean time (SolveTimer)
   const [paused, setPaused] = useState(false);
   const [askQuit, setAskQuit] = useState(false);
@@ -155,11 +157,8 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
     timer.current.restarted();
     setPaused(false);
   };
-  const next = () => pay(() => { setHearts(HEARTS); setOverlay(null); advance(); });
-  const goNext = () => {
-    if (boxDue.current) { boxDue.current = false; const prize = rollBox(game.helpers); setOverlay({ kind: 'box', prize, drops: grant(prize.pieces) }); return; }
-    next();
-  };
+  const next = () => pay(() => { setHearts(HEARTS); setOverlay(null); setLevel((l) => l + 1); });
+
 
   return (
     <FxClockContext.Provider value={fxd.clock}>
@@ -190,9 +189,15 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
           setRankMove({ from: rank, to });
           setRank(to);
           solvedRef.current = true; fxd.clear(); setIntroTalk(false);
+          // the win is saved at once, so leaving from the win sheet keeps it
+          advance();
           // level 1 of the first open: Bibo joins you (name it), then Moon Camp goes on at level 2
-          if (intro) { setTimeout(() => { advance(); router.replace('/first'); }, 900); return; }
-          track({ t: 'free', game: game.id }); boxDue.current = countGame(game.id); setDrops(grant(freePieces())); setTimeout(() => setOverlay({ kind: 'win' }), 650); }}
+          if (intro) { setTimeout(() => { router.replace('/first'); }, 900); return; }
+          track({ t: 'free', game: game.id }); setDrops(grant(freePieces()));
+          // a chest level opens its chest first (it must be collected), then the win sheet; leaving from the win sheet
+          // can no longer lose the chest
+          const chest = chestFor(game.id, lv.number);
+          setTimeout(() => { if (chest) { const prize = rollBox(game.helpers); setOverlay({ kind: 'box', prize, drops: grant(prize.pieces) }); } else setOverlay({ kind: 'win' }); }, 650); }}
         onAction={(a) => {
           timer.current.act(clock.now(), a.helper);
           if (a.kind === 'restart') timer.current.restarted();
@@ -237,7 +242,7 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
           </View>
           {rankMove ? <RankPill k={k} rank={rankMove.to} from={rankMove.from} /> : null}
           <DropsRow k={k} drops={drops} />
-          <BigButton k={k} label={t('next')} onPress={goNext} />
+          <BigButton k={k} label={t('next')} onPress={next} />
           <ShareRow
             k={k}
             onShare={() => kit.shareCard({ game, line: t('shareLevel').replace('{n}', String(lv.number)), big: clockText(lastSecs.current) })}
@@ -248,7 +253,7 @@ function FreeGame({ game, level, advance, rank, setRank, addScore }: { game: Gam
       ) : null}
       {paused ? <PauseSheet k={k} howTo={game.Tutorial} askQuit={askQuit} onContinue={() => { setPaused(false); setAskQuit(false); }} onRestart={restartFromPause} onQuit={() => (router.canGoBack() ? router.back() : router.replace('/'))} /> : null}
       {kit.host}
-      {overlay?.kind === 'box' ? <BoxSheet k={k} prize={overlay.prize} drops={overlay.drops} onCollect={() => { claimBox(overlay.prize); next(); }} /> : null}
+      {overlay?.kind === 'box' ? <BoxSheet k={k} prize={overlay.prize} drops={overlay.drops} onCollect={() => { claimBox(overlay.prize); setOverlay({ kind: 'win' }); }} /> : null}
     </View>
     </FxClockContext.Provider>
   );

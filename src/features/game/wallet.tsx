@@ -24,10 +24,10 @@ const none = (): Record<HelperId, number> => ({ reveal: 0, fix: 0, scan: 0, undo
  * SPARKS_MAX and refills 1 Spark every rechargeMinutes() (15 min, less as star sets are completed). Boxes, wins and
  * ads may push it over the bar; refilling stops at the bar.
  */
-/** gamesSinceBox: counted per game (a box every 10 games of THAT game, Yazan 2026-11-27). */
-/** firstBox: the player's very first box came already (it comes after FIRST_BOX_EVERY games, Yazan 2026-12-03) */
+/** boxAt: per game, the last level (or run) number that gave a chest, so a level number never gives two (chestAt) */
+/** firstBox: the player's very first chest came already */
 /** refillAt: when the Spark now refilling started (ms); adDay/adUsed: Sparks ads watched today (local day) */
-export type Wallet = { sparks: number; helpers: Record<HelperId, number>; gamesSinceBox: Partial<Record<GameId, number>>; firstBox?: boolean; refillAt?: number; adDay?: string; adUsed?: number };
+export type Wallet = { sparks: number; helpers: Record<HelperId, number>; boxAt: Partial<Record<GameId, number>>; firstBox?: boolean; refillAt?: number; adDay?: string; adUsed?: number };
 const KEY = 'nr.wallet.v1';
 export const SPARKS_MAX = 120;
 /** what one game costs, in every game and mode (Yazan 2026-12-03) */
@@ -39,12 +39,14 @@ export const AD_SPARKS_PER_DAY = 3;
 export function localDay(d = new Date()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
-const START: Wallet = { sparks: SPARKS_MAX, helpers: { reveal: 1, fix: 1, scan: 1, undo: 1, extra: 1, slow: 1, blast: 1, shield: 1, hammer: 1, swap: 1, rocket: 1, spring: 1, jetpack: 1 }, gamesSinceBox: {} };
+const START: Wallet = { sparks: SPARKS_MAX, helpers: { reveal: 1, fix: 1, scan: 1, undo: 1, extra: 1, slow: 1, blast: 1, shield: 1, hammer: 1, swap: 1, rocket: 1, spring: 1, jetpack: 1 }, boxAt: {} };
 
-/** A box comes every this many finished games (Yazan 2026-11-28). */
-export const BOX_EVERY = 10;
-/** ...but the very first box ever comes after 5 games of one game (Yazan 2026-12-03) */
-export const FIRST_BOX_EVERY = 5;
+/**
+ * Chests come at fixed level numbers of each game (Yazan 2026-12-13): after level 5, level 10, then every 10 (20, 30,
+ * 40...). In Sky Tower and Meteor Slash the run number counts the same way. Counting wins drifted (replays counted, one
+ * shared first-chest count) and gave chests on levels 4, 14, 24.
+ */
+export const chestAt = (n: number) => n === 5 || n === 10 || (n >= 20 && n % 10 === 0);
 /** Each helper on its own: 0 / 1 / 2 at 35 / 45 / 20 % (same odds for all 3), at most 2 helpers per box in all
  * (Yazan 2026-12-06: fewer helpers per chest). */
 const HELPER_ODDS = [35, 45, 20];
@@ -84,8 +86,8 @@ type Ctx = {
   spendHelper: (h: HelperId) => boolean;
   addHelper: (h: HelperId, n?: number) => void;
   addSparks: (n: number) => void;
-  /** call when a game is finished; returns true when this game earns a box */
-  countGame: (game: GameId) => boolean;
+  /** call when level (or run) number n of a game is finished; true when it earns a chest (chestAt, once per number) */
+  chestFor: (game: GameId, n: number) => boolean;
   claimBox: (p: BoxPrize) => void;
   /** takes n Sparks if there are enough (false = not enough, nothing taken) */
   spendSparks: (n: number) => boolean;
@@ -108,10 +110,9 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     AsyncStorage.getItem(KEY)
       .then((v) => {
         if (!v) return;
-        const w = JSON.parse(v) as Partial<Omit<Wallet, 'gamesSinceBox'>> & { gamesSinceBox?: number | Wallet['gamesSinceBox'] };
-        // an old save counted one number: it was Moon Camp's (the only game then)
-        const since = typeof w.gamesSinceBox === 'number' ? { 'moon-camp': w.gamesSinceBox } : (w.gamesSinceBox ?? {});
-        setWallet({ ...START, ...w, helpers: { ...START.helpers, ...w.helpers }, gamesSinceBox: since });
+        // older saves also hold gamesSinceBox (the old win counter): it is dropped
+        const { gamesSinceBox: _old, ...w } = JSON.parse(v) as Partial<Wallet> & { gamesSinceBox?: unknown };
+        setWallet({ ...START, ...w, helpers: { ...START.helpers, ...w.helpers }, boxAt: w.boxAt ?? {} });
       })
       .catch(() => {})
       .finally(() => { loaded.current = true; });
@@ -166,9 +167,9 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   );
   const addHelper = useCallback((h: HelperId, n = 1) => change((w) => ({ ...w, helpers: { ...w.helpers, [h]: w.helpers[h] + n } })), [change]);
   const addSparks = useCallback((n: number) => change((w) => ({ ...w, sparks: w.sparks + n })), [change]);
-  const countGame = useCallback((game: GameId) => {
-    const earned = (wallet.gamesSinceBox[game] ?? 0) + 1 >= (wallet.firstBox ? BOX_EVERY : FIRST_BOX_EVERY);
-    change((w) => ({ ...w, firstBox: w.firstBox || earned, gamesSinceBox: { ...w.gamesSinceBox, [game]: earned ? 0 : (w.gamesSinceBox[game] ?? 0) + 1 } }));
+  const chestFor = useCallback((game: GameId, n: number) => {
+    const earned = chestAt(n) && n > (wallet.boxAt[game] ?? 0);
+    if (earned) change((w) => ({ ...w, firstBox: true, boxAt: { ...w.boxAt, [game]: n } }));
     return earned;
   }, [wallet, change]);
   const claimBox = useCallback(
@@ -182,7 +183,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     },
     [change],
   );
-  const value = useMemo(() => ({ wallet, spendHelper, addHelper, addSparks, countGame, claimBox, spendSparks, refillMs, adsLeft, adSparks }), [wallet, spendHelper, addHelper, addSparks, countGame, claimBox, spendSparks, refillMs, adsLeft, adSparks]);
+  const value = useMemo(() => ({ wallet, spendHelper, addHelper, addSparks, chestFor, claimBox, spendSparks, refillMs, adsLeft, adSparks }), [wallet, spendHelper, addHelper, addSparks, chestFor, claimBox, spendSparks, refillMs, adsLeft, adSparks]);
   return <C.Provider value={value}>{children}</C.Provider>;
 }
 

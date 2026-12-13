@@ -64,7 +64,7 @@ function FreeRun({ best }: { best: number }) {
   const ch = useMemo(() => { const c = parseChallenge(params); return c && c.g === 'sky-tower' && 's' in c ? c : null; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const kit = useShareKit();
   const { level: runs, advance, addScore, score: savedBest } = useGameProgress('sky-tower');
-  const { countGame, claimBox } = useWallet();
+  const { chestFor, claimBox } = useWallet();
   const { grant } = useAlbums();
   // puzzle pieces this run gave (a run counts as a finish from RUN_PIECE_MIN points, so quitting at once gives nothing)
   const [drops, setDrops] = useState<Drop[]>([]);
@@ -124,7 +124,7 @@ function FreeRun({ best }: { best: number }) {
     setDrops(final >= RUN_PIECE_MIN ? grant(freePieces()) : []);
     track({ t: 'free', game: 'sky-tower' });
     if (ch && final > ch.p) track({ t: 'chWin' });
-    if (countGame('sky-tower')) { const prize = rollBox(SKY_HELPERS); setOver({ kind: 'box', prize, drops: grant(prize.pieces) }); return; }
+    if (chestFor('sky-tower', (runs ?? 0) + 1)) { const prize = rollBox(SKY_HELPERS); setOver({ kind: 'box', prize, drops: grant(prize.pieces) }); return; }
     setOver({ kind: 'end' });
   };
   const onEvents = (ev: EngineEvent[]) => {

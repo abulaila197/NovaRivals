@@ -7,6 +7,7 @@ import { decode, rng, rulesOf, transform, type Route, type Rules } from './model
  * 40, one-way cells from level 150 (Yazan 2026-12-03). The characters on a board are picked here: a new order on every
  * board, shown in the face row on top (Yazan card: face row, random order).
  */
+import { loopOf } from '@/features/games/loop';
 const RAW: string[] = require('../../../assets/levels/crew-route.json');
 export const LEVEL_COUNT = RAW.length;
 
@@ -29,8 +30,8 @@ export function levelOf(route: Route, number: number, seed: number, first?: Char
 
 /** Level by its 0-based index. After the 500 the list starts again, turned or mirrored, with new faces. */
 export function getLevel(index: number): RouteLevel {
-  const i = ((index % LEVEL_COUNT) + LEVEL_COUNT) % LEVEL_COUNT;
-  const round = Math.floor(index / LEVEL_COUNT);
+  // past the 500: no teaching boards and no small easy ones (6x6) come round again (games/loop.ts)
+  const { i, round } = loopOf('crew-route', index, LEVEL_COUNT, (j) => parseInt(RAW[j], 10) <= 6);
   const route = decode(RAW[i]);
   // Zenith (this game's featured character) leads the very first board
   return levelOf(round ? transform(route, round % 8) : route, index + 1, index * 7919 + 31, index === 0 ? 'zenith' : undefined);

@@ -10,6 +10,7 @@ import type { Rule } from './logic';
  * 2026-12-06: too easy): fewer, longer trails that wind round each other (tools/star-links/run_hard.sh + js/build2.ts);
  * levels 1-15 teach, then about 60% are hard.
  */
+import { loopOf } from '@/features/games/loop';
 const RAW: string[] = require('../../../assets/levels/star-links.json');
 export const LEVEL_COUNT = RAW.length;
 
@@ -132,10 +133,12 @@ export function parseLevel(raw: string, number: number, seed: number, t = 0, fir
  * flipped a different way and with new faces (and so new colours), so it never looks the same (Yazan 2026-11-28).
  */
 export function getLevel(index: number): StarLevel {
-  const i = ((index % LEVEL_COUNT) + LEVEL_COUNT) % LEVEL_COUNT;
-  const round = Math.floor(index / LEVEL_COUNT);
+  // past the 500: no teaching boards and no small easy ones (7x7 and under) come round again (games/loop.ts)
+  const { i, round } = loopOf('star-links', index, LEVEL_COUNT, (j) => Math.round(Math.sqrt(RAW[j].split(' ')[0].length)) <= 7 && RAW[j].split(' ')[2] !== 'H');
   return parseLevel(RAW[i], index + 1, index * 7919 + 23, round % 8);
 }
+/** board i as a turned + recoloured copy (round 1..7), for rival games */
+const copyOf = (i: number, round: number) => parseLevel(RAW[i], i + LEVEL_COUNT * round + 1, (i + LEVEL_COUNT * round) * 7919 + 23, round % 8);
 
 /** Boards for rival games: picked from the 500 by size (hard or normal: more hard ones in higher leagues), as a turned
  * copy with fresh faces. */
@@ -147,5 +150,5 @@ export function boardOfSize(n: number, salt: number, hard?: number): StarLevel {
   const all = [...b.hard, ...b.normal];
   const list = want === null ? all : (want ? b.hard : b.normal).length ? (want ? b.hard : b.normal) : all;
   const i = list[Math.abs(Math.floor(salt * 7919 + Date.now() / 1000)) % list.length];
-  return getLevel(i + LEVEL_COUNT * (1 + (Math.abs(Math.floor(salt)) % 7)));
+  return copyOf(i, 1 + (Math.abs(Math.floor(salt)) % 7));
 }

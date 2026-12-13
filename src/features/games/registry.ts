@@ -13,6 +13,6 @@ import type { GameDef } from './types';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const GAMES: Record<GameId, GameDef<any>> = { 'moon-camp': MOON_CAMP, 'star-links': STAR_LINKS, 'fuel-up': FUEL_UP, 'meteor-slash': METEOR_SLASH, 'crystal-rush': CRYSTAL_RUSH, 'sky-tower': SKY_TOWER, 'power-grid': POWER_GRID, 'crew-route': CREW_ROUTE };
 /** the Games pages' order (Yazan 2026-12-03) */
-export const GAME_LIST = [MOON_CAMP, METEOR_SLASH, POWER_GRID, SKY_TOWER, STAR_LINKS, CRYSTAL_RUSH, FUEL_UP, CREW_ROUTE] as const;
+export const GAME_LIST = [SKY_TOWER, MOON_CAMP, METEOR_SLASH, POWER_GRID, STAR_LINKS, CRYSTAL_RUSH, FUEL_UP, CREW_ROUTE] as const;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const gameOf = (id: unknown): GameDef<any> => (isGameId(id) ? GAMES[id] : MOON_CAMP);

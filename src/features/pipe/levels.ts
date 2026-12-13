@@ -6,6 +6,7 @@ import { decode, podsOf, rng, scramble, tapsToSolve, type Grid } from './model';
  * 500 Power Grid boards made offline (tools/power-grid/make.ts), 5x5 to 10x10, each with one answer. Rocks and bridges
  * from level 12, boards that wrap round from level 35 (Yazan 2026-12-02; earlier since 2026-12-06).
  */
+import { loopOf } from '@/features/games/loop';
 const RAW: string[] = require('../../../assets/levels/power-grid.json');
 export const LEVEL_COUNT = RAW.length;
 
@@ -66,8 +67,8 @@ function turnGrid(g: Grid, k: number): Grid {
 
 /** Level by its 0-based index. After the 500 the list starts again, turned and re-scrambled, with new faces. */
 export function getLevel(index: number): PipeLevel {
-  const i = ((index % LEVEL_COUNT) + LEVEL_COUNT) % LEVEL_COUNT;
-  const round = Math.floor(index / LEVEL_COUNT);
+  // past the 500: no teaching boards and no small easy ones (6x6) come round again (games/loop.ts)
+  const { i, round } = loopOf('power-grid', index, LEVEL_COUNT, (j) => parseInt(RAW[j], 10) <= 6);
   return makeLevel(RAW[i], index + 1, index * 7919 + 31, round);
 }
 

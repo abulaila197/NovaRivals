@@ -71,7 +71,7 @@ function FreeRun({ best }: { best: number }) {
   const kit = useShareKit();
   const blade = useMemo(() => bladeOf(you.char), [you.char]);
   const { level: runs, advance, addScore, score: savedBest } = useGameProgress('meteor-slash');
-  const { countGame, claimBox } = useWallet();
+  const { chestFor, claimBox } = useWallet();
   const { grant } = useAlbums();
   // puzzle pieces this run gave (a run counts as a finish from RUN_PIECE_MIN points, so quitting at once gives nothing)
   const [drops, setDrops] = useState<Drop[]>([]);
@@ -136,7 +136,7 @@ function FreeRun({ best }: { best: number }) {
     setDrops(final >= RUN_PIECE_MIN ? grant(freePieces()) : []);
     track({ t: 'free', game: 'meteor-slash' });
     if (ch && final > ch.p) track({ t: 'chWin' });
-    if (countGame('meteor-slash')) { const prize = rollBox(SLASH_HELPERS); setOver({ kind: 'box', prize, drops: grant(prize.pieces) }); return; }
+    if (chestFor('meteor-slash', (runs ?? 0) + 1)) { const prize = rollBox(SLASH_HELPERS); setOver({ kind: 'box', prize, drops: grant(prize.pieces) }); return; }
     setOver({ kind: 'end' });
   };
   const onEvents = (ev: EngineEvent[]) => {

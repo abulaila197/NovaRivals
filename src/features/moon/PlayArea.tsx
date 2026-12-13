@@ -11,6 +11,7 @@ import { HELPERS, useWallet, type HelperId } from '@/features/game/wallet';
 import { buzz, play } from '@/features/sound';
 import { CheerPop, useCheer } from '@/features/games/cheers';
 import { useI18n } from '@/i18n';
+import { CHAR_BY_ID } from '@/features/characters/data';
 import type { StringKey } from '@/i18n/strings';
 import { C } from '@/theme/colors';
 import { GuideGlow, HelperButton, HintRing } from '@/features/game/helpers';
@@ -208,7 +209,7 @@ export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, 
       const id = Date.now();
       setScanFx({ id, from: [], place: spot });
       setTimeout(() => setScanFx((f) => (f && f.id === id ? null : f)), 2600);
-      showToast(t('scanMaybe'), 2600);
+      showToast(t('scanMaybe').replace('{name}', CHAR_BY_ID[level.faces[reg[spot[0]][spot[1]]]]?.name[lang] ?? ''), 2600);
       play('helper');
       return true;
     }

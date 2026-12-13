@@ -1,3 +1,4 @@
+import { loopOf } from '@/features/games/loop';
 import type { CharId } from '@/features/characters/data';
 import type { BaseLevel } from '@/features/games/types';
 import type { FrameStyle } from './Board';
@@ -130,7 +131,8 @@ const TIER_GOAL = [0.8, 1, 1.15];
 
 /** Free play level `index` (0-based) */
 export function getLevel(index: number): CrystalLevel {
-  const i = index % LEVEL_COUNT;
+  // past the 500: no teaching boards and no easy ones come round again (games/loop.ts)
+  const { i } = loopOf('crystal-rush', index, LEVEL_COUNT, (j) => tierOf(j) === 0);
   // a board the average player found far too long is made again from another seed (make-levels.ts)
   const seed = hash(i, 5 + (DATA.reseed?.[i] ?? 0));
   const colors = i < 12 ? 5 : 6;
