@@ -18,11 +18,13 @@ import type { StringKey } from '@/i18n/strings';
 import { C } from '@/theme/colors';
 import { BoardFx } from '@/features/rivals/effects';
 import { Board, boardPad } from './Board';
-import { nbrs, type StarLevel } from './levels';
+import { adjOf, type StarLevel } from './levels';
 import type { Rule } from './logic';
 import { solveOrder } from './order';
-import { compose, empty, endDrag, faceOwner, fixWrong, isCorrect, isLinked, isSolved, moveDrag, owners, placeAnswer, startDrag, type Drag, type Paths } from './model';
+import { compose, empty, emptyTiles, endDrag, faceOwner, fixWrong, isCorrect, isLinked, isSolved, moveDrag, owners, placeAnswer, startDrag, type Drag, type Paths } from './model';
 import { useTimers } from '@/features/game/timers';
+import { NewThingSheet, useNewThings } from '@/features/games/NewThing';
+import { STAR_TIPS, starTipsOf } from './tips';
 
 const mixHex = (a: string, b: string, t: number) => {
   const p = (h: string, i: number) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16);
@@ -81,12 +83,14 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
   const moves = useRef({ n: 0, last: -1, extra: 0 });
   const heartsRef = useRef(hearts);
   heartsRef.current = hearts;
-  const shown = drag ? compose(drag) : paths;
+  const shown = drag ? compose(drag, level) : paths;
   const linked = shown.map((p, j) => isLinked(level, p, j));
   const allLinked = linked.every(Boolean);
   const solved = solvedRef.current;
 
-  useEffect(() => { onBusy?.(!!sheet); }, [sheet]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tips = useNewThings('star', !!guide);
+  useEffect(() => { const id = setTimeout(() => tips.show(starTipsOf(level)), 500); return () => clearTimeout(id); }, [level]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { onBusy?.(!!sheet || tips.open); }, [sheet, tips.open]); // eslint-disable-line react-hooks/exhaustive-deps
   // screenshot builds only: lets the shot script solve the board
   if (process.env.EXPO_PUBLIC_SHOTS === '1') (globalThis as { __nrStar?: unknown }).__nrStar = { level, set: (p: Paths) => commit(p) };
 
@@ -148,7 +152,7 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
     dragRef.current = null;
     setDrag(null);
     const before = pathsRef.current;
-    const next = endDrag(d);
+    const next = endDrag(d, level);
     const changed = next.some((p, j) => p.length !== before[j].length || p.some((c, i) => c !== before[j][i]));
     const mv = moves.current;
     const newMove = !freeMoves && changed && d.k !== mv.last;
@@ -207,7 +211,7 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
     play('helper');
     flash(res.cells);
     commit(res.paths);
-    showToast(t(SCAN_TEXT[res.rule]), 2600);
+    showToast(t(res.rule ? SCAN_TEXT[res.rule] : 'slScanNext'), 2600);
     return true;
   };
   const flash = (cells: number[]) => {
@@ -219,8 +223,21 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
    * From what you have right (each trail's part from its face up to its first wrong tile), the earliest step in the
    * rule solver's order that continues one of your trails (or starts one from a face) is drawn on.
    */
-  const scanStep = (p: Paths): { paths: Paths; rule: Rule; cells: number[] } | null => {
+  const scanStep = (p: Paths): { paths: Paths; rule: Rule | null; cells: number[] } | null => {
     const good = fixWrong(level, p).paths;
+    const adj = adjOf(level);
+    // bridge boards have no rule order: the next few tiles of the trail closest to done
+    if (level.bridges?.length) {
+      const todo = level.ends.map((_, j) => j).filter((j) => !isCorrect(level, good[j], j));
+      if (!todo.length) return null;
+      todo.sort((a, b) => (level.paths[a].length - good[a].length) - (level.paths[b].length - good[b].length));
+      const j = todo[0];
+      const from = good[j].length ? good[j][0] : level.ends[j][0];
+      const ans = level.paths[j][0] === from ? level.paths[j] : [...level.paths[j]].reverse();
+      const have = Math.max(1, good[j].length);
+      const cur = ans.slice(0, Math.min(ans.length, have + 3));
+      return { paths: compose({ k: j, cur, snap: p.map((x, i) => (i === j ? [] : x)) }, level), rule: null, cells: cur.slice(have) };
+    }
     const known = new Map<number, number>();
     good.forEach((q, j) => { for (const c of q) known.set(c, j); });
     // the solver's order on this board (worked out offline), minus what you already have right
@@ -230,7 +247,7 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
       for (const [c, j] of st.cells) {
         const q = good[j];
         const heads = q.length ? [q[q.length - 1]] : level.ends[j];
-        const from = heads.find((hd) => nbrs(n, hd).includes(c));
+        const from = heads.find((hd) => adj[hd].includes(c));
         if (from === undefined || (fo.has(c) && fo.get(c) !== j)) continue;
         // continue that trail along this step's tiles of the same colour, in a chain
         const chain = [c];
@@ -238,14 +255,14 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
         for (let grew = true; grew; ) {
           grew = false;
           const last = chain[chain.length - 1];
-          for (const x of rest) if (nbrs(n, last).includes(x)) { chain.push(x); rest.delete(x); grew = true; break; }
+          for (const x of rest) if (adj[last].includes(x)) { chain.push(x); rest.delete(x); grew = true; break; }
         }
         const base = q.length ? q : [from];
         let cur = [...base, ...chain];
         // the last tile before the twin face: the trail is finished
         const tw = level.ends[j].find((e) => e !== cur[0]) as number;
-        if (level.paths[j].length === cur.length + 1 && nbrs(n, cur[cur.length - 1]).includes(tw)) cur = [...cur, tw];
-        const next = compose({ k: j, cur, snap: p.map((x, i) => (i === j ? [] : x)) });
+        if (level.paths[j].length === cur.length + 1 && adj[cur[cur.length - 1]].includes(tw)) cur = [...cur, tw];
+        const next = compose({ k: j, cur, snap: p.map((x, i) => (i === j ? [] : x)) }, level);
         return { paths: next, rule: st.rule, cells: chain };
       }
     }
@@ -321,8 +338,8 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
           paths={shown}
           linked={linked}
           head={drag ? { k: drag.k, cell: drag.cur[drag.cur.length - 1] } : null}
-          pulseEmpty={allLinked && !drag && own.some((o) => o < 0) && !solved}
-          locked={locked || !!sheet || solved}
+          pulseEmpty={allLinked && !drag && emptyTiles(level, shown).length > 0 && !solved}
+          locked={locked || !!sheet || tips.open || solved}
           onDown={onDown}
           onMove={onMove}
           onUp={onUp}
@@ -370,6 +387,7 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
         </Sheet>
       ) : null}
       {sheet?.kind === 'ad' ? <AdBreak k={k} onDone={(ok) => (ok ? sheet.then() : setSheet(null))} /> : null}
+      <NewThingSheet k={k} tips={tips} things={STAR_TIPS} />
     </>
   );
 }

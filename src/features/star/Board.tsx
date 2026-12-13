@@ -8,7 +8,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { FACES } from '@/features/characters/faces';
 import { StampPop } from '@/features/game/StampPop';
 import { type StarLevel } from './levels';
-import type { Paths } from './model';
+import { emptyTiles, type Paths } from './model';
 
 /** Web only: dragging must not select text. */
 const NO_SELECT = { userSelect: 'none' } as object;
@@ -52,8 +52,7 @@ export function Board({ k, size, level, paths, linked, head, pulseEmpty, locked,
   const t = inn / n;
   const cx = (i: number) => (i % n) * t + t / 2;
   const cy = (i: number) => Math.floor(i / n) * t + t / 2;
-  const owner = new Array<number>(n * n).fill(-1);
-  paths.forEach((p, j) => { for (const c of p) owner[c] = j; });
+  const holes = pulseEmpty ? emptyTiles(level, paths) : [];
   const faceAt = new Map<number, number>();
   level.ends.forEach(([a, b], j) => { faceAt.set(a, j); faceAt.set(b, j); });
   const w = t * 0.4;
@@ -67,6 +66,28 @@ export function Board({ k, size, level, paths, linked, head, pulseEmpty, locked,
   const colors = level.colors;
   const tints = useMemo(() => colors.map(tintOf), [colors]);
   const lineW = Math.max(1, 1.5 * k);
+  // Free play's new things (Yazan 2026-12-13): walls, side tunnels (wrap), bridges
+  const extra = useMemo(() => {
+    const walls: number[] = [];
+    for (const [a0, b0] of level.walls ?? []) {
+      const a = Math.min(a0, b0), b = Math.max(a0, b0);
+      const r = Math.floor(a / n), c = a % n, m = t * 0.06;
+      if (b === a + 1) walls.push((c + 1) * t, r * t + m, (c + 1) * t, (r + 1) * t - m);
+      else walls.push(c * t + m, (r + 1) * t, (c + 1) * t - m, (r + 1) * t);
+    }
+    // per wrap tile: the way out (0 right, 1 left, 2 down, 3 up) and its partner
+    const wrapTo = new Array<number>(n * n * 4).fill(-1);
+    const wrapOut: number[] = [];
+    for (const [a, b] of level.wraps ?? []) {
+      for (const [x, y] of [[a, b], [b, a]]) {
+        const across = Math.floor(x / n) === Math.floor(y / n);
+        const dir = across ? (x % n === n - 1 ? 0 : 1) : Math.floor(x / n) === n - 1 ? 2 : 3;
+        wrapTo[x * 4 + dir] = y;
+        wrapOut.push(x, dir);
+      }
+    }
+    return { walls, wrapTo, wrapOut, bridges: level.bridges ?? [] };
+  }, [level, n, t]);
   const picture = useDerivedValue(() => {
     const rec = Skia.PictureRecorder();
     const c = rec.beginRecording(Skia.XYWHRect(0, 0, inn, inn));
@@ -76,9 +97,21 @@ export function Board({ k, size, level, paths, linked, head, pulseEmpty, locked,
     for (let i = 1; i < n; i++) { c.drawRect(Skia.XYWHRect(i * t - lineW / 2, 0, lineW, inn), p); c.drawRect(Skia.XYWHRect(0, i * t - lineW / 2, inn, lineW), p); }
     const ps = pathsSV.value;
     // tiles a trail covers take an even tint of its colour, over the grid lines (a hair bigger: no seams)
+    const br = extra.bridges;
     for (let j = 0; j < ps.length; j++) {
       p.setColor(Skia.Color(tints[j]));
-      for (const cell of ps[j]) c.drawRect(Skia.XYWHRect((cell % n) * t - 0.5, Math.floor(cell / n) * t - 0.5, t + 1, t + 1), p);
+      for (const cell of ps[j]) if (br.indexOf(cell) < 0) c.drawRect(Skia.XYWHRect((cell % n) * t - 0.5, Math.floor(cell / n) * t - 0.5, t + 1, t + 1), p);
+    }
+    // a bridge tile: a stone square under the crossing
+    p.setColor(Skia.Color('#E2CFAE'));
+    for (let b = 0; b < br.length; b++) c.drawRRect(Skia.RRectXY(Skia.XYWHRect((br[b] % n) * t + t * 0.04, Math.floor(br[b] / n) * t + t * 0.04, t * 0.92, t * 0.92), t * 0.16, t * 0.16), p);
+    // side tunnels: a violet mouth on the outer edge of each wrap tile
+    p.setColor(Skia.Color('#8E5BD6'));
+    const wo = extra.wrapOut;
+    for (let q = 0; q < wo.length; q += 2) {
+      const x0 = (wo[q] % n) * t, y0 = Math.floor(wo[q] / n) * t, d = wo[q + 1], th = t * 0.14;
+      const rr = d === 0 ? Skia.XYWHRect(x0 + t - th, y0 + t * 0.15, th, t * 0.7) : d === 1 ? Skia.XYWHRect(x0, y0 + t * 0.15, th, t * 0.7) : d === 2 ? Skia.XYWHRect(x0 + t * 0.15, y0 + t - th, t * 0.7, th) : Skia.XYWHRect(x0 + t * 0.15, y0, t * 0.7, th);
+      c.drawRRect(Skia.RRectXY(rr, th / 2, th / 2), p);
     }
     const hd = headSV.value;
     if (hd) {
@@ -98,9 +131,50 @@ export function Board({ k, size, level, paths, linked, head, pulseEmpty, locked,
       if (q.length < 2) continue;
       const path = Skia.Path.Make();
       path.moveTo((q[0] % n) * t + t / 2, Math.floor(q[0] / n) * t + t / 2);
-      for (let i = 1; i < q.length; i++) path.lineTo((q[i] % n) * t + t / 2, Math.floor(q[i] / n) * t + t / 2);
+      for (let i = 1; i < q.length; i++) {
+        const ax = (q[i - 1] % n) * t + t / 2, ay = Math.floor(q[i - 1] / n) * t + t / 2;
+        const bx = (q[i] % n) * t + t / 2, by = Math.floor(q[i] / n) * t + t / 2;
+        // round the side (wrap): out past one edge, in from the other
+        if (Math.abs(ax - bx) > t * 1.5 || Math.abs(ay - by) > t * 1.5) {
+          const sx = Math.abs(ax - bx) > t * 1.5 ? Math.sign(ax - bx) : 0, sy = Math.abs(ay - by) > t * 1.5 ? Math.sign(ay - by) : 0;
+          path.lineTo(ax + sx * t, ay + sy * t);
+          path.moveTo(bx - sx * t, by - sy * t);
+        }
+        path.lineTo(bx, by);
+      }
       st.setColor(Skia.Color(colors[j]));
       c.drawPath(path, st);
+    }
+    // bridges: rails over the trail going down, then the trail going across on top
+    for (let b = 0; b < br.length; b++) {
+      const T = br[b], x0 = (T % n) * t, ym = Math.floor(T / n) * t + t / 2;
+      p.setColor(Skia.Color('#8A5A2E'));
+      c.drawRect(Skia.XYWHRect(x0 + t * 0.06, ym - t * 0.33, t * 0.88, t * 0.07), p);
+      c.drawRect(Skia.XYWHRect(x0 + t * 0.06, ym + t * 0.26, t * 0.88, t * 0.07), p);
+      p.setColor(Skia.Color('#E2CFAE'));
+      c.drawRect(Skia.XYWHRect(x0 + t * 0.06, ym - t * 0.26, t * 0.88, t * 0.52), p);
+      for (let j = 0; j < ps.length; j++) {
+        const q = ps[j];
+        const i = q.indexOf(T);
+        if (i < 0) continue;
+        const o = i > 0 ? q[i - 1] : q[i + 1];
+        if (o === undefined || Math.floor(o / n) !== Math.floor(T / n)) continue;
+        st.setColor(Skia.Color(colors[j]));
+        // only the halves the trail really has (it may end on the bridge while drawing)
+        const l = Math.min(o, i + 1 < q.length ? q[i + 1] : T), r2 = Math.max(o, i + 1 < q.length ? q[i + 1] : T);
+        c.drawLine(l < T ? x0 - t * 0.02 : x0 + t / 2, ym, r2 > T ? x0 + t * 1.02 : x0 + t / 2, ym, st);
+      }
+    }
+    // walls
+    const ws = extra.walls;
+    if (ws.length) {
+      const wp = Skia.Paint();
+      wp.setAntiAlias(true);
+      wp.setStyle(1);
+      wp.setStrokeCap(1);
+      wp.setStrokeWidth(Math.max(3, t * 0.13));
+      wp.setColor(Skia.Color('#5A3420'));
+      for (let q = 0; q < ws.length; q += 4) c.drawLine(ws[q], ws[q + 1], ws[q + 2], ws[q + 3], wp);
     }
     // the live end of the trail: a short line from the last tile toward the finger (never longer than a tile)
     const f = finger.value;
@@ -110,7 +184,7 @@ export function Board({ k, size, level, paths, linked, head, pulseEmpty, locked,
       let dy = Math.min(inn, Math.max(0, f.y)) - y;
       if (Math.abs(dx) >= Math.abs(dy)) dy = 0; else dx = 0;
       const len = Math.hypot(dx, dy);
-      if (len >= 2) {
+      if (len >= 2 && len < t * 2) {
         const s2 = Math.min(1, (t * 0.9) / len);
         st.setColor(Skia.Color(colors[hd.k]));
         c.drawLine(x, y, x + dx * s2, y + dy * s2, st);
@@ -127,6 +201,7 @@ export function Board({ k, size, level, paths, linked, head, pulseEmpty, locked,
   const jsUp = useCallback(() => live.current.onUp(), []);
   const down = useSharedValue(false);
   const lastCell = useSharedValue(-1);
+  const wrapTo = extra.wrapTo;
   const pan = useMemo(() => {
     const cellOf = (x: number, y: number) => {
       'worklet';
@@ -150,6 +225,13 @@ export function Board({ k, size, level, paths, linked, head, pulseEmpty, locked,
         const x = e.x - pad, y = e.y - pad;
         finger.value = { x, y };
         const c = cellOf(x, y);
+        // off the edge at a side tunnel: the trail comes in on the other side
+        if (c < 0 && down.value && lastCell.value >= 0) {
+          const dir = x >= inn ? 0 : x < 0 ? 1 : y >= inn ? 2 : 3;
+          const to = wrapTo[lastCell.value * 4 + dir];
+          if (to >= 0) { lastCell.value = to; scheduleOnRN(jsMove, to); }
+          return;
+        }
         if (c < 0 || c === lastCell.value) return;
         lastCell.value = c;
         if (!down.value) { down.value = true; scheduleOnRN(jsDown, c); return; }
@@ -160,7 +242,7 @@ export function Board({ k, size, level, paths, linked, head, pulseEmpty, locked,
         if (down.value) scheduleOnRN(jsUp);
         down.value = false;
       });
-  }, [n, t, pad, locked]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [n, t, pad, locked, wrapTo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <GestureDetector gesture={pan}>
@@ -172,7 +254,7 @@ export function Board({ k, size, level, paths, linked, head, pulseEmpty, locked,
         <Canvas pointerEvents="none" style={{ pointerEvents: 'none', position: 'absolute', left: 0, top: 0, width: inn, height: inn }}>
           <Picture picture={picture} />
         </Canvas>
-        {pulseEmpty ? owner.map((o, i) => (o < 0 && !faceAt.has(i) ? <EmptyPulse key={`e${i}`} x={(i % n) * t} y={Math.floor(i / n) * t} t={t} /> : null)) : null}
+        {holes.map((i) => (!faceAt.has(i) ? <EmptyPulse key={`e${i}`} x={(i % n) * t} y={Math.floor(i / n) * t} t={t} /> : null))}
         {/* the faces on a full circle of the character's colour; a linked pair's faces pop like Moon Camp's stamps */}
         {[...faceAt.entries()].map(([i, j]) => (
           <Face key={`f${i}-${linked?.[j] ? 1 : 0}`} x={cx(i)} y={cy(i)} r={t * 0.44} color={level.colors[j]} face={FACES[level.faces[j]]} pop={!!linked?.[j]} />

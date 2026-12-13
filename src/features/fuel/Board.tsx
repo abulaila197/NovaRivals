@@ -353,7 +353,7 @@ type Props = {
   /** the frozen capsule (frost over it), -1 = none */
   frozen?: number;
 };
-const MYSTERY = '#8E95A3';
+const MYSTERY = '#4C5468'; // dark slate: never mistaken for Kit's grey fuel
 
 let boardCount = 0;
 

@@ -14,7 +14,7 @@ const layer = (s: number, c: string, q = false) => (
   </View>
 );
 export const FUEL_TIPS: Record<string, NewThing> = {
-  hidden: { title: 'fuTipHidden', line: 'fuTipHiddenLine', art: (s) => capsule(s, <>{layer(s, '#D63C3C')}{layer(s, '#8E95A3', true)}{layer(s, '#8E95A3', true)}{layer(s, '#8E95A3', true)}</>) },
+  hidden: { title: 'fuTipHidden', line: 'fuTipHiddenLine', art: (s) => capsule(s, <>{layer(s, '#D63C3C')}{layer(s, '#4C5468', true)}{layer(s, '#4C5468', true)}{layer(s, '#4C5468', true)}</>) },
   frozen: {
     title: 'fuTipFrozen',
     line: 'fuTipFrozenLine',
