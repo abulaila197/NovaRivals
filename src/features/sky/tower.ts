@@ -166,8 +166,8 @@ export class Tower {
       this.rings.set(i, { id: this.nextId++, floor: i, x, y: i * FL + FL * 0.55, used: -1 });
     }
     if (i >= this.opens.laser && !quiet && i % 10 === 5 && i % laserEvery(D) === 5 % laserEvery(D)) {
-      // from one wall across 55-70 % of the tower: the far side is always open
-      const len = (INNER_R - INNER_L) * (0.55 + r() * 0.15);
+      // from one wall across 38-48 % of the tower (Yazan 2026-12-13: shorter): the far side is always open
+      const len = (INNER_R - INNER_L) * (0.38 + r() * 0.1);
       const left = r() < 0.5;
       this.lasers.set(i, { id: this.nextId++, floor: i, x0: left ? INNER_L : INNER_R - len, x1: left ? INNER_L + len : INNER_R, y: i * FL + FL * 0.6, ph: r() * 2.6 });
     }

@@ -10,7 +10,7 @@ import { GEAR, PAINT } from '@/features/rivals/stays';
 import { LA, LA0, ME, ME0, NLA, NME, NRI, RI, RI0, WI0, BO, BO0, DR, DR0, F_LAND, F_SPRING, F_TAPE, F_VISOR, NBO, ND, NPA, NPL, PA, PA0, PCOL, PL, PL0, SK, STAR } from './pack';
 import { drawPower, powerShapes, type PowerShapes } from './powerFx';
 import { THEMES, themeAt, themeColor } from './themes';
-import { FOLLOW, HALF, HERO_H, INNER_L, INNER_R, WALL, WORLD_W } from './tune';
+import { FOLLOW, HALF, HERO_H, INNER_L, INNER_R, RING_R, WALL, WORLD_W } from './tune';
 
 /**
  * Sky Tower drawn by the Skia game engine (Yazan 2026-12-07: smooth games). Two pictures a frame, made on the UI
@@ -439,21 +439,24 @@ function drawNewThings(c: SkCanvas, v: SkyView, o: number[], n: Now) {
     const j = RI0 + i * RI;
     if (o[j + 2] <= 0.003) continue;
     const x = offX + o[j] * sc, y = sy(o[j + 1]);
-    const r = (24 + o[j + 3] * 16 + Math.sin(n.t * 4 + i) * 1.5) * sc;
+    // smaller since Yazan 2026-12-13 (RING_R 17): every line scales by g
+    const g = RING_R / 24;
+    const r = (RING_R + o[j + 3] * 12 + Math.sin(n.t * 4 + i) * 1.2) * sc;
     const a = o[j + 2];
-    st.setStrokeWidth(7 * sc);
+    st.setStrokeWidth(7 * g * sc);
     col(st, '#F5B62E', a);
     c.drawCircle(x, y, r, st);
-    st.setStrokeWidth(2.4 * sc);
+    st.setStrokeWidth(2.4 * g * sc);
     col(st, '#FFF3C2', a);
-    c.drawCircle(x, y, r - 1.2 * sc, st);
-    st.setStrokeWidth(1.6 * sc);
+    c.drawCircle(x, y, r - 1.2 * g * sc, st);
+    st.setStrokeWidth(1.6 * g * sc);
     col(st, BROWN, 0.55 * a);
-    c.drawCircle(x, y, r + 3.8 * sc, st);
+    c.drawCircle(x, y, r + 3.8 * g * sc, st);
     // an up arrow inside
     col(p, '#F5B62E', 0.85 * a);
     const ap = Skia.Path.Make();
-    ap.moveTo(x, y - 10 * sc); ap.lineTo(x + 8 * sc, y); ap.lineTo(x + 3 * sc, y); ap.lineTo(x + 3 * sc, y + 9 * sc); ap.lineTo(x - 3 * sc, y + 9 * sc); ap.lineTo(x - 3 * sc, y); ap.lineTo(x - 8 * sc, y); ap.close();
+    const q = g * sc;
+    ap.moveTo(x, y - 10 * q); ap.lineTo(x + 8 * q, y); ap.lineTo(x + 3 * q, y); ap.lineTo(x + 3 * q, y + 9 * q); ap.lineTo(x - 3 * q, y + 9 * q); ap.lineTo(x - 3 * q, y); ap.lineTo(x - 8 * q, y); ap.close();
     c.drawPath(ap, p);
   }
   // laser gates

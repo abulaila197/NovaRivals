@@ -126,7 +126,7 @@ export type Opens = { spring: number; break: number; once: number; move: number;
 export const OPENS_FREE: Opens = { spring: 5, break: 20, once: 40, move: 60, gap: 80, drone: 100, ring: 40, laser: 120, wind: 160, meteor: 220 };
 export const OPENS_MATCH: Opens = { spring: 5, break: 10, once: 15, move: 20, gap: 25, drone: 30, ring: Infinity, laser: Infinity, wind: Infinity, meteor: Infinity };
 /** a boost ring: you fly through it and it throws you up (about 5 floors); one every few floors once open */
-export const RING_R = 24;
+export const RING_R = 17;
 export const RING_JUMP = 1850;
 export function ringP(D: number) {
   'worklet';
