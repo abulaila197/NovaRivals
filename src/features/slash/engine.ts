@@ -472,7 +472,7 @@ export class Engine {
     if (b.kind === 'fire') { this.fireUntil = this.rt + FIRE_S; this.rerate(); this.events.push({ type: 'power', kind: 'fire' }, { type: 'pop', key: 'msFire', x: b.x, y: b.y - b.r * 1.2, tone: 'fire', big: true }); }
     if (b.kind === 'heart') {
       // +1 heart, up to the full 3 (Yazan 2026-12-13: replaces +5 s on the clock)
-      if (this.hearts !== null && this.hearts < HEARTS) {
+      if (this.hearts !== null && this.hearts < HEARTS && !this.ended) {
         this.hearts += 1;
         this.events.push({ type: 'heart' }, { type: 'hearts', n: this.hearts }, { type: 'pop', key: 'msHeart', x: b.x, y: b.y - b.r * 1.2, tone: 'heart', big: true });
       }

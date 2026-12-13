@@ -103,16 +103,18 @@ export function useSlashHelpers(engine: Engine, onUsed: (h: HelperId) => void) {
 /** The hearts (top right, Yazan 2026-12-13), the shield chip under them and the helper toast, over the field. Hearts
  * redraw on their own (engine/live), never the field. */
 export function SlashHud({ k, W, y, toast, shield, hearts }: { k: number; W: number; y: number; toast: { id: number; text: string } | null; shield: boolean; hearts?: Live<number> }) {
-  const { heavyFont, lang } = useI18n();
+  const { heavyFont, lang, isRTL } = useI18n();
+  // the score sits on the start side, so hearts and the shield chip take the other one
+  const side = isRTL ? 'left' : 'right';
   return (
     <>
       {hearts ? (
-        <View pointerEvents="none" style={{ position: 'absolute', top: y + 4 * k, right: 14 * k, flexDirection: 'row', gap: 5 * k }}>
+        <View pointerEvents="none" style={{ position: 'absolute', top: y + 4 * k, [side]: 14 * k, flexDirection: 'row', gap: 5 * k }}>
           <LiveView live={hearts}>{(n) => Array.from({ length: HEARTS }, (_, i) => <HeartIcon key={i} k={k} on={i < n} size={24} />)}</LiveView>
         </View>
       ) : null}
       {shield ? (
-        <Animated.View entering={appear()} exiting={disappear()} pointerEvents="none" style={{ position: 'absolute', top: y + (hearts ? 32 : 0) * k, right: 14 * k, width: 40 * k, height: 40 * k, borderRadius: 20 * k, backgroundColor: 'rgba(191,230,255,0.9)', alignItems: 'center', justifyContent: 'center', boxShadow: `0px 0px ${12 * k}px #4FB3E8` }}>
+        <Animated.View entering={appear()} exiting={disappear()} pointerEvents="none" style={{ position: 'absolute', top: y + (hearts ? 32 : 0) * k, [side]: 14 * k, width: 40 * k, height: 40 * k, borderRadius: 20 * k, backgroundColor: 'rgba(191,230,255,0.9)', alignItems: 'center', justifyContent: 'center', boxShadow: `0px 0px ${12 * k}px #4FB3E8` }}>
           <Image source={HELPER_ART.shield} style={{ width: 32 * k, height: 32 * k }} contentFit="contain" transition={0} />
         </Animated.View>
       ) : null}
