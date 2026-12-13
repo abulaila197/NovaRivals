@@ -17,9 +17,13 @@ export const topOf = (t: Tube): { c: number; k: number } | null => {
 export const isFull = (t: Tube) => t.length === CAP && t.every((x) => x === t[0]);
 export const isSolved = (ts: Tubes) => ts.every((t) => !t.length || isFull(t));
 
+/** the frozen capsule is still frozen: it thaws once any capsule is full (Yazan 2026-12-13) */
+export const isFrozen = (ts: Tubes, i: number, frozen = -1) => frozen >= 0 && i === frozen && !ts.some(isFull);
+
 /** How many layers pour from a to b (0 = this pour is not allowed). */
-export function pourAmount(ts: Tubes, a: number, b: number) {
+export function pourAmount(ts: Tubes, a: number, b: number, frozen = -1) {
   if (a === b) return 0;
+  if (isFrozen(ts, a, frozen) || isFrozen(ts, b, frozen)) return 0;
   const from = topOf(ts[a]);
   if (!from || isFull(ts[a])) return 0;
   const to = ts[b];
@@ -28,13 +32,26 @@ export function pourAmount(ts: Tubes, a: number, b: number) {
   return Math.min(from.k, CAP - to.length);
 }
 
-export function pour(ts: Tubes, a: number, b: number): Tubes {
-  const m = pourAmount(ts, a, b);
+export function pour(ts: Tubes, a: number, b: number, frozen = -1): Tubes {
+  const m = pourAmount(ts, a, b, frozen);
   if (!m) return ts;
   const next = ts.map((t) => [...t]);
   const moved = next[a].splice(next[a].length - m, m);
   next[b].push(...moved);
   return next;
+}
+
+/**
+ * Hidden fuel (Yazan 2026-12-13): how many bottom layers of each capsule are still hidden after a change. A layer shows
+ * once it has been at the top (its run reached the top); layers seen stay seen.
+ */
+export function hiddenAfter(ts: Tubes, was: number[]) {
+  return ts.map((t, i) => Math.max(0, Math.min(was[i] ?? 0, t.length - (topOf(t)?.k ?? 0))));
+}
+/** the tubes as the board shows them: hidden layers become the "?" colour `q` */
+export function maskTubes(ts: Tubes, hidden: number[] | null, q: number): Tubes {
+  if (!hidden) return ts;
+  return ts.map((t, i) => (hidden[i] ? t.map((c, j) => (j < hidden[i] ? q : c)) : t));
 }
 
 /** colours with a full capsule */
@@ -49,13 +66,13 @@ export function runCount(ts: Tubes) {
 /** lower bound of pours left: every colour ends as one run */
 const runsLeft = (ts: Tubes, n: number) => runCount(ts) - n;
 /** any pour possible at all (a board with none and not solved is stuck) */
-export function canPour(ts: Tubes) {
-  for (let a = 0; a < ts.length; a++) for (let b = 0; b < ts.length; b++) if (pourAmount(ts, a, b)) return true;
+export function canPour(ts: Tubes, frozen = -1) {
+  for (let a = 0; a < ts.length; a++) for (let b = 0; b < ts.length; b++) if (pourAmount(ts, a, b, frozen)) return true;
   return false;
 }
 const keyOf = (ts: Tubes) => ts.map((t) => t.join('')).join('|');
 
-function moves(ts: Tubes): Pour[] {
+function moves(ts: Tubes, frozen = -1): Pour[] {
   const out: Pour[] = [];
   for (let a = 0; a < ts.length; a++) {
     const from = topOf(ts[a]);
@@ -63,7 +80,7 @@ function moves(ts: Tubes): Pour[] {
     const uniform = from.k === ts[a].length;
     let triedEmpty = false;
     for (let b = 0; b < ts.length; b++) {
-      if (!pourAmount(ts, a, b)) continue;
+      if (!pourAmount(ts, a, b, frozen)) continue;
       if (!ts[b].length) {
         // one colour into an empty capsule changes nothing; one empty target is enough
         if (uniform || triedEmpty) continue;
@@ -79,7 +96,7 @@ function moves(ts: Tubes): Pour[] {
  * A short way to finish from here (weighted A*, capped so it stays quick on a phone). Used by Reveal and the Co-op
  * teammate when the player has left the made solution. null = no way found (the player has to undo).
  */
-export function solveFrom(start: Tubes, n: number, limit = 60000): Pour[] | null {
+export function solveFrom(start: Tubes, n: number, limit = 60000, frozen = -1): Pour[] | null {
   for (const w of [1.6, 3]) {
     const g = new Map<string, number>();
     const parent = new Map<string, { from: string; p: Pour } | null>();
@@ -127,7 +144,7 @@ export function solveFrom(start: Tubes, n: number, limit = 60000): Pour[] | null
         return path.reverse();
       }
       if (++seen > limit) break;
-      for (const [a, b] of moves(st)) {
+      for (const [a, b] of moves(st, frozen)) {
         const ns = pour(st, a, b);
         const nk = keyOf(ns);
         if (gg + 1 < (g.get(nk) ?? Infinity)) {

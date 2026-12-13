@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import { Canvas, Picture, Skia, type SkCanvas, type SkImage, type SkPicture } from '@shopify/react-native-skia';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
+import { Text } from '@/components/AppText';
 import Animated, { useAnimatedStyle, useFrameCallback, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSkImages } from '@/features/engine/images';
@@ -347,11 +348,16 @@ type Props = {
   shake?: { i: number; at: number } | null;
   locked?: boolean;
   onTap: (i: number) => void;
+  /** hidden fuel: this colour index is a hidden layer (grey with a "?"), -1 = none */
+  mystery?: number;
+  /** the frozen capsule (frost over it), -1 = none */
+  frozen?: number;
 };
+const MYSTERY = '#8E95A3';
 
 let boardCount = 0;
 
-export function Board({ k, size, level, tubes, selected, anim, onAnimEnd, glow, shake, locked, onTap }: Props) {
+export function Board({ k, size, level, tubes, selected, anim, onAnimEnd, glow, shake, locked, onTap, mystery = -1, frozen = -1 }: Props) {
   const S = size;
   const [uid] = useState(() => `fu${++boardCount}`);
   const slots = layoutTubes(S, tubes.length, k);
@@ -361,7 +367,8 @@ export function Board({ k, size, level, tubes, selected, anim, onAnimEnd, glow, 
   endRef.current = onAnimEnd;
   const ended = useCallback(() => endRef.current(), []);
   const img = useSkImages(useMemo(() => ({ rocket: ROCKET }), []));
-  const looks = useMemo(() => looksOf(level.colors), [level.colors]);
+  const colors = useMemo(() => (mystery >= 0 ? [...level.colors, MYSTERY] : level.colors), [level.colors, mystery]);
+  const looks = useMemo(() => looksOf(colors), [colors]);
   const pour = useSharedValue<{ an: PourAnim; t0: number; done: boolean } | null>(null);
   useEffect(() => { pour.value = anim ? { an: anim, t0: -1, done: false } : null; }, [anim]); // eslint-disable-line react-hooks/exhaustive-deps
   const empty = useMemo(() => { const r = Skia.PictureRecorder(); r.beginRecording(Skia.XYWHRect(0, 0, 1, 1)); return r.finishRecordingAsPicture(); }, []);
@@ -410,7 +417,9 @@ export function Board({ k, size, level, tubes, selected, anim, onAnimEnd, glow, 
             face={full ? level.faces[shown[i][0]] : null}
             faceColor={full ? level.colors[shown[i][0]] : ''}
           >
-            <Capsule id={`${uid}t${i}`} w={sl.w} h={sl.h} runsKey={runsKeyOf(runsNow[i])} colors={level.colors} />
+            <Capsule id={`${uid}t${i}`} w={sl.w} h={sl.h} runsKey={runsKeyOf(runsNow[i])} colors={colors} />
+            {mystery >= 0 ? <Marks w={sl.w} h={sl.h} n={(anim ? anim.before : tubes)[i].filter((c) => c === mystery).length} /> : null}
+            {frozen === i ? <Frost w={sl.w} h={sl.h} /> : null}
           </TubeSpot>
         );
       })}
@@ -418,6 +427,32 @@ export function Board({ k, size, level, tubes, selected, anim, onAnimEnd, glow, 
         <Picture picture={pic} />
       </Canvas>
     </View>
+  );
+}
+
+/** hidden fuel: a "?" on each hidden layer (they are the bottom layers) */
+function Marks({ w, h, n }: { w: number; h: number; n: number }) {
+  if (!n) return null;
+  const g = geo(w, h);
+  const bottom = g.wy + g.wh - (g.wh - g.hin) / 2;
+  return (
+    <>
+      {Array.from({ length: n }, (_, j) => (
+        <View key={j} pointerEvents="none" style={{ position: 'absolute', left: g.wx, width: g.ww, top: bottom - (j + 1) * g.L, height: g.L, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ fontFamily: 'Baloo2_800ExtraBold', fontSize: Math.min(g.L * 0.7, g.ww * 0.7), lineHeight: g.L * 0.95, color: '#FFFFFF', includeFontPadding: false }}>?</Text>
+        </View>
+      ))}
+    </>
+  );
+}
+/** the frozen capsule: an icy coat with a few cracks (thaws when any capsule is full) */
+function Frost({ w, h }: { w: number; h: number }) {
+  const g = geo(w, h);
+  return (
+    <Svg pointerEvents="none" width={w} height={h} style={{ position: 'absolute', left: 0, top: 0 }}>
+      <Rect x={g.wx - w * 0.06} y={g.wy - w * 0.06} width={g.ww + w * 0.12} height={g.wh + w * 0.12} rx={g.rr + w * 0.06} fill="#CFEFFF" opacity={0.62} stroke="#FFFFFF" strokeWidth={w * 0.05} />
+      <Path d={`M${g.wx + g.ww * 0.2} ${g.wy + g.wh * 0.15} l${g.ww * 0.25} ${g.wh * 0.08} M${g.wx + g.ww * 0.75} ${g.wy + g.wh * 0.45} l${-g.ww * 0.3} ${g.wh * 0.07} M${g.wx + g.ww * 0.3} ${g.wy + g.wh * 0.75} l${g.ww * 0.3} ${g.wh * 0.06}`} stroke="#FFFFFF" strokeWidth={w * 0.05} strokeLinecap="round" />
+    </Svg>
   );
 }
 

@@ -33,6 +33,8 @@ type Props = {
   onPlace: (cell: Cell) => void;
   /** slide: set these cells to X (1) or clear them (0) */
   onPaint: (cells: Cell[], to: 0 | 1) => void;
+  /** fog cells (r*n+c): grey until a face is placed next to them */
+  fog?: number[];
 };
 
 /**
@@ -41,7 +43,7 @@ type Props = {
  * Controls (Yazan 2026-11-27): tap = X (tap again clears it), quick double tap = place, keep sliding = X marks in any
  * direction, including diagonals. A slide that starts on an X clears X marks instead.
  */
-export function Board({ k, size, n, reg, colors, faces, marks, mistake, locked, onToggle, onPlace, onPaint }: Props) {
+export function Board({ k, size, n, reg, colors, faces, marks, mistake, locked, onToggle, onPlace, onPaint, fog }: Props) {
   const pad = Math.max(6, 9 * k);
   const gap = Math.max(2, (n <= 6 ? 6 : n <= 8 ? 5 : 4) * k);
   const inner = size - pad * 2;
@@ -65,7 +67,7 @@ export function Board({ k, size, n, reg, colors, faces, marks, mistake, locked, 
   const paint = (cells: Cell[]) => {
     const m = marksRef.current;
     const want = g.current.to;
-    const todo = cells.filter(([r, c]) => m[r][c] !== 2 && m[r][c] !== want);
+    const todo = cells.filter(([r, c]) => m[r][c] < 2 && m[r][c] !== want);
     if (todo.length) onPaint(todo, want);
   };
 
@@ -106,11 +108,11 @@ export function Board({ k, size, n, reg, colors, faces, marks, mistake, locked, 
         const twice = st.tapCell && st.tapCell[0] === cell[0] && st.tapCell[1] === cell[1] && now - st.tapAt < DOUBLE_MS;
         if (twice) {
           st.tapCell = null;
-          if (marksRef.current[cell[0]][cell[1]] !== 2) onPlace(cell);
+          if (marksRef.current[cell[0]][cell[1]] < 2) onPlace(cell);
         } else {
           st.tapCell = cell;
           st.tapAt = now;
-          if (marksRef.current[cell[0]][cell[1]] !== 2) onToggle(cell);
+          if (marksRef.current[cell[0]][cell[1]] < 2) onToggle(cell);
         }
         st.start = null;
       }}
@@ -120,7 +122,7 @@ export function Board({ k, size, n, reg, colors, faces, marks, mistake, locked, 
         {reg.map((row, r) => (
           <View key={r} style={{ flexDirection: 'row', gap, height: tile }}>
             {row.map((g2, c) => (
-              <Tile key={c} k={k} size={tile} color={colors[g2]} mark={marks[r][c]} face={faces[g2]} />
+              <Tile key={c} k={k} size={tile} color={colors[g2]} mark={marks[r][c]} face={faces[g2]} fogged={!!fog?.includes(r * n + c) && !faceNear(marks, r, c)} />
             ))}
           </View>
         ))}
@@ -130,14 +132,43 @@ export function Board({ k, size, n, reg, colors, faces, marks, mistake, locked, 
   );
 }
 
-const Tile = memo(function Tile({ k, size, color, mark, face }: { k: number; size: number; color: string; mark: Mark; face: CharId }) {
+/** a face placed on one of the 8 tiles around (clears the fog on this tile) */
+const faceNear = (m: Mark[][], r: number, c: number) => {
+  for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) if ((dr || dc) && m[r + dr]?.[c + dc] === 2) return true;
+  return false;
+};
+
+const Tile = memo(function Tile({ k, size, color, mark, face, fogged }: { k: number; size: number; color: string; mark: Mark; face: CharId; fogged?: boolean }) {
   return (
-    <View style={{ width: size, height: size, borderRadius: Math.max(5, size * 0.17), backgroundColor: color, alignItems: 'center', justifyContent: 'center', boxShadow: `inset 0px ${-Math.max(2, size * 0.06)}px 0px rgba(0,0,0,0.13)` }}>
+    <View style={{ width: size, height: size, borderRadius: Math.max(5, size * 0.17), backgroundColor: fogged ? '#B9BFCB' : color, alignItems: 'center', justifyContent: 'center', boxShadow: `inset 0px ${-Math.max(2, size * 0.06)}px 0px rgba(0,0,0,0.13)` }}>
+      {fogged ? <Cloud size={size} /> : null}
+      {mark === 3 ? <Boulder size={size} /> : null}
       {mark === 1 ? <XMark size={size} /> : null}
       {mark === 2 ? <FaceIn size={size} face={face} /> : null}
     </View>
   );
 });
+
+/** Moon Camp's boulder (Yazan 2026-12-13): a grey moon rock, no face can go here */
+export function Boulder({ size }: { size: number }) {
+  const w = size * 0.74;
+  return (
+    <Svg width={w} height={w} viewBox="0 0 40 40">
+      <Path d="M6 27 C4 18 10 9 19 8 C28 6 36 13 35 22 C35 31 27 35 19 34 C12 34 7 32 6 27 Z" fill="#8C8F99" stroke="#4A2A18" strokeWidth={2.2} strokeLinejoin="round" />
+      <Path d="M11 21 C13 15 18 13 23 13" fill="none" stroke="#B5B8C1" strokeWidth={2.4} strokeLinecap="round" />
+      <Path d="M22 25 a3 3 0 1 0 0.1 0 M28 17 a2 2 0 1 0 0.1 0" fill="#6E717B" />
+    </Svg>
+  );
+}
+/** a fog tile: a soft cloud over the hidden colour */
+export function Cloud({ size }: { size: number }) {
+  const w = size * 0.7;
+  return (
+    <Svg width={w} height={w * 0.7} viewBox="0 0 40 28">
+      <Path d="M9 24 C3 24 2 16 8 15 C8 8 17 6 20 12 C23 6 33 8 32 15 C38 15 38 24 31 24 Z" fill="#FFFFFF" opacity={0.9} />
+    </Svg>
+  );
+}
 
 function XMark({ size }: { size: number }) {
   const sc = useSharedValue(0.4);

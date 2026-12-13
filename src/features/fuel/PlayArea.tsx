@@ -17,7 +17,9 @@ import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
 import { Board, boardPad, layoutTubes, WINDOW, type PourAnim } from './Board';
 import { CAP, type FuelLevel, type Pour } from './levels';
-import { canPour, freePours, fullColours, isFull, isSolved, pour, pourAmount, runCount, solveFrom, type Tubes } from './model';
+import { FUEL_TIPS, fuelTipsOf } from './tips';
+import { NewThingSheet, useNewThings } from '@/features/games/NewThing';
+import { canPour, freePours, fullColours, hiddenAfter, isFrozen, isFull, isSolved, maskTubes, pour, pourAmount, runCount, solveFrom, topOf, type Tubes } from './model';
 import { useTimers } from '@/features/game/timers';
 
 /** Fuel Up's helpers (Yazan 2026-12-02). */
@@ -75,11 +77,20 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
   const heartsRef = useRef(hearts);
   heartsRef.current = hearts;
   const pending = useRef<{ mine: boolean; charged: boolean } | null>(null);
+  // Free play's new things (Yazan 2026-12-13): hidden lower layers, a frozen capsule until any capsule is full
+  const frozen = level.frozen ?? -1;
+  const freshHidden = (ts: Tubes) => ts.map((tb) => tb.length - (topOf(tb)?.k ?? 0));
+  const [hidden, setHidden] = useState<number[] | null>(() => (level.hidden ? freshHidden(level.tubes) : null));
+  const hiddenRef = useRef(hidden);
+  hiddenRef.current = hidden;
   const shown = anim ? anim.after : tubes;
   const doneColours = fullColours(shown);
   const solved = solvedRef.current;
 
-  useEffect(() => { onBusy?.(!!sheet); }, [sheet]); // eslint-disable-line react-hooks/exhaustive-deps
+  // first-time tips for the new things (hidden fuel, the frozen rocket)
+  const tips = useNewThings('fuel', !!guide);
+  useEffect(() => { const id = setTimeout(() => tips.show(fuelTipsOf(level)), 500); return () => clearTimeout(id); }, [level]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { onBusy?.(!!sheet || tips.open); }, [sheet, tips.open]); // eslint-disable-line react-hooks/exhaustive-deps
   // screenshot builds only: lets the shot script play the board
   if (process.env.EXPO_PUBLIC_SHOTS === '1') (globalThis as { __nrFuel?: unknown }).__nrFuel = { level, tubes: () => tubesRef.current, tap: (i: number) => tap(i), pour: (a: number, b: number) => startPour(a, b, { mine: true }), stuck: () => setSheet({ kind: 'stuck' }) };
 
@@ -97,6 +108,7 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
     const was = runCount(tubesRef.current);
     tubesRef.current = next;
     setTubes(next);
+    if (hiddenRef.current) { const h = hiddenAfter(next, hiddenRef.current); hiddenRef.current = h; setHidden(h); }
     onTubes?.(next);
     const now = runCount(next);
     for (let i = now; i < was; i++) onAction?.({ kind: 'place' });
@@ -113,7 +125,7 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
   /** Starts a pour (the board shows it, then it lands). */
   const startPour = (a: number, b: number, who: { mine: boolean }) => {
     const ts = tubesRef.current;
-    const m = pourAmount(ts, a, b);
+    const m = pourAmount(ts, a, b, frozen);
     if (!m || animRef.current || solvedRef.current) return false;
     // the made solution: still on it?
     const step = solRef.current[onPath.current];
@@ -160,12 +172,12 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
       if (heartsRef.current <= 0) { onOutOfHearts(); return; }
     }
     // no pour left and not solved: never leave the player frozen (Undo one pour or start over)
-    if (!solvedRef.current && !canPour(tubesRef.current) && !guide) setSheet({ kind: 'stuck' });
+    if (!solvedRef.current && !canPour(tubesRef.current, frozen) && !guide) setSheet({ kind: 'stuck' });
   };
 
   // a heart back (ad) on a board with no pour left: offer Undo / Restart then
   useEffect(() => {
-    if (hearts > 0 && !sheet && !animRef.current && !solvedRef.current && !guide && !canPour(tubesRef.current)) setSheet({ kind: 'stuck' });
+    if (hearts > 0 && !sheet && !animRef.current && !solvedRef.current && !guide && !canPour(tubesRef.current, frozen)) setSheet({ kind: 'stuck' });
   }, [hearts]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------- tapping ----------
@@ -175,8 +187,10 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
   const tapRef = useRef<(i: number) => void>(() => {});
   const tap = (i: number) => {
     if (animRef.current && !locked && !sheet && !solvedRef.current) { queued.current = i; return; }
-    if (locked || sheet || solvedRef.current || animRef.current) return;
+    if (locked || sheet || tips.open || solvedRef.current || animRef.current) return;
     const ts = tubesRef.current;
+    // the frozen capsule says no until a capsule is full
+    if (isFrozen(ts, i, frozen)) { setShake({ i, at: Date.now() }); buzz('light'); showToast(t('fuFrozen'), 1800); return; }
     if (selected === null) {
       if (!ts[i].length || isFull(ts[i])) { buzz('light'); return; }
       if (guide?.pour && guide.pour[0] !== i) { onBlocked?.(); return; }
@@ -188,7 +202,7 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
     }
     if (selected === i) { setSelected(null); return; }
     if (guide?.pour && guide.pour[1] !== i) { onBlocked?.(); return; }
-    if (!pourAmount(ts, selected, i)) {
+    if (!pourAmount(ts, selected, i, frozen)) {
       // no: the capsule shakes; tapping another fuelled capsule picks that one instead
       setShake({ i, at: Date.now() });
       buzz('light');
@@ -208,9 +222,9 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
     const ts = tubesRef.current;
     if (onPath.current >= 0) {
       const st = solRef.current[onPath.current];
-      if (st && pourAmount(ts, st[0], st[1])) return st;
+      if (st && pourAmount(ts, st[0], st[1], frozen)) return st;
     }
-    const path = solveFrom(ts, n);
+    const path = solveFrom(ts, n, 60000, frozen);
     return path && path.length ? path[0] : null;
   };
   /** Runs a helper; false when it has nothing to do (then it is not used up). */
@@ -258,6 +272,7 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
     history.current = history.current.map((d) => ({ ...d, before: [...d.before, []] }));
     tubesRef.current = next;
     setTubes(next);
+    if (hiddenRef.current) { const h = [...hiddenRef.current, 0]; hiddenRef.current = h; setHidden(h); }
     return true;
   };
 
@@ -295,10 +310,12 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
         at += len;
         return out;
       });
-      if (!canPour(next) || isSolved(next)) continue;
-      const way = solveFrom(next, n, 30000);
+      if (!canPour(next, frozen) || isSolved(next)) continue;
+      const way = solveFrom(next, n, 30000, frozen);
       if (!way) continue;
       history.current = [];
+      // mixed again: what was seen is new, only the tops show
+      if (hiddenRef.current) { const h = freshHidden(next); hiddenRef.current = h; setHidden(h); }
       solRef.current = way;
       onPath.current = 0;
       play('helper');
@@ -389,9 +406,11 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
             k={k}
             size={boardSize}
             level={level}
-            tubes={tubes}
+            tubes={maskTubes(tubes, hidden, n)}
             selected={selected}
-            anim={anim}
+            anim={anim && hidden ? { ...anim, before: maskTubes(anim.before, hidden, n), after: maskTubes(anim.after, hiddenAfter(anim.after, hidden), n) } : anim}
+            mystery={hidden ? n : -1}
+            frozen={isFrozen(tubes, frozen, frozen) ? frozen : -1}
             onAnimEnd={onAnimEnd}
             glow={glowTubes}
             shake={shake}
@@ -442,6 +461,7 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
         </Sheet>
       ) : null}
       {sheet?.kind === 'ad' ? <AdBreak k={k} onDone={(ok) => (ok ? sheet.then() : setSheet(null))} /> : null}
+      <NewThingSheet k={k} tips={tips} things={FUEL_TIPS} />
     </>
   );
 }

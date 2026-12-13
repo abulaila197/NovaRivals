@@ -31,7 +31,44 @@ export type Level = {
   colors: string[];
   /** character face for each sector */
   faces: CharId[];
+  /** Free play's new things (Yazan 2026-12-13): boulder cells (r*n+c, no face can go there, from level 25) */
+  boulders?: number[];
+  /** fog cells: their colour hides until a face is placed next to them (from level 50) */
+  fog?: number[];
 };
+export const BOULDERS_FROM = 25;
+export const FOG_FROM = 50;
+
+/**
+ * Boulders and fog for a board (never on a solution tile, so the one solution stays the same). Boulders: about 40% of n,
+ * spread out (no two side by side), never the last open tiles of a sector besides its answer. Fog: about half of n.
+ */
+export function newThingsFor(lv: Level, seed: number, boulders: boolean, fog: boolean) {
+  const { n, reg, sol } = lv;
+  const r = rng(seed * 31 + 5);
+  const isSol = (i: number) => sol[Math.floor(i / n)] === i % n;
+  const cells = shuffle(Array.from({ length: n * n }, (_, i) => i).filter((i) => !isSol(i)), r);
+  const size = new Array(n).fill(0);
+  for (let i = 0; i < n * n; i++) size[reg[Math.floor(i / n)][i % n]]++;
+  const b: number[] = [];
+  if (boulders) {
+    const want = Math.max(2, Math.round(n * 0.4));
+    for (const i of cells) {
+      if (b.length >= want) break;
+      const rr = Math.floor(i / n), cc = i % n, g = reg[rr][cc];
+      if (size[g] <= 2) continue;
+      if (b.some((j) => Math.abs(Math.floor(j / n) - rr) + Math.abs((j % n) - cc) <= 1)) continue;
+      b.push(i);
+      size[g]--;
+    }
+  }
+  const f: number[] = [];
+  if (fog) {
+    const want = Math.max(2, Math.round(n * 0.5));
+    for (const i of cells) { if (f.length >= want) break; if (!b.includes(i)) f.push(i); }
+  }
+  return { boulders: b, fog: f };
+}
 
 function rng(seed: number) {
   let a = seed >>> 0;
@@ -71,7 +108,11 @@ function transform(n: number, reg: number[][], sol: number[], t: number) {
 export function getLevel(index: number): Level {
   // past the 500: no teaching boards and no easy ones (grade 1-2) come round again (games/loop.ts)
   const { i, round } = loopOf('moon-camp', index, LEVEL_COUNT, (j) => gradeOf(j) <= 2);
-  return parseLevel(RAW[i], index + 1, index * 7919 + 17, round % 8);
+  const lv = parseLevel(RAW[i], index + 1, index * 7919 + 17, round % 8);
+  // Free play only: rival boards keep the plain rules (the rival times were measured on them)
+  const number = index + 1;
+  if (number < BOULDERS_FROM) return lv;
+  return { ...lv, ...newThingsFor(lv, index, true, number >= FOG_FROM) };
 }
 /** board i as a turned + recoloured copy (round 1..7), for rival games */
 const copyOf = (i: number, round: number) => parseLevel(RAW[i], i + LEVEL_COUNT * round + 1, (i + LEVEL_COUNT * round) * 7919 + 17, round % 8);

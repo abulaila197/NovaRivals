@@ -1,5 +1,5 @@
 /** Cell marks on a Moon Camp board. */
-export type Mark = 0 | 1 | 2; // 0 empty, 1 X, 2 placed (always correct: a wrong place is taken back)
+export type Mark = 0 | 1 | 2 | 3; // 0 empty, 1 X, 2 placed (always correct: a wrong place is taken back), 3 boulder
 export type Cell = [number, number];
 
 export const key = (r: number, c: number) => r * 16 + c;
