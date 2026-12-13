@@ -97,7 +97,11 @@ export type GameDef<L extends BaseLevel = BaseLevel> = {
   /** title of the free-play win sheet */
   doneKey: StringKey;
   /** the little board drawn on the game's card, and the card's background art */
+  /** the little board drawn in code: only the source of `cardArt` (tools/card-art bakes it), never drawn on a page */
   CardArt: ComponentType<{ k: number; size: number }>;
+  /** the card's art as one picture (Yazan 2026-12-13: pages open lighter), with room around it for its tilt and
+   * shadow: the art itself is the middle 1/1.3 of the picture */
+  cardArt: number;
   cardBg: number;
   /** the card picture's average colour, shown for the moment before the picture is drawn (never a dark flash) */
   cardTint: string;

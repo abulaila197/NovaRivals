@@ -18,7 +18,6 @@ export function GameCard({ game, side, onPress }: { game: GameDef<any>; side?: R
   const { cardW } = cardGrid(k, W);
   const ck = cardScale(k, W);
   const artW = cardW - 28 * ck;
-  const Art = game.CardArt;
   const title = t(game.label);
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.97 : 1 }] })}>
@@ -26,7 +25,8 @@ export function GameCard({ game, side, onPress }: { game: GameDef<any>; side?: R
         <View style={{ height: 210 * ck, borderRadius: 18 * ck, backgroundColor: game.cardTint, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
           {/* the game's scene drawn in Flow; the little board sits on top */}
           <Image source={game.cardBg} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} contentFit="cover" contentPosition="bottom" transition={0} />
-          <Art k={ck} size={Math.min(artW, 190 * ck)} />
+          {/* the little board, baked to one picture (no views or SVG to build when the page opens) */}
+          <Image source={game.cardArt} style={{ width: Math.min(artW, 190 * ck) * 1.3, height: Math.min(artW, 190 * ck) * 1.3 }} contentFit="contain" transition={0} />
         </View>
         <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: side ? 'space-between' : 'center', paddingHorizontal: 4 * ck }}>
           <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: titleFont, fontSize: 26 * ck, lineHeight: (lang === 'ar' ? 40 : 32) * ck, color: C.brownDark, includeFontPadding: false }}>{title}</Text>

@@ -13,6 +13,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { BootSplash } from '@/features/start/BootSplash';
 import { CrashCatch } from '@/features/start/CrashCatch';
 import { BootDone } from '@/features/start/boot';
+import { preloadPictures } from '@/features/start/preload';
 import { Reload } from '@/features/start/reload';
 import { AlbumsProvider } from '@/features/albums/store';
 import { PlayerProvider } from '@/features/characters/store';
@@ -25,7 +26,7 @@ import { SparkleLayer } from '@/features/engine/Sparkles';
 import { ShopProvider } from '@/features/shop/store';
 import { initAds } from '@/lib/ads';
 import { QuestBanner } from '@/features/quests/ui';
-import { I18nProvider } from '@/i18n';
+import { I18nProvider, useI18n } from '@/i18n';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 SplashScreen.setOptions({ fade: false });
@@ -66,6 +67,9 @@ function AppShell({ loaded }: { loaded: boolean }) {
     return () => clearTimeout(id);
   }, []);
   const go = loaded && minDone;
+  const { lang } = useI18n();
+  // the pictures of the first taps are read during the splash
+  useEffect(() => { preloadPictures(lang); }, [lang]);
   // Google's consent form (where the law asks for it) comes a moment after the app is up, then ads get ready
   useEffect(() => {
     if (!go) return;

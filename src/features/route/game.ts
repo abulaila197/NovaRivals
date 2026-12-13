@@ -27,6 +27,7 @@ export const CREW_ROUTE: GameDef<RouteLevel> = {
   Tutorial: RouteTutorial,
   doneKey: 'rtDone',
   CardArt: RouteCardArt,
+  cardArt: require('../../../assets/images/cards/crew-route.webp'),
   cardBg: require('../../../assets/images/crew-route-card.webp'),
   cardTint: '#D9B79C',
 };

@@ -29,6 +29,7 @@ export const SKY_TOWER: GameDef<SkyLevel> = {
   Tutorial: SkyTutorial,
   doneKey: 'skyDone',
   CardArt: SkyCardArt,
+  cardArt: require('../../../assets/images/cards/sky-tower.webp'),
   cardBg: require('../../../assets/images/sky-tower-card.webp'),
   cardTint: '#BFA189',
   fullScreen: true,

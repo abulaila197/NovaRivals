@@ -31,6 +31,7 @@ export const METEOR_SLASH: GameDef<SlashLevel> = {
   Tutorial: SlashTutorial,
   doneKey: 'slashDone',
   CardArt: SlashCardArt,
+  cardArt: require('../../../assets/images/cards/meteor-slash.webp'),
   cardBg: require('../../../assets/images/meteor-slash-card.webp'),
   cardTint: '#C8A1B8',
   fullScreen: true,
