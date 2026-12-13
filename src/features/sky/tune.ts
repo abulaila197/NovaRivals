@@ -59,7 +59,8 @@ export const METER_FULL = 30;
 /** the rising screen: starts after RISE_AT s, speed grows with difficulty and time (units/s) */
 export const RISE_AT = 3;
 // x0.95: each bounce holds the feet on the plank for LAND_HOLD, so the climb is about 5 % slower than before
-export const rise = (D: number, t: number) => (t < RISE_AT ? 0 : 0.95 * (lerp(34, 150, D) + Math.min(40, (t - RISE_AT) * 0.6)));
+// Yazan 2026-12-13 (slower pace): the time part grows over about 2 minutes instead of 1
+export const rise = (D: number, t: number) => (t < RISE_AT ? 0 : 0.95 * (lerp(34, 150, D) + Math.min(40, (t - RISE_AT) * 0.3)));
 /** where the camera keeps you: share of the view height above the bottom */
 export const FOLLOW = 0.5;
 /** a fall: hearts, floors back, safe time after the respawn */
@@ -70,8 +71,8 @@ export const SAFE_S = 1.2;
  * Difficulty D (0 warm-up .. 1 hard, 1.3 in a very long Free play climb). Free play grows with the floor you reached;
  * a match tower of level n starts at dMatch(n) and grows a little with height.
  */
-// Yazan 2026-12-06: harder (fewer, narrower planks sooner)
-export const dFree = (floor: number) => (floor < 10 ? 0 : Math.min(1.3, (floor - 10) / 180));
+// Yazan 2026-12-13 (the pace was too quick): flat warm-up to floor 30, full hard at floor 450, the top (1.3) at 700
+export const dFree = (floor: number) => (floor < 30 ? 0 : floor < 450 ? (floor - 30) / 420 : Math.min(1.3, 1 + ((floor - 450) / 250) * 0.3));
 export const dMatch = (n: number) => 0.1 + 0.11 * (clamp(n, 1, 9) - 1);
 export const D_MATCH_CLIMB = 0.002; // per floor
 
@@ -79,29 +80,36 @@ export const D_MATCH_CLIMB = 0.002; // per floor
 export const GOALS = [40, 55, 70, 90, 110, 130, 150, 175, 200];
 export const goalOf = (n: number) => GOALS[clamp(Math.round(n), 1, 9) - 1];
 
-/** platforms: width by D (units), the floor each kind opens at (Yazan 2026-12-06: twice as early as before), and its share */
+/** platforms: width by D (units) and each kind's share */
 export const platW = (D: number) => lerp(96, 58, D);
 export const KINDS = {
   /** breaks when you land: you fall through (a decoy, never the only way up) */
-  break: { from: 10, p: (D: number) => lerp(0.1, 0.26, D) },
+  break: { p: (D: number) => lerp(0.1, 0.26, D) },
   /** one bounce, then it is gone */
-  once: { from: 15, p: (D: number) => lerp(0.06, 0.18, D) },
+  once: { p: (D: number) => lerp(0.06, 0.18, D) },
   /** slides side to side */
-  move: { from: 20, p: (D: number) => lerp(0.08, 0.3, D) },
+  move: { p: (D: number) => lerp(0.08, 0.3, D) },
   /** a spring on it */
-  spring: { from: 5, p: () => 0.05 },
+  spring: { p: () => 0.05 },
 } as const;
-/** empty floors (no plank to stand on, jump over it) from this floor, never two in a row (Yazan 2026-12-06) */
-export const GAP_FROM = 25;
+/**
+ * The floor each new thing opens at. Free play (Yazan 2026-12-13, slower pace): springs 5, breaking 20, one-bounce 40,
+ * moving 60, empty floors 80, drones 100. Match towers are short (40 to 200 floors) and start at their level's
+ * difficulty, so they keep the earlier floors.
+ */
+export type Opens = { spring: number; break: number; once: number; move: number; gap: number; drone: number };
+export const OPENS_FREE: Opens = { spring: 5, break: 20, once: 40, move: 60, gap: 80, drone: 100 };
+export const OPENS_MATCH: Opens = { spring: 5, break: 10, once: 15, move: 20, gap: 25, drone: 30 };
+/** empty floors (no plank to stand on, jump over it): the chance, never two in a row */
 export const gapP = (D: number) => clamp(0.1 + D * 0.22, 0, 0.34);
-/** a theme (sky, walls, planks) for every THEME_EVERY floors: Morning, Sunset, Night, Space, Aurora, then round again */
-export const THEME_EVERY = 50;
+/** a theme (sky, walls, planks) for every THEME_EVERY floors: Morning, Sunset, Night, Space, Aurora, then round again
+ * (Yazan 2026-12-13: every 100 floors) */
+export const THEME_EVERY = 100;
 /** a bounce that will climb this many floors or more spins with a trail (Icy-style) */
 export const BIG_JUMP_FLOORS = 4;
 /** every 10th floor is a full number floor (a landmark), narrower from D 0.6 */
 export const numberFloorW = (D: number) => (D < 0.6 ? INNER_R - INNER_L - 30 : lerp(INNER_R - INNER_L - 30, 150, (D - 0.6) / 0.6));
-/** drones: from floor 30, one every so many floors */
-export const DRONE_FROM = 30;
+/** drones: one every so many floors once they open (OPENS) */
 export const droneGap = (D: number) => Math.round(lerp(22, 11, D));
 export const DRONE_R = 22;
 

@@ -38,6 +38,8 @@ export class Script {
     if (mode.kind === 'free') this.rushFrom = RUN_S - RUSH_S;
     if (mode.kind === 'match' && mode.secs) this.rushFrom = mode.secs - RUSH_S;
   }
+  /** a run or round with hearts (Free play, timed match rounds; Co-op has none): only then a heart comet */
+  get hearts() { return this.mode.kind === 'free' || (this.mode.kind === 'match' && !!this.mode.secs); }
   /** difficulty at time t */
   D(t: number) {
     if (this.mode.kind === 'free') return dFree(t);
@@ -170,7 +172,7 @@ export class Script {
       const rocks = this.list.slice(first).filter((m) => m.kind === 'rock');
       for (const sp of ['heart', 'frenzy', 'swarm', 'fire', 'ice', 'iron', 'twin', 'gold'] as Special[]) {
         const def = SPECIALS[sp];
-        if (!rocks.length || D < def.from || (def.freeOnly && this.mode.kind !== 'free')) continue;
+        if (!rocks.length || D < def.from || (def.hearts && !this.hearts)) continue;
         if (t0 - (this.last[sp] ?? -999) < def.cool) continue;
         if (this.r() >= def.p) continue;
         const m = this.pick(rocks);
@@ -181,6 +183,7 @@ export class Script {
       }
     }
     this.list.sort((a, b) => a.t - b.t || a.id - b.id);
-    this.cursor = t0 + span + waveGap(D) * this.rand(0.85, 1.15) * (t0 >= this.rushFrom ? RUSH_GAP : 1);
+    // the next wave is timed from this one's START (Yazan 2026-12-13: a steady flow, waves overlap in the air)
+    this.cursor = t0 + Math.max(span * 0.5, waveGap(D) * this.rand(0.85, 1.15) * (t0 >= this.rushFrom ? RUSH_GAP : 1));
   }
 }

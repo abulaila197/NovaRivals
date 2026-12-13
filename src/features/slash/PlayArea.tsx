@@ -1,4 +1,4 @@
-import { LiveView, useLive } from '@/features/engine/live';
+import { LiveView, useLive, type Live } from '@/features/engine/live';
 import { Image } from 'expo-image';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
@@ -7,7 +7,7 @@ import Svg, { Path } from 'react-native-svg';
 import { appear, disappear } from '@/theme/motion';
 import Animated from 'react-native-reanimated';
 import { HelperButton } from '@/features/game/helpers';
-import { AdBadge, AdBreak, BigButton, HELPER_ART, Sheet, SheetTitle } from '@/features/game/ui';
+import { AdBadge, AdBreak, BigButton, HeartIcon, HELPER_ART, Sheet, SheetTitle } from '@/features/game/ui';
 import { useWallet, type HelperId } from '@/features/game/wallet';
 import type { GamePlayProps, MatchFeed } from '@/features/games/types';
 import { useYou } from '@/features/versus/you';
@@ -22,6 +22,7 @@ import { Engine, type EngineEvent } from './engine';
 import { Field } from './Field';
 import type { SlashLevel } from './levels';
 import { Script } from './script';
+import { HEARTS } from './tune';
 import { SLASH_TIPS } from './tips';
 
 /** Meteor Slash's helpers (Yazan 2026-12-02): Slow-mo, Blast, Shield. */
@@ -35,7 +36,6 @@ export function soundOf(ev: EngineEvent[], last: { cut: number }) {
     else if (e.type === 'mine') { play('boom'); buzz('error'); }
     else if (e.type === 'rush') { play('go'); buzz('medium'); }
     else if (e.type === 'tick') play('count');
-    else if (e.type === 'time') play('heart');
     else if (e.type === 'blocked' || e.type === 'power') play('helper');
     else if (e.type === 'heart') play('heart');
     else if (e.type === 'combo') { play('place'); buzz('light'); }
@@ -100,13 +100,19 @@ export function useSlashHelpers(engine: Engine, onUsed: (h: HelperId) => void) {
   return { wallet, press, sheet, busy: !!sheet || tips.open, seen, sheetEl, toast, shield, setShield };
 }
 
-/** The shield chip and the helper toast, over the field. */
-export function SlashHud({ k, W, y, toast, shield }: { k: number; W: number; y: number; toast: { id: number; text: string } | null; shield: boolean }) {
+/** The hearts (top right, Yazan 2026-12-13), the shield chip under them and the helper toast, over the field. Hearts
+ * redraw on their own (engine/live), never the field. */
+export function SlashHud({ k, W, y, toast, shield, hearts }: { k: number; W: number; y: number; toast: { id: number; text: string } | null; shield: boolean; hearts?: Live<number> }) {
   const { heavyFont, lang } = useI18n();
   return (
     <>
+      {hearts ? (
+        <View pointerEvents="none" style={{ position: 'absolute', top: y + 4 * k, right: 14 * k, flexDirection: 'row', gap: 5 * k }}>
+          <LiveView live={hearts}>{(n) => Array.from({ length: HEARTS }, (_, i) => <HeartIcon key={i} k={k} on={i < n} size={24} />)}</LiveView>
+        </View>
+      ) : null}
       {shield ? (
-        <Animated.View entering={appear()} exiting={disappear()} pointerEvents="none" style={{ position: 'absolute', top: y, right: 14 * k, width: 40 * k, height: 40 * k, borderRadius: 20 * k, backgroundColor: 'rgba(191,230,255,0.9)', alignItems: 'center', justifyContent: 'center', boxShadow: `0px 0px ${12 * k}px #4FB3E8` }}>
+        <Animated.View entering={appear()} exiting={disappear()} pointerEvents="none" style={{ position: 'absolute', top: y + (hearts ? 32 : 0) * k, right: 14 * k, width: 40 * k, height: 40 * k, borderRadius: 20 * k, backgroundColor: 'rgba(191,230,255,0.9)', alignItems: 'center', justifyContent: 'center', boxShadow: `0px 0px ${12 * k}px #4FB3E8` }}>
           <Image source={HELPER_ART.shield} style={{ width: 32 * k, height: 32 * k }} contentFit="contain" transition={0} />
         </Animated.View>
       ) : null}
@@ -166,7 +172,8 @@ export function ScorePill({ k, W, mid, score, target, rival }: { k: number; W: n
 /**
  * One Meteor Slash round in a match or Co-op. A match round is timed (Yazan 2026-12-06: 45 s, most points wins, the
  * engine runs the clock and onTimeUp ends it); Co-op races to the board's target score. The whole screen is the
- * field; the mode's header and strip sit on top. A mine costs 10 points (missed meteors cost nothing). Rival effects
+ * field; the mode's header and strip sit on top. In a timed round a mine takes one of 3 hearts and the last one ends
+ * your round early with the points you have (Yazan 2026-12-13); in Co-op a mine costs 10 points. Rival effects
  * play over the field and you can keep cutting through them, except Argo's freeze.
  */
 export function SlashPlayArea({ k, W, top, hudY, height, level, locked, paused, boardFx, onSolved, onAction, assistTick, feed, onTimeUp, onBusy }: GamePlayProps<SlashLevel>) {
@@ -177,11 +184,12 @@ export function SlashPlayArea({ k, W, top, hudY, height, level, locked, paused, 
   const timed = !!onTimeUp;
   const engine = useMemo(() => {
     const e = new Engine(new Script(level.seed, { kind: 'match', n: level.n, secs: timed ? level.secs : undefined }), W, H - top, k, level.seed);
-    if (timed && level.secs) e.setClock(level.secs);
+    if (timed && level.secs) { e.setClock(level.secs); e.useHearts(); }
     return e;
   }, [level]); // eslint-disable-line react-hooks/exhaustive-deps
   // points change on every cut: only the score pill redraws (engine/live)
   const score = useLive(0);
+  const hearts = useLive(HEARTS);
   const scoreRef = useRef(0);
   const solved = useRef(false);
   const mistakes = useRef(0);
@@ -208,6 +216,11 @@ export function SlashPlayArea({ k, W, top, hudY, height, level, locked, paused, 
       } else if (e.type === 'mine' && !solved.current) {
         mistakes.current += 1;
         onAction?.({ kind: 'wrong' });
+      } else if (e.type === 'hearts') hearts.set(e.n);
+      else if (e.type === 'out' && !solved.current) {
+        // no hearts left: your round ends now with the points you have; the rival plays on to the end of its clock
+        solved.current = true;
+        timeUp.current?.(scoreRef.current, true);
       } else if (e.type === 'blocked') helpers.setShield(false);
     }
   };
@@ -241,7 +254,7 @@ export function SlashPlayArea({ k, W, top, hudY, height, level, locked, paused, 
   return (
     <Field engine={engine} W={W} H={H} oy={top} k={k} blade={blade} running={running} canCut={canCut} fx={boardFx} onEvents={onEvents}>
       <LiveView live={score}>{(sc) => (timed && feed ? <FeedScorePill k={k} W={W} mid={hudY ?? top + 20 * k} score={sc} feed={feed} /> : <ScorePill k={k} W={W} mid={hudY ?? top + 20 * k} score={sc} target={level.target} />)}</LiveView>
-      <SlashHud k={k} W={W} y={top + 2 * k} toast={helpers.toast} shield={helpers.shield} />
+      <SlashHud k={k} W={W} y={top + 2 * k} toast={helpers.toast} shield={helpers.shield} hearts={timed ? hearts : undefined} />
       <HelperRow k={k} y={helpY} h={helpH} isRTL={isRTL} counts={helpers.wallet.helpers} label={(h) => t(h)} onPress={(h) => { if (canCut) helpers.press(h); }} />
       {helpers.sheetEl(k)}
     </Field>

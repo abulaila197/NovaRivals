@@ -209,11 +209,12 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
   };
 
   /** a timed round: the rival's points now (its plan covers the target; past its end it keeps the same pace) */
-  const rivalPts = () => {
+  const rivalPts = (extra = 0) => {
     const c = clock.current;
     const pl = plan.current;
     const tgt = game.pieces(lv);
-    return Math.round(c.rival >= pl.total ? (tgt * c.rival) / pl.total : tgt * planAt(pl, c.rival).faces);
+    const rt = c.rival + extra;
+    return Math.round(rt >= pl.total ? (tgt * rt) / pl.total : tgt * planAt(pl, rt).faces);
   };
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
@@ -224,13 +225,14 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
     timeLeft: () => (game.timed && phaseRef.current === 'play' ? Math.max(0, game.timed - clock.current.you) : null),
     rivalScore: () => rivalPtsRef.current(),
   }), []); // eslint-disable-line react-hooks/exhaustive-deps
-  /** a timed round is over: the most points wins (a tie goes to you) */
-  const finishTimed = (score: number) => {
+  /** a timed round is over: the most points wins (a tie goes to you). `out`: you ended it early (no hearts left), so
+   * the rival's points are what it reaches by the end of the round's full clock. */
+  const finishTimed = (score: number, out = false) => {
     if (finished.current) return;
     finished.current = true;
     const c = clock.current;
     tally.current.mistakes += c.mistakes;
-    const rp = rivalPts();
+    const rp = rivalPts(out && game.timed ? Math.max(0, game.timed - c.you) : 0);
     const youWon = score >= rp;
     // your pace teaches the brain: the time you would take to reach the board's target at this pace
     const tgt = game.pieces(lv);

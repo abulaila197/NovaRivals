@@ -42,15 +42,15 @@ import { slashProfile } from './profile';
 import { HelperRow, SLASH_HELPERS, SlashHud, soundOf, useSlashHelpers } from './PlayArea';
 import { Script } from './script';
 import { SlashTutorial } from './Tutorial';
-import { RUN_S } from './tune';
+import { HEARTS, RUN_S } from './tune';
 import { fmtTime } from '@/features/versus/art';
 
 const BACKDROP = require('../../../assets/images/backdrop.webp');
 /** the game's own first character breaks into the first run, this many seconds in (like level 1 of the other games) */
 const FIRST_CUT_IN_S = 24;
 
-/** Free play: a 60 s run (Yazan 2026-12-06, like the big slicing games' arcade mode: no levels, score + best score;
- * a mine costs 10 points, the heart comet adds 5 s, the last 10 s are the final rush). It gets harder as it goes. */
+/** Free play: a 90 s run with 3 hearts (Yazan 2026-12-13: no levels, score + best score; a mine takes a heart, the
+ * heart comet gives one back, no hearts left ends the run; the last 15 s are the final rush). It gets harder as it goes. */
 export function SlashFreePlay() {
   const { taught, setTaught, score: best, level } = useGameProgress('meteor-slash');
   if (level === null) return <View style={{ flex: 1, backgroundColor: '#F3E5CC' }} />;
@@ -78,7 +78,7 @@ function FreeRun({ best }: { best: number }) {
   const [run, setRun] = useState(0);
   // a challenge plays the friend's run (same seed) every time; otherwise each run is new
   const seed = useMemo(() => (ch ? ch.s : (Date.now() ^ (run * 0x9e3779b9)) >>> 0), [run]); // eslint-disable-line react-hooks/exhaustive-deps
-  const engine = useMemo(() => { const e = new Engine(new Script(seed, { kind: 'free' }), W, H, k, seed); e.setClock(RUN_S); return e; }, [run]); // eslint-disable-line react-hooks/exhaustive-deps
+  const engine = useMemo(() => { const e = new Engine(new Script(seed, { kind: 'free' }), W, H, k, seed); e.setClock(RUN_S); e.useHearts(); return e; }, [run]); // eslint-disable-line react-hooks/exhaustive-deps
   // the rival system learns your speed from Free play too: the time of your last point on this run's own meteors
   const timer = useRef(new SolveTimer(SLASH_FORMULA.speed));
   const lastPoint = useRef(0);
@@ -86,6 +86,9 @@ function FreeRun({ best }: { best: number }) {
   // score and clock change many times a run: only their own text redraws (engine/live)
   const scoreL = useLive(0);
   const score = scoreL.v;
+  const heartsL = useLive(HEARTS);
+  // the run ended on hearts, not on the clock (the end sheet says so)
+  const [outOfHearts, setOutOfHearts] = useState(false);
   const [over, setOver] = useState<Over>(null);
   // the clock on screen (whole seconds left; the engine keeps the real one, so pauses hold it)
   const leftL = useLive(RUN_S);
@@ -145,7 +148,9 @@ function FreeRun({ best }: { best: number }) {
     for (const e of ev) {
       if (e.type === 'score') { scoreL.set(e.total); lastPoint.current = engine.rt; timer.current.act(engine.rt); }
       else if (e.type === 'blocked') helpers.setShield(false);
-      else if (e.type === 'timeup' && !overRef.current) { overRef.current = true; play('win'); endRun(); }
+      else if (e.type === 'hearts') heartsL.set(e.n);
+      else if (e.type === 'timeup' && !overRef.current) { overRef.current = true; setOutOfHearts(false); play('win'); endRun(); }
+      else if (e.type === 'out' && !overRef.current) { overRef.current = true; setOutOfHearts(true); play('roundLose'); endRun(); }
     }
   };
   // a new run is a new game: it costs Sparks (Yazan 2026-12-03)
@@ -155,6 +160,7 @@ function FreeRun({ best }: { best: number }) {
     overRef.current = false;
     leftL.set(RUN_S);
     scoreL.set(0);
+    heartsL.set(HEARTS);
     startBest.current = Math.max(startBest.current, engine.score);
     helpers.setShield(false);
     setOver(null);
@@ -199,7 +205,7 @@ function FreeRun({ best }: { best: number }) {
         <View pointerEvents="none" style={{ position: 'absolute', top: hudMidY(topY, k) - 16 * k, left: 0, right: 0, alignItems: 'center' }}>
           <LiveView live={leftL}>{(left) => <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 26 * k, lineHeight: 32 * k, color: left <= 10 ? '#E5484D' : C.brownDark }}>{fmtTime(left)}</Text>}</LiveView>
         </View>
-        <SlashHud k={k} W={W} y={zoneTop + 2 * k} toast={helpers.toast} shield={helpers.shield} />
+        <SlashHud k={k} W={W} y={zoneTop + 2 * k} toast={helpers.toast} shield={helpers.shield} hearts={heartsL} />
         <HelperRow k={k} y={H - bottomPad - helpH} h={helpH} isRTL={isRTL} counts={helpers.wallet.helpers} label={(h) => t(h)} onPress={(h) => { if (canCut) helpers.press(h); }} />
         {helpers.sheetEl(k)}
       </Field>
@@ -210,7 +216,7 @@ function FreeRun({ best }: { best: number }) {
 
       {over?.kind === 'end' ? (
         <Sheet k={k}>
-          <SheetTitle k={k}>{ch ? (score > ch.p ? t('chWin') : t('chLoseScore').replace('{name}', ch.name)) : newBest ? t('msNewBest') : t('msRunOver')}</SheetTitle>
+          <SheetTitle k={k}>{ch ? (score > ch.p ? t('chWin') : t('chLoseScore').replace('{name}', ch.name)) : newBest ? t('msNewBest') : outOfHearts ? t('msNoHearts') : t('msRunOver')}</SheetTitle>
           <Animated.View entering={appear()} style={{ alignItems: 'center' }}>
             <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 54 * k, lineHeight: 62 * k, color: newBest ? '#E08A1E' : C.brownDark }}>{score.toLocaleString('en-US')}</Text>
             <Text style={{ fontFamily: heavyFont, fontSize: 16 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: C.brownSoft }}>{`${t('best')} ${bestNow.toLocaleString('en-US')}`}</Text>

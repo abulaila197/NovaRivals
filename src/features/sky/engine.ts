@@ -4,7 +4,7 @@ import { droneX, hash, platX, rng, Tower, type Drone, type Plat, type PlatKind }
 import { BO, BO0, DR, DR0, emptyPack, F_LAND, F_SPRING, F_TAPE, F_VISOR, NBO, ND, NPA, NPL, PA, PA0, PCOL, PL, PL0, SK, STAR } from './pack';
 import {
   ACCEL, BOOTS_BOUNCES, BOOTS_X, clamp, COMBO_MIN, COMBO_S, DECEL, DRONE_R, FALL_BACK, FL, FOLLOW, G, HALF, HERO_K, INNER_L, INNER_R, JETPACK_FLOORS, JETPACK_S,
-  JUMP, JUMP_RUN, MAX_VX, LAND_HOLD, DRAG_GAIN, DRAG_MAX, DRAG_FOLLOW, METER_FULL, rise, SAFE_S, SPRING_JUMP, STOMP_JUMP, WALL_KEEP, BIG_JUMP_FLOORS, dFree, THEME_EVERY,
+  JUMP, JUMP_RUN, MAX_VX, LAND_HOLD, DRAG_GAIN, DRAG_MAX, DRAG_FOLLOW, METER_FULL, rise, SAFE_S, SPRING_JUMP, STOMP_JUMP, WALL_KEEP, BIG_JUMP_FLOORS, dFree, THEME_EVERY, OPENS_FREE, OPENS_MATCH,
 } from './tune';
 
 /**
@@ -128,7 +128,7 @@ export class Engine {
 
   constructor(public seed: number, public opts: EngineOpts, public D0 = 0) {
     this.goal = opts.kind === 'match' ? opts.goal : opts.kind === 'tutorial' ? 15 : Infinity;
-    this.tower = new Tower(seed, (f) => this.D(f), this.goal);
+    this.tower = new Tower(seed, (f) => this.D(f), this.goal, opts.kind === 'free' ? OPENS_FREE : OPENS_MATCH);
     this.rand = rng(hash(seed, 99));
     this.cam = -60;
   }

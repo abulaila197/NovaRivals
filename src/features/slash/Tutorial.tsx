@@ -46,7 +46,7 @@ export function SlashTutorial({ onDone, onBack }: { onDone: () => void; onBack?:
   const topY = useTopY(k);
   const you = useYou();
   const blade = useMemo(() => bladeOf(you.char), [you.char]);
-  const engine = useMemo(() => { const e = new Engine(new Script(1, { kind: 'tutorial' }), W, H, k, 1); e.hold = true; return e; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const engine = useMemo(() => { const e = new Engine(new Script(1, { kind: 'tutorial' }), W, H, k, 1); e.hold = true; e.useHearts(Infinity); return e; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [step, setStep] = useState(0);
   const st = useRef({ cuts: {} as Partial<Record<Kind, number>>, combo: false, core: false, live: 0, at: 0, id: 1000 });
   const snd = useRef({ cut: 0 });

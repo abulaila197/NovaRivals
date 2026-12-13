@@ -1,7 +1,7 @@
 import type { Blade } from './blades';
 import { rng, type Kind, type Script, type Throw } from './script';
 import { motionAt, type RateSeg, type SlashMsg, type UiBit, type UiBody, type UiSpark } from './ui';
-import { BLITZ_GAP_S, blitzBonus, comboBonus, COMBO_GAP_S, CORE_MS, CORE_SLOW, CRIT, FIRE_S, FRENZY_COUNT, FRENZY_S, ICE_S, ICE_SLOW, IRON_HITS, MIN_SWIPE_SPEED, MINE_PTS, PTS, RADIUS, RUSH_S, RUSH_X, SLOW_FACTOR, SLOW_S, SWARM_COUNT, SWARM_S, TIME_BONUS_S } from './tune';
+import { BLITZ_GAP_S, blitzBonus, comboBonus, COMBO_GAP_S, CORE_MS, CORE_SLOW, CRIT, FIRE_S, FRENZY_COUNT, FRENZY_S, ICE_S, ICE_SLOW, IRON_HITS, MIN_SWIPE_SPEED, HEARTS, MINE_PTS, PTS, RADIUS, RUSH_S, RUSH_X, SLOW_FACTOR, SLOW_S, SWARM_COUNT, SWARM_S } from './tune';
 
 /**
  * Meteor Slash's world: meteors flying, swipes cutting them, halves, splats, sparks and the score. Plain TypeScript
@@ -47,9 +47,11 @@ export type EngineEvent =
   | { type: 'mine' }
   | { type: 'blocked' }
   | { type: 'heart' }
+  /** hearts left (a mine took one, a heart comet gave one); `out`: none left, the run / round is over */
+  | { type: 'hearts'; n: number }
+  | { type: 'out' }
   | { type: 'power'; kind: 'ice' | 'fire' | 'swarm' | 'core' | 'frenzy' }
-  /** the clock: +s seconds (Free play's heart comet), the final rush starts, a last-seconds tick, time is up */
-  | { type: 'time'; s: number }
+  /** the clock: the final rush starts, a last-seconds tick, time is up */
   | { type: 'rush' }
   | { type: 'tick'; n: number }
   | { type: 'timeup' }
@@ -98,6 +100,9 @@ export class Engine {
   rt = 0;
   mt = 0;
   score = 0;
+  /** hearts (Yazan 2026-12-13: Free play and match rounds): a mine takes one, a heart comet gives one back, none left
+   * ends the run. null = no hearts (Co-op races to a target: a mine costs MINE_PTS points instead). */
+  hearts: number | null = null;
   shield = false;
   slowUntil = 0;
   iceUntil = 0;
@@ -178,6 +183,8 @@ export class Engine {
   get rush() { return this.rt >= this.endAt - RUSH_S; }
   /** seconds left on the clock */
   get timeLeft() { return Math.max(0, this.endAt - this.rt); }
+  /** turns hearts on (full) */
+  useHearts(n = HEARTS) { this.hearts = n; }
   /** starts the clock: `secs` from now */
   setClock(secs: number) {
     this.endAt = this.rt + secs;
@@ -411,11 +418,18 @@ export class Engine {
       this.ui.push({ k: 'boom', x: b.x, y: b.y, r: b.r, t0: this.rt });
       this.shakeTo(this.rt + 0.45);
       this.sparks(b.x, b.y, 18, ['#FF7A3A', '#FFD15A', '#6A5A6E'], 0.9, 1.6);
-      // a mine costs points, never below 0 (Yazan 2026-12-06: timed games, no hearts)
+      this.breakChain();
+      if (this.hearts !== null) {
+        // a mine takes a heart, never points (Yazan 2026-12-13); the last one ends the run / round
+        this.hearts = Math.max(0, this.hearts - 1);
+        this.events.push({ type: 'mine' }, { type: 'hearts', n: this.hearts }, { type: 'pop', key: 'msHeartLost', x: b.x, y: b.y - b.r * 1.2, tone: 'bad', big: true });
+        if (this.hearts === 0 && !this.ended) { this.ended = true; this.events.push({ type: 'out' }); }
+        return;
+      }
+      // Co-op (no hearts): a mine costs points, never below 0
       const lose = Math.min(this.score, MINE_PTS);
       this.score -= lose;
       this.events.push({ type: 'mine' }, { type: 'score', pts: -lose, total: this.score }, { type: 'pop', key: 'minus', n: MINE_PTS, x: b.x, y: b.y - b.r * 1.2, tone: 'bad', big: true });
-      this.breakChain();
       return;
     }
     // a dull blade: the first swipe only knocks the meteor, a second swipe cuts it
@@ -457,8 +471,11 @@ export class Engine {
     if (b.kind === 'ice') { this.iceUntil = this.rt + ICE_S; this.rerate(); this.events.push({ type: 'power', kind: 'ice' }, { type: 'pop', key: 'msIce', x: b.x, y: b.y - b.r * 1.2, tone: 'ice', big: true }); }
     if (b.kind === 'fire') { this.fireUntil = this.rt + FIRE_S; this.rerate(); this.events.push({ type: 'power', kind: 'fire' }, { type: 'pop', key: 'msFire', x: b.x, y: b.y - b.r * 1.2, tone: 'fire', big: true }); }
     if (b.kind === 'heart') {
-      if (this.endAt < Infinity) { this.setClock(this.endAt - this.rt + TIME_BONUS_S); this.rushOn = this.rush; this.events.push({ type: 'time', s: TIME_BONUS_S }, { type: 'pop', key: 'msTime', n: TIME_BONUS_S, x: b.x, y: b.y - b.r * 1.2, tone: 'heart', big: true }); }
-      else this.events.push({ type: 'heart' }, { type: 'pop', key: 'msHeart', x: b.x, y: b.y - b.r * 1.2, tone: 'heart' });
+      // +1 heart, up to the full 3 (Yazan 2026-12-13: replaces +5 s on the clock)
+      if (this.hearts !== null && this.hearts < HEARTS) {
+        this.hearts += 1;
+        this.events.push({ type: 'heart' }, { type: 'hearts', n: this.hearts }, { type: 'pop', key: 'msHeart', x: b.x, y: b.y - b.r * 1.2, tone: 'heart', big: true });
+      }
     }
     if (b.kind === 'frenzy') { this.frenzy(b); this.events.push({ type: 'power', kind: 'frenzy' }, { type: 'pop', key: 'msFrenzy', x: b.x, y: b.y - b.r * 1.2, tone: 'swarm', big: true }); }
     if (b.kind === 'swarm') { this.swarm(b); this.events.push({ type: 'power', kind: 'swarm' }, { type: 'pop', key: 'msSwarm', x: b.x, y: b.y - b.r * 1.2, tone: 'swarm', big: true }); }

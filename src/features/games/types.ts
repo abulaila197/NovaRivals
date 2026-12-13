@@ -59,7 +59,8 @@ export type GamePlayProps<L extends BaseLevel> = {
    */
   feed?: MatchFeed;
   /** a timed match round: the clock ran out, with your final points */
-  onTimeUp?: (score: number) => void;
+  /** `out`: the board ended your round early (Meteor Slash: no hearts left); the rival still plays to the end of its clock */
+  onTimeUp?: (score: number, out?: boolean) => void;
 };
 
 /**

@@ -1,9 +1,9 @@
-import { DRONE_FROM, DRONE_R, droneGap, FL, GAP_FROM, gapP, INNER_L, INNER_R, KINDS, numberFloorW, platW, clamp } from './tune';
+import { DRONE_R, droneGap, FL, gapP, INNER_L, INNER_R, KINDS, numberFloorW, OPENS_MATCH, platW, clamp, type Opens } from './tune';
 
 /**
  * A Sky Tower tower: the same seed always builds the same platforms, floor by floor, so you and the rival climb the
  * same tower and the bot can time it (profile.ts). Floors are built only when the camera gets near them.
- * Every floor has one platform you can stand on, except a planned gap (never two in a row, from floor GAP_FROM);
+ * Every floor has one platform you can stand on, except a planned gap (never two in a row, from the floor `opens.gap`);
  * breaking platforms are decoys added next to it, never the only way up.
  */
 export type PlatKind = 'ground' | 'number' | 'plain' | 'break' | 'once' | 'move' | 'spring' | 'pad' | 'stair' | 'bridge' | 'mate';
@@ -52,7 +52,7 @@ export class Tower {
   isGap(i: number) { return this.gap.get(i) ?? false; }
   private nextId = 1;
   private built = -1;
-  constructor(public seed: number, public D: (floor: number) => number, public goal = Infinity) {}
+  constructor(public seed: number, public D: (floor: number) => number, public goal = Infinity, public opens: Opens = OPENS_MATCH) {}
 
   newId() { return this.nextId++; }
 
@@ -86,7 +86,7 @@ export class Tower {
       this.mid.set(i, x0 + w / 2);
     } else {
       const prevGap = this.gap.get(i - 1) ?? false;
-      const isGap = !prevGap && (i + 1) % 10 !== 0 && i >= GAP_FROM && i !== this.goal - 1 && r() < gapP(D);
+      const isGap = !prevGap && (i + 1) % 10 !== 0 && i >= this.opens.gap && i !== this.goal - 1 && r() < gapP(D);
       this.gap.set(i, isGap);
       const prevMid = this.mid.get(i - 1) ?? this.mid.get(i - 2) ?? (INNER_L + INNER_R) / 2;
       const w = clamp(platW(D) * (0.85 + r() * 0.3), 56, 170);
@@ -105,13 +105,13 @@ export class Tower {
       }
       if (isGap) {
         // no platform to stand on: sometimes a decoy that breaks
-        if (i >= KINDS.break.from && r() < 0.6) out.push(mk(x0, w, 'break'));
+        if (i >= this.opens.break && r() < 0.6) out.push(mk(x0, w, 'break'));
       } else {
         let kind: PlatKind = 'plain';
         const roll = r();
-        const pm = i >= KINDS.move.from ? KINDS.move.p(D) : 0;
-        const po = i >= KINDS.once.from ? KINDS.once.p(D) : 0;
-        const ps = i >= KINDS.spring.from ? KINDS.spring.p() : 0;
+        const pm = i >= this.opens.move ? KINDS.move.p(D) : 0;
+        const po = i >= this.opens.once ? KINDS.once.p(D) : 0;
+        const ps = i >= this.opens.spring ? KINDS.spring.p() : 0;
         if (roll < pm) kind = 'move';
         else if (roll < pm + po) kind = 'once';
         else if (roll < pm + po + ps) kind = 'spring';
@@ -126,7 +126,7 @@ export class Tower {
         out.push(mk(px, w, kind, amp, spd));
         this.mid.set(i, px + w / 2);
         // a breaking decoy beside it
-        if (i >= KINDS.break.from && r() < KINDS.break.p(D)) {
+        if (i >= this.opens.break && r() < KINDS.break.p(D)) {
           const bw = clamp(platW(D) * 0.9, 56, 140);
           const left = px - INNER_L - 10;
           const right = INNER_R - (px + w) - 10;
@@ -136,7 +136,7 @@ export class Tower {
       }
       if (!this.mid.has(i)) this.mid.set(i, prevMid);
     }
-    if (i >= DRONE_FROM && i % droneGap(D) === 0 && i % 10 !== 0) {
+    if (i >= this.opens.drone && i % droneGap(D) === 0 && i % 10 !== 0) {
       const amp = (span - DRONE_R * 2) / 2 - 6;
       this.drones.set(i, { id: this.nextId++, floor: i, y: i * FL + FL * 0.55, x0: (INNER_L + INNER_R) / 2, amp, spd: 0.9 + D * 0.9, ph: r() * 6.283, dead: -1 });
     }
