@@ -86,6 +86,8 @@ type Ctx = {
   spendHelper: (h: HelperId) => boolean;
   addHelper: (h: HelperId, n?: number) => void;
   addSparks: (n: number) => void;
+  /** the tester code: Sparks to the top */
+  fillSparks: () => void;
   /** call when level (or run) number n of a game is finished; true when it earns a chest (chestAt, once per number) */
   chestFor: (game: GameId, n: number) => boolean;
   claimBox: (p: BoxPrize) => void;
@@ -167,6 +169,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   );
   const addHelper = useCallback((h: HelperId, n = 1) => change((w) => ({ ...w, helpers: { ...w.helpers, [h]: w.helpers[h] + n } })), [change]);
   const addSparks = useCallback((n: number) => change((w) => ({ ...w, sparks: w.sparks + n })), [change]);
+  const fillSparks = useCallback(() => change((w) => ({ ...w, sparks: Math.max(w.sparks, SPARKS_MAX), refillAt: undefined })), [change]);
   const chestFor = useCallback((game: GameId, n: number) => {
     const earned = chestAt(n) && n > (wallet.boxAt[game] ?? 0);
     if (earned) change((w) => ({ ...w, firstBox: true, boxAt: { ...w.boxAt, [game]: n } }));
@@ -183,7 +186,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     },
     [change],
   );
-  const value = useMemo(() => ({ wallet, spendHelper, addHelper, addSparks, chestFor, claimBox, spendSparks, refillMs, adsLeft, adSparks }), [wallet, spendHelper, addHelper, addSparks, chestFor, claimBox, spendSparks, refillMs, adsLeft, adSparks]);
+  const value = useMemo(() => ({ wallet, spendHelper, addHelper, addSparks, fillSparks, chestFor, claimBox, spendSparks, refillMs, adsLeft, adSparks }), [wallet, spendHelper, addHelper, addSparks, fillSparks, chestFor, claimBox, spendSparks, refillMs, adsLeft, adSparks]);
   return <C.Provider value={value}>{children}</C.Provider>;
 }
 

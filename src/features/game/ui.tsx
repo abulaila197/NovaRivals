@@ -17,7 +17,8 @@ import { useShop } from '@/features/shop/store';
 import { shareInvite } from '@/features/social/invite';
 import { askNotify, notifyAvailable } from '@/lib/notify';
 import { SITE } from '@/features/social/links';
-import { ADMIN_TAPS, adminFlags, checkCode } from '@/features/admin/gate';
+import { ADMIN_TAPS, adminFlags, checkCode, checkTesterCode, TESTER_CODE_ON } from '@/features/admin/gate';
+import { useWallet } from '@/features/game/wallet';
 import { ALL_HELPERS, type BoxPrize, type HelperId } from './wallet';
 
 export const HELPER_ART: Record<HelperId, number> = {
@@ -219,7 +220,18 @@ export function SettingsSheet({ k, onClose }: { k: number; onClose: () => void }
   const [code, setCode] = useState<string | null>(null);
   const [admin, setAdmin] = useState(!!adminFlags().open);
   const tapTitle = () => { const n = taps + 1; setTaps(n); if (n >= ADMIN_TAPS && !admin) setCode(''); };
+  // the tester code box (closed testing only, admin/gate.ts TESTER_CODE_ON) uses the same number sheet
+  const [tester, setTester] = useState(false);
+  const { fillSparks } = useWallet();
   const tryCode = async () => {
+    if (tester) {
+      const ok = !!code && (await checkTesterCode(code));
+      setCode(null);
+      setTester(false);
+      if (ok) { fillSparks(); play('box'); }
+      setNote(t(ok ? 'testerOk' : 'testerBad'));
+      return;
+    }
     if (code && (await checkCode(code))) { setAdmin(true); setCode(null); onClose(); router.push('/admin'); } else setCode('');
   };
   const restore = async () => {
@@ -244,8 +256,8 @@ export function SettingsSheet({ k, onClose }: { k: number; onClose: () => void }
   }
   if (code !== null) {
     return (
-      <Sheet k={k} onClose={() => setCode(null)}>
-        <SheetTitle k={k}>Code</SheetTitle>
+      <Sheet k={k} onClose={() => { setCode(null); setTester(false); }}>
+        <SheetTitle k={k}>{tester ? t('testerCode') : 'Code'}</SheetTitle>
         <TextInput value={code} onChangeText={setCode} onSubmitEditing={tryCode} autoFocus secureTextEntry keyboardType="number-pad" maxLength={12}
           style={{ fontFamily: heavyFont, fontSize: 22 * k, textAlign: 'center', color: C.brownDark, borderWidth: 2, borderColor: C.brownSoft, borderRadius: 14 * k, paddingVertical: 10 * k }} />
         <BigButton k={k} tone="cream" label={t('ok')} onPress={tryCode} />
@@ -262,6 +274,7 @@ export function SettingsSheet({ k, onClose }: { k: number; onClose: () => void }
       <View style={{ gap: 4 * k }}>
         {link(t('invite'), () => { shareInvite(t); })}
         {link(t('restore'), restore)}
+        {TESTER_CODE_ON ? link(t('testerCode'), () => { setTester(true); setCode(''); }) : null}
         {/* only where the law asks for it (EEA / UK): the player can change their ad consent */}
         {privacyChoicesNeeded() ? link(t('privacyChoices'), () => { showPrivacyChoices(); }) : null}
         <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', justifyContent: 'center', gap: 18 * k }}>
