@@ -11,12 +11,12 @@ import { AppState } from 'react-native';
  * Helpers you carry between games. Moon Camp and Star Links use Reveal / Fix / Scan (Yazan 2026-11-27); Fuel Up uses
  * Reveal / Undo / Extra capsule (Yazan 2026-12-02); Crystal Rush uses Hammer / Free swap / Rocket (Yazan 2026-12-02). Reveal is the same helper (and the same count) in every game.
  */
-export type HelperId = 'reveal' | 'fix' | 'scan' | 'undo' | 'extra' | 'slow' | 'blast' | 'shield' | 'hammer' | 'swap' | 'rocket' | 'spring' | 'jetpack';
+export type HelperId = 'reveal' | 'fix' | 'scan' | 'undo' | 'extra' | 'slow' | 'blast' | 'shield' | 'hammer' | 'swap' | 'rocket' | 'spring' | 'jetpack' | 'magnet';
 /** every helper, in the order a box shows them */
-export const ALL_HELPERS: HelperId[] = ['reveal', 'fix', 'scan', 'undo', 'extra', 'slow', 'blast', 'shield', 'hammer', 'swap', 'rocket', 'spring', 'jetpack'];
+export const ALL_HELPERS: HelperId[] = ['reveal', 'fix', 'scan', 'undo', 'extra', 'slow', 'blast', 'shield', 'hammer', 'swap', 'rocket', 'spring', 'jetpack', 'magnet'];
 /** Moon Camp and Star Links' three */
 export const HELPERS: HelperId[] = ['reveal', 'fix', 'scan'];
-const none = (): Record<HelperId, number> => ({ reveal: 0, fix: 0, scan: 0, undo: 0, extra: 0, slow: 0, blast: 0, shield: 0, hammer: 0, swap: 0, rocket: 0, spring: 0, jetpack: 0 });
+const none = (): Record<HelperId, number> => ({ reveal: 0, fix: 0, scan: 0, undo: 0, extra: 0, slow: 0, blast: 0, shield: 0, hammer: 0, swap: 0, rocket: 0, spring: 0, jetpack: 0, magnet: 0 });
 
 /**
  * Sparks + helper counts + the box counter, saved on the phone.
@@ -39,7 +39,7 @@ export const AD_SPARKS_PER_DAY = 3;
 export function localDay(d = new Date()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
-const START: Wallet = { sparks: SPARKS_MAX, helpers: { reveal: 1, fix: 1, scan: 1, undo: 1, extra: 1, slow: 1, blast: 1, shield: 1, hammer: 1, swap: 1, rocket: 1, spring: 1, jetpack: 1 }, boxAt: {} };
+const START: Wallet = { sparks: SPARKS_MAX, helpers: { reveal: 1, fix: 1, scan: 1, undo: 1, extra: 1, slow: 1, blast: 1, shield: 1, hammer: 1, swap: 1, rocket: 1, spring: 1, jetpack: 1, magnet: 1 }, boxAt: {} };
 
 /**
  * Chests come at fixed level numbers of each game (Yazan 2026-12-13): after level 5, level 10, then every 10 (20, 30,
