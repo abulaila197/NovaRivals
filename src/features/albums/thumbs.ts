@@ -50,5 +50,6 @@ export const THUMBS: Record<string, { thumb: number; blur: number }> = {
   'worlds/moon-camp': { thumb: require('../../../assets/albums/worlds/thumb/moon-camp.webp'), blur: require('../../../assets/albums/worlds/blur/moon-camp.webp') },
   'worlds/power-grid': { thumb: require('../../../assets/albums/worlds/thumb/power-grid.webp'), blur: require('../../../assets/albums/worlds/blur/power-grid.webp') },
   'worlds/sky-tower': { thumb: require('../../../assets/albums/worlds/thumb/sky-tower.webp'), blur: require('../../../assets/albums/worlds/blur/sky-tower.webp') },
+  'worlds/jet-hop': { thumb: require('../../../assets/albums/worlds/thumb/jet-hop.webp'), blur: require('../../../assets/albums/worlds/blur/jet-hop.webp') },
   'worlds/star-links': { thumb: require('../../../assets/albums/worlds/thumb/star-links.webp'), blur: require('../../../assets/albums/worlds/blur/star-links.webp') },
 };

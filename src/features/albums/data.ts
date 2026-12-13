@@ -26,7 +26,7 @@ export type AlbumDef = { id: string; name: Name; photos: PhotoDef[] };
 export const PHOTO_AR = 768 / 1376;
 
 const charName = (c: CharId): Name => CHAR_BY_ID[c].name;
-const game = (key: 'moonCamp' | 'meteorSlash' | 'powerGrid' | 'skyTower' | 'starLinks' | 'crystalRush' | 'fuelUp' | 'crewRoute'): Name => ({ en: STRINGS.en[key], ar: STRINGS.ar[key] });
+const game = (key: 'moonCamp' | 'meteorSlash' | 'powerGrid' | 'skyTower' | 'starLinks' | 'crystalRush' | 'fuelUp' | 'crewRoute' | 'jetHop'): Name => ({ en: STRINGS.en[key], ar: STRINGS.ar[key] });
 
 /**
  * Piece counts and their grids. On a 9:16 photo every piece stays close to square (width / height 0.84 to 1.26),
@@ -91,7 +91,7 @@ export const ALBUMS: AlbumDef[] = [
   album(
     'worlds',
     { en: 'Game worlds', ar: 'عوالم الألعاب' },
-    sizes(24, 28, 32, 36, 40, 45, 54, 60),
+    sizes(24, 28, 32, 36, 40, 45, 54, 60, 60),
     [
       ['moon-camp', game('moonCamp'), require('../../../assets/albums/worlds/moon-camp.webp')],
       ['meteor-slash', game('meteorSlash'), require('../../../assets/albums/worlds/meteor-slash.webp')],
@@ -101,6 +101,8 @@ export const ALBUMS: AlbumDef[] = [
       ['crystal-rush', game('crystalRush'), require('../../../assets/albums/worlds/crystal-rush.webp')],
       ['fuel-up', game('fuelUp'), require('../../../assets/albums/worlds/fuel-up.webp')],
       ['crew-route', game('crewRoute'), require('../../../assets/albums/worlds/crew-route.webp')],
+      // added last so the photos already in players' albums keep their piece counts
+      ['jet-hop', game('jetHop'), require('../../../assets/albums/worlds/jet-hop.webp')],
     ],
   ),
   // Photos with close colours kept apart, the whole crew last; short scene titles, not character names (Yazan 2026-12-03). 36 -> 60 pieces.

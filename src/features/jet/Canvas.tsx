@@ -748,8 +748,8 @@ export function draw(c: SkCanvas, K: Kit, v: JetView, e: Engine, imgs: JetImgs, 
     K.thin.setStrokeWidth(1.5);
   }
   if (id === 'blackout') {
-    // darker, with a smaller light around the hero: you can almost see nothing (Yazan 2026-12-13)
-    const rg = Skia.Shader.MakeRadialGradient({ x: hx, y: hy }, 112 * sc + 18, [Skia.Color('rgba(6,3,12,0)'), Skia.Color('rgba(6,3,12,0.995)')], [0.2, 1], 0);
+    // darker than the first look, with a smaller light around the hero; midway after the darkest try (Yazan 2026-12-13)
+    const rg = Skia.Shader.MakeRadialGradient({ x: hx, y: hy }, 131 * sc + 24, [Skia.Color('rgba(8,4,16,0)'), Skia.Color('rgba(8,4,16,0.978)')], [0.235, 1], 0);
     K.fill2.setShader(rg);
     K.fill2.setAlphaf(fk);
     c.drawRect(Skia.XYWHRect(0, 0, W, H), K.fill2);
