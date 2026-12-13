@@ -19,6 +19,7 @@ import { freeTaps, type PipeLevel } from './levels';
 import { makeGrid, podsOf, scramble, tapsToSolve, type Grid } from './model';
 import { PipePlayArea } from './PlayArea';
 import { frontier } from './powers';
+import { useTimers } from '@/features/game/timers';
 
 const BACKDROP = require('../../../assets/images/backdrop.webp');
 
@@ -57,6 +58,7 @@ const FINISH = STEPS.length - 1;
 
 /** Power Grid's How to play: turn a tile, light a pod, lock a tile, a helper, then finish the board. */
 export function PipeTutorial({ onDone, onBack }: { onDone: () => void; onBack?: () => void }) {
+  const timers = useTimers([]);
   const { k, W, H } = useFrame();
   const insets = useSafeAreaInsets();
   const { t, heavyFont, isRTL, lang } = useI18n();
@@ -79,7 +81,7 @@ export function PipeTutorial({ onDone, onBack }: { onDone: () => void; onBack?: 
   const onTurns = (o: number[]) => {
     const s = STEPS[stepRef.current];
     const i = tileOf(s);
-    if (s.wait === 'tap' && i !== undefined && tapsToSolve(teach.level.grid, o[i], i) === 0) setTimeout(next, 300);
+    if (s.wait === 'tap' && i !== undefined && tapsToSolve(teach.level.grid, o[i], i) === 0) timers.after(next, 300);
   };
   const guide = cur.wait === 'solved' ? null : cur.wait === 'lock' ? { lock: tileOf(cur) } : cur.wait === 'helper' ? { helper: cur.helper } : { tap: tileOf(cur) };
   const coachTop = topY + 86 * k;
@@ -116,7 +118,7 @@ export function PipeTutorial({ onDone, onBack }: { onDone: () => void; onBack?: 
         guide={guide}
         onBlocked={blocked}
         onTurns={onTurns}
-        onSolved={() => setTimeout(onDone, 900)}
+        onSolved={() => timers.after(onDone, 900)}
         onAction={(a) => {
           if (cur.wait === 'helper' && a.kind === 'helper') next();
           if (cur.wait === 'lock' && a.kind === 'x') next();

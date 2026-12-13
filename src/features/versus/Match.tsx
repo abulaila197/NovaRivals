@@ -31,6 +31,8 @@ import { ResultCinematic, roundWins, type RoundResult } from './ResultCinematic'
 import { PIECES } from '@/features/albums/data';
 import { useAlbums, type Drop } from '@/features/albums/store';
 import { track } from '@/features/quests/bus';
+import { useTimers } from '@/features/game/timers';
+import { GameGuard } from '@/features/game/GameGuard';
 
 const BACKDROP = require('../../../assets/images/backdrop.webp');
 /** screenshot builds only: show the rival hot or tilting */
@@ -66,6 +68,7 @@ type Props = {
  * Every effect starts with a 1.5 s cut-in of the caster with a taunt, and locks the board while it plays.
  */
 export function Match({ game, you, rival, levels, talk = true, ctx, title, replayWithAd, onDone, onQuit }: Props) {
+  const timers = useTimers([]);
   const { k, W, H } = useFrame();
   const insets = useSafeAreaInsets();
   const { t, lang, isRTL } = useI18n();
@@ -248,7 +251,7 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
     resultsRef.current = all;
     setResults(all);
     setPhase('end');
-    setTimeout(() => {
+    timers.after(() => {
       finished.current = false;
       if (!youWon && replayWithAd && !replayed.current.has(round)) { setSheet('lost'); return; }
       nextRound(all);
@@ -287,7 +290,7 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
     resultsRef.current = all;
     setResults(all);
     setPhase('end');
-    setTimeout(() => {
+    timers.after(() => {
       finished.current = false;
       // Tournament: a lost round can be replayed once with an ad
       if (youSec === null && replayWithAd && !replayed.current.has(round)) { setSheet('lost'); return; }
@@ -357,7 +360,7 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
   const locked = phase !== 'play' || timeLock || fxd.cutting || !!fxd.fx;
   const boardTop = areaTop + 52 * k + 20 * k;
   const area = lv ? (
-        <PlayArea
+        <GameGuard game={game.id}><PlayArea
           key={`${round}-${replayed.current.has(round) ? 'r' : ''}-${restarts}`}
           k={k}
           W={W}
@@ -385,7 +388,7 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
             // Star Links: a correct trail that gets cut no longer counts in the chase
             if (a.kind === 'unplace') cc.placed = Math.max(0, cc.placed - 1);
           }}
-        />
+        /></GameGuard>
   ) : null;
 
   return (

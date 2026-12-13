@@ -20,6 +20,7 @@ import { Board, type Mistake } from './Board';
 import type { Level } from './levels';
 import { EraseFx } from './EraseFx';
 import { scan, wrongXs, type Cell, type Mark, type ScanKind } from './logic';
+import { useTimers } from '@/features/game/timers';
 
 const blank = (n: number): Mark[][] => Array.from({ length: n }, () => new Array<Mark>(n).fill(0));
 
@@ -72,6 +73,7 @@ const SCAN_TEXT: Record<ScanKind, StringKey> = {
 };
 
 export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, boardFx, hint, onSolved, onOutOfHearts, onBusy, onAction, hideHelpers, assistTick, guide, onBlocked, onMarks }: PlayProps) {
+  const timers = useTimers([level]);
   const { t, heavyFont, isRTL, lang } = useI18n();
   const cheers = useCheer('moon');
   const { wallet, spendHelper, addHelper } = useWallet();
@@ -102,7 +104,7 @@ export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, 
   const showToast = (text: string, ms = 1600) => {
     const id = Date.now();
     setToast({ id, text });
-    setTimeout(() => setToast((tt) => (tt && tt.id === id ? null : tt)), ms);
+    timers.after(() => setToast((tt) => (tt && tt.id === id ? null : tt)), ms);
   };
   /** Board changes go through here so quick events in a row never overwrite each other. */
   const edit = (f: (m: Mark[][]) => void) => {
@@ -169,7 +171,7 @@ export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, 
     const left = heartsRef.current - 1;
     setHearts(left);
     onAction?.({ kind: 'wrong', cell: [r, c] });
-    setTimeout(() => {
+    timers.after(() => {
       setMistake(null);
       edit((m) => { if (m[r][c] !== 2) m[r][c] = 1; });
       if (left <= 0) onOutOfHearts();
@@ -194,7 +196,7 @@ export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, 
       edit((mm) => { mm[r][c] = 0; });
       const id = Date.now();
       setEraseFx({ id, cell: [r, c] });
-      setTimeout(() => setEraseFx((f) => (f && f.id === id ? null : f)), 1400);
+      timers.after(() => setEraseFx((f) => (f && f.id === id ? null : f)), 1400);
       play('helper');
       return true;
     }
@@ -208,7 +210,7 @@ export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, 
       const spot = open[Math.floor(Math.random() * open.length)];
       const id = Date.now();
       setScanFx({ id, from: [], place: spot });
-      setTimeout(() => setScanFx((f) => (f && f.id === id ? null : f)), 2600);
+      timers.after(() => setScanFx((f) => (f && f.id === id ? null : f)), 2600);
       showToast(t('scanMaybe').replace('{name}', CHAR_BY_ID[level.faces[reg[spot[0]][spot[1]]]]?.name[lang] ?? ''), 2600);
       play('helper');
       return true;
@@ -216,7 +218,7 @@ export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, 
     if (res.xs.length) edit((mm) => { for (const [r, c] of res.xs) mm[r][c] = 1; });
     const id = Date.now();
     setScanFx({ id, from: res.from, place: res.place });
-    setTimeout(() => setScanFx((f) => (f && f.id === id ? null : f)), 2600);
+    timers.after(() => setScanFx((f) => (f && f.id === id ? null : f)), 2600);
     showToast(t(SCAN_TEXT[res.kind]), 2600);
     play('helper');
     return true;

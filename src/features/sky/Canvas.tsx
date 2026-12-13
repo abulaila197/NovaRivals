@@ -497,7 +497,8 @@ export function useSkyFrames(o: {
   const onFrame = useCallback((fi: { timeSincePreviousFrame: number | null }) => {
     'worklet';
     const e = skyEngine(host);
-    if (!imgs || !e) return;
+    // a picture that failed to load draws nothing (a missing picture inside a frame would stop the app)
+    if (!imgs || !imgs.hero || !imgs.drone || !e) return;
     // steering: relative drag. The Pan adds up how far the finger moved; each frame takes what was added since the last.
     // A new finger takes over from where it lands (no jump); a lifted finger stops steering.
     const sum = dragSum.value;

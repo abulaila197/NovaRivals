@@ -34,6 +34,8 @@ import { PauseSheet, useAutoPause, useGameClock } from './pause';
 import { rankAfterLoss, rankAfterWin, roundScore, useGameProgress } from './progress';
 import { RankPill } from './RankPill';
 import type { BaseLevel, GameDef } from './types';
+import { useTimers } from '@/features/game/timers';
+import { GameGuard } from '@/features/game/GameGuard';
 
 const BACKDROP = require('../../../assets/images/backdrop.webp');
 
@@ -64,6 +66,7 @@ export function FreePlayGame({ game }: { game: GameDef<any> }) {
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function FreeGame({ game, level: savedLevel, advance, rank, setRank, addScore }: { game: GameDef<any>; level: number; advance: () => void; rank: number; setRank: (r: number) => void; addScore: (pts: number) => void }) {
+  const timers = useTimers([]);
   // the board on screen. The saved level moves on the moment a board is won (Yazan 2026-12-13: Back to games after a
   // win used to bring the same level back, because only Next saved it); this one moves on when Next opens the new board.
   const [level, setLevel] = useState(savedLevel);
@@ -165,7 +168,7 @@ function FreeGame({ game, level: savedLevel, advance, rank, setRank, addScore }:
     <View style={s.root}>
       <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
       <GameHeader k={k} title={`${t('level')} ${lv.number}`} hearts={game.hearts ? hearts : undefined} onBack={() => { setAskQuit(true); setPaused(true); }} onPause={() => { if (!solvedRef.current) setPaused(true); }} />
-      <PlayArea
+      <GameGuard game={game.id}><PlayArea
         key={`${level}-${attempt}`}
         noPower
         k={k}
@@ -192,12 +195,12 @@ function FreeGame({ game, level: savedLevel, advance, rank, setRank, addScore }:
           // the win is saved at once, so leaving from the win sheet keeps it
           advance();
           // level 1 of the first open: Bibo joins you (name it), then Moon Camp goes on at level 2
-          if (intro) { setTimeout(() => { router.replace('/first'); }, 900); return; }
+          if (intro) { timers.after(() => { router.replace('/first'); }, 900); return; }
           track({ t: 'free', game: game.id }); setDrops(grant(freePieces()));
           // a chest level opens its chest first (it must be collected), then the win sheet; leaving from the win sheet
           // can no longer lose the chest
           const chest = chestFor(game.id, lv.number);
-          setTimeout(() => { if (chest) { const prize = rollBox(game.helpers); setOverlay({ kind: 'box', prize, drops: grant(prize.pieces) }); } else setOverlay({ kind: 'win' }); }, 650); }}
+          timers.after(() => { if (chest) { const prize = rollBox(game.helpers); setOverlay({ kind: 'box', prize, drops: grant(prize.pieces) }); } else setOverlay({ kind: 'win' }); }, 650); }}
         onAction={(a) => {
           timer.current.act(clock.now(), a.helper);
           if (a.kind === 'restart') timer.current.restarted();
@@ -207,7 +210,7 @@ function FreeGame({ game, level: savedLevel, advance, rank, setRank, addScore }:
           if (caster && placed.current >= Math.ceil(game.pieces(lv) / 2)) fireIntro();
         }}
         onOutOfHearts={() => setOverlay({ kind: 'hearts' })}
-      />
+      /></GameGuard>
       {fxd.stage}
       {introTalk && caster ? <OpeningChat force={intro} k={k} W={W} H={H} rival={caster} say={talkLine} onDone={() => setIntroTalk(false)} /> : null}
       {overlay?.kind === 'hearts' ? (

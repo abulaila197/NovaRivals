@@ -18,6 +18,7 @@ import { useFrame } from '@/theme/scale';
 import { parseLevel, type StarLevel } from './levels';
 import { isLinked, type Paths } from './model';
 import { StarPlayArea } from './PlayArea';
+import { useTimers } from '@/features/game/timers';
 
 const BACKDROP = require('../../../assets/images/backdrop.webp');
 
@@ -42,6 +43,7 @@ const FINISH = STEPS.length - 1;
 
 /** Star Links' How to play (Yazan 2026-11-28 plan point 8): link a pair, trails can't cross, a helper, fill every tile. */
 export function StarTutorial({ onDone, onBack }: { onDone: () => void; onBack?: () => void }) {
+  const timers = useTimers([]);
   const { k, W, H } = useFrame();
   const insets = useSafeAreaInsets();
   const { t, heavyFont, isRTL, lang } = useI18n();
@@ -58,7 +60,7 @@ export function StarTutorial({ onDone, onBack }: { onDone: () => void; onBack?: 
     return () => clearTimeout(id);
   }, [nudge]);
   const onPaths = (p: Paths) => {
-    if (cur.wait === 'link' && cur.k !== undefined && isLinked(level, p[cur.k], cur.k)) setTimeout(next, 300);
+    if (cur.wait === 'link' && cur.k !== undefined && isLinked(level, p[cur.k], cur.k)) timers.after(next, 300);
   };
   const guide = cur.wait === 'solved' ? null : { k: cur.k, helper: cur.helper };
   const coachTop = topY + 86 * k;
@@ -100,7 +102,7 @@ export function StarTutorial({ onDone, onBack }: { onDone: () => void; onBack?: 
         guide={guide}
         onBlocked={blocked}
         onPaths={onPaths}
-        onSolved={() => setTimeout(onDone, 900)}
+        onSolved={() => timers.after(onDone, 900)}
         onAction={(a) => { if (cur.wait === 'helper' && a.kind === 'helper') next(); }}
       />
     </View>

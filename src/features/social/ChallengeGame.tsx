@@ -20,6 +20,7 @@ import { C } from '@/theme/colors';
 import { useFrame } from '@/theme/scale';
 import { clockText, type Challenge } from './links';
 import { ChallengePill, ShareRow, useShareKit } from './share';
+import { GameGuard } from '@/features/game/GameGuard';
 
 const BACKDROP = require('../../../assets/images/backdrop.webp');
 type Over = null | { kind: 'hearts' } | { kind: 'ad' } | { kind: 'done'; secs: number };
@@ -60,7 +61,7 @@ export function ChallengeGame({ ch }: { ch: Extract<Challenge, { l: number }> })
       <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
       <GameHeader k={k} title={t('chTitle')} hearts={game.hearts ? hearts : undefined} onBack={() => { setAskQuit(true); setPaused(true); }} onPause={() => { if (!over) setPaused(true); }} />
       <ChallengePill k={k} y={topY + 62 * k} text={t('chTarget').replace('{name}', ch.name).replace('{time}', clockText(ch.t))} />
-      <PlayArea
+      <GameGuard game={game.id}><PlayArea
         key={attempt}
         noPower
         k={k}
@@ -73,7 +74,7 @@ export function ChallengeGame({ ch }: { ch: Extract<Challenge, { l: number }> })
         locked={paused || !!over}
         onSolved={() => { const secs = (gc.now() - start.current) / 1000; setTimeout(() => setOver({ kind: 'done', secs }), 650); }}
         onOutOfHearts={() => setOver({ kind: 'hearts' })}
-      />
+      /></GameGuard>
       {over?.kind === 'hearts' ? (
         <Sheet k={k}>
           <SheetTitle k={k}>{t('outOfHearts')}</SheetTitle>

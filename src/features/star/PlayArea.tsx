@@ -21,6 +21,7 @@ import { nbrs, type StarLevel } from './levels';
 import type { Rule } from './logic';
 import { solveOrder } from './order';
 import { compose, empty, endDrag, faceOwner, fixWrong, isCorrect, isLinked, isSolved, moveDrag, owners, placeAnswer, startDrag, type Drag, type Paths } from './model';
+import { useTimers } from '@/features/game/timers';
 
 const mixHex = (a: string, b: string, t: number) => {
   const p = (h: string, i: number) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16);
@@ -56,6 +57,7 @@ type HelperSheet = null | { kind: 'helperAd'; h: HelperId } | { kind: 'ad'; then
  * Every move after the first K costs a heart; with no hearts left and the board not done, you are out of hearts.
  */
 export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOutOfHearts, locked, boardFx, onSolved, onBusy, onAction, assistTick, hideHelpers, guide, onBlocked, onPaths, initial, freeMoves }: StarPlayProps) {
+  const timers = useTimers([level]);
   const { t, heavyFont, isRTL, lang } = useI18n();
   const cheers = useCheer('star');
   const { wallet, spendHelper, addHelper } = useWallet();
@@ -87,7 +89,7 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
   const showToast = (text: string, ms = 1600) => {
     const id = Date.now();
     setToast({ id, text });
-    setTimeout(() => setToast((tt) => (tt && tt.id === id ? null : tt)), ms);
+    timers.after(() => setToast((tt) => (tt && tt.id === id ? null : tt)), ms);
   };
 
   /** Every finished change goes through here: correct trails are counted (place / unplace), the win is checked. */
@@ -198,7 +200,7 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
   const flash = (cells: number[]) => {
     const id = Date.now();
     setScanFx({ id, cells });
-    setTimeout(() => setScanFx((f) => (f && f.id === id ? null : f)), 1400);
+    timers.after(() => setScanFx((f) => (f && f.id === id ? null : f)), 1400);
   };
   /**
    * From what you have right (each trail's part from its face up to its first wrong tile), the earliest step in the

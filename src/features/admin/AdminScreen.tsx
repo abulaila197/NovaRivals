@@ -1,7 +1,9 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Pressable, ScrollView, Share, View } from 'react-native';
+import { LAST_ERROR_KEY } from '@/features/game/GameGuard';
 import { Text } from '@/components/AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TopBar } from '@/components/TopBar';
@@ -36,6 +38,8 @@ function AdminPage() {
   const top = Math.max(34 * k, insets.top + 6 * k) + 64 * k;
   const [dirty, setDirty] = useState(false);
   const [note, setNote] = useState('');
+  const [lastErr, setLastErr] = useState<{ game: string; at: string; msg: string; stack: string } | null>(null);
+  useEffect(() => { AsyncStorage.getItem(LAST_ERROR_KEY).then((v) => { if (v) setLastErr(JSON.parse(v)); }).catch(() => {}); }, []);
   const [owned, setOwned] = useState<CharId[]>([]);
   const [levels, setLevels] = useState<Partial<Record<GameId, number>>>({});
   const [upd, setUpd] = useState<UpdateInfo | null>(null);
@@ -159,6 +163,11 @@ function AdminPage() {
             <Btn label="+60 pieces" onPress={run('+60 album pieces.', () => A.addPieces(60))} />
             <Btn label="Reset albums" onPress={run('Albums reset.', () => A.removeKeys(['nr.albums.v1']))} />
           </Row>
+        </Card>
+
+        <Card title="Last game error">
+          <Small>{lastErr ? `${lastErr.game} · ${lastErr.at}\n${lastErr.msg}\n\n${lastErr.stack.slice(0, 1200)}` : 'No game error saved on this phone.'}</Small>
+          {lastErr ? <Row><Btn label="Share it" onPress={() => { Share.share({ message: `${lastErr.game} ${lastErr.at}\n${lastErr.msg}\n${lastErr.stack}` }); }} /><Btn label="Clear" onPress={() => { AsyncStorage.removeItem(LAST_ERROR_KEY).catch(() => {}); setLastErr(null); }} /></Row> : null}
         </Card>
 
         <Card title="Whole save">

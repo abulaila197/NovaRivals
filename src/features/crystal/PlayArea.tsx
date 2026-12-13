@@ -29,6 +29,7 @@ import { frameOf, type CrystalLevel } from './levels';
 import { BANNER_S, firePower, METER_FULL, POWER_OF, type PowerId } from './powers';
 import { Board, newResult, T, type Result, type Sp } from './rules';
 import { SPR } from './sprites';
+import { useTimers } from '@/features/game/timers';
 
 /** Crystal Rush's helpers (Yazan 2026-12-02). */
 export const CRYSTAL_HELPERS: HelperId[] = ['hammer', 'swap', 'rocket'];
@@ -88,6 +89,7 @@ export const POWER_KEY: Record<PowerId, StringKey> = {
  */
 export function CrystalPlayArea(props: CrystalPlayProps) {
   const { k, W, top, height, level, hearts, setHearts, onOutOfHearts, locked, paused, boardFx, onSolved, onBusy, onAction, assistTick, hideHelpers, guide, onBlocked, onResult, freeMoves, meterFull, powerChar, mate, noPower } = props;
+  const timers = useTimers([level]);
   const { t, heavyFont, titleFont, isRTL, lang } = useI18n();
   const { wallet, spendHelper, addHelper } = useWallet();
   const you = useYou();
@@ -130,7 +132,7 @@ export function CrystalPlayArea(props: CrystalPlayProps) {
   const showToast = (text: string, ms = 1500) => {
     const id = Date.now() + Math.random();
     setToast({ id, text });
-    setTimeout(() => setToast((x) => (x && x.id === id ? null : x)), ms);
+    timers.after(() => setToast((x) => (x && x.id === id ? null : x)), ms);
   };
 
   // ---------- the engine's news ----------
@@ -161,14 +163,14 @@ export function CrystalPlayArea(props: CrystalPlayProps) {
     if (pendingCheck.current) clearTimeout(pendingCheck.current);
     // engine time stops while paused: wait on the engine, not the wall clock
     const wait = () => {
-      if (engine.busy()) { pendingCheck.current = setTimeout(wait, 60) as unknown as number; return; }
+      if (engine.busy()) { pendingCheck.current = timers.after(wait, 60) as unknown as number; return; }
       actionBusy.current = false;
       onResult?.(res, b);
       opts.then?.();
       if (res.lost && !b.done()) countHit();
       settle();
     };
-    pendingCheck.current = setTimeout(wait, ms) as unknown as number;
+    pendingCheck.current = timers.after(wait, ms) as unknown as number;
   };
   useEffect(() => () => { if (pendingCheck.current) clearTimeout(pendingCheck.current); }, []);
 
@@ -208,7 +210,7 @@ export function CrystalPlayArea(props: CrystalPlayProps) {
       setUsed((u) => u + batch);
       run(res, { then: step });
     };
-    setTimeout(step, 500);
+    timers.after(step, 500);
   };
 
   // ---------- win streak gift (Free play): 1 win = Rocket, 2 = + Meteor, 3+ = + Drone; a loss resets it ----------
@@ -229,7 +231,7 @@ export function CrystalPlayArea(props: CrystalPlayProps) {
       setStreakState(s);
       if (!s) return;
       const sps: Sp[] = s >= 3 ? ['rh', 'meteor', 'drone'] : s === 2 ? ['rv', 'meteor'] : ['rh'];
-      setTimeout(() => { if (!gone) { showToast(t('crGift'), 1600); run(giftResult(b, sps)); } }, 700);
+      timers.after(() => { if (!gone) { showToast(t('crGift'), 1600); run(giftResult(b, sps)); } }, 700);
     }).catch(() => {});
     return () => { gone = true; };
   }, [level]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -372,7 +374,7 @@ export function CrystalPlayArea(props: CrystalPlayProps) {
     setBanner({ id: Date.now(), char, power: id });
     play('helper');
     buzz('medium');
-    setTimeout(() => {
+    timers.after(() => {
       setBanner(null);
       after?.();
       run(firePower(b, id));

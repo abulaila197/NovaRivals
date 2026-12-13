@@ -1,5 +1,7 @@
 import { SlashFreePlay } from '@/features/slash/FreeRun';
 
+import { GameGuard } from '@/features/game/GameGuard';
+
 export default function Screen() {
-  return <SlashFreePlay />;
+  return <GameGuard game="meteor-slash"><SlashFreePlay /></GameGuard>;
 }

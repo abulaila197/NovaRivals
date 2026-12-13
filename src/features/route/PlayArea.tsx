@@ -25,6 +25,7 @@ import { Board, boardPad, type BoardMarks } from './Board';
 import { goodPrefix, HEX_STAY, startHex, WIND_MS, type Hex } from './hex';
 import type { RouteLevel } from './levels';
 import { canStep, dirOf, isDone, nb, reachedOf, rng } from './model';
+import { useTimers } from '@/features/game/timers';
 
 /** Crew Route's helpers (Yazan 2026-12-03): Reveal (draws the next leg), Fix (back to the last right character), Scan. */
 export const ROUTE_HELPERS: HelperId[] = ['reveal', 'fix', 'scan'];
@@ -53,6 +54,7 @@ type SheetT = null | { kind: 'helperAd'; h: HelperId } | { kind: 'ad'; then: () 
  */
 export function RoutePlayArea(props: RoutePlayProps) {
   const { k, W, top, height, level, setHearts, onOutOfHearts, locked, boardFx, onSolved, onBusy, onAction, assistTick, hideHelpers, guide, onBlocked, freeMoves, onLine } = props;
+  const timers = useTimers([level]);
   const { t, heavyFont, isRTL, lang } = useI18n();
   const { wallet, spendHelper, addHelper } = useWallet();
   const { route, rules, faces } = level;
@@ -93,9 +95,9 @@ export function RoutePlayArea(props: RoutePlayProps) {
   const showToast = (text: string, ms = 1500) => {
     const id = Date.now() + Math.random();
     setToast({ id, text });
-    setTimeout(() => setToast((x) => (x && x.id === id ? null : x)), ms);
+    timers.after(() => setToast((x) => (x && x.id === id ? null : x)), ms);
   };
-  const flashCells = (cells: number[]) => { setFlash(cells); setTimeout(() => setFlash((f) => (f === cells ? [] : f)), FLASH_MS); };
+  const flashCells = (cells: number[]) => { setFlash(cells); timers.after(() => setFlash((f) => (f === cells ? [] : f)), FLASH_MS); };
 
   /** every change of the line goes through here: characters reached are counted, the win checked */
   const commit = (next: number[]) => {
@@ -117,7 +119,7 @@ export function RoutePlayArea(props: RoutePlayProps) {
       setHex(null);
       setWave(Date.now());
       if (!freeMoves && mistakes.current === 0) showToast(t('slPerfect'), 1400);
-      setTimeout(() => onSolved({ mistakes: mistakes.current }), 900);
+      timers.after(() => onSolved({ mistakes: mistakes.current }), 900);
     }
   };
 
@@ -287,7 +289,7 @@ export function RoutePlayArea(props: RoutePlayProps) {
     if (!fresh.length) return;
     trapped.forEach((c) => paidTrap.current.add(c));
     setScan(trapped);
-    setTimeout(() => setScan((x) => (x.length && x.every((c) => trapped.includes(c)) ? [] : x)), SCAN_MS);
+    timers.after(() => setScan((x) => (x.length && x.every((c) => trapped.includes(c)) ? [] : x)), SCAN_MS);
     setShake({ cell: fresh[0], at: Date.now() });
     showToast(t('rtTrapped'), 1500);
     cheers.bad();
@@ -358,7 +360,7 @@ export function RoutePlayArea(props: RoutePlayProps) {
     if (!all.length) { showToast(t('rtScanNone')); return false; }
     play('helper');
     setScan(all);
-    setTimeout(() => setScan([]), SCAN_MS);
+    timers.after(() => setScan([]), SCAN_MS);
     return true;
   };
   const pressHelper = (h: HelperId) => {

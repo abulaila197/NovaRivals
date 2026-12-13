@@ -27,6 +27,7 @@ import type { PipeLevel } from './levels';
 import { isRight, isSolved, powerOf, rng, tapsToSolve } from './model';
 import { wrongOrder } from './profile';
 import { BANNER_MS, frontier, GHOST_S, HEX_STAY, MARK_S, METER_FULL, POWER_KEY, POWER_OF, runPower, startHex, wingsAt, type Hex } from './powers';
+import { useTimers } from '@/features/game/timers';
 
 /** Power Grid's helpers (Yazan 2026-12-02): Reveal (turns 1 tile right), Undo (your last tap), Scan (wrong tiles flash). */
 export const PIPE_HELPERS: HelperId[] = ['reveal', 'undo', 'scan'];
@@ -59,6 +60,7 @@ type Done = { i: number; dir: number; counted: boolean; charged: boolean };
  */
 export function PipePlayArea(props: PipePlayProps) {
   const { k, W, top, height, level, hearts, setHearts, onOutOfHearts, locked, boardFx, onSolved, onBusy, onAction, assistTick, hideHelpers, guide, onBlocked, freeMoves, meterFull, powerChar, mate, onTurns, noPower } = props;
+  const timers = useTimers([level]);
   const { t, heavyFont, titleFont, isRTL, lang } = useI18n();
   const cheers = useCheer('pipe');
   const { wallet, spendHelper, addHelper } = useWallet();
@@ -123,7 +125,7 @@ export function PipePlayArea(props: PipePlayProps) {
   const showToast = (text: string, ms = 1500) => {
     const id = Date.now() + Math.random();
     setToast({ id, text });
-    setTimeout(() => setToast((x) => (x && x.id === id ? null : x)), ms);
+    timers.after(() => setToast((x) => (x && x.id === id ? null : x)), ms);
   };
   const bump = (set: typeof setFlash, cells: number[]) => set((m) => { const n = { ...m }; for (const c of cells) n[c] = (n[c] ?? 0) + 1; return n; });
   const ctx = () => ({ g, o: oOf(turnsRef.current), locked: locksRef.current, rand });
@@ -152,7 +154,7 @@ export function PipePlayArea(props: PipePlayProps) {
       setLocks(new Set());
       setWave(Date.now());
       if (!freeMoves && taps.current.extra === 0) showToast(t('slPerfect'), 1400);
-      setTimeout(() => onSolved({ mistakes: taps.current.extra }), 700);
+      timers.after(() => onSolved({ mistakes: taps.current.extra }), 700);
     }
   };
   /** turns tiles to their solved look (helpers, powers, the teammate), one after another */
@@ -160,14 +162,14 @@ export function PipePlayArea(props: PipePlayProps) {
     const list = cells.filter((i) => g.kind[i] === 'pipe');
     if (!list.length) { then?.(); return; }
     list.forEach((i, j) => {
-      setTimeout(() => {
+      timers.after(() => {
         if (solvedRef.current) return;
         const tr = [...turnsRef.current];
         tr[i] += tapsToSolve(g, ((tr[i] % 4) + 4) % 4, i);
         setLocks((s) => { if (!s.has(i)) return s; const n = new Set(s); n.delete(i); return n; });
         bump(setFlash, [i]);
         setFixed((f) => [...f, i]);
-        setTimeout(() => setFixed((f) => f.filter((x) => x !== i)), 1400);
+        timers.after(() => setFixed((f) => f.filter((x) => x !== i)), 1400);
         commit(tr);
         if (j === list.length - 1) then?.();
       }, j * stagger);
@@ -273,7 +275,7 @@ export function PipePlayArea(props: PipePlayProps) {
     if (!w.length) return false;
     play('helper');
     setScan(w);
-    setTimeout(() => setScan([]), SCAN_MS);
+    timers.after(() => setScan([]), SCAN_MS);
     return true;
   };
   const pressHelper = (h: HelperId) => {
@@ -303,16 +305,16 @@ export function PipePlayArea(props: PipePlayProps) {
     setBanner({ id: Date.now(), char });
     play('helper');
     buzz('medium');
-    setTimeout(() => {
+    timers.after(() => {
       setBanner(null);
       after?.();
       const res = runPower(POWER_OF[char], ctx(), level.pods);
       const done = () => { actionBusy.current = false; };
-      if (res.marks) { setMarks(res.marks); setTimeout(() => setMarks([]), MARK_S * 1000); }
-      if (res.ghost) { setGhost(res.ghost); setTimeout(() => setGhost([]), GHOST_S * 1000); }
+      if (res.marks) { setMarks(res.marks); timers.after(() => setMarks([]), MARK_S * 1000); }
+      if (res.ghost) { setGhost(res.ghost); timers.after(() => setGhost([]), GHOST_S * 1000); }
       if (res.shield) { shield.current = true; showToast(t('pgShieldOn'), 1500); }
       if (res.freeTaps) { setFreeTaps((x) => x + res.freeTaps!); showToast(t('pgFreeTaps'), 1500); }
-      if (res.freezeS) { const until = now() + res.freezeS * 1000; setFreezeUntil(until); setTimeout(() => setFreezeUntil(0), res.freezeS * 1000); showToast(t('pgTimeStop'), 1500); }
+      if (res.freezeS) { const until = now() + res.freezeS * 1000; setFreezeUntil(until); timers.after(() => setFreezeUntil(0), res.freezeS * 1000); showToast(t('pgTimeStop'), 1500); }
       if (res.aim) { setAim(res.aim); showToast(t('pgAimWings'), 1800); }
       fixTiles(res.fix, 80, done);
       if (!res.fix.length) done();

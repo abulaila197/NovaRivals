@@ -21,6 +21,7 @@ import { SlashHost } from './host';
 import { Field } from './Field';
 import { soundOf } from './PlayArea';
 import { type Kind, type Throw } from './script';
+import { useTimers } from '@/features/game/timers';
 
 const BACKDROP = require('../../../assets/images/backdrop.webp');
 
@@ -41,6 +42,7 @@ const LESSONS: Lesson[] = [
 /** Meteor Slash's How to play: hands-on, one lesson at a time, slow meteors, no hearts. A lesson whose meteors all
  * fall away comes again. */
 export function SlashTutorial({ onDone, onBack }: { onDone: () => void; onBack?: () => void }) {
+  const timers = useTimers([]);
   const { k, W, H } = useFrame();
   const insets = useSafeAreaInsets();
   const { t, heavyFont, isRTL, lang } = useI18n();
@@ -60,7 +62,7 @@ export function SlashTutorial({ onDone, onBack }: { onDone: () => void; onBack?:
     const g = 0.62;
     st.current.live = L.toss.length;
     L.toss.forEach((m) => {
-      setTimeout(() => {
+      timers.after(() => {
         const y = 1.08;
         const vy = -Math.sqrt(2 * g * (y - m.peak));
         const th: Throw = { id: st.current.id++, t: engine.rt, kind: m.kind, col: Math.floor(Math.random() * 6), x: m.x, y, vx: (0.5 - m.x) * 0.04, vy, g, spin: 1.2, wave: 0, waveKind: m.kind === 'core' ? 'core' : 'single' };
@@ -85,11 +87,11 @@ export function SlashTutorial({ onDone, onBack }: { onDone: () => void; onBack?:
     }
     const L = LESSONS[step];
     if (!L) return;
-    if (L.done(s)) { s.cuts = {}; play('place'); setTimeout(() => setStep((x) => x + 1), 700); s.combo = false; s.core = false; s.live = -1; return; }
+    if (L.done(s)) { s.cuts = {}; play('place'); timers.after(() => setStep((x) => x + 1), 700); s.combo = false; s.core = false; s.live = -1; return; }
     // everything of this lesson is gone and it is not done yet: again
     if (s.live >= 0 && engine.m.bodies === 0 && ev.some((e) => e.type === 'missed' || e.type === 'mine' || e.type === 'cut')) {
       s.live = -1;
-      setTimeout(() => { if (LESSONS[step] && !LESSONS[step].done(st.current)) { st.current.cuts = {}; st.current.combo = false; toss(step); } }, 600);
+      timers.after(() => { if (LESSONS[step] && !LESSONS[step].done(st.current)) { st.current.cuts = {}; st.current.combo = false; toss(step); } }, 600);
     }
   };
 

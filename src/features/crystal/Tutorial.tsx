@@ -17,6 +17,7 @@ import { useFrame } from '@/theme/scale';
 import type { CrystalLevel } from './levels';
 import { CrystalPlayArea } from './PlayArea';
 import type { Board } from './rules';
+import { useTimers } from '@/features/game/timers';
 
 const BACKDROP = require('../../../assets/images/backdrop.webp');
 
@@ -39,6 +40,7 @@ const FINISH = STEPS.length - 1;
 
 /** Crystal Rush's How to play: a match, a Rocket made and fired, your power, then the goal. */
 export function CrystalTutorial({ onDone, onBack }: { onDone: () => void; onBack?: () => void }) {
+  const timers = useTimers([]);
   const { k, W, H } = useFrame();
   const insets = useSafeAreaInsets();
   const { t, heavyFont, isRTL, lang } = useI18n();
@@ -56,7 +58,7 @@ export function CrystalTutorial({ onDone, onBack }: { onDone: () => void; onBack
   }, [nudge]);
   const onResult = (_: unknown, b: Board) => {
     if (step === 1) setRocket(b.cells.findIndex((c) => c.p?.sp === 'rh' || c.p?.sp === 'rv'));
-    if (step < FINISH) setTimeout(next, 200);
+    if (step < FINISH) timers.after(next, 200);
   };
   const guide = useMemo(() => {
     if (step >= FINISH) return null;
@@ -100,7 +102,7 @@ export function CrystalTutorial({ onDone, onBack }: { onDone: () => void; onBack
         guide={guide}
         onBlocked={blocked}
         onResult={onResult}
-        onSolved={() => setTimeout(onDone, 900)}
+        onSolved={() => timers.after(onDone, 900)}
       />
     </View>
   );

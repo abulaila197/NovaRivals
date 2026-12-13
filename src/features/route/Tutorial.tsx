@@ -18,6 +18,7 @@ import { useFrame } from '@/theme/scale';
 import { levelOf, type RouteLevel } from './levels';
 import { makeRoute, reachedOf } from './model';
 import { RoutePlayArea } from './PlayArea';
+import { useTimers } from '@/features/game/timers';
 
 const BACKDROP = require('../../../assets/images/backdrop.webp');
 
@@ -44,6 +45,7 @@ const FINISH = STEPS.length - 1;
 
 /** Crew Route's How to play: draw to the next character, erase by going back, a helper, then finish the board. */
 export function RouteTutorial({ onDone, onBack }: { onDone: () => void; onBack?: () => void }) {
+  const timers = useTimers([]);
   const { k, W, H } = useFrame();
   const insets = useSafeAreaInsets();
   const { t, heavyFont, isRTL, lang } = useI18n();
@@ -64,8 +66,8 @@ export function RouteTutorial({ onDone, onBack }: { onDone: () => void; onBack?:
   }, [nudge]);
   const onLine = (line: number[]) => {
     const s = STEPS[stepRef.current];
-    if (s.wait === 'reach2' && reachedOf(level.rules, line) >= 2) setTimeout(next, 350);
-    if (s.wait === 'erase' && line.length < longest.current) setTimeout(next, 350);
+    if (s.wait === 'reach2' && reachedOf(level.rules, line) >= 2) timers.after(next, 350);
+    if (s.wait === 'erase' && line.length < longest.current) timers.after(next, 350);
     longest.current = Math.max(longest.current, line.length);
     if (s.wait !== 'erase') longest.current = line.length;
   };
@@ -104,7 +106,7 @@ export function RouteTutorial({ onDone, onBack }: { onDone: () => void; onBack?:
         guide={guide}
         onBlocked={blocked}
         onLine={onLine}
-        onSolved={() => setTimeout(onDone, 900)}
+        onSolved={() => timers.after(onDone, 900)}
         onAction={(a) => { if (cur.wait === 'helper' && a.kind === 'helper') next(); }}
       />
     </View>

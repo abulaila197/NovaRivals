@@ -18,6 +18,7 @@ import { useFrame } from '@/theme/scale';
 import { parseLevel, type Level } from './levels';
 import type { Cell, Mark } from './logic';
 import { PlayArea } from './PlayArea';
+import { useTimers } from '@/features/game/timers';
 
 const BACKDROP = require('../../../assets/images/backdrop.webp');
 const BOARDS: Record<string, string> = require('../../../assets/levels/first.json');
@@ -44,6 +45,7 @@ const FINISH = STEPS.length - 1;
 
 /** Moon Camp's How to play (Yazan 2026-11-28): shown the first time the game is opened from Free play, before level 1. */
 export function MoonTutorial({ onDone, onBack }: { onDone: () => void; onBack?: () => void }) {
+  const timers = useTimers([]);
   const { k, W, H } = useFrame();
   const insets = useSafeAreaInsets();
   const { t, heavyFont, isRTL, lang } = useI18n();
@@ -63,7 +65,7 @@ export function MoonTutorial({ onDone, onBack }: { onDone: () => void; onBack?: 
   }, [nudge]);
   // an X step is done when every glowing tile is X
   const onMarks = (m: Mark[][]) => {
-    if (cur.wait === 'xs' && cur.xs?.every(([r, c]) => m[r][c] === 1)) setTimeout(next, 250);
+    if (cur.wait === 'xs' && cur.xs?.every(([r, c]) => m[r][c] === 1)) timers.after(next, 250);
   };
   const guide = cur.wait === 'tap' || cur.wait === 'solved' ? null : { xs: cur.xs, place: cur.place, helper: cur.helper };
   const coachTop = topY + 86 * k;
@@ -106,7 +108,7 @@ export function MoonTutorial({ onDone, onBack }: { onDone: () => void; onBack?: 
         guide={guide}
         onBlocked={blocked}
         onMarks={onMarks}
-        onSolved={() => setTimeout(onDone, 900)}
+        onSolved={() => timers.after(onDone, 900)}
         onOutOfHearts={() => { setHearts(HEARTS); setAttempt((x) => x + 1); setStep(FINISH); }}
         onAction={(a) => {
           if (cur.wait === 'place' && a.kind === 'place') next();

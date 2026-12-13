@@ -18,6 +18,7 @@ import { C } from '@/theme/colors';
 import { Board, boardPad, layoutTubes, WINDOW, type PourAnim } from './Board';
 import { CAP, type FuelLevel, type Pour } from './levels';
 import { canPour, freePours, fullColours, isFull, isSolved, pour, pourAmount, runCount, solveFrom, type Tubes } from './model';
+import { useTimers } from '@/features/game/timers';
 
 /** Fuel Up's helpers (Yazan 2026-12-02). */
 export const FUEL_HELPERS: HelperId[] = ['reveal', 'undo', 'extra'];
@@ -48,6 +49,7 @@ type Done = { before: Tubes; mine: boolean; charged: boolean; path: number };
  * costs a heart (also the one that finishes the board). Helpers and the teammate's pours are not counted.
  */
 export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOutOfHearts, locked, boardFx, onSolved, onBusy, onAction, assistTick, hideHelpers, guide, onBlocked, onTubes, freeMoves }: FuelPlayProps) {
+  const timers = useTimers([level]);
   const { t, heavyFont, isRTL, lang } = useI18n();
   const cheers = useCheer('fuel');
   const { wallet, spendHelper, addHelper } = useWallet();
@@ -84,7 +86,7 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
   const showToast = (text: string, ms = 1600) => {
     const id = Date.now();
     setToast({ id, text });
-    setTimeout(() => setToast((tt) => (tt && tt.id === id ? null : tt)), ms);
+    timers.after(() => setToast((tt) => (tt && tt.id === id ? null : tt)), ms);
   };
 
   /**
@@ -144,7 +146,7 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
     setAnim(null);
     const q = queued.current;
     queued.current = null;
-    if (q !== null) setTimeout(() => tapRef.current(q), 50); // after the new board has drawn (tap reads its state)
+    if (q !== null) timers.after(() => tapRef.current(q), 50); // after the new board has drawn (tap reads its state)
     const fills = isFull(an.after[an.b]) && !isFull(an.before[an.b]);
     if (fills) { play('pour'); buzz('medium'); cheers.good(); }
     commit(an.after);

@@ -194,7 +194,7 @@ function pourRuns(an: PourAnim, p: number): [Run[], Run[]] {
  * A pour, drawn by Skia on the UI thread (2026-12-07: smooth games): the rocket flies over the target, tilts, pours and
  * flies back; the target's fuel rises under the stream. Nothing re-renders on the app thread while it plays.
  */
-function drawPour(c: SkCanvas, an: PourAnim, p: number, slots: Slot[], S: number, k: number, lifted: number, img: SkImage, L: Looks) {
+function drawPour(c: SkCanvas, an: PourAnim, p: number, slots: Slot[], S: number, k: number, lifted: number, img: SkImage | null, L: Looks) {
   'worklet';
   const sa = slots[an.a], sb = slots[an.b];
   const { w, h } = sa;
@@ -227,7 +227,8 @@ function drawPour(c: SkCanvas, an: PourAnim, p: number, slots: Slot[], S: number
   c.save();
   c.translate(cx, cy);
   c.rotate(ang, 0, 0);
-  c.drawImageRect(img, Skia.XYWHRect(0, 0, img.width(), img.height()), Skia.XYWHRect(-iw / 2, -ih / 2, iw, ih), Skia.Paint());
+  // the picture may still be loading on the first pour: a missing picture inside a frame would stop the app
+  if (img) c.drawImageRect(img, Skia.XYWHRect(0, 0, img.width(), img.height()), Skia.XYWHRect(-iw / 2, -ih / 2, iw, ih), Skia.Paint());
   c.restore();
   // the stream from the lip down to the fuel in the target
   if (p > 0.25 && p < 0.72) {

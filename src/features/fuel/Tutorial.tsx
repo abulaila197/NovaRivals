@@ -17,6 +17,7 @@ import { C } from '@/theme/colors';
 import { useFrame } from '@/theme/scale';
 import { parseLevel, type FuelLevel, type Pour } from './levels';
 import { FuelPlayArea } from './PlayArea';
+import { useTimers } from '@/features/game/timers';
 
 const BACKDROP = require('../../../assets/images/backdrop.webp');
 
@@ -37,6 +38,7 @@ const FINISH = STEPS.length - 1;
 
 /** Fuel Up's How to play: pick and pour, same colour or empty only, a helper, then finish the board. */
 export function FuelTutorial({ onDone, onBack }: { onDone: () => void; onBack?: () => void }) {
+  const timers = useTimers([]);
   const { k, W, H } = useFrame();
   const insets = useSafeAreaInsets();
   const { t, heavyFont, isRTL, lang } = useI18n();
@@ -54,7 +56,7 @@ export function FuelTutorial({ onDone, onBack }: { onDone: () => void; onBack?: 
   }, [nudge]);
   // a guided pour is done when it lands
   const onTubes = () => {
-    if (cur.wait === 'pour') setTimeout(next, 250);
+    if (cur.wait === 'pour') timers.after(next, 250);
   };
   const guide = cur.wait === 'solved' ? null : { pour: cur.pour, helper: cur.helper };
   const coachTop = topY + 86 * k;
@@ -92,7 +94,7 @@ export function FuelTutorial({ onDone, onBack }: { onDone: () => void; onBack?: 
         guide={guide}
         onBlocked={blocked}
         onTubes={onTubes}
-        onSolved={() => setTimeout(onDone, 900)}
+        onSolved={() => timers.after(onDone, 900)}
         onAction={(a) => { if (cur.wait === 'helper' && a.kind === 'helper') next(); }}
       />
     </View>
