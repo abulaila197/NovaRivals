@@ -27,11 +27,13 @@ export type Plat = {
 export type Drone = { id: number; floor: number; y: number; x0: number; amp: number; spd: number; ph: number; dead: number };
 
 export function hash(a: number, b: number) {
+  'worklet';
   let x = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x632be5ab, 0xc2b2ae35);
   x = Math.imul(x ^ (x >>> 16), 0x7feb352d);
   return (x ^ (x >>> 15)) >>> 0;
 }
 export function rng(seed: number) {
+  'worklet';
   let a = seed >>> 0 || 1;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -43,6 +45,8 @@ export function rng(seed: number) {
 }
 
 export class Tower {
+  /** the tower is built on the UI thread with the rules (worklet class, Yazan 2026-12-13: smooth on 120 Hz phones) */
+  __workletClass = true;
   floors = new Map<number, Plat[]>();
   drones = new Map<number, Drone>();
   /** x middle of the standable platform of each floor (to keep the next one reachable), and planned gaps */
@@ -148,5 +152,11 @@ export class Tower {
 
 /** where a platform's left edge is at time t */
 /** where a platform's left edge is at platform-clock time t (the clock stops during Argo's Time Freeze) */
-export const platX = (p: Plat, t: number) => (p.amp ? p.x0 + p.amp * Math.sin(p.spd * t + p.ph) : p.x0);
-export const droneX = (d: Drone, t: number) => d.x0 + d.amp * Math.sin(d.spd * t + d.ph);
+export function platX(p: Plat, t: number) {
+  'worklet';
+  return (p.amp ? p.x0 + p.amp * Math.sin(p.spd * t + p.ph) : p.x0);
+}
+export function droneX(d: Drone, t: number) {
+  'worklet';
+  return d.x0 + d.amp * Math.sin(d.spd * t + d.ph);
+}

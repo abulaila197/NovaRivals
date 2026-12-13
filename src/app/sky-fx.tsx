@@ -8,7 +8,8 @@ import { Text } from '@/components/AppText';
 import { CHAR_BY_ID, type CharId } from '@/features/characters/data';
 import { FACES } from '@/features/characters/faces';
 import { EFFECT_OF, type BoardEffect, type EffectId } from '@/features/rivals/effects';
-import { Engine, POWER_OF, type EngineEvent } from '@/features/sky/engine';
+import { POWER_OF, type Engine, type EngineEvent } from '@/features/sky/engine';
+import { SkyHost } from '@/features/sky/host';
 import { FloorPill, PowerButton, POWER_KEY } from '@/features/sky/PlayArea';
 import { METER_FULL } from '@/features/sky/tune';
 import { STRINGS } from '@/i18n/strings';
@@ -24,19 +25,22 @@ type Scene = { title: string; char: CharId; seed?: number; from?: number; ms: nu
 const EN = STRINGS.en as Record<string, string>;
 const ORDER: CharId[] = ['bibo', 'linky', 'bloop', 'pixel', 'sprocket', 'kit', 'bulwark', 'vex', 'nimbus', 'ember', 'cortex', 'zenith', 'argo', 'sovereign', 'halo'];
 /** steering by a timeline: [until s, dir] */
-const steer = (plan: [number, number][]) => (e: Engine, t: number) => { e.autopilot = false; e.input = (plan.find(([u]) => t < u) ?? [0, 0])[1]; };
+const steer = (plan: [number, number][]) => (e: Engine, t: number) => { 'worklet'; e.autopilot = false; e.input = (plan.find(([u]) => t < u) ?? [0, 0])[1]; };
 /** the demo finger (world units across the tower), drawn as a touch dot */
 const FINGER = makeMutable(-1);
 /** relative drag by a timeline of finger positions: [s, x in world units] (the real drag path, Field's engine.dragDx) */
 const drag = (keys: [number, number][]) => {
-  let last = -1;
   return (e: Engine, t: number) => {
+    'worklet';
+    // the last finger x is kept on the engine (a worklet's own variables don't keep between frames)
+    const m = e as unknown as { __last?: number };
+    const last = m.__last ?? -1;
     e.autopilot = false;
     const j = keys.findIndex(([u]) => t < u);
     const x = j < 0 ? keys[keys.length - 1][1] : j === 0 ? keys[0][1] : keys[j - 1][1] + ((keys[j][1] - keys[j - 1][1]) * (t - keys[j - 1][0])) / (keys[j][0] - keys[j - 1][0]);
     if (last >= 0) e.dragDx += x - last;
     e.dragging = true;
-    last = x;
+    m.__last = x;
     FINGER.value = x;
   };
 };
@@ -48,13 +52,14 @@ const SCENES: Scene[] = [
   { title: 'Number floor every 10 floors', char: 'nimbus', from: 6, ms: 4000, auto: true },
   { title: 'Springs', char: 'nimbus', seed: 31, from: 10, ms: 5000, auto: true },
   { title: 'Breaking planks (fall through) + one-use planks', char: 'nimbus', from: 30, ms: 6000, auto: true },
-  { title: 'Breaking plank: land on it and it snaps in two', char: 'nimbus', from: 30, ms: 7000, start: (e) => { e.noRise = true; }, run: (() => {
-    let n = -1;
+  { title: 'Breaking plank: land on it and it snaps in two', char: 'nimbus', from: 30, ms: 7000, start: (e) => { 'worklet'; e.noRise = true; }, run: (() => {
     return (e: Engine, t: number) => {
+      'worklet';
       e.autopilot = false;
+      const m = e as unknown as { __n?: number };
       const k = Math.floor(t / 1.75);
-      if (k === n) return;
-      n = k;
+      if (k === (m.__n ?? -1)) return;
+      m.__n = k;
       // drop onto the next breaking plank above (a close look at the crack, the snap and the falling halves)
       for (let f = Math.floor(e.y / 74) + 2; f < Math.floor(e.y / 74) + 40; f++) {
         const p = e.tower.floor(f).find((q) => q.kind === 'break' && q.gone < 0);
@@ -67,13 +72,13 @@ const SCENES: Scene[] = [
   })() },
   { title: 'Moving planks', char: 'nimbus', from: 42, ms: 6000, auto: true },
   { title: 'Drones: stomp from above, a side hit knocks you down', char: 'nimbus', from: 63, ms: 7000, auto: true },
-  { title: 'Fall: lose a heart, back 5 floors (rescue pad)', char: 'nimbus', from: 20, ms: 6000, run: (e, t) => { e.autopilot = t > 2.6; e.input = 0; e.riseX = t > 0.8 && t < 2.6 ? 8 : 1; } },
-  { title: 'Helper: Spring boots (next 5 bounces higher)', char: 'nimbus', from: 12, ms: 5500, auto: true, start: (e) => e.springBoots() },
-  { title: 'Helper: Jetpack (fly up 15 floors)', char: 'nimbus', from: 12, ms: 5000, auto: true, start: (e) => e.jetpack() },
-  { title: 'Helper: Shield (your next fall is saved)', char: 'nimbus', from: 20, ms: 6000, start: (e) => e.shieldOn(), run: (e, t) => { e.autopilot = t > 2.6; e.input = 0; e.riseX = t > 0.8 && t < 2.6 ? 8 : 1; } },
-  { title: 'Co-op: your teammate drops springs under you', char: 'nimbus', from: 12, ms: 6000, auto: true, run: (e, t) => { e.autopilot = true; if (Math.floor(t / 1.6) !== Math.floor((t - 1 / 60) / 1.6)) e.mateSpring(); } },
+  { title: 'Fall: lose a heart, back 5 floors (rescue pad)', char: 'nimbus', from: 20, ms: 6000, run: (e, t) => { 'worklet'; e.autopilot = t > 2.6; e.input = 0; e.riseX = t > 0.8 && t < 2.6 ? 8 : 1; } },
+  { title: 'Helper: Spring boots (next 5 bounces higher)', char: 'nimbus', from: 12, ms: 5500, auto: true, start: (e) => { 'worklet'; e.springBoots(); } },
+  { title: 'Helper: Jetpack (fly up 15 floors)', char: 'nimbus', from: 12, ms: 5000, auto: true, start: (e) => { 'worklet'; e.jetpack(); } },
+  { title: 'Helper: Shield (your next fall is saved)', char: 'nimbus', from: 20, ms: 6000, start: (e) => { 'worklet'; e.shieldOn(); }, run: (e, t) => { 'worklet'; e.autopilot = t > 2.6; e.input = 0; e.riseX = t > 0.8 && t < 2.6 ? 8 : 1; } },
+  { title: 'Co-op: your teammate drops springs under you', char: 'nimbus', from: 12, ms: 6000, auto: true, run: (e, t) => { 'worklet'; e.autopilot = true; if (Math.floor(t / 1.6) !== Math.floor((t - 1 / 60) / 1.6)) e.mateSpring(); } },
   ...ORDER.map((c): Scene => ({ title: `Rival effect: ${CHAR_BY_ID[c].name.en} (${EFFECT_OF[c]})`, char: 'nimbus', from: 24, ms: 5200, auto: true, fx: EFFECT_OF[c] })),
-  ...ORDER.map((c): Scene => ({ title: `Power: ${CHAR_BY_ID[c].name.en}, ${EN[POWER_KEY[POWER_OF[c]]]}`, char: c, from: 64, ms: 7000, auto: true, start: (e) => { e.meter = METER_FULL; } })),
+  ...ORDER.map((c): Scene => ({ title: `Power: ${CHAR_BY_ID[c].name.en}, ${EN[POWER_KEY[POWER_OF[c]]]}`, char: c, from: 64, ms: 7000, auto: true, start: (e) => { 'worklet'; e.meter = METER_FULL; } })),
 ];
 
 export default function SkyFx() {
@@ -119,27 +124,19 @@ function Preview() {
 }
 
 function SceneView({ sc, k, W, H }: { sc: Scene; k: number; W: number; H: number }) {
-  const engine = useMemo(() => {
-    const e = new Engine(sc.seed ?? 4242, { kind: 'free' });
-    e.power = POWER_OF[sc.char];
-    e.autopilot = !!sc.auto;
-    return e;
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const host = useMemo(() => new SkyHost({ seed: sc.seed ?? 4242, opts: { kind: 'free' }, power: POWER_OF[sc.char], autopilot: !!sc.auto }), []); // eslint-disable-line react-hooks/exhaustive-deps
   const [floor, setFloor] = useState(0);
   const [meter, setMeter] = useState(0);
   const [fx, setFx] = useState<BoardEffect | null>(null);
   useEffect(() => {
-    let t0 = 0;
-    let raf = 0;
+    const from = sc.from ?? 0;
+    const start = sc.start;
     const first = setTimeout(() => {
-      if (sc.from) engine.placeAt(sc.from);
-      sc.start?.(engine);
+      host.exec((e) => { 'worklet'; if (from) e.placeAt(from); if (start) start(e); });
       if (sc.fx) setTimeout(() => setFx({ id: sc.fx!, ms: 3600, at: Date.now() }), 700);
-      if (sc.start && engine.meter >= METER_FULL) setTimeout(() => engine.firePower(), 900);
+      if (sc.start) setTimeout(() => host.exec((e) => { 'worklet'; if (e.meter >= METER_FULL) e.firePower(); }), 900);
     }, 30);
-    const loop = (ts: number) => { if (!t0) t0 = ts; sc.run?.(engine, (ts - t0) / 1000); raf = requestAnimationFrame(loop); };
-    raf = requestAnimationFrame(loop);
-    return () => { clearTimeout(first); cancelAnimationFrame(raf); };
+    return () => clearTimeout(first);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!fx) return; const id = setTimeout(() => setFx(null), fx.ms); return () => clearTimeout(id); }, [fx]);
   const ts = towerScale(W, H, k);
@@ -147,9 +144,9 @@ function SceneView({ sc, k, W, H }: { sc: Scene; k: number; W: number; H: number
   useEffect(() => { FINGER.value = -1; }, []);
   const dot = useAnimatedStyle(() => ({ opacity: FINGER.value < 0 ? 0 : 1, transform: [{ translateX: offX + FINGER.value * ts - 26 * k }] }));
   const [frozen, setFrozen] = useState(false);
-  const onEvents = (ev: EngineEvent[]) => { for (const e of ev) { if (FREEZE && e.type === 'land' && engine.t > FREEZE) setFrozen(true); if (e.type === 'floor') setFloor(e.best); if (e.type === 'meter') setMeter(e.v); } };
+  const onEvents = (ev: EngineEvent[]) => { for (const e of ev) { if (FREEZE && e.type === 'land' && host.t > FREEZE) setFrozen(true); if (e.type === 'floor') setFloor(e.best); if (e.type === 'meter') setMeter(e.v); } };
   return (
-    <Field engine={engine} W={W} H={H} oy={80 * k} k={k} char={sc.char} running={!frozen} canSteer fx={fx} onEvents={onEvents}>
+    <Field host={host} W={W} H={H} oy={80 * k} k={k} char={sc.char} running={!frozen} canSteer fx={fx} onEvents={onEvents} drive={sc.run}>
       <View style={{ position: 'absolute', top: 70 * k, left: 0, right: 0, height: 40 * k }}>
         <FloorPill k={k} W={W} mid={20 * k} floor={floor} goal={Math.max(100, floor)} />
       </View>

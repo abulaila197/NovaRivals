@@ -1,17 +1,18 @@
 import type { CharId } from '@/features/characters/data';
 import type { EffectId } from '@/features/rivals/effects';
 import { droneX, hash, platX, rng, Tower, type Drone, type Plat, type PlatKind } from './tower';
-import { BO, BO0, DR, DR0, emptyPack, F_LAND, F_SPRING, F_TAPE, F_VISOR, NBO, ND, NPA, NPL, PA, PA0, PCOL, PL, PL0, SK, STAR } from './pack';
+import { BO, BO0, DR, DR0, emptyPack, resetPack, F_LAND, F_SPRING, F_TAPE, F_VISOR, NBO, ND, NPA, NPL, PA, PA0, PCOL, PL, PL0, SK, STAR } from './pack';
 import {
   ACCEL, BOOTS_BOUNCES, BOOTS_X, clamp, COMBO_MIN, COMBO_S, DECEL, DRONE_R, FALL_BACK, FL, FOLLOW, G, HALF, HERO_K, INNER_L, INNER_R, JETPACK_FLOORS, JETPACK_S,
   JUMP, JUMP_RUN, MAX_VX, LAND_HOLD, DRAG_GAIN, DRAG_MAX, DRAG_FOLLOW, METER_FULL, rise, SAFE_S, SPRING_JUMP, STOMP_JUMP, WALL_KEEP, BIG_JUMP_FLOORS, dFree, THEME_EVERY, OPENS_FREE, OPENS_MATCH,
 } from './tune';
 
 /**
- * Sky Tower's engine: one character bouncing up one tower. It runs on the JS thread at a fixed 120 Hz step (the same
- * tower and the same inputs always give the same climb). Since 2026-12-07 (Yazan: smooth games) it follows the UI
- * thread's clock and hands the Skia renderer one flat list of numbers a frame (pack.ts) with speeds, so the UI thread
- * moves everything on between the rules' frames by itself.
+ * Sky Tower's engine: one character bouncing up one tower, at a fixed 120 Hz step (the same tower and the same inputs
+ * always give the same climb). Since 2026-12-13 (Yazan: uneven frames on a 120 Hz phone) it is a worklet class: in a
+ * game it lives on the UI thread and steps inside the Skia renderer's own frame (host.ts), so the rules never wait for
+ * the app thread; it writes one flat list of numbers (pack.ts) the renderer reads in the same frame. The bot that
+ * times every tower (profile.ts) runs the same class on the app thread.
  * Rival effects change the physics for their few seconds (Yazan 2026-12-02: never only a picture), helpers and the
  * 15 character powers help. Matches race to the tower's goal floor; Free play climbs for ever.
  */
@@ -46,6 +47,51 @@ export type EngineEvent =
   | { type: 'pop'; key: string; n?: number; x: number; y: number; tone: Tone; big?: boolean };
 
 
+/** the big jump's star colours */
+const BIG_STARS = ['#FFE45C', '#FF7AD9', '#9EE7FF', '#9B7BFF', '#FFFFFF', '#FFB23E'];
+
+const TRAIL: Partial<Record<PowerId | 'jetpack', string>> = {
+  jetpack: '#FFB23E', bubble: '#9EE7FF', tailwind: '#E8F6FF', rocket: '#FF7A2E', claw: '#FFB13B', wings: '#FFFFFF',
+};
+
+/**
+ * The autopilot (Cortex's Auto Climb, the bot that times every tower, and the demo): aim for the highest platform it
+ * can land on from this bounce, run to it and slow down in time.
+ */
+export function autoDir(e: Engine): number {
+  'worklet';
+  const g = G * (e.powerIs('zerog') ? 0.45 : 1);
+  const vy = e.upV;
+  const apex = vy > 0 ? e.y + (vy * vy) / (2 * g) : e.y;
+  const tUp = vy > 0 ? vy / g : 0;
+  let best: { cx: number; y: number; t: number } | null = null;
+  for (const p of e.near(e.y - 2 * FL, apex)) {
+    if (!e.landable(p) || p.y > apex - 12) continue;
+    if (vy <= 0 && p.y > e.y) continue;
+    if (p.y < e.y - 1 && vy > 0 && p.y < e.y - FL * 2) continue;
+    const tFall = Math.sqrt((2 * Math.max(0, apex - p.y)) / g);
+    const tt = tUp + tFall;
+    // a moving platform: where it will be when you come down
+    const [x0, w] = e.geo(p);
+    const x = p.amp && !e.powerIs('timefreeze') ? x0 + platX(p, e.pt + tt) - platX(p, e.pt) : x0;
+    const cx = clamp(e.x, x + 14, x + w - 14);
+    const reach = MAX_VX * Math.max(0, tt - 0.15) + 30;
+    if (Math.abs(cx - e.x) > reach) continue;
+    if (!best || p.y > best.y + 1 || (Math.abs(p.y - best.y) <= 1 && Math.abs(cx - e.x) < Math.abs(best.cx - e.x))) best = { cx, y: p.y, t: tt };
+  }
+  // a drone in the way: get out from under it or out of its path (stomping is for people)
+  for (const d of e.visibleDrones()) {
+    const dx = droneX(d, e.pt) - e.x;
+    const top = vy > 0 ? apex + 40 : e.y + 100;
+    if (d.dead < 0 && d.y > e.y - 30 && d.y < top && Math.abs(dx) < DRONE_R + HALF + 50) return dx > 0 ? -1 : 1;
+  }
+  if (!best) return 0;
+  // get there early (by 60% of the flight), so the last part is only fine steering
+  const want = clamp((best.cx - e.x) / Math.max(0.1, best.t * 0.6), -MAX_VX, MAX_VX);
+  if (Math.abs(want - e.vx) < 40) return 0;
+  return want > e.vx ? 1 : -1;
+}
+
 type Lift = { kind: PowerId | 'jetpack'; until: number; vy: number; from: number };
 type Hex = { id: EffectId; until: number; start: number; dir: number };
 type Part = { x: number; y: number; vx: number; vy: number; r: number; life: number; age: number; c: string; star?: boolean };
@@ -53,6 +99,7 @@ type Part = { x: number; y: number; vx: number; vy: number; r: number; life: num
 export type EngineOpts = { kind: 'free' } | { kind: 'match'; n: number; goal: number } | { kind: 'tutorial' };
 
 export class Engine {
+  __workletClass = true;
   tower: Tower;
   /** run time, platform clock (stops in Time Freeze), camera bottom, view height (world units) */
   t = 0;
@@ -116,6 +163,13 @@ export class Engine {
   looks: (string | null)[] = new Array(NPL).fill(null);
   droneSlot: (Drone | null)[] = new Array(ND).fill(null);
   dirty = true;
+  /** the renderer's numbers: one list, filled again each frame (nothing new is made per frame) */
+  pack: number[] = emptyPack();
+  /** the finger, read on the UI thread (host.ts): drag added up so far, and whether a finger was steering last frame */
+  dragTaken = 0;
+  dragWas = false;
+  /** the UI clock time the app thread last heard the mirror (host.ts) */
+  mirAt = -1;
   rand: () => number;
   autopilot = false;
   /** How to play: the screen does not rise yet */
@@ -592,7 +646,8 @@ export class Engine {
     const inView = (y: number) => y > this.cam + 30 && y < this.cam + this.vh * 0.85;
     for (const p of list) if ((p.kind === 'spring' || p.kind === 'break' || p.kind === 'once' || p.kind === 'move') && inView(p.y)) this.see(p.kind);
     if (!this.seenKinds.has('gap')) for (let f = Math.ceil((this.cam + 30) / FL); f * FL < this.cam + this.vh * 0.85; f++) if (this.tower.isGap(f)) { this.see('gap'); break; }
-    const o = emptyPack();
+    const o = this.pack;
+    resetPack(o);
     const frozen = this.powerIs('timefreeze');
     const visor = this.powerIs('visor');
     const taping = this.hexIs('cautionTape');
@@ -666,48 +721,3 @@ export class Engine {
     return o;
   }
 }
-
-/** the big jump's star colours */
-const BIG_STARS = ['#FFE45C', '#FF7AD9', '#9EE7FF', '#9B7BFF', '#FFFFFF', '#FFB23E'];
-
-const TRAIL: Partial<Record<PowerId | 'jetpack', string>> = {
-  jetpack: '#FFB23E', bubble: '#9EE7FF', tailwind: '#E8F6FF', rocket: '#FF7A2E', claw: '#FFB13B', wings: '#FFFFFF',
-};
-
-/**
- * The autopilot (Cortex's Auto Climb, the bot that times every tower, and the demo): aim for the highest platform it
- * can land on from this bounce, run to it and slow down in time.
- */
-export function autoDir(e: Engine): number {
-  const g = G * (e.powerIs('zerog') ? 0.45 : 1);
-  const vy = e.upV;
-  const apex = vy > 0 ? e.y + (vy * vy) / (2 * g) : e.y;
-  const tUp = vy > 0 ? vy / g : 0;
-  let best: { cx: number; y: number; t: number } | null = null;
-  for (const p of e.near(e.y - 2 * FL, apex)) {
-    if (!e.landable(p) || p.y > apex - 12) continue;
-    if (vy <= 0 && p.y > e.y) continue;
-    if (p.y < e.y - 1 && vy > 0 && p.y < e.y - FL * 2) continue;
-    const tFall = Math.sqrt((2 * Math.max(0, apex - p.y)) / g);
-    const tt = tUp + tFall;
-    // a moving platform: where it will be when you come down
-    const [x0, w] = e.geo(p);
-    const x = p.amp && !e.powerIs('timefreeze') ? x0 + platX(p, e.pt + tt) - platX(p, e.pt) : x0;
-    const cx = clamp(e.x, x + 14, x + w - 14);
-    const reach = MAX_VX * Math.max(0, tt - 0.15) + 30;
-    if (Math.abs(cx - e.x) > reach) continue;
-    if (!best || p.y > best.y + 1 || (Math.abs(p.y - best.y) <= 1 && Math.abs(cx - e.x) < Math.abs(best.cx - e.x))) best = { cx, y: p.y, t: tt };
-  }
-  // a drone in the way: get out from under it or out of its path (stomping is for people)
-  for (const d of e.visibleDrones()) {
-    const dx = droneX(d, e.pt) - e.x;
-    const top = vy > 0 ? apex + 40 : e.y + 100;
-    if (d.dead < 0 && d.y > e.y - 30 && d.y < top && Math.abs(dx) < DRONE_R + HALF + 50) return dx > 0 ? -1 : 1;
-  }
-  if (!best) return 0;
-  // get there early (by 60% of the flight), so the last part is only fine steering
-  const want = clamp((best.cx - e.x) / Math.max(0.1, best.t * 0.6), -MAX_VX, MAX_VX);
-  if (Math.abs(want - e.vx) < 40) return 0;
-  return want > e.vx ? 1 : -1;
-}
-

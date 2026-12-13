@@ -19,7 +19,8 @@ import { NewThingSheet, useNewThings } from '@/features/games/NewThing';
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
 import { useFrame } from '@/theme/scale';
-import { Engine, POWER_OF, type EngineEvent, type PowerId } from './engine';
+import { POWER_OF, type EngineEvent, type PowerId } from './engine';
+import { SkyHost, type SkySpec } from './host';
 import { Field } from './Field';
 import { startD, type SkyLevel } from './levels';
 import { POWER_LOOK } from './powerFx';
@@ -49,15 +50,15 @@ export const POWER_KEY: Record<PowerId, string> = {
   tailwind: 'spTailwind', rocket: 'spRocket', auto: 'spAuto', warp: 'spWarp', timefreeze: 'spTimefreeze', stairs: 'spStairs', wings: 'spWings',
 };
 
-/** a new engine for this player: your main character's power, your skin fills its meter faster */
-export function useSkyEngine(make: () => Engine, deps: unknown[]) {
+/** a new climb for this player (its rules run on the UI thread, host.ts): your main character's power, your skin
+ * fills its meter faster */
+export function useSkyHost(make: () => SkySpec, deps: unknown[]) {
   const you = useYou();
-  return useMemo(() => {
-    const e = make();
-    e.power = POWER_OF[you.char];
-    e.meterRate = 1 + (LOOKS[you.char]?.skins.find((x) => x.id === you.skin)?.bonus ?? 0) / 100;
-    return e;
-  }, deps); // eslint-disable-line react-hooks/exhaustive-deps
+  return useMemo(() => new SkyHost({
+    ...make(),
+    power: POWER_OF[you.char],
+    meterRate: 1 + (LOOKS[you.char]?.skins.find((x) => x.id === you.skin)?.bonus ?? 0) / 100,
+  }), deps); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 /** Sounds and buzzes for a batch of engine events (matches, Free play, How to play). */
@@ -76,7 +77,7 @@ export function soundOf(ev: EngineEvent[]) {
  * The 3 helpers and what they do: Spring boots (next 5 bounces much higher), Jetpack (fly up 15 floors), Shield (your
  * next fall or drone hit does nothing). Out of one: watch an ad for it. Locked while a rival effect plays.
  */
-export function useSkyHelpers(engine: Engine, onUsed: (h: HelperId) => void) {
+export function useSkyHelpers(engine: SkyHost, onUsed: (h: HelperId) => void) {
   const { t } = useI18n();
   const { wallet, spendHelper, addHelper } = useWallet();
   const [sheet, setSheet] = useState<null | { kind: 'helperAd'; h: HelperId } | { kind: 'ad'; h: HelperId }>(null);
@@ -209,7 +210,7 @@ export function PowerBanner({ k, W, y, char, name }: { k: number; W: number; y: 
 }
 
 /** the live power state for a screen: meter (0..1), whether a power plays, the banner, and firing */
-export function useSkyPower(engine: Engine, blocked: boolean, say: (s: string) => void) {
+export function useSkyPower(engine: SkyHost, blocked: boolean, say: (s: string) => void) {
   const { t } = useI18n();
   const you = useYou();
   // the meter fills many times a climb: only the power button redraws (engine/live)
@@ -240,7 +241,7 @@ export function SkyPlayArea({ k, W, top, hudY, height, level, locked, paused, bo
   const { H } = useFrame();
   const { t, isRTL } = useI18n();
   const you = useYou();
-  const engine = useSkyEngine(() => new Engine(level.seed, { kind: 'match', n: level.n, goal: level.goal }, startD(level)), [level]);
+  const engine = useSkyHost(() => ({ seed: level.seed, opts: { kind: 'match', n: level.n, goal: level.goal }, D0: startD(level) }), [level]);
   const floor = useLive(0);
   const reached = useRef(0);
   const solved = useRef(false);
@@ -281,7 +282,7 @@ export function SkyPlayArea({ k, W, top, hudY, height, level, locked, paused, bo
   const helpY = top + height - helpH;
 
   return (
-    <Field engine={engine} W={W} H={H} oy={top} k={k} char={you.char} running={running} canSteer={running} fx={boardFx} onEvents={onEvents}>
+    <Field host={engine} W={W} H={H} oy={top} k={k} char={you.char} running={running} canSteer={running} fx={boardFx} onEvents={onEvents}>
       <LiveView live={floor}>{(f) => <FloorPill k={k} W={W} mid={hudY ?? top + 20 * k} floor={f} goal={level.goal} />}</LiveView>
       <SkyToast k={k} W={W} y={top + 4 * k} toast={helpers.toast} />
       {power.banner ? <PowerBanner key={power.banner} k={k} W={W} y={top + 50 * k} char={power.char} name={power.name} /> : null}

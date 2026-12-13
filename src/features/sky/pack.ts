@@ -68,12 +68,19 @@ export const PACK_N = PA0 + NPA * PA;
 export const STAR = 100;
 export const PCOL = ['#FFFFFF', '#FFE45C', '#9B7BFF', '#BFE6FF', '#C98E57', '#FFC94A', '#7FB2FF', '#FF7AD9', '#FFD84D', '#FFD23F', '#FFB23E', '#9EE7FF', '#E8F6FF', '#FF7A2E', '#FFB13B'];
 
-export const emptyPack = () => {
-  const a = new Array(PACK_N).fill(0);
+/** back to an empty frame, in place */
+export function resetPack(a: number[]) {
+  'worklet';
+  a.fill(0);
   a[SK.X] = 195;
   a[SK.SX] = 1;
   a[SK.SY] = 1;
   a[SK.FACE] = 1;
   a[SK.VH] = 800;
+}
+export function emptyPack() {
+  'worklet';
+  const a = new Array(PACK_N).fill(0);
+  resetPack(a);
   return a;
-};
+}

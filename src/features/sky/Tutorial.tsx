@@ -15,7 +15,8 @@ import { useI18n } from '@/i18n';
 import type { StringKey } from '@/i18n/strings';
 import { C } from '@/theme/colors';
 import { useFrame } from '@/theme/scale';
-import { Engine, type EngineEvent } from './engine';
+import { type EngineEvent } from './engine';
+import { SkyHost } from './host';
 import { Field } from './Field';
 import { soundOf } from './PlayArea';
 
@@ -29,7 +30,7 @@ export function SkyTutorial({ onDone, onBack }: { onDone: () => void; onBack?: (
   const { t, heavyFont, isRTL, lang } = useI18n();
   const topY = useTopY(k);
   const you = useYou();
-  const engine = useMemo(() => { const e = new Engine(7, { kind: 'tutorial' }); e.noRise = true; return e; }, []);
+  const engine = useMemo(() => new SkyHost({ seed: 7, opts: { kind: 'tutorial' }, noRise: true }), []);
   const [step, setStep] = useState(0);
   const held = useRef(0);
   const stepRef = useRef(0);
@@ -37,7 +38,7 @@ export function SkyTutorial({ onDone, onBack }: { onDone: () => void; onBack?: (
   const finished = step >= LESSONS.length;
   // lesson 4 counts 15 floors from where it starts (Yazan 2026-12-06: climbing past 15 during lessons 1-3 left it stuck)
   const climbFrom = useRef(0);
-  const next = () => { play('place'); held.current = 0; setStep((x) => { const n = x + 1; if (n === 3) { engine.noRise = false; climbFrom.current = engine.best; } return n; }); };
+  const next = () => { play('place'); held.current = 0; setStep((x) => { const n = x + 1; if (n === 3) { engine.set({ noRise: false }); climbFrom.current = engine.best; } return n; }); };
 
   // lessons 1 and 2 pass after about half a second of dragging the right way (checked on a timer, not on game events)
   useEffect(() => {
@@ -63,7 +64,7 @@ export function SkyTutorial({ onDone, onBack }: { onDone: () => void; onBack?: (
   const text: StringKey = finished ? 'skyTutGo' : LESSONS[step];
   return (
     <View style={s.root}>
-      <Field engine={engine} W={W} H={H} oy={coachTop + 100 * k} k={k} char={you.char} running={!finished} canSteer={!finished} onEvents={onEvents}>
+      <Field host={engine} W={W} H={H} oy={coachTop + 100 * k} k={k} char={you.char} running={!finished} canSteer={!finished} onEvents={onEvents}>
         {step < 3 ? <DragHint k={k} W={W} H={H} dir={step === 0 ? 1 : step === 1 ? -1 : 0} fast={step === 2} /> : null}
         <Animated.View key={step} entering={appear()} style={{ position: 'absolute', top: coachTop, left: 18 * k, right: 18 * k, minHeight: 84 * k, backgroundColor: '#FFFFFF', borderRadius: 18 * k, padding: 12 * k, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 * k, boxShadow: `0px ${4 * k}px ${12 * k}px rgba(58,30,16,0.16)` }}>
           <Bulb k={k} />

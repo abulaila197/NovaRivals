@@ -32,12 +32,12 @@ import { GAMES } from '@/features/games/registry';
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
 import { useFrame } from '@/theme/scale';
-import { Engine, type EngineEvent } from './engine';
+import { type EngineEvent } from './engine';
 import { Field } from './Field';
 import { SKY_FORMULA } from './formula';
 import { freeRunLevel } from './levels';
 import { skyProfile } from './profile';
-import { HelperRow, SKY_HELPERS, SkyToast, soundOf, useSkyEngine, useSkyHelpers } from './PlayArea';
+import { HelperRow, SKY_HELPERS, SkyToast, soundOf, useSkyHelpers, useSkyHost } from './PlayArea';
 import { SkyTutorial } from './Tutorial';
 
 /** the game's own first character breaks into the first climb, this many seconds in (like level 1 of the other games) */
@@ -71,7 +71,7 @@ function FreeRun({ best }: { best: number }) {
   const [run, setRun] = useState(0);
   // a challenge plays the friend's run (same seed) every time; otherwise each run is new
   const seed = useMemo(() => (ch ? ch.s : (Date.now() ^ (run * 0x9e3779b9)) >>> 0), [run]); // eslint-disable-line react-hooks/exhaustive-deps
-  const engine = useSkyEngine(() => new Engine(seed, { kind: 'free' }), [run]);
+  const engine = useSkyHost(() => ({ seed, opts: { kind: 'free' } }), [run]);
   // the rival system learns your speed from Free play too: the time you reached your last new floor
   const timer = useRef(new SolveTimer(SKY_FORMULA.speed));
   const lastPoint = useRef(0);
@@ -160,7 +160,7 @@ function FreeRun({ best }: { best: number }) {
     <FxClockContext.Provider value={fxd.clock}>
     <View style={s.root}>
       <Field
-        engine={engine}
+        host={engine}
         W={W}
         H={H}
         oy={zoneTop}

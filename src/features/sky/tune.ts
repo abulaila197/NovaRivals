@@ -6,8 +6,14 @@
  * Units: the tower is 390 design units wide wall to wall outside (WORLD_W), heights are in the same units, y grows
  * UP from floor 0. The screen shows the tower scaled to fit (Field.tsx), so every phone and tablet plays the same tower.
  */
-export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
-export const lerp = (a: number, b: number, t: number) => a + (b - a) * clamp(t, 0, 1);
+export function clamp(v: number, a: number, b: number) {
+  'worklet';
+  return Math.max(a, Math.min(b, v));
+}
+export function lerp(a: number, b: number, t: number) {
+  'worklet';
+  return a + (b - a) * clamp(t, 0, 1);
+}
 
 /** the tower: outside width, wall thickness, the space between floors */
 export const WORLD_W = 390;
@@ -60,7 +66,10 @@ export const METER_FULL = 30;
 export const RISE_AT = 3;
 // x0.95: each bounce holds the feet on the plank for LAND_HOLD, so the climb is about 5 % slower than before
 // Yazan 2026-12-13 (slower pace): the time part grows over about 2 minutes instead of 1
-export const rise = (D: number, t: number) => (t < RISE_AT ? 0 : 0.95 * (lerp(34, 150, D) + Math.min(40, (t - RISE_AT) * 0.3)));
+export function rise(D: number, t: number) {
+  'worklet';
+  return (t < RISE_AT ? 0 : 0.95 * (lerp(34, 150, D) + Math.min(40, (t - RISE_AT) * 0.3)));
+}
 /** where the camera keeps you: share of the view height above the bottom */
 export const FOLLOW = 0.5;
 /** a fall: hearts, floors back, safe time after the respawn */
@@ -72,25 +81,37 @@ export const SAFE_S = 1.2;
  * a match tower of level n starts at dMatch(n) and grows a little with height.
  */
 // Yazan 2026-12-13 (the pace was too quick): flat warm-up to floor 30, full hard at floor 450, the top (1.3) at 700
-export const dFree = (floor: number) => (floor < 30 ? 0 : floor < 450 ? (floor - 30) / 420 : Math.min(1.3, 1 + ((floor - 450) / 250) * 0.3));
-export const dMatch = (n: number) => 0.1 + 0.11 * (clamp(n, 1, 9) - 1);
+export function dFree(floor: number) {
+  'worklet';
+  return (floor < 30 ? 0 : floor < 450 ? (floor - 30) / 420 : Math.min(1.3, 1 + ((floor - 450) / 250) * 0.3));
+}
+export function dMatch(n: number) {
+  'worklet';
+  return 0.1 + 0.11 * (clamp(n, 1, 9) - 1);
+}
 export const D_MATCH_CLIMB = 0.002; // per floor
 
 /** match goals: floors to reach for tower levels 1..9 */
 export const GOALS = [40, 55, 70, 90, 110, 130, 150, 175, 200];
-export const goalOf = (n: number) => GOALS[clamp(Math.round(n), 1, 9) - 1];
+export function goalOf(n: number) {
+  'worklet';
+  return GOALS[clamp(Math.round(n), 1, 9) - 1];
+}
 
 /** platforms: width by D (units) and each kind's share */
-export const platW = (D: number) => lerp(96, 58, D);
+export function platW(D: number) {
+  'worklet';
+  return lerp(96, 58, D);
+}
 export const KINDS = {
   /** breaks when you land: you fall through (a decoy, never the only way up) */
-  break: { p: (D: number) => lerp(0.1, 0.26, D) },
+  break: { p: (D: number) => { 'worklet'; return lerp(0.1, 0.26, D); } },
   /** one bounce, then it is gone */
-  once: { p: (D: number) => lerp(0.06, 0.18, D) },
+  once: { p: (D: number) => { 'worklet'; return lerp(0.06, 0.18, D); } },
   /** slides side to side */
-  move: { p: (D: number) => lerp(0.08, 0.3, D) },
+  move: { p: (D: number) => { 'worklet'; return lerp(0.08, 0.3, D); } },
   /** a spring on it */
-  spring: { p: () => 0.05 },
+  spring: { p: () => { 'worklet'; return 0.05; } },
 } as const;
 /**
  * The floor each new thing opens at. Free play (Yazan 2026-12-13, slower pace): springs 5, breaking 20, one-bounce 40,
@@ -101,16 +122,25 @@ export type Opens = { spring: number; break: number; once: number; move: number;
 export const OPENS_FREE: Opens = { spring: 5, break: 20, once: 40, move: 60, gap: 80, drone: 100 };
 export const OPENS_MATCH: Opens = { spring: 5, break: 10, once: 15, move: 20, gap: 25, drone: 30 };
 /** empty floors (no plank to stand on, jump over it): the chance, never two in a row */
-export const gapP = (D: number) => clamp(0.1 + D * 0.22, 0, 0.34);
+export function gapP(D: number) {
+  'worklet';
+  return clamp(0.1 + D * 0.22, 0, 0.34);
+}
 /** a theme (sky, walls, planks) for every THEME_EVERY floors: Morning, Sunset, Night, Space, Aurora, then round again
  * (Yazan 2026-12-13: every 100 floors) */
 export const THEME_EVERY = 100;
 /** a bounce that will climb this many floors or more spins with a trail (Icy-style) */
 export const BIG_JUMP_FLOORS = 4;
 /** every 10th floor is a full number floor (a landmark), narrower from D 0.6 */
-export const numberFloorW = (D: number) => (D < 0.6 ? INNER_R - INNER_L - 30 : lerp(INNER_R - INNER_L - 30, 150, (D - 0.6) / 0.6));
+export function numberFloorW(D: number) {
+  'worklet';
+  return (D < 0.6 ? INNER_R - INNER_L - 30 : lerp(INNER_R - INNER_L - 30, 150, (D - 0.6) / 0.6));
+}
 /** drones: one every so many floors once they open (OPENS) */
-export const droneGap = (D: number) => Math.round(lerp(22, 11, D));
+export function droneGap(D: number) {
+  'worklet';
+  return Math.round(lerp(22, 11, D));
+}
 export const DRONE_R = 22;
 
 /** rival effects and helpers */

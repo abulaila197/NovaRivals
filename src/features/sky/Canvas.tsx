@@ -1,6 +1,9 @@
 import { Skia, type SkCanvas, type SkFont, type SkImage, type SkPaint, type SkPicture, type SkShader } from '@shopify/react-native-skia';
 import { useCallback, useMemo } from 'react';
 import { useFrameCallback, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
+import type { Engine, EngineEvent } from './engine';
+import { mirrorOf, skyEngine, type SkyMirror } from './host';
 import type { CharId } from '@/features/characters/data';
 import { gearPath, SPLAT } from '@/features/rivals/fxDraw';
 import { GEAR, PAINT } from '@/features/rivals/stays';
@@ -62,6 +65,7 @@ export const PLANK: Record<string, { body: string; top: string; h: number; dash?
 /** a slot's look, read once when a new platform takes the slot */
 export type SkyLook = { kind: string; num: string; bw: number; seed: number } | null;
 export function parseLook(l: string | null): SkyLook {
+  'worklet';
   if (!l) return null;
   const [kind, a, b] = l.split(':');
   return { kind, num: kind === 'number' ? a : '', bw: kind === 'break' ? Number(a) : 0, seed: kind === 'break' ? Number(b) : 0 };
@@ -471,25 +475,57 @@ function drawHero(c: SkCanvas, sh: Shapes, v: SkyView, o: number[], n: Now, img:
 }
 
 /**
- * The frame loop on the UI thread: moves the clock when running, then records the world and the top layer.
+ * The frame loop on the UI thread (2026-12-13: the rules live here too, host.ts): reads the finger, moves the clock and
+ * steps the engine when running, takes its numbers and records the world and the top layer. Events and the few numbers
+ * the screens read go back to the app thread in one call (with each batch of events, else about 15 times a second).
  * `fxOn`: a rival effect covers the world, so the character is drawn again on top.
  */
 export function useSkyFrames(o: {
-  view: SkyView; imgs: Record<'hero' | 'drone', SkImage> | null; pack: SharedValue<number[]>; looks: SharedValue<SkyLook[]>;
-  clock: SharedValue<number>; running: SharedValue<boolean>; fxOn: SharedValue<boolean>; font: SharedValue<SkFont | null>;
+  host: number; view: SkyView; imgs: Record<'hero' | 'drone', SkImage> | null; pack: SharedValue<number[]>; looks: SharedValue<SkyLook[]>;
+  clock: SharedValue<number>; running: SharedValue<boolean>; canSteer: SharedValue<boolean>; fxOn: SharedValue<boolean>; font: SharedValue<SkFont | null>;
+  dragSum: SharedValue<number>; dragOn: SharedValue<number>;
+  onRN: (m: SkyMirror, ev: EngineEvent[]) => void;
+  /** screenshot builds only: moves the engine by a script each frame (t = the clock) */
+  drive?: (e: Engine, t: number) => void;
 }) {
   const empty = useMemo(() => { const r = Skia.PictureRecorder(); r.beginRecording(Skia.XYWHRect(0, 0, 1, 1)); return r.finishRecordingAsPicture(); }, []);
   const world = useSharedValue<SkPicture>(empty);
   const front = useSharedValue<SkPicture>(empty);
   const { W, H, sc, offX, k, ar } = o.view;
   const sh = useMemo(() => shapes(W, H), [W, H]);
-  const { imgs, pack, looks, clock, running, fxOn, font } = o;
+  const { host, imgs, pack, looks, clock, running, canSteer, fxOn, font, dragSum, dragOn, onRN, drive } = o;
   const onFrame = useCallback((fi: { timeSincePreviousFrame: number | null }) => {
     'worklet';
-    if (!imgs) return;
-    if (running.value) clock.value += Math.min(0.05, (fi.timeSincePreviousFrame ?? 16) / 1000);
+    const e = skyEngine(host);
+    if (!imgs || !e) return;
+    // steering: relative drag. The Pan adds up how far the finger moved; each frame takes what was added since the last.
+    // A new finger takes over from where it lands (no jump); a lifted finger stops steering.
+    const sum = dragSum.value;
+    const dd = sum - e.dragTaken;
+    e.dragTaken = sum;
+    const on = dragOn.value === 1 && canSteer.value;
+    if (on) { if (e.dragWas) e.dragDx += dd / sc; e.dragging = true; }
+    else if (e.dragWas || !canSteer.value) { e.dragging = false; e.input = 0; }
+    e.dragWas = on;
+    if (drive) drive(e, clock.value);
+    if (running.value) {
+      const dt = Math.min(0.05, (fi.timeSincePreviousFrame ?? 16) / 1000);
+      clock.value += dt;
+      e.step(dt, true);
+    }
+    const P = e.snap(clock.value - e.acc);
+    pack.value = P;
+    if (e.dirty) {
+      e.dirty = false;
+      const L: SkyLook[] = [];
+      for (let s = 0; s < e.looks.length; s++) L.push(parseLook(e.looks[s]));
+      looks.value = L;
+    }
+    if (e.events.length || clock.value - e.mirAt > 0.066 || e.mirAt < 0) {
+      e.mirAt = clock.value;
+      scheduleOnRN(onRN, mirrorOf(e), e.drain());
+    }
     const v: SkyView = { W, H, sc, offX, k, ar };
-    const P = pack.value;
     const n = moveOn(P, clock.value);
     const sy = (wy: number) => H - (wy - n.cam) * sc;
     const pc = { W, H, sc, k, t: n.t, q: P[SK.PWQ], hx: offX + n.x * sc, hy: sy(n.y) };
@@ -591,7 +627,7 @@ export function useSkyFrames(o: {
     // the rising screen: a soft warm glow at the bottom edge once it starts moving
     if (P[SK.DANGER]) for (let i = 0; i < 6; i++) { col(p, '#F0624D', 0.05 + i * 0.07); f.drawRect(Skia.XYWHRect(0, H - 60 + i * 10, W, 10), p); }
     front.value = rf.finishRecordingAsPicture();
-  }, [W, H, sc, offX, k, ar, imgs, sh]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [host, W, H, sc, offX, k, ar, imgs, sh, drive]); // eslint-disable-line react-hooks/exhaustive-deps
   useFrameCallback(onFrame);
   return { world, front };
 }
