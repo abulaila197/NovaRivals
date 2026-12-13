@@ -93,7 +93,14 @@
         }
       ],
       "./plugins/withLevelPlay",
-      "@sentry/react-native"
+      [
+        "@sentry/react-native",
+        {
+          "url": "https://sentry.io/",
+          "organization": "nova-games",
+          "project": "nova-rivals"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": false

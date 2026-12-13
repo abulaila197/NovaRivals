@@ -9,20 +9,14 @@
       "android": {
         "buildType": "app-bundle"
       },
-      "channel": "production",
-      "env": {
-        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
-      }
+      "channel": "production"
     },
     "preview": {
       "distribution": "internal",
       "android": {
         "buildType": "apk"
       },
-      "channel": "test",
-      "env": {
-        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
-      }
+      "channel": "test"
     }
   },
   "submit": {
