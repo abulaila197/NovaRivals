@@ -93,6 +93,7 @@ const FAST_X = 1.5;
 type Wall = { x: number; y: number; a: number };
 
 export class Engine {
+  __workletClass = true;
   W: number;
   H: number;
   k: number;
@@ -147,6 +148,8 @@ export class Engine {
   private ended = false;
   /** speed of the last swipe move (px / s), for critical cuts */
   private swipeSpeed = 0;
+  /** the game time the app thread last heard the mirror (host.ts) */
+  mirAt = -1;
 
   constructor(public script: Script, W: number, H: number, k: number, seed: number) {
     this.W = W;

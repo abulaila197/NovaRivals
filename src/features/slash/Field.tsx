@@ -3,28 +3,29 @@ import { LiveList, useLive } from '@/features/engine/live';
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 import { Text } from '@/components/AppText';
 import { appear, disappear } from '@/theme/motion';
-import Animated, { useSharedValue } from 'react-native-reanimated';
+import Animated, { useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { useSkImages } from '@/features/engine/images';
 import { BoardFx, type BoardEffect } from '@/features/rivals/effects';
 import { CheerPop, useCheer } from '@/features/games/cheers';
 import { useI18n } from '@/i18n';
 import type { Blade } from './blades';
-import { applySlash, newSlashStore, slashPictures, useSlashFrames, type SlashStore } from './Canvas';
-import { type Engine, type EngineEvent, type Tone } from './engine';
-import type { SlashMsg } from './ui';
+import { newSlashStore, slashPictures, useSlashFrames, type SlashStore } from './Canvas';
+import { type EngineEvent, type Tone } from './engine';
+import { slashEngine, type SlashHost, type SlashMirror } from './host';
+import { RADIUS } from './tune';
+import { motionAt } from './ui';
 
 /**
  * Meteor Slash's field: the whole screen is the play space (Yazan 2026-12-02: no board, like the big slicing games).
- * Since 2026-12-07 (Yazan: smooth like the games it is inspired by) everything that moves is drawn by the Skia engine
- * on the UI thread's own clock (Canvas.tsx); the rules (engine.ts) follow that clock on the app thread and only send
- * what is born or changes course. `oy` is where the meteors' space starts (under the HUD); meteors still fly behind it.
+ * Since 2026-12-13 (Yazan: uneven frames on a 120 Hz phone) the rules run on the UI thread too (host.ts): the Skia
+ * frame steps them and draws what they say in the same frame (Canvas.tsx), and the finger cuts straight into them from
+ * the gesture, so a busy app thread can't hold back a frame or a cut. The app thread hears the events and a few
+ * numbers. `oy` is where the meteors' space starts (under the HUD); meteors still fly behind it.
  *
- * Lag fix (Yazan 2026-12-06: "the slash is very behind"): the finger is read by a gesture on the UI thread, and the
- * swipe ribbon is drawn there from the finger's own points, so it never waits for the JS thread; the engine gets the
- * same points to cut with. Only while a rival effect bends the blade (Static's lag, Kit's tape) does the engine draw it.
+ * The swipe ribbon is drawn from the finger's own points; only while a rival effect bends the blade (Static's lag,
+ * Kit's tape) do the rules draw it.
  */
 /** web: a swipe never selects the pictures */
 const NO_SELECT = { userSelect: 'none' } as object;
@@ -35,7 +36,7 @@ const TONE: Record<Tone, string> = {
 type Pop = { id: number; text: string; x: number; y: number; tone: Tone; big?: boolean };
 
 export type FieldProps = {
-  engine: Engine;
+  host: SlashHost;
   W: number;
   H: number;
   oy: number;
@@ -51,19 +52,18 @@ export type FieldProps = {
   children?: ReactNode;
 };
 
-export function Field({ engine, W, H, oy, k, blade, running, canCut, fx, onEvents, children }: FieldProps) {
+export function Field({ host, W, H, oy, k, blade, running, canCut, fx, onEvents, children }: FieldProps) {
   const { t, titleFont } = useI18n();
   const cheers = useCheer('slash');
-  const cheersRef = useRef(cheers);
-  cheersRef.current = cheers;
-  // the swipe on the UI thread: points x, y, time (s), and the flags the JS frame sets
+  // the swipe on the UI thread: points x, y, time (s), and the flags the frame sets
   const pts = useSharedValue<number[]>([]);
   const touching = useSharedValue(0);
   const uiOn = useSharedValue(true);
   const mirror = useSharedValue(false);
   const cutOk = useSharedValue(false);
+  useEffect(() => { cutOk.value = canCut && running; }, [canCut, running]); // eslint-disable-line react-hooks/exhaustive-deps
   const engineTrail = useSharedValue<{ pts: number[]; down: boolean }>({ pts: [], down: false });
-  // the game clock lives on the UI thread; the rules follow it
+  // the game clock: the rules' own game time, moved on the UI thread (host.ts, Canvas.tsx)
   const clock = useSharedValue(0);
   const run = useSharedValue(running);
   useEffect(() => { run.value = running; }, [running]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -71,90 +71,59 @@ export function Field({ engine, W, H, oy, k, blade, running, canCut, fx, onEvent
   const pops = useLive<Pop[]>([]);
   const popId = useRef(1);
   const placed = useRef<{ x: number; y: number; at: number }[]>([]);
-  const live = useRef({ running, canCut, onEvents, W, k });
-  live.current = { running, canCut, onEvents, W, k };
+  const live = useRef({ host, onEvents, W, k, t, cheers });
+  live.current = { host, onEvents, W, k, t, cheers };
   const zoneH = H - oy;
-  useEffect(() => { engine.resize(W, zoneH, k); }, [engine, W, zoneH, k]);
-  // Play again hands in a new engine: the field stays mounted (no rebuild = no lag, Yazan 2026-12-06), only its words
-  // and swipe clear, and the clock starts where the new rules start
-  useEffect(() => { pops.set([]); placed.current = []; pts.value = []; clock.value = engine.rt; }, [engine]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { engine.blade = blade; }, [engine, blade]);
-  // screenshot builds only: the test driver reads where the meteors are
-  useEffect(() => { if (process.env.EXPO_PUBLIC_SHOTS === '1') (globalThis as { __slash?: unknown }).__slash = { engine, oy, offX: 0 }; }, [engine, oy]);
+  // Play again hands in a new host: the field stays mounted (no rebuild = no lag, Yazan 2026-12-06), only its words
+  // and swipe clear; the new rules are made on the UI thread here and dropped when the field lets go of them
+  useEffect(() => {
+    pops.set([]);
+    placed.current = [];
+    pts.value = [];
+    host.start(W, zoneH, k, blade);
+    return () => host.stop();
+  }, [host]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { host.send({ c: 'size', W, H: zoneH, k }); }, [host, W, zoneH, k]);
+  useEffect(() => { host.send({ c: 'blade', b: blade }); }, [host, blade]);
+  // screenshot builds only: the test driver reads the host
+  useEffect(() => { if (process.env.EXPO_PUBLIC_SHOTS === '1') (globalThis as { __slash?: unknown }).__slash = { host, store, oy, offX: 0 }; }, [host, oy]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const imgs = useSkImages(useMemo(() => slashPictures(blade), [blade]), [blade.id]);
-  const frames = useSlashFrames({ view: { W, oy, zoneH, H, R: engine.R, k }, blade, imgs, store, clock, running: run, fingers: pts, touching, uiOn, engineTrail });
-
-  // the rules' news goes to the UI thread as it happens
-  const apply = useMemo(() => (msgs: SlashMsg[], now: number) => {
-    'worklet';
-    store.modify((st) => { 'worklet'; applySlash(st, msgs, now); return st; });
+  // the app thread hears the events (pops, cheers, sounds, the board's own rules) with the mirror of the numbers it reads
+  const onRN = useMemo(() => (m: SlashMirror, ev: EngineEvent[]) => {
+    const L = live.current;
+    L.host.take(m);
+    if (!ev.length) return;
+    const add: Pop[] = [];
+    for (const e of ev) {
+      if (e.type === 'combo' && e.n >= 4) L.cheers.big(e.n >= 9 ? 2 : e.n >= 6 ? 1 : 0);
+      if (e.type !== 'pop') continue;
+      const text = L.t(e.key as never).replace('{n}', String(e.n ?? ''));
+      // two words at once (combo + Blitz, Rush + crit) never sit on top of each other: the later one moves down a line
+      const pnow = performance.now(), lh = (e.big ? 44 : 32) * L.k;
+      placed.current = placed.current.filter((q) => pnow - q.at < 900);
+      let y = e.y;
+      while (placed.current.some((q) => Math.abs(q.y - y) < lh * 0.9 && Math.abs(q.x - e.x) < L.W * 0.45)) y += lh;
+      placed.current.push({ x: e.x, y, at: pnow });
+      add.push({ id: popId.current++, text, x: e.x, y, tone: e.tone, big: e.big });
+    }
+    if (add.length) pops.set([...pops.v.slice(-5), ...add]);
+    L.onEvents(ev);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const flush = () => {
-    const msgs = engine.uiSync();
-    if (msgs.length) scheduleOnUI(apply, msgs, engine.rt);
-  };
+  const frames = useSlashFrames({ host: host.id, view: { W, oy, zoneH, H, R: RADIUS * k, k }, blade, imgs, store, clock, running: run, fingers: pts, touching, uiOn, mirror, engineTrail, onRN });
 
-  // the app thread: the rules follow the UI clock, the screen hears what changed, the board hears the events
-  useEffect(() => {
-    let raf = 0;
-    let engineDrew = false;
-    const frame = () => {
-      const L = live.current;
-      const now = clock.value;
-      if (now > engine.rt) engine.step(now - engine.rt, true);
-      // the UI thread draws the swipe unless an effect bends it (lag / walls); a mirrored blade it mirrors itself
-      const ui = engine.hex !== 'lag' && engine.hex !== 'wall';
-      engine.uiTrail = ui;
-      if (uiOn.value !== ui) uiOn.value = ui;
-      if (!ui) { engineTrail.value = engine.trailNow(); engineDrew = true; }
-      else if (engineDrew) { engineTrail.value = { pts: [], down: false }; engineDrew = false; }
-      const mir = engine.hex === 'mirror';
-      if (mirror.value !== mir) mirror.value = mir;
-      const ok = L.canCut && L.running;
-      if (cutOk.value !== ok) cutOk.value = ok;
-      flush();
-      const ev = engine.drain();
-      if (ev.length) {
-        const add: Pop[] = [];
-        for (const e of ev) {
-          if (e.type === 'combo' && e.n >= 4) cheersRef.current.big(e.n >= 9 ? 2 : e.n >= 6 ? 1 : 0);
-          if (e.type !== 'pop') continue;
-          const text = t(e.key as never).replace('{n}', String(e.n ?? ''));
-          // two words at once (combo + Blitz, Rush + crit) never sit on top of each other: the later one moves down a line
-          const pnow = performance.now(), lh = (e.big ? 44 : 32) * L.k;
-          placed.current = placed.current.filter((q) => pnow - q.at < 900);
-          let y = e.y;
-          while (placed.current.some((q) => Math.abs(q.y - y) < lh * 0.9 && Math.abs(q.x - e.x) < L.W * 0.45)) y += lh;
-          placed.current.push({ x: e.x, y, at: pnow });
-          add.push({ id: popId.current++, text, x: e.x, y, tone: e.tone, big: e.big });
-        }
-        if (add.length) pops.set([...pops.v.slice(-5), ...add]);
-        L.onEvents(ev);
-      }
-      raf = requestAnimationFrame(frame);
-    };
-    raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
-  }, [engine]); // eslint-disable-line react-hooks/exhaustive-deps
   // a rival's effect also hinders the blade (engine HEX_OF): it starts with the picture and ends with it
   useEffect(() => {
-    if (fx) engine.hexOn(fx.id, fx.ms / 1000, W / 2, H / 2 - oy);
-    else engine.hexOff();
+    if (fx) host.hexOn(fx.id, fx.ms / 1000, W / 2, H / 2 - oy);
+    else if (host.hex) host.hexOff();
   }, [fx?.id, fx?.at]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // swipes (the field's own coordinates: every child ignores touches). The touch layer is the effects' square (S x S),
-  // the field sits in it at (offX, offY). Each point carries the UI clock's time, so a cut lands where the meteor was
-  // when your finger crossed it, even if the app thread was busy.
-  const touchJS = (x: number, y: number, phase: 'start' | 'move' | 'end', at: number) => {
-    if (at > engine.rt) engine.step(at - engine.rt, true);
-    engine.touchAt(x, y, phase, live.current.canCut && live.current.running);
-    flush();
-  };
-
+  // the field sits in it at (offX, offY). The finger cuts on the UI thread, straight into the rules.
   const S = Math.max(W, H);
   const offX = (S - W) / 2;
   const offY = (S - H) / 2;
+  const id = host.id;
   const point = (x: number, y: number) => {
     'worklet';
     if (!uiOn.value || !cutOk.value) return;
@@ -167,7 +136,12 @@ export function Field({ engine, W, H, oy, k, blade, running, canCut, fx, onEvent
     q.push(mirror.value ? W - x : x, y, now);
     pts.value = q;
   };
-  // made once per field size and engine (a new gesture every render would re-send it to the UI thread)
+  const touch = (x: number, y: number, phase: 'start' | 'move' | 'end') => {
+    'worklet';
+    const e = slashEngine(id);
+    if (e) e.touchAt(x, y, phase, cutOk.value);
+  };
+  // made once per field size and host (a new gesture every render would re-send it to the UI thread)
   const pan = useMemo(() => Gesture.Pan()
     .minDistance(0)
     .maxPointers(1)
@@ -178,18 +152,18 @@ export function Field({ engine, W, H, oy, k, blade, running, canCut, fx, onEvent
       touching.value = 1;
       pts.value = [];
       point(x, y);
-      scheduleOnRN(touchJS, x, y, 'start', clock.value);
+      touch(x, y, 'start');
     })
     .onUpdate((e) => {
       const x = e.x - offX;
       const y = e.y - offY - oy;
       point(x, y);
-      scheduleOnRN(touchJS, x, y, 'move', clock.value);
+      touch(x, y, 'move');
     })
     .onFinalize((e) => {
       touching.value = 0;
-      scheduleOnRN(touchJS, e.x - offX, e.y - offY - oy, 'end', clock.value);
-    }), [engine, W, H, oy]); // eslint-disable-line react-hooks/exhaustive-deps
+      touch(e.x - offX, e.y - offY - oy, 'end');
+    }), [id, W, H, oy]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const world = (
     <Canvas pointerEvents="none" style={{ pointerEvents: 'none', position: 'absolute', left: offX, top: offY, width: W, height: H }}>
@@ -201,7 +175,7 @@ export function Field({ engine, W, H, oy, k, blade, running, canCut, fx, onEvent
     <View style={[{ position: 'absolute', left: 0, top: 0, width: W, height: H, overflow: 'hidden' }, NO_SELECT]}>
       <GestureDetector gesture={pan}>
       <View style={{ position: 'absolute', left: -offX, top: -offY, width: S, height: S }}>
-        <BoardFx fx={fx ?? null} S={S} radius={0} grid={{ n: 6, pad: 0, tile: S / 6, gap: 0 }} unit={(Math.min(W, 520) / 340) * 1.05} colorAt={(x, y) => engine.colorAt(x - offX, y - offY - oy)}>
+        <BoardFx fx={fx ?? null} S={S} radius={0} grid={{ n: 6, pad: 0, tile: S / 6, gap: 0 }} unit={(Math.min(W, 520) / 340) * 1.05} colorAt={(x, y) => colorAt(store, clock, x - offX, y - offY - oy)}>
           {world}
         </BoardFx>
         {/* the blade: over the meteors and over any effect, so you always see your swipe */}
@@ -221,4 +195,21 @@ export function Field({ engine, W, H, oy, k, blade, running, canCut, fx, onEvent
       {children}
     </View>
   );
+}
+
+/** Pixel's effect samples the field: the colour of the meteor under a point (from the screen's own numbers, read
+ * from the UI thread once per sampling) */
+let seen: { at: number; st: SlashStore | null; now: number } = { at: 0, st: null, now: 0 };
+function colorAt(store: SharedValue<SlashStore>, clock: SharedValue<number>, x: number, y: number) {
+  if (Date.now() - seen.at > 200) seen = { at: Date.now(), st: store.value, now: clock.value };
+  const st = seen.st;
+  if (!st) return '#F3E5CC';
+  const m = motionAt(st.segs, seen.now);
+  for (const b of st.bodies) {
+    if (!b) continue;
+    const d = m - b.m0;
+    const bx = b.x0 + b.vx * d, by = b.y0 + b.vy * d + 0.5 * b.g * d * d;
+    if (Math.hypot(bx - x, by - y) < b.view) return b.tint ?? '#5B5568';
+  }
+  return '#F3E5CC';
 }

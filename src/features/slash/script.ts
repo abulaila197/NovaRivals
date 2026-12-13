@@ -10,6 +10,7 @@ export type Kind = 'rock' | 'twin' | 'gold' | 'iron' | 'ice' | 'fire' | 'swarm' 
 export type Throw = { id: number; t: number; kind: Kind; col: number; x: number; y: number; vx: number; vy: number; g: number; spin: number; wave: number; waveKind: WaveKind | 'core' };
 
 export function rng(seed: number) {
+  'worklet';
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -24,6 +25,7 @@ export function rng(seed: number) {
 export type ScriptMode = { kind: 'free' } | { kind: 'match'; n: number; secs?: number } | { kind: 'tutorial' };
 
 export class Script {
+  __workletClass = true;
   readonly list: Throw[] = [];
   private r: () => number;
   private cursor = 1.2;

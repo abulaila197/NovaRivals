@@ -34,13 +34,13 @@ import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
 import { useFrame } from '@/theme/scale';
 import { bladeOf } from './blades';
-import { Engine, type EngineEvent } from './engine';
+import { type EngineEvent } from './engine';
+import { SlashHost } from './host';
 import { Field } from './Field';
 import { SLASH_FORMULA } from './formula';
 import { freeRunLevel } from './levels';
 import { slashProfile } from './profile';
 import { HelperRow, SLASH_HELPERS, SlashHud, soundOf, useSlashHelpers } from './PlayArea';
-import { Script } from './script';
 import { SlashTutorial } from './Tutorial';
 import { HEARTS, RUN_S } from './tune';
 import { fmtTime } from '@/features/versus/art';
@@ -78,7 +78,7 @@ function FreeRun({ best }: { best: number }) {
   const [run, setRun] = useState(0);
   // a challenge plays the friend's run (same seed) every time; otherwise each run is new
   const seed = useMemo(() => (ch ? ch.s : (Date.now() ^ (run * 0x9e3779b9)) >>> 0), [run]); // eslint-disable-line react-hooks/exhaustive-deps
-  const engine = useMemo(() => { const e = new Engine(new Script(seed, { kind: 'free' }), W, H, k, seed); e.setClock(RUN_S); e.useHearts(); return e; }, [run]); // eslint-disable-line react-hooks/exhaustive-deps
+  const engine = useMemo(() => new SlashHost({ seed, mode: { kind: 'free' }, secs: RUN_S, hearts: true }), [run]); // eslint-disable-line react-hooks/exhaustive-deps
   // the rival system learns your speed from Free play too: the time of your last point on this run's own meteors
   const timer = useRef(new SolveTimer(SLASH_FORMULA.speed));
   const lastPoint = useRef(0);
@@ -131,7 +131,7 @@ function FreeRun({ best }: { best: number }) {
     // a run of at least 20 points over 20 s teaches (not when Blast was used, or a long idle is capped)
     const learn = timer.current.learnable(lastPoint.current);
     if (learn !== null && final >= 20 && lastPoint.current >= 20) {
-      const lv = freeRunLevel(engine.script.seed, final, lastPoint.current);
+      const lv = freeRunLevel(engine.seed, final, lastPoint.current);
       recordSolve({ id: 'meteor-slash', formula: SLASH_FORMULA }, learn, slashProfile(lv));
     }
     if (final > savedBest) addScore(final - savedBest);
@@ -181,7 +181,7 @@ function FreeRun({ best }: { best: number }) {
     <View style={s.root}>
       <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
       <Field
-        engine={engine}
+        host={engine}
         W={W}
         H={H}
         oy={zoneTop}

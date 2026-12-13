@@ -11,13 +11,25 @@
  * plays the same board; gravity is a share of the field height per s².
  */
 
-export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
-export const lerp = (a: number, b: number, t: number) => a + (b - a) * clamp(t, 0, 1);
+export function clamp(v: number, a: number, b: number) {
+  'worklet';
+  return Math.max(a, Math.min(b, v));
+}
+export function lerp(a: number, b: number, t: number) {
+  'worklet';
+  return a + (b - a) * clamp(t, 0, 1);
+}
 
 /** Free play difficulty after `t` seconds of play (a 90 s run ends near D 0.95). */
-export const dFree = (t: number) => (t < 5 ? 0.04 * (t / 5) : Math.min(1.2, 0.04 + ((t - 5) / 85) * 0.9));
+export function dFree(t: number) {
+  'worklet';
+  return (t < 5 ? 0.04 * (t / 5) : Math.min(1.2, 0.04 + ((t - 5) / 85) * 0.9));
+}
 /** A match board of level n: where it starts and how much it climbs per second. */
-export const dMatch = (n: number) => 0.12 + 0.11 * (clamp(n, 1, 9) - 1);
+export function dMatch(n: number) {
+  'worklet';
+  return 0.12 + 0.11 * (clamp(n, 1, 9) - 1);
+}
 export const D_MATCH_CLIMB = 0.004;
 
 /** Clock (Yazan 2026-12-13: Free play 90 s, rival rounds 60 s); the most points wins a round. */
@@ -41,32 +53,44 @@ export const FRENZY_COUNT = 14;
 /** Meteor size: radius in design px (scaled by the screen's k). */
 export const RADIUS = 37;
 /** Gravity grows with D so meteors fly faster on hard boards (arcs keep their height, they just take less time). */
-export const gravity = (D: number) => 1.0 * (1 + 0.5 * clamp(D, 0, 1.4));
+export function gravity(D: number) {
+  'worklet';
+  return 1.0 * (1 + 0.5 * clamp(D, 0, 1.4));
+}
 
 /**
  * Seconds from the START of one wave to the start of the next (Yazan 2026-12-13: a steady flow, the next group is
  * already flying while the last one is still in the air): 1.5 s in the warm-up down to 1.0 s at D 1 (0.9 s at the
  * top). A long wave (rain, a side stream) keeps at least half its own length before the next starts.
  */
-export const waveGap = (D: number) => (D <= 1 ? lerp(1.5, 1.0, D) : lerp(1.0, 0.9, (D - 1) / 0.4));
+export function waveGap(D: number) {
+  'worklet';
+  return (D <= 1 ? lerp(1.5, 1.0, D) : lerp(1.0, 0.9, (D - 1) / 0.4));
+}
 
 /** Wave types and the D each one opens at. Weights shift towards the busy ones as D grows. */
 export type WaveKind = 'single' | 'pair' | 'trio' | 'side' | 'cross' | 'rain' | 'volley' | 'corners' | 'minefield';
 export const WAVES: { kind: WaveKind; from: number; w: (D: number) => number }[] = [
-  { kind: 'single', from: 0, w: (D) => lerp(5, 0.5, D) },
-  { kind: 'pair', from: 0, w: (D) => lerp(4, 1.5, D) },
-  { kind: 'trio', from: 0.04, w: () => 2.5 },
-  { kind: 'side', from: 0.12, w: () => 2.2 },
-  { kind: 'rain', from: 0.25, w: (D) => lerp(1.2, 2.2, D) },
-  { kind: 'volley', from: 0.3, w: () => 1.4 },
-  { kind: 'cross', from: 0.35, w: (D) => lerp(1.2, 2.2, D) },
-  { kind: 'corners', from: 0.45, w: () => 1.4 },
-  { kind: 'minefield', from: 0.55, w: (D) => lerp(0.6, 1.4, D) },
+  { kind: 'single', from: 0, w: (D) => { 'worklet'; return lerp(5, 0.5, D); } },
+  { kind: 'pair', from: 0, w: (D) => { 'worklet'; return lerp(4, 1.5, D); } },
+  { kind: 'trio', from: 0.04, w: () => { 'worklet'; return 2.5; } },
+  { kind: 'side', from: 0.12, w: () => { 'worklet'; return 2.2; } },
+  { kind: 'rain', from: 0.25, w: (D) => { 'worklet'; return lerp(1.2, 2.2, D); } },
+  { kind: 'volley', from: 0.3, w: () => { 'worklet'; return 1.4; } },
+  { kind: 'cross', from: 0.35, w: (D) => { 'worklet'; return lerp(1.2, 2.2, D); } },
+  { kind: 'corners', from: 0.45, w: () => { 'worklet'; return 1.4; } },
+  { kind: 'minefield', from: 0.55, w: (D) => { 'worklet'; return lerp(0.6, 1.4, D); } },
 ];
 
 /** Mines: chance a wave brings one (none in the warm-up), and a second one from D 0.6. Up to about 25% of what flies. */
-export const mineChance = (D: number) => (D < 0.12 ? 0 : clamp(0.05 + 0.3 * D, 0, 0.42));
-export const doubleMineChance = (D: number) => (D < 0.8 ? 0 : clamp((D - 0.8) * 0.5, 0, 0.15));
+export function mineChance(D: number) {
+  'worklet';
+  return (D < 0.12 ? 0 : clamp(0.05 + 0.3 * D, 0, 0.42));
+}
+export function doubleMineChance(D: number) {
+  'worklet';
+  return (D < 0.8 ? 0 : clamp((D - 0.8) * 0.5, 0, 0.15));
+}
 
 /** Specials: chance one rock in a wave becomes it, the D it opens at, and the least seconds between two of them. */
 export type Special = 'gold' | 'twin' | 'iron' | 'ice' | 'fire' | 'swarm' | 'heart' | 'frenzy';
@@ -105,16 +129,25 @@ export const SWARM_COUNT = 9;
 
 /** Combo (Yazan 2026-12-02): 3+ meteors in one swipe (cuts closer than this apart) = + that many points. */
 export const COMBO_GAP_S = 0.32;
-export const comboBonus = (n: number) => (n >= 3 ? n : 0);
+export function comboBonus(n: number) {
+  'worklet';
+  return (n >= 3 ? n : 0);
+}
 /** Blitz: a chain of cuts each within this of the last; at the end, +3 for every 6 cuts in it. */
 export const BLITZ_GAP_S = 0.65;
-export const blitzBonus = (n: number) => (n >= 6 ? 3 * Math.floor(n / 6) : 0);
+export function blitzBonus(n: number) {
+  'worklet';
+  return (n >= 6 ? 3 * Math.floor(n / 6) : 0);
+}
 
 /** A swipe cuts only when the finger moves at least this fast (design px / s), so resting a finger does nothing. */
 export const MIN_SWIPE_SPEED = 260;
 
 /** Co-op boards: the team's target score of a board of level n (matches are timed rounds, most points wins). */
-export const targetOf = (n: number) => 30 + 8 * clamp(n, 1, 9);
+export function targetOf(n: number) {
+  'worklet';
+  return 30 + 8 * clamp(n, 1, 9);
+}
 
 /**
  * The average player (for the rival system's base time T0): the share of meteors they cut, how often they get a

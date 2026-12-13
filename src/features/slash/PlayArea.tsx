@@ -18,10 +18,10 @@ import { HUD_GAP, HUD_HEARTS_W, HUD_PILL_W } from '@/features/game/GameHeader';
 import { C } from '@/theme/colors';
 import { useFrame } from '@/theme/scale';
 import { bladeOf } from './blades';
-import { Engine, type EngineEvent } from './engine';
+import { type EngineEvent } from './engine';
+import { SlashHost } from './host';
 import { Field } from './Field';
 import type { SlashLevel } from './levels';
-import { Script } from './script';
 import { HEARTS } from './tune';
 import { SLASH_TIPS } from './tips';
 
@@ -46,7 +46,7 @@ export function soundOf(ev: EngineEvent[], last: { cut: number }) {
  * The 3 helpers under the field and what they do: Slow-mo (everything at half speed for 6 s), Blast (cuts every meteor
  * on screen, never a mine), Shield (the next mine does nothing). Out of one: watch an ad for it.
  */
-export function useSlashHelpers(engine: Engine, onUsed: (h: HelperId) => void) {
+export function useSlashHelpers(engine: SlashHost, onUsed: (h: HelperId) => void) {
   const { t } = useI18n();
   const { wallet, spendHelper, addHelper } = useWallet();
   const [sheet, setSheet] = useState<null | { kind: 'helperAd'; h: HelperId } | { kind: 'ad'; h: HelperId }>(null);
@@ -184,11 +184,10 @@ export function SlashPlayArea({ k, W, top, hudY, height, level, locked, paused, 
   const you = useYou();
   const blade = useMemo(() => bladeOf(you.char), [you.char]);
   const timed = !!onTimeUp;
-  const engine = useMemo(() => {
-    const e = new Engine(new Script(level.seed, { kind: 'match', n: level.n, secs: timed ? level.secs : undefined }), W, H - top, k, level.seed);
-    if (timed && level.secs) { e.setClock(level.secs); e.useHearts(); }
-    return e;
-  }, [level]); // eslint-disable-line react-hooks/exhaustive-deps
+  const engine = useMemo(() => new SlashHost({
+    seed: level.seed, mode: { kind: 'match', n: level.n, secs: timed ? level.secs : undefined },
+    ...(timed && level.secs ? { secs: level.secs, hearts: true } : {}),
+  }), [level]); // eslint-disable-line react-hooks/exhaustive-deps
   // points change on every cut: only the score pill redraws (engine/live)
   const score = useLive(0);
   const hearts = useLive(HEARTS);
@@ -254,7 +253,7 @@ export function SlashPlayArea({ k, W, top, hudY, height, level, locked, paused, 
   }, [feed, engine]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <Field engine={engine} W={W} H={H} oy={top} k={k} blade={blade} running={running} canCut={canCut} fx={boardFx} onEvents={onEvents}>
+    <Field host={engine} W={W} H={H} oy={top} k={k} blade={blade} running={running} canCut={canCut} fx={boardFx} onEvents={onEvents}>
       <LiveView live={score}>{(sc) => (timed && feed ? <FeedScorePill k={k} W={W} mid={hudY ?? top + 20 * k} score={sc} feed={feed} /> : <ScorePill k={k} W={W} mid={hudY ?? top + 20 * k} score={sc} target={level.target} />)}</LiveView>
       <SlashHud k={k} W={W} y={top + 2 * k} toast={helpers.toast} shield={helpers.shield} hearts={timed ? hearts : undefined} />
       <HelperRow k={k} y={helpY} h={helpH} isRTL={isRTL} counts={helpers.wallet.helpers} label={(h) => t(h)} onPress={(h) => { if (canCut) helpers.press(h); }} />

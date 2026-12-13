@@ -16,10 +16,11 @@ import type { StringKey } from '@/i18n/strings';
 import { C } from '@/theme/colors';
 import { useFrame } from '@/theme/scale';
 import { bladeOf } from './blades';
-import { Engine, type EngineEvent } from './engine';
+import { type EngineEvent } from './engine';
+import { SlashHost } from './host';
 import { Field } from './Field';
 import { soundOf } from './PlayArea';
-import { Script, type Kind, type Throw } from './script';
+import { type Kind, type Throw } from './script';
 
 const BACKDROP = require('../../../assets/images/backdrop.webp');
 
@@ -46,7 +47,7 @@ export function SlashTutorial({ onDone, onBack }: { onDone: () => void; onBack?:
   const topY = useTopY(k);
   const you = useYou();
   const blade = useMemo(() => bladeOf(you.char), [you.char]);
-  const engine = useMemo(() => { const e = new Engine(new Script(1, { kind: 'tutorial' }), W, H, k, 1); e.hold = true; e.useHearts(Infinity); return e; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const engine = useMemo(() => new SlashHost({ seed: 1, mode: { kind: 'tutorial' }, hold: true, hearts: Infinity }), []);
   const [step, setStep] = useState(0);
   const st = useRef({ cuts: {} as Partial<Record<Kind, number>>, combo: false, core: false, live: 0, at: 0, id: 1000 });
   const snd = useRef({ cut: 0 });
@@ -86,7 +87,7 @@ export function SlashTutorial({ onDone, onBack }: { onDone: () => void; onBack?:
     if (!L) return;
     if (L.done(s)) { s.cuts = {}; play('place'); setTimeout(() => setStep((x) => x + 1), 700); s.combo = false; s.core = false; s.live = -1; return; }
     // everything of this lesson is gone and it is not done yet: again
-    if (s.live >= 0 && engine.bodies.length === 0 && ev.some((e) => e.type === 'missed' || e.type === 'mine' || e.type === 'cut')) {
+    if (s.live >= 0 && engine.m.bodies === 0 && ev.some((e) => e.type === 'missed' || e.type === 'mine' || e.type === 'cut')) {
       s.live = -1;
       setTimeout(() => { if (LESSONS[step] && !LESSONS[step].done(st.current)) { st.current.cuts = {}; st.current.combo = false; toss(step); } }, 600);
     }
@@ -98,7 +99,7 @@ export function SlashTutorial({ onDone, onBack }: { onDone: () => void; onBack?:
   return (
     <View style={s.root}>
       <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
-      <Field engine={engine} W={W} H={H} oy={coachTop + 100 * k} k={k} blade={blade} running canCut={!finished} onEvents={onEvents}>
+      <Field host={engine} W={W} H={H} oy={coachTop + 100 * k} k={k} blade={blade} running canCut={!finished} onEvents={onEvents}>
         <Animated.View key={step} entering={appear()} style={{ position: 'absolute', top: coachTop, left: 18 * k, right: 18 * k, minHeight: 84 * k, backgroundColor: '#FFFFFF', borderRadius: 18 * k, padding: 12 * k, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 * k, boxShadow: `0px ${4 * k}px ${12 * k}px rgba(58,30,16,0.16)` }}>
           <Bulb k={k} />
           <Text style={{ flex: 1, fontFamily: heavyFont, fontSize: 15.5 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: C.brownDark, textAlign: isRTL ? 'right' : 'left' }}>{t(text)}</Text>

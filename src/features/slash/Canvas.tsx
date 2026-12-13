@@ -2,7 +2,9 @@ import { Skia, type SkCanvas, type SkImage, type SkPath, type SkPicture } from '
 import { useCallback, useMemo } from 'react';
 import { useFrameCallback, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { BLADE_ART, type Blade } from './blades';
-import { NB, NBIT, NH, NP, NS, SPRITE_K, TRAIL_S } from './engine';
+import { scheduleOnRN } from 'react-native-worklets';
+import { NB, NBIT, NH, NP, NS, SPRITE_K, TRAIL_S, type EngineEvent } from './engine';
+import { mirrorOf, slashEngine, type SlashMirror } from './host';
 import { SPRITES } from './sprites';
 import { ICE_S, SLOW_S } from './tune';
 import { motionAt, type RateSeg, type SlashMsg, type UiBit, type UiBody, type UiHalf, type UiSpark, type UiSplat } from './ui';
@@ -116,9 +118,10 @@ export type SlashView = {
  * the finger's own swipe points (x, y, wall-clock s) unless the engine draws the swipe (`engineTrail`).
  */
 export function useSlashFrames(o: {
-  view: SlashView; blade: Blade; imgs: Record<string, SkImage> | null; store: SharedValue<SlashStore>; clock: SharedValue<number>;
+  host: number; view: SlashView; blade: Blade; imgs: Record<string, SkImage> | null; store: SharedValue<SlashStore>; clock: SharedValue<number>;
   running: SharedValue<boolean>; fingers: SharedValue<number[]>; touching: SharedValue<number>; uiOn: SharedValue<boolean>;
-  engineTrail: SharedValue<{ pts: number[]; down: boolean }>;
+  mirror: SharedValue<boolean>; engineTrail: SharedValue<{ pts: number[]; down: boolean }>;
+  onRN: (m: SlashMirror, ev: EngineEvent[]) => void;
 }) {
   const empty = useMemo(() => { const r = Skia.PictureRecorder(); r.beginRecording(Skia.XYWHRect(0, 0, 1, 1)); return r.finishRecordingAsPicture(); }, []);
   const world = useSharedValue<SkPicture>(empty);
@@ -127,12 +130,31 @@ export function useSlashFrames(o: {
   const ribbon: Ribbon = useMemo(() => o.blade.layers.map((l) => ({ w: l.w, off: l.off ?? 0, c: l.c, o: l.o ?? 1 })), [o.blade]);
   const base = (o.blade.base ?? 7) * (R / 34);
   const shapes = useMemo(splats, []);
-  const { imgs, store, clock, running, fingers, touching, uiOn, engineTrail } = o;
+  const { host, imgs, store, clock, running, fingers, touching, uiOn, mirror, engineTrail, onRN } = o;
   const bid = o.blade.id;
   const onFrame = useCallback((fi: { timeSincePreviousFrame: number | null }) => {
     'worklet';
     if (!imgs) return;
-    if (running.value) clock.value += Math.min(0.05, (fi.timeSincePreviousFrame ?? 16) / 1000);
+    // the rules (host.ts) step here, on the same frame they are drawn; the clock is their game time
+    const e = slashEngine(host);
+    if (e) {
+      if (running.value) e.step(Math.min(0.05, (fi.timeSincePreviousFrame ?? 16) / 1000), true);
+      if (clock.value !== e.rt) clock.value = e.rt;
+      // the swipe is drawn from the finger's own points unless an effect bends the blade (lag / walls): then the rules draw it
+      const ui = e.hex !== 'lag' && e.hex !== 'wall';
+      e.uiTrail = ui;
+      if (uiOn.value !== ui) uiOn.value = ui;
+      if (!ui) engineTrail.value = e.trailNow();
+      else if (engineTrail.value.pts.length) engineTrail.value = { pts: [], down: false };
+      const mir = e.hex === 'mirror';
+      if (mirror.value !== mir) mirror.value = mir;
+      const msgs = e.uiSync();
+      if (msgs.length) { const rt = e.rt; store.modify((x) => { 'worklet'; applySlash(x, msgs, rt); return x; }); }
+      if (e.events.length || e.rt - e.mirAt > 0.066 || e.mirAt < 0) {
+        e.mirAt = e.rt;
+        scheduleOnRN(onRN, mirrorOf(e), e.drain());
+      }
+    }
     const now = clock.value;
     const st = store.value;
     const m = motionAt(st.segs, now);
@@ -360,7 +382,7 @@ export function useSlashFrames(o: {
       }
     }
     front.value = rec2.finishRecordingAsPicture();
-  }, [W, oy, zoneH, H, R, k, imgs, ribbon, base, bid]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [host, W, oy, zoneH, H, R, k, imgs, ribbon, base, bid]); // eslint-disable-line react-hooks/exhaustive-deps
   useFrameCallback(onFrame);
   return { world, front };
 }
