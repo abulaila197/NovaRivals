@@ -4,21 +4,18 @@
  * little stars burst, a shine runs over the logo, then the logo glides to its home spot and the home screen builds in.
  * All times are in ms from the intro start.
  */
-import { LinearGradient } from 'expo-linear-gradient';
+import { BlurStyle, Canvas, ClipOp, Picture, Skia, TileMode, vec, type SkPath, type SkPicture } from '@shopify/react-native-skia';
 import { useEffect, useMemo, useState } from 'react';
-import { AccessibilityInfo, View } from 'react-native';
-import Animated, {
+import { AccessibilityInfo } from 'react-native';
+import {
   Easing,
-  interpolate,
-  useAnimatedStyle,
+  useFrameCallback,
   useSharedValue,
   withDelay,
   withTiming,
   type EasingFunction,
   type EasingFunctionFactory,
-  type SharedValue,
 } from 'react-native-reanimated';
-import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
 
 export const T = {
   saberA: 0,
@@ -64,109 +61,31 @@ export function useReduceMotion() {
 
 const STAR = 'M12 0c1 7 5 11 12 12-7 1-11 5-12 12-1-7-5-11-12-12 7-1 11-5 12-12z';
 
-function Saber({ k, rot, colors, glow, p }: { k: number; rot: number; colors: string[]; glow: string; p: SharedValue<number> }) {
-  const st = useAnimatedStyle(() => {
-    const a = interpolate(p.value, [0, 0.55, 1], [0, 1, 1], 'clamp');
-    return {
-      opacity: p.value === 0 ? 0 : interpolate(p.value, [0, 0.8, 1], [1, 1, 0], 'clamp'),
-      transform: [
-        { rotate: `${rot}deg` },
-        { translateX: (a - 1) * 520 * k },
-        { scaleX: interpolate(p.value, [0, 0.55, 0.8, 1], [0.3, 1, 1, 1.1], 'clamp') },
-      ],
-    };
-  });
-  return (
-    <Animated.View
-      style={[
-        { position: 'absolute', left: -310 * k, top: -7 * k, width: 620 * k, height: 14 * k, borderRadius: 7 * k, boxShadow: `0px 0px ${18 * k}px ${6 * k}px ${glow}` },
-        st,
-      ]}
-    >
-      <LinearGradient
-        colors={colors as [string, string, ...string[]]}
-        locations={[0, 0.3, 0.5, 0.7, 1]}
-        start={{ x: 0, y: 0.5 }}
-        end={{ x: 1, y: 0.5 }}
-        style={{ flex: 1, borderRadius: 7 * k }}
-      />
-    </Animated.View>
-  );
-}
-
-function Flash({ k, p }: { k: number; p: SharedValue<number> }) {
-  const st = useAnimatedStyle(() => ({
-    opacity: interpolate(p.value, [0, 0.25, 1], [0, 1, 0], 'clamp'),
-    transform: [{ scale: interpolate(p.value, [0, 0.25, 1], [0.2, 1, 2.6], 'clamp') }],
-  }));
-  const d = 300 * k;
-  return (
-    <Animated.View style={[{ position: 'absolute', left: -d / 2, top: -d / 2, width: d, height: d }, st]}>
-      <Svg width={d} height={d} viewBox="0 0 100 100">
-        <Defs>
-          <RadialGradient id="fl" cx="50" cy="50" r="50" gradientUnits="userSpaceOnUse">
-            <Stop offset="0" stopColor="#FFFBEF" stopOpacity={1} />
-            <Stop offset="0.25" stopColor="#FFE8AA" stopOpacity={0.9} />
-            <Stop offset="0.65" stopColor="#FFD68C" stopOpacity={0} />
-          </RadialGradient>
-        </Defs>
-        <Circle cx={50} cy={50} r={50} fill="url(#fl)" />
-      </Svg>
-    </Animated.View>
-  );
-}
-
 type PuffSpec = { r: number; x0: number; y0: number; x1: number; y1: number; x2: number; y2: number; dur: number };
-
-function Puff({ k, s, run }: { k: number; s: PuffSpec; run: boolean }) {
-  const p = useProgress(run, T.dust, s.dur);
-  const st = useAnimatedStyle(() => ({
-    opacity: interpolate(p.value, [0, 0.3, 1], [0, 1, 0], 'clamp'),
-    transform: [
-      { translateX: interpolate(p.value, [0, 0.3, 1], [s.x0, s.x1, s.x2]) * k },
-      { translateY: interpolate(p.value, [0, 0.3, 1], [s.y0, s.y1, s.y2]) * k },
-      { scale: interpolate(p.value, [0, 0.3, 1], [0.3, 1, 1.4]) },
-    ],
-  }));
-  const r = s.r * k;
-  return (
-    <Animated.View
-      style={[
-        { position: 'absolute', left: -r, top: -r, width: 2 * r, height: 2 * r, borderRadius: r, backgroundColor: '#F3DFC0', boxShadow: `inset ${-3 * k}px ${-4 * k}px 0px rgba(180,130,80,0.18)` },
-        st,
-      ]}
-    />
-  );
-}
-
-function Star({ k, x, y, delay, run }: { k: number; x: number; y: number; delay: number; run: boolean }) {
-  const p = useProgress(run, delay, 800);
-  const st = useAnimatedStyle(() => ({
-    opacity: interpolate(p.value, [0, 0.45, 1], [0, 1, 0], 'clamp'),
-    transform: [
-      { translateX: interpolate(p.value, [0, 0.45, 1], [x * 0.5, x, x * 1.15]) * k },
-      { translateY: interpolate(p.value, [0, 0.45, 1], [y * 0.5, y, y * 1.15]) * k },
-      { scale: interpolate(p.value, [0, 0.45, 1], [0, 1.1, 0.4]) },
-      { rotate: `${interpolate(p.value, [0, 0.45, 1], [0, 90, 160])}deg` },
-    ],
-  }));
-  const d = 22 * k;
-  return (
-    <Animated.View style={[{ position: 'absolute', left: -d / 2, top: -d / 2, width: d, height: d }, st]}>
-      <Svg width={d} height={d} viewBox="0 0 24 24">
-        <Path d={STAR} fill="#5A3420" />
-      </Svg>
-    </Animated.View>
-  );
-}
-
 const STARS: [number, number][] = [[-150, -120], [150, -110], [-165, 40], [165, 60], [-110, 150], [120, 160]];
+const SABERS = [
+  { rot: 45, at: T.saberA, glow: 'rgba(242,120,111,0.55)', colors: ['rgba(244,138,126,0)', '#F48A7E', '#FFE9E2', '#F48A7E', 'rgba(244,138,126,0)'] },
+  { rot: -45, at: T.saberB, glow: 'rgba(246,198,74,0.55)', colors: ['rgba(246,198,74,0)', '#F6C64A', '#FFF6D8', '#F6C64A', 'rgba(246,198,74,0)'] },
+];
+/** the intro's last drawn moment (ms): the last star fades out */
+const FX_END = T.stars + 5 * 40 + 800;
 
-/** Sabers, flash, dust and stars, centred on (cx, cy). Drawn only while the intro runs. */
+/** interpolate with the ends clamped (a worklet) */
+function lerpTo(x: number, xs: number[], ys: number[]) {
+  'worklet';
+  if (x <= xs[0]) return ys[0];
+  for (let i = 1; i < xs.length; i++) {
+    if (x <= xs[i]) return ys[i - 1] + ((ys[i] - ys[i - 1]) * (x - xs[i - 1])) / (xs[i] - xs[i - 1]);
+  }
+  return ys[ys.length - 1];
+}
+
+/**
+ * Sabers, flash, dust and stars, centred on (cx, cy), drawn while the intro runs. Since 2026-12-13 (Yazan: the start
+ * stuttered) it is one Skia picture made on the UI thread each frame from one clock, instead of 22 animated views and
+ * SVGs that had to be built as the app opened. Same times, shapes and colours as before (T, EASE).
+ */
 export function IntroFx({ k, cx, cy, run }: { k: number; cx: number; cy: number; run: boolean }) {
-  const sa = useProgress(run, T.saberA, T.saberDur);
-  const sb = useProgress(run, T.saberB, T.saberDur);
-  const fl = useProgress(run, T.hit, 520, Easing.linear);
   // fixed "random" dust so every start looks the same
   const puffs = useMemo<PuffSpec[]>(() => {
     const rnd = mulberry(7);
@@ -178,19 +97,120 @@ export function IntroFx({ k, cx, cy, run }: { k: number; cx: number; cy: number;
       return { r: 10 + rnd() * 12, x0, y0, x1: x0 * 1.3, y1: y0 * 1.15, x2: Math.cos(ang) * dist * 1.4, y2: Math.sin(ang) * dist * 0.6 + 90, dur: 700 + rnd() * 200 };
     });
   }, []);
+  // everything Skia needs, made once (the frame only moves and fades it)
+  const kit = useMemo(() => {
+    const blade = Skia.XYWHRect(-310 * k, -7 * k, 620 * k, 14 * k);
+    const sabers = SABERS.map((sb) => ({
+      ...sb,
+      shader: Skia.Shader.MakeLinearGradient(vec(-310 * k, 0), vec(310 * k, 0), sb.colors.map((c) => Skia.Color(c)), [0, 0.3, 0.5, 0.7, 1], TileMode.Clamp),
+      glowColor: Skia.Color(sb.glow),
+    }));
+    const flash = Skia.Shader.MakeRadialGradient(vec(0, 0), 150 * k, ['#FFFBEF', 'rgba(255,232,170,0.9)', 'rgba(255,214,140,0)'].map((c) => Skia.Color(c)), [0, 0.25, 0.65], TileMode.Clamp);
+    const star = Skia.Path.MakeFromSVGString(STAR) as SkPath;
+    const glow = Skia.MaskFilter.MakeBlur(BlurStyle.Normal, 9 * k, true);
+    return { blade, rr: Skia.RRectXY(blade, 7 * k, 7 * k), glowRR: Skia.RRectXY(Skia.XYWHRect(-316 * k, -13 * k, 632 * k, 26 * k), 13 * k, 13 * k), sabers, flash, star, glow, dust: Skia.Color('#F3DFC0'), dustShade: Skia.Color('rgba(180,130,80,0.18)'), starColor: Skia.Color('#5A3420') };
+  }, [k]);
+  const empty = useMemo(() => { const r = Skia.PictureRecorder(); r.beginRecording(Skia.XYWHRect(0, 0, 1, 1)); return r.finishRecordingAsPicture(); }, []);
+  const pic = useSharedValue<SkPicture>(empty);
+  const clock = useSharedValue(-1);
+  const easeOut = useMemo(() => Easing.bezierFn(0.2, 0.8, 0.2, 1), []);
+  useEffect(() => { if (run) clock.value = 0; }, [run]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFrameCallback((fi) => {
+    'worklet';
+    if (clock.value < 0 || clock.value > FX_END + 50) return;
+    clock.value += fi.timeSincePreviousFrame ?? 16;
+    const t = clock.value;
+    // progress 0..1 of a part that starts at `at` and lasts `dur`
+    const prog = (at: number, dur: number, ease: boolean) => { const x = Math.max(0, Math.min(1, (t - at) / dur)); return ease ? easeOut(x) : x; };
+    const rec = Skia.PictureRecorder();
+    const c = rec.beginRecording(Skia.XYWHRect(0, 0, 4000, 4000));
+    const p = Skia.Paint();
+    p.setAntiAlias(true);
+    c.translate(cx, cy);
+    // the two sabers slash in, glowing
+    for (const sb of kit.sabers) {
+      const v = prog(sb.at, T.saberDur, true);
+      if (v <= 0 || v >= 1) continue;
+      const a = lerpTo(v, [0, 0.55, 1], [0, 1, 1]);
+      const op = lerpTo(v, [0, 0.8, 1], [1, 1, 0]);
+      c.save();
+      c.rotate(sb.rot, 0, 0);
+      c.translate((a - 1) * 520 * k, 0);
+      c.scale(lerpTo(v, [0, 0.55, 0.8, 1], [0.3, 1, 1, 1.1]), 1);
+      p.setShader(null);
+      p.setMaskFilter(kit.glow);
+      p.setColor(sb.glowColor);
+      p.setAlphaf(0.55 * op);
+      c.drawRRect(kit.glowRR, p);
+      p.setMaskFilter(null);
+      p.setColor(Skia.Color('#FFFFFF'));
+      p.setAlphaf(op);
+      p.setShader(sb.shader);
+      c.drawRRect(kit.rr, p);
+      c.restore();
+    }
+    p.setShader(null);
+    p.setAlphaf(1);
+    // the flash where they cross
+    const fl = prog(T.hit, 520, false);
+    if (fl > 0 && fl < 1) {
+      c.save();
+      c.scale(lerpTo(fl, [0, 0.25, 1], [0.2, 1, 2.6]), lerpTo(fl, [0, 0.25, 1], [0.2, 1, 2.6]));
+      p.setShader(kit.flash);
+      p.setAlphaf(lerpTo(fl, [0, 0.25, 1], [0, 1, 0]));
+      c.drawCircle(0, 0, 150 * k, p);
+      c.restore();
+      p.setShader(null);
+    }
+    // dust puffs (a soft shade on their lower right, like the old inset shadow)
+    for (const s of puffs) {
+      const v = prog(T.dust, s.dur, true);
+      if (v <= 0 || v >= 1) continue;
+      const x = lerpTo(v, [0, 0.3, 1], [s.x0, s.x1, s.x2]) * k;
+      const y = lerpTo(v, [0, 0.3, 1], [s.y0, s.y1, s.y2]) * k;
+      const r = s.r * k * lerpTo(v, [0, 0.3, 1], [0.3, 1, 1.4]);
+      const op = lerpTo(v, [0, 0.3, 1], [0, 1, 0]);
+      p.setColor(kit.dust);
+      p.setAlphaf(op);
+      c.drawCircle(x, y, r, p);
+      p.setColor(kit.dustShade);
+      p.setAlphaf(0.18 * op);
+      c.save();
+      c.clipPath(circlePath(x, y, r), ClipOp.Intersect, true);
+      c.drawCircle(x + 3 * k, y + 4 * k, r, p);
+      c.restore();
+    }
+    // little stars burst out
+    for (let i = 0; i < STARS.length; i++) {
+      const [sx, sy] = STARS[i];
+      const v = prog(T.stars + i * 40, 800, true);
+      if (v <= 0 || v >= 1) continue;
+      const d = 22 * k;
+      const sc = lerpTo(v, [0, 0.45, 1], [0, 1.1, 0.4]);
+      c.save();
+      c.translate(lerpTo(v, [0, 0.45, 1], [sx * 0.5, sx, sx * 1.15]) * k, lerpTo(v, [0, 0.45, 1], [sy * 0.5, sy, sy * 1.15]) * k);
+      c.rotate(lerpTo(v, [0, 0.45, 1], [0, 90, 160]), 0, 0);
+      c.scale((sc * d) / 24, (sc * d) / 24);
+      c.translate(-12, -12);
+      p.setColor(kit.starColor);
+      p.setAlphaf(lerpTo(v, [0, 0.45, 1], [0, 1, 0]));
+      c.drawPath(kit.star, p);
+      c.restore();
+    }
+    pic.value = rec.finishRecordingAsPicture();
+  });
   return (
-    <View pointerEvents="none" style={{ position: 'absolute', left: cx, top: cy, width: 0, height: 0, zIndex: 15 }}>
-      <Saber k={k} rot={45} p={sa} glow="rgba(242,120,111,0.55)" colors={['rgba(244,138,126,0)', '#F48A7E', '#FFE9E2', '#F48A7E', 'rgba(244,138,126,0)']} />
-      <Saber k={k} rot={-45} p={sb} glow="rgba(246,198,74,0.55)" colors={['rgba(246,198,74,0)', '#F6C64A', '#FFF6D8', '#F6C64A', 'rgba(246,198,74,0)']} />
-      <Flash k={k} p={fl} />
-      {puffs.map((s, i) => (
-        <Puff key={i} k={k} s={s} run={run} />
-      ))}
-      {STARS.map(([x, y], i) => (
-        <Star key={i} k={k} x={x} y={y} delay={T.stars + i * 40} run={run} />
-      ))}
-    </View>
+    <Canvas pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: 15 }}>
+      <Picture picture={pic} />
+    </Canvas>
   );
+}
+
+function circlePath(x: number, y: number, r: number) {
+  'worklet';
+  const path = Skia.Path.Make();
+  path.addCircle(x, y, r);
+  return path;
 }
 
 function mulberry(a: number) {
