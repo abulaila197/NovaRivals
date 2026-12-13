@@ -1,9 +1,10 @@
 import type { CharId } from '@/features/characters/data';
 import type { EffectId } from '@/features/rivals/effects';
-import { droneX, hash, platX, rng, Tower, type Drone, type Plat, type PlatKind } from './tower';
-import { BO, BO0, DR, DR0, emptyPack, resetPack, F_LAND, F_SPRING, F_TAPE, F_VISOR, NBO, ND, NPA, NPL, PA, PA0, PCOL, PL, PL0, SK, STAR } from './pack';
+import { droneX, hash, platX, rng, Tower, type Drone, type Laser, type Plat, type PlatKind, type Ring } from './tower';
+import { BO, BO0, DR, DR0, LA, LA0, ME, ME0, NLA, NME, NRI, RI, RI0, WI0, emptyPack, resetPack, F_LAND, F_SPRING, F_TAPE, F_VISOR, NBO, ND, NPA, NPL, PA, PA0, PCOL, PL, PL0, SK, STAR } from './pack';
 import {
   ACCEL, BOOTS_BOUNCES, BOOTS_X, clamp, COMBO_MIN, COMBO_S, DECEL, DRONE_R, FALL_BACK, FL, FOLLOW, G, HALF, HERO_K, INNER_L, INNER_R, JETPACK_FLOORS, JETPACK_S,
+  LASER_ON, LASER_T, METEOR_R, METEOR_VY, METEOR_WARN, meteorGap, RING_JUMP, RING_R, WIND_ACC,
   JUMP, JUMP_RUN, MAX_VX, LAND_HOLD, DRAG_GAIN, DRAG_MAX, DRAG_FOLLOW, METER_FULL, rise, SAFE_S, SPRING_JUMP, STOMP_JUMP, WALL_KEEP, BIG_JUMP_FLOORS, dFree, THEME_EVERY, OPENS_FREE, OPENS_MATCH,
 } from './tune';
 
@@ -43,7 +44,9 @@ export type EngineEvent =
   | { type: 'helper'; id: 'spring' | 'jetpack' | 'shield' }
   | { type: 'goal' }
   /** a new kind of thing came into view (the play screen shows its tip) */
-  | { type: 'seen'; what: 'spring' | 'break' | 'once' | 'move' | 'gap' | 'drone' }
+  | { type: 'seen'; what: Seen }
+  /** Free play's new things: a boost ring, a laser or a meteor hit you */
+  | { type: 'ring' } | { type: 'zap' } | { type: 'meteor' }
   | { type: 'pop'; key: string; n?: number; x: number; y: number; tone: Tone; big?: boolean };
 
 
@@ -90,6 +93,17 @@ export function autoDir(e: Engine): number {
   const want = clamp((best.cx - e.x) / Math.max(0.1, best.t * 0.6), -MAX_VX, MAX_VX);
   if (Math.abs(want - e.vx) < 40) return 0;
   return want > e.vx ? 1 : -1;
+}
+
+export type Seen = 'spring' | 'break' | 'once' | 'move' | 'gap' | 'drone' | 'ring' | 'laser' | 'wind' | 'meteor';
+/** a falling meteor: x, y, when its warning ends (it falls from then) */
+type Meteor = { x: number; y: number; fallAt: number };
+
+/** a laser gate burns now (platform clock, so Time Freeze stops it too) */
+export function laserOn(l: Laser, pt: number) {
+  'worklet';
+  const q = (((pt + l.ph) % LASER_T) + LASER_T) % LASER_T;
+  return q < LASER_ON;
 }
 
 type Lift = { kind: PowerId | 'jetpack'; until: number; vy: number; from: number };
@@ -153,6 +167,8 @@ export class Engine {
   extras: Plat[] = [];
   taped = new Set<number>();
   bolts: { x: number; y: number; vy: number; born: number }[] = [];
+  meteors: Meteor[] = [];
+  meteorNext = -1;
   boltNext = 0;
   parts: Part[] = [];
   events: EngineEvent[] = [];
@@ -445,6 +461,8 @@ export class Engine {
       }
     }
 
+    this.newThings(dt, jumpX);
+
     // Sprocket's bolt rain
     if (this.hexIs('boltRain') && this.t >= this.boltNext) {
       this.boltNext = this.t + 0.5;
@@ -483,6 +501,55 @@ export class Engine {
     for (const p of this.parts) { p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy -= 600 * dt; }
     if (this.parts.length > NPA) this.parts.splice(0, this.parts.length - NPA);
     this.parts = this.parts.filter((p) => p.age < p.life);
+  }
+
+  /** a hit from a laser or a meteor: like a drone's side touch (the shield takes it) */
+  private hit(type: 'zap' | 'meteor', from: number) {
+    if (this.lift || this.t <= this.knockUntil || this.t <= this.safeUntil) return false;
+    if (this.shield) { this.shield = false; this.events.push({ type: 'saved' }); this.burst(this.x, this.y + 30, '#BFE6FF', 14); return true; }
+    this.knockUntil = this.t + 0.55;
+    this.vx = -Math.sign(from - this.x || 1) * 220;
+    this.vy = Math.min(this.vy, -320);
+    this.events.push({ type });
+    this.burst(this.x, this.y + 30 * HERO_K, type === 'zap' ? '#FF7AD9' : '#FF7A2E', 12);
+    return true;
+  }
+
+  /** Free play's new things (Yazan 2026-12-13): boost rings, laser gates, wind bands, falling meteors */
+  private newThings(dt: number, jumpX: number) {
+    const mid = this.y + 30 * HERO_K;
+    const f = Math.floor(this.y / FL);
+    for (let i = f - 1; i <= f + 1; i++) {
+      const rg = this.tower.ring(i);
+      if (rg && rg.used < 0 && Math.abs(rg.x - this.x) < RING_R + 6 && Math.abs(rg.y - mid) < RING_R + 10) {
+        rg.used = this.t;
+        this.holdUntil = -1;
+        this.vy = Math.max(this.vy, RING_JUMP * jumpX);
+        this.launch(this.gravity());
+        this.events.push({ type: 'ring' });
+        this.addMeter(2);
+        this.burst(rg.x, rg.y, '#FFE45C', 14);
+      }
+      const lz = this.tower.laser(i);
+      if (lz && laserOn(lz, this.pt) && this.x + HALF > lz.x0 && this.x - HALF < lz.x1 && Math.abs(lz.y - mid) < 30 * HERO_K) this.hit('zap', this.x - this.vx);
+    }
+    const w = this.tower.wind(f);
+    if (w && !this.lift) this.vx += w.dir * WIND_ACC * dt;
+    // meteors: once open, one every few seconds over where you are heading; a mark shows first, then it drops
+    if (this.best >= this.tower.opens.meteor) {
+      if (this.meteorNext < 0) this.meteorNext = this.t + 2;
+      if (this.t >= this.meteorNext && this.t > this.safeUntil) {
+        this.meteorNext = this.t + meteorGap(this.D(this.best)) * (0.8 + this.rand() * 0.4);
+        const x = clamp(this.x + this.vx * 0.6 + (this.rand() - 0.5) * 140, INNER_L + METEOR_R + 4, INNER_R - METEOR_R - 4);
+        this.meteors.push({ x, y: this.cam + this.vh + 40, fallAt: this.t + METEOR_WARN });
+      }
+    }
+    for (const m of this.meteors) {
+      if (this.t < m.fallAt) { m.y = this.cam + this.vh + 40; continue; }
+      m.y += METEOR_VY * dt;
+      if (Math.abs(m.x - this.x) < METEOR_R + HALF - 2 && Math.abs(m.y - mid) < METEOR_R + 26 * HERO_K && this.hit('meteor', m.x)) m.y = -1e6;
+    }
+    if (this.meteors.length) this.meteors = this.meteors.filter((m) => m.y > this.cam - 80);
   }
 
   visibleDrones() { return this.dronesNear(); }
@@ -601,6 +668,8 @@ export class Engine {
     this.vy = JUMP;
     this.vx = 0;
     this.lift = null;
+    this.meteors = [];
+    this.meteorNext = this.t + 3;
     this.lastFloor = f;
     this.cam = y - this.vh * 0.2;
     this.safeUntil = this.t + SAFE_S;
@@ -620,7 +689,7 @@ export class Engine {
 
   drain() { const e = this.events; this.events = []; return e; }
   private seenKinds = new Set<string>();
-  private see(what: 'spring' | 'break' | 'once' | 'move' | 'gap' | 'drone') { if (!this.seenKinds.has(what)) { this.seenKinds.add(what); this.events.push({ type: 'seen', what }); } }
+  private see(what: Seen) { if (!this.seenKinds.has(what)) { this.seenKinds.add(what); this.events.push({ type: 'seen', what }); } }
 
   /**
    * The numbers the renderer reads this frame (pack.ts), with speeds; `t0` = the UI clock time the state stands at.
@@ -680,6 +749,35 @@ export class Engine {
       o[j + 1] = d.y + Math.sin(this.t * 5 + d.id) * 4 - (dead > 0 ? 300 * dead * dead : 0);
       o[j + 2] = dead >= 0 ? Math.max(0, 1 - dead * 1.6) : 1;
       o[j + 3] = frozen || dead >= 0 ? 0 : (droneX(d, this.pt + 0.01) - dx) / 0.01;
+    }
+    // Free play's new things
+    const f0 = Math.floor(lo / FL), f1 = Math.floor(hi / FL);
+    let ri = 0, li = 0;
+    for (let fl = f0; fl <= f1; fl++) {
+      const rg: Ring | undefined = this.tower.ring(fl);
+      if (rg && ri < NRI) {
+        const used = rg.used >= 0 ? this.t - rg.used : -1;
+        if (used < 0.5) {
+          const j = RI0 + ri++ * RI;
+          o[j] = rg.x; o[j + 1] = rg.y; o[j + 2] = used >= 0 ? 1 - used * 2 : 1; o[j + 3] = used >= 0 ? used * 2 : 0;
+          if (used < 0 && inView(rg.y)) this.see('ring');
+        }
+      }
+      const lz: Laser | undefined = this.tower.laser(fl);
+      if (lz && li < NLA) {
+        const j = LA0 + li++ * LA;
+        const q = (((this.pt + lz.ph) % LASER_T) + LASER_T) % LASER_T;
+        o[j] = lz.x0; o[j + 1] = lz.x1; o[j + 2] = lz.y; o[j + 3] = q < LASER_ON ? 1 : 0; o[j + 4] = q > LASER_T - 0.5 ? (q - (LASER_T - 0.5)) / 0.5 : 0;
+        if (inView(lz.y)) this.see('laser');
+      }
+    }
+    const wn = this.tower.wind(Math.floor((this.cam + this.vh * 0.5) / FL)) ?? this.tower.wind(Math.floor(this.y / FL));
+    if (wn) { o[WI0] = wn.f0 * FL; o[WI0 + 1] = (wn.f1 + 1) * FL; o[WI0 + 2] = wn.dir; if (inView(wn.f0 * FL) || inView(this.y)) this.see('wind'); }
+    for (let i = 0; i < NME && i < this.meteors.length; i++) {
+      const m = this.meteors[i];
+      const j = ME0 + i * ME;
+      o[j] = m.x; o[j + 1] = m.y; o[j + 2] = this.t < m.fallAt ? 0 : METEOR_VY; o[j + 3] = this.t < m.fallAt ? (m.fallAt - this.t) / METEOR_WARN : 0; o[j + 4] = 1;
+      this.see('meteor');
     }
     const bs = this.bolts.slice(-NBO);
     for (let i = 0; i < bs.length; i++) { const j = BO0 + i * BO; o[j] = bs[i].x; o[j + 1] = bs[i].y; o[j + 2] = 1; }

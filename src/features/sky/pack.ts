@@ -61,7 +61,22 @@ export const BO0 = DR0 + ND * DR;
 /** particles: x, y, vx, vy, r, age, life, colour */
 export const PA = 8;
 export const PA0 = BO0 + NBO * BO;
-export const PACK_N = PA0 + NPA * PA;
+/** Free play's new things (Yazan 2026-12-13). Rings: x, y, alpha, burst (0..1 after you flew through) */
+export const NRI = 4;
+export const RI = 4;
+export const RI0 = PA0 + NPA * PA;
+/** laser gates: x0, x1, y, on (1 = burning, 0 = off), charge (0..1 in the last half second before it burns) */
+export const NLA = 3;
+export const LA = 5;
+export const LA0 = RI0 + NRI * RI;
+/** wind: band bottom y, band top y, dir (0 = none) */
+export const WI = 3;
+export const WI0 = LA0 + NLA * LA;
+/** falling meteors: x, y, y speed, warning (0..1 while the mark shows, 0 once it falls), on */
+export const NME = 3;
+export const ME = 5;
+export const ME0 = WI0 + WI;
+export const PACK_N = ME0 + NME * ME;
 
 /** particle colours (by number) */
 /** particle colours (an index + STAR = the same colour drawn as a spinning star) */

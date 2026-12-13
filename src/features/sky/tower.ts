@@ -1,4 +1,4 @@
-import { DRONE_R, droneGap, FL, gapP, INNER_L, INNER_R, KINDS, numberFloorW, OPENS_MATCH, platW, clamp, type Opens } from './tune';
+import { DRONE_R, droneGap, FL, gapP, INNER_L, INNER_R, KINDS, laserEvery, numberFloorW, OPENS_MATCH, platW, RING_R, ringP, WIND_EVERY, WIND_FLOORS, clamp, type Opens } from './tune';
 
 /**
  * A Sky Tower tower: the same seed always builds the same platforms, floor by floor, so you and the rival climb the
@@ -25,6 +25,12 @@ export type Plat = {
   until?: number;
 };
 export type Drone = { id: number; floor: number; y: number; x0: number; amp: number; spd: number; ph: number; dead: number };
+/** a boost ring (middle x, y); used = when you flew through it */
+export type Ring = { id: number; floor: number; x: number; y: number; used: number };
+/** a laser gate: the beam runs from x0 to x1 at height y; it is on for LASER_ON of every LASER_T seconds from ph */
+export type Laser = { id: number; floor: number; x0: number; x1: number; y: number; ph: number };
+/** a wind band: floors f0..f1, pushing to dir (-1 left, 1 right) */
+export type Wind = { f0: number; f1: number; dir: number };
 
 export function hash(a: number, b: number) {
   'worklet';
@@ -49,6 +55,9 @@ export class Tower {
   __workletClass = true;
   floors = new Map<number, Plat[]>();
   drones = new Map<number, Drone>();
+  rings = new Map<number, Ring>();
+  lasers = new Map<number, Laser>();
+  winds = new Map<number, Wind>();
   /** x middle of the standable platform of each floor (to keep the next one reachable), and planned gaps */
   private mid = new Map<number, number>();
   private gap = new Map<number, boolean>();
@@ -69,6 +78,10 @@ export class Tower {
     return this.build(i);
   }
   drone(i: number) { this.floor(i); return this.drones.get(i); }
+  ring(i: number) { this.floor(i); return this.rings.get(i); }
+  laser(i: number) { this.floor(i); return this.lasers.get(i); }
+  /** the wind band floor i is in (bands start every WIND_EVERY floors once open) */
+  wind(i: number) { const b = Math.floor(i / WIND_EVERY) * WIND_EVERY; this.floor(b); const w = this.winds.get(b); return w && i >= w.f0 && i <= w.f1 ? w : undefined; }
 
   private build(i: number): Plat[] {
     const r = rng(hash(this.seed, i));
@@ -143,6 +156,24 @@ export class Tower {
     if (i >= this.opens.drone && i % droneGap(D) === 0 && i % 10 !== 0) {
       const amp = (span - DRONE_R * 2) / 2 - 6;
       this.drones.set(i, { id: this.nextId++, floor: i, y: i * FL + FL * 0.55, x0: (INNER_L + INNER_R) / 2, amp, spd: 0.9 + D * 0.9, ph: r() * 6.283, dead: -1 });
+    }
+    // the new things of Free play (Yazan 2026-12-13): never on a number floor, the goal floor or next to an empty floor
+    const quiet = i % 10 === 0 || i === this.goal || (this.gap.get(i) ?? false) || (this.gap.get(i - 1) ?? false);
+    if (i >= this.opens.ring && !quiet && i % 4 === 2 && r() < ringP(D)) {
+      // a little off the line to the next plank, so it is a choice to steer for it
+      const m = this.mid.get(i) ?? (INNER_L + INNER_R) / 2;
+      const x = clamp(m + (r() - 0.5) * 180, INNER_L + RING_R + 8, INNER_R - RING_R - 8);
+      this.rings.set(i, { id: this.nextId++, floor: i, x, y: i * FL + FL * 0.55, used: -1 });
+    }
+    if (i >= this.opens.laser && !quiet && i % 10 === 5 && i % laserEvery(D) === 5 % laserEvery(D)) {
+      // from one wall across 55-70 % of the tower: the far side is always open
+      const len = (INNER_R - INNER_L) * (0.55 + r() * 0.15);
+      const left = r() < 0.5;
+      this.lasers.set(i, { id: this.nextId++, floor: i, x0: left ? INNER_L : INNER_R - len, x1: left ? INNER_L + len : INNER_R, y: i * FL + FL * 0.6, ph: r() * 2.6 });
+    }
+    if (i >= this.opens.wind && i % WIND_EVERY === 0) {
+      const f0 = i + 3 + Math.floor(r() * 10);
+      this.winds.set(i, { f0, f1: f0 + WIND_FLOORS - 1, dir: r() < 0.5 ? -1 : 1 });
     }
     this.floors.set(i, out);
     this.built = Math.max(this.built, i);

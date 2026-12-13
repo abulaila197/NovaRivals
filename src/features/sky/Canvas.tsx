@@ -7,7 +7,7 @@ import { mirrorOf, skyEngine, type SkyMirror } from './host';
 import type { CharId } from '@/features/characters/data';
 import { gearPath, SPLAT } from '@/features/rivals/fxDraw';
 import { GEAR, PAINT } from '@/features/rivals/stays';
-import { BO, BO0, DR, DR0, F_LAND, F_SPRING, F_TAPE, F_VISOR, NBO, ND, NPA, NPL, PA, PA0, PCOL, PL, PL0, SK, STAR } from './pack';
+import { LA, LA0, ME, ME0, NLA, NME, NRI, RI, RI0, WI0, BO, BO0, DR, DR0, F_LAND, F_SPRING, F_TAPE, F_VISOR, NBO, ND, NPA, NPL, PA, PA0, PCOL, PL, PL0, SK, STAR } from './pack';
 import { drawPower, powerShapes, type PowerShapes } from './powerFx';
 import { THEMES, themeAt, themeColor } from './themes';
 import { FOLLOW, HALF, HERO_H, INNER_L, INNER_R, WALL, WORLD_W } from './tune';
@@ -404,6 +404,137 @@ function drawPlanks(c: SkCanvas, sh: Shapes, v: SkyView, o: number[], looks: Sky
 }
 
 
+/**
+ * Free play's new things (Yazan 2026-12-13), drawn flat like the planks: gold boost rings, laser gates (a red beam
+ * from a wall box that blinks, a soft glow while it charges), wind bands (white streaks drifting with the wind).
+ */
+function drawNewThings(c: SkCanvas, v: SkyView, o: number[], n: Now) {
+  'worklet';
+  const { W, H, sc, offX } = v;
+  const sy = (wy: number) => H - (wy - n.cam) * sc;
+  const p = Skia.Paint();
+  p.setAntiAlias(true);
+  const st = Skia.Paint();
+  st.setAntiAlias(true);
+  st.setStyle(1);
+  // wind: streaks across the band, moving the wind's way
+  if (o[WI0 + 2]) {
+    const y0 = sy(o[WI0 + 1]), y1 = sy(o[WI0]);
+    const dir = o[WI0 + 2];
+    col(p, '#DDEBFF', 0.16);
+    c.drawRect(Skia.XYWHRect(0, y0, W, y1 - y0), p);
+    st.setStrokeWidth(2.2 * sc);
+    st.setStrokeCap(1);
+    for (let i = 0; i < 14; i++) {
+      const yy = y0 + ((i + 0.5) / 14) * (y1 - y0);
+      const len = (40 + (i % 3) * 18) * sc;
+      const speed = (160 + (i % 4) * 40) * sc;
+      const x = ((((n.t * speed * dir + i * 97 * sc) % (W + len)) + (W + len)) % (W + len)) - len;
+      col(st, '#FFFFFF', 0.8);
+      c.drawLine(x, yy, x + len, yy, st);
+    }
+  }
+  // rings: a gold hoop with a white inner line; it swells and fades once you fly through
+  for (let i = 0; i < NRI; i++) {
+    const j = RI0 + i * RI;
+    if (o[j + 2] <= 0.003) continue;
+    const x = offX + o[j] * sc, y = sy(o[j + 1]);
+    const r = (24 + o[j + 3] * 16 + Math.sin(n.t * 4 + i) * 1.5) * sc;
+    const a = o[j + 2];
+    st.setStrokeWidth(7 * sc);
+    col(st, '#F5B62E', a);
+    c.drawCircle(x, y, r, st);
+    st.setStrokeWidth(2.4 * sc);
+    col(st, '#FFF3C2', a);
+    c.drawCircle(x, y, r - 1.2 * sc, st);
+    st.setStrokeWidth(1.6 * sc);
+    col(st, BROWN, 0.55 * a);
+    c.drawCircle(x, y, r + 3.8 * sc, st);
+    // an up arrow inside
+    col(p, '#F5B62E', 0.85 * a);
+    const ap = Skia.Path.Make();
+    ap.moveTo(x, y - 10 * sc); ap.lineTo(x + 8 * sc, y); ap.lineTo(x + 3 * sc, y); ap.lineTo(x + 3 * sc, y + 9 * sc); ap.lineTo(x - 3 * sc, y + 9 * sc); ap.lineTo(x - 3 * sc, y); ap.lineTo(x - 8 * sc, y); ap.close();
+    c.drawPath(ap, p);
+  }
+  // laser gates
+  for (let i = 0; i < NLA; i++) {
+    const j = LA0 + i * LA;
+    if (o[j + 1] <= o[j]) continue;
+    const x0 = offX + o[j] * sc, x1 = offX + o[j + 1] * sc, y = sy(o[j + 2]);
+    const on = o[j + 3] > 0;
+    const charge = o[j + 4];
+    // the emitter box on the wall side
+    const fromLeft = o[j] < 100;
+    const bx = fromLeft ? x0 - 2 * sc : x1 - 14 * sc;
+    col(p, '#5B6478');
+    c.drawRRect(rr(bx, y - 9 * sc, 16 * sc, 18 * sc, 4 * sc), p);
+    col(p, on ? '#FF4D6D' : charge > 0 ? '#FF9DB0' : '#8A93A8');
+    c.drawCircle(bx + 8 * sc, y, 4 * sc, p);
+    // the far end: a small cap
+    const ex = fromLeft ? x1 : x0;
+    col(p, '#5B6478');
+    c.drawCircle(ex, y, 4 * sc, p);
+    if (on) {
+      const fl = 0.85 + 0.15 * Math.sin(n.t * 40);
+      col(p, '#FF4D6D', 0.28 * fl);
+      c.drawRRect(rr(Math.min(x0, x1), y - 6 * sc, Math.abs(x1 - x0), 12 * sc, 6 * sc), p);
+      col(p, '#FF4D6D', fl);
+      c.drawRRect(rr(Math.min(x0, x1), y - 2.5 * sc, Math.abs(x1 - x0), 5 * sc, 2.5 * sc), p);
+      col(p, '#FFFFFF', 0.9);
+      c.drawRRect(rr(Math.min(x0, x1), y - 1 * sc, Math.abs(x1 - x0), 2 * sc, 1 * sc), p);
+    } else {
+      // off: a faint dotted line shows where it will burn; it brightens just before
+      col(p, '#FF4D6D', 0.18 + charge * 0.5);
+      for (let x = Math.min(x0, x1) + 6 * sc; x < Math.max(x0, x1); x += 10 * sc) c.drawCircle(x, y, 1.6 * sc, p);
+    }
+  }
+}
+
+/** falling meteors: a warning mark at the top first, then the rock with a flame tail (front layer, over effects) */
+function drawMeteors(c: SkCanvas, v: SkyView, o: number[], n: Now) {
+  'worklet';
+  const { H, sc, offX } = v;
+  const sy = (wy: number) => H - (wy - n.cam) * sc;
+  const p = Skia.Paint();
+  p.setAntiAlias(true);
+  for (let i = 0; i < NME; i++) {
+    const j = ME0 + i * ME;
+    if (!o[j + 4]) continue;
+    const x = offX + o[j] * sc;
+    if (o[j + 3] > 0) {
+      // the warning: a red badge with "!" at the top of the screen, blinking
+      const blink = Math.floor(n.t * 8) % 2 ? 1 : 0.6;
+      // under the header and the score, so it is never hidden
+      const y = 150 * sc;
+      col(p, '#E5484D', blink);
+      const tp = Skia.Path.Make();
+      tp.moveTo(x, y - 14 * sc); tp.lineTo(x + 14 * sc, y + 11 * sc); tp.lineTo(x - 14 * sc, y + 11 * sc); tp.close();
+      c.drawPath(tp, p);
+      col(p, '#FFFFFF');
+      c.drawRRect(rr(x - 1.8 * sc, y - 5 * sc, 3.6 * sc, 9 * sc, 1.8 * sc), p);
+      c.drawCircle(x, y + 7 * sc, 2 * sc, p);
+      continue;
+    }
+    const y = sy(o[j + 1] + o[j + 2] * n.d);
+    // flame tail above it (it falls down)
+    for (let q = 0; q < 5; q++) {
+      col(p, q % 2 ? '#FFB23E' : '#FF7A2E', 0.75 - q * 0.13);
+      c.drawCircle(x + Math.sin(n.t * 20 + q) * 2 * sc, y - (12 + q * 9) * sc, (14 - q * 2.2) * sc, p);
+    }
+    col(p, '#7A4A2E');
+    c.drawCircle(x, y, 18 * sc, p);
+    col(p, '#5C3418');
+    c.drawCircle(x - 6 * sc, y - 3 * sc, 4.5 * sc, p);
+    c.drawCircle(x + 6 * sc, y + 5 * sc, 3.5 * sc, p);
+    const st = Skia.Paint();
+    st.setAntiAlias(true);
+    st.setStyle(1);
+    st.setStrokeWidth(2 * sc);
+    col(st, BROWN);
+    c.drawCircle(x, y, 18 * sc, st);
+  }
+}
+
 function drawHero(c: SkCanvas, sh: Shapes, v: SkyView, o: number[], n: Now, img: SkImage) {
   'worklet';
   const { H, sc, offX, ar } = v;
@@ -537,6 +668,7 @@ export function useSkyFrames(o: {
     p.setAntiAlias(true);
     drawSky(c, sh, v, n.cam);
     drawPlanks(c, sh, v, P, looks.value, n, font.value);
+    drawNewThings(c, v, P, n);
     // drones (Flow picture, Yazan 2026-12-06): they bob and drift; stomp them from above
     const dimg = imgs.drone;
     const dw = 66 * sc, dh = dw * (144 / 200);
@@ -559,6 +691,7 @@ export function useSkyFrames(o: {
     const f = rf.beginRecording(Skia.XYWHRect(0, 0, W, H));
     if (fxOn.value) drawHero(f, sh, v, P, n, hero);
     drawPower(f, P[SK.PW], false, pc, sh.power);
+    drawMeteors(f, v, P, n);
     const bp = Skia.Paint();
     bp.setAntiAlias(true);
     const bs = Skia.Paint();

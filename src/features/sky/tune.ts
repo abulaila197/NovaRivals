@@ -118,9 +118,40 @@ export const KINDS = {
  * moving 60, empty floors 80, drones 100. Match towers are short (40 to 200 floors) and start at their level's
  * difficulty, so they keep the earlier floors.
  */
-export type Opens = { spring: number; break: number; once: number; move: number; gap: number; drone: number };
-export const OPENS_FREE: Opens = { spring: 5, break: 20, once: 40, move: 60, gap: 80, drone: 100 };
-export const OPENS_MATCH: Opens = { spring: 5, break: 10, once: 15, move: 20, gap: 25, drone: 30 };
+export type Opens = { spring: number; break: number; once: number; move: number; gap: number; drone: number; ring: number; laser: number; wind: number; meteor: number };
+/**
+ * New things (Yazan 2026-12-13, Free play only): boost rings 40, laser gates 120, wind 160, falling meteors 220.
+ * Match towers keep the old set, so the rival times (profile.ts, the simulations) stay true.
+ */
+export const OPENS_FREE: Opens = { spring: 5, break: 20, once: 40, move: 60, gap: 80, drone: 100, ring: 40, laser: 120, wind: 160, meteor: 220 };
+export const OPENS_MATCH: Opens = { spring: 5, break: 10, once: 15, move: 20, gap: 25, drone: 30, ring: Infinity, laser: Infinity, wind: Infinity, meteor: Infinity };
+/** a boost ring: you fly through it and it throws you up (about 5 floors); one every few floors once open */
+export const RING_R = 24;
+export const RING_JUMP = 1850;
+export function ringP(D: number) {
+  'worklet';
+  return lerp(0.5, 0.3, D);
+}
+/** laser gates: a beam from one wall across part of the tower that blinks (on LASER_ON of every LASER_T seconds) */
+export const LASER_T = 2.6;
+export const LASER_ON = 1.2;
+/** a gate every so many floors once open (floors ending in 5) */
+export function laserEvery(D: number) {
+  'worklet';
+  return D < 0.6 ? 20 : 10;
+}
+/** wind: a band of floors where the wind pushes you sideways (units/s²); one band every WIND_EVERY floors */
+export const WIND_ACC = 620;
+export const WIND_EVERY = 30;
+export const WIND_FLOORS = 7;
+/** falling meteors: a warning mark first, then the rock drops; one every few seconds once open */
+export const METEOR_WARN = 0.9;
+export const METEOR_VY = -640;
+export const METEOR_R = 18;
+export function meteorGap(D: number) {
+  'worklet';
+  return lerp(5, 3, clamp(D - 0.5, 0, 1));
+}
 /** empty floors (no plank to stand on, jump over it): the chance, never two in a row */
 export function gapP(D: number) {
   'worklet';

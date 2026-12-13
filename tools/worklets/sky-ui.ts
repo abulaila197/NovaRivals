@@ -1,4 +1,5 @@
 import { Engine } from '@/features/sky/engine';
+import { LA0, ME0, RI0, WI0 } from '@/features/sky/pack';
 import { apply, drop, make, mirrorOf, skyEngine, type SkyCmd } from '@/features/sky/host';
 import { parseLook } from '@/features/sky/Canvas';
 
@@ -49,4 +50,28 @@ export function skyHostRun(seconds: number) {
   const best = skyEngine(901)!.best;
   drop(901);
   return { best, events, looks, gone: skyEngine(901) === null };
+}
+
+/** Free play's new things (2026-12-13): a climb from floor `from` on autopilot; counts rings, zaps, meteors and what the renderer got */
+export function skyNewRun(from: number, seconds: number) {
+  'worklet';
+  const e = new Engine(42, { kind: 'free' });
+  e.autopilot = true;
+  e.resize(760);
+  e.placeAt(from);
+  e.best = from;
+  const n: Record<string, number> = {};
+  let rings = 0, lasers = 0, wind = 0, meteors = 0;
+  for (let i = 0; i < seconds * 120; i++) {
+    e.step(1 / 120, true);
+    if (i % 2 === 0) {
+      const o = e.snap(i / 120);
+      for (let s = 0; s < 4; s++) if (o[RI0 + s * 4 + 2] > 0) rings++;
+      for (let s = 0; s < 3; s++) if (o[LA0 + s * 5 + 1] > 0) lasers++;
+      if (o[WI0 + 2]) wind++;
+      for (let s = 0; s < 3; s++) if (o[ME0 + s * 5 + 4]) meteors++;
+      for (const ev of e.drain()) { const k = ev.type === 'seen' ? `seen:${ev.what}` : ev.type; n[k] = (n[k] ?? 0) + 1; }
+    }
+  }
+  return { best: e.best, rings, lasers, wind, meteors, ring: n.ring ?? 0, zap: n.zap ?? 0, meteor: n.meteor ?? 0, fall: n.fall ?? 0, seen: Object.keys(n).filter((k) => k.startsWith('seen:')).join(',') };
 }
