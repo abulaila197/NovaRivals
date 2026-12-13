@@ -1,8 +1,15 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Component, type ReactNode } from 'react';
+import { Component, useEffect, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/AppText';
 import { leaveToGames } from './ui';
+import { holdGameRate } from '@/lib/frameRate';
+
+/** while a game is on screen, Android holds one steady refresh rate (lib/frameRate) */
+function SteadyRate() {
+  useEffect(() => holdGameRate(), []);
+  return null;
+}
 
 /**
  * A safety net around one game (Yazan 2026-12-13: two crashes between levels). If a board hits an error while it
@@ -26,7 +33,7 @@ export class GameGuard extends Component<Props, State> {
   render() {
     const { error, n } = this.state;
     // a new key after "Play again" starts the board from scratch
-    if (!error) return <View key={n} pointerEvents="box-none" style={StyleSheet.absoluteFill}>{this.props.children}</View>;
+    if (!error) return <View key={n} pointerEvents="box-none" style={StyleSheet.absoluteFill}><SteadyRate />{this.props.children}</View>;
     return (
       <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 50, backgroundColor: '#F3E5CC', alignItems: 'center', justifyContent: 'center', padding: 28 }}>
         <View style={{ width: '100%', maxWidth: 360, backgroundColor: '#FFF8EC', borderRadius: 22, padding: 20, gap: 12 }}>

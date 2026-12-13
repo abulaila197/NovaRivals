@@ -10,7 +10,8 @@ const HASH = '2a4d06f47002a591cdbb925d3ddfa28d043e94a0b5e0bf616920fff76c470685';
 const KEY = 'nr.admin.v1';
 export const ADMIN_TAPS = 7;
 
-export type AdminFlags = { open?: boolean; unlimited?: boolean; fps?: boolean };
+/** gameHz: refresh rate held on game screens (Android): 60 (default), 120, or 0 = the phone's own choice */
+export type AdminFlags = { open?: boolean; unlimited?: boolean; fps?: boolean; gameHz?: 0 | 60 | 120 };
 let flags: AdminFlags = {};
 const subs = new Set<(f: AdminFlags) => void>();
 AsyncStorage.getItem(KEY)

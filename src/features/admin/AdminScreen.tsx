@@ -15,6 +15,7 @@ import { checkNow, setTestFirst, updateInfo, type UpdateInfo } from '@/lib/updat
 import { C } from '@/theme/colors';
 import { useFrame } from '@/theme/scale';
 import * as A from './actions';
+import { supportedRates } from '@/lib/frameRate';
 import { adminFlags, onAdminFlags, setAdminFlags } from './gate';
 
 /**
@@ -45,6 +46,7 @@ function AdminPage() {
   const [upd, setUpd] = useState<UpdateInfo | null>(null);
   const [unlimited, setUnlimited] = useState(!!adminFlags().unlimited);
   const [fps, setFps] = useState(!!adminFlags().fps);
+  const [hz, setHz] = useState<0 | 60 | 120>(adminFlags().gameHz ?? 60);
   const [sure, setSure] = useState(false);
 
   const load = async () => {
@@ -119,6 +121,7 @@ function AdminPage() {
           </Row>
           <Row>
             <Btn tone={fps ? 'go' : 'plain'} label={fps ? 'Frame meter: ON' : 'Frame meter: OFF'} onPress={() => { setAdminFlags({ fps: !fps }); setFps(!fps); setNote('Top corner: frames per second of the game (UI) and of the app (JS), and the worst frame of the last second.'); }} />
+            <Btn tone="plain" label={`Game frame rate: ${hz ? `${hz} Hz` : 'phone default'}`} onPress={() => { const next = hz === 60 ? 120 : hz === 120 ? 0 : 60; setAdminFlags({ gameHz: next }); setHz(next); setNote(`Android only, from the next game you open. Screen rates here: ${supportedRates().join(', ') || 'unknown (needs build 1.0.2)'}.`); }} />
             <Btn tone={unlimited ? 'go' : 'plain'} label={unlimited ? 'Unlimited Sparks test: ON' : 'Unlimited Sparks test: OFF'} onPress={() => { setAdminFlags({ unlimited: !unlimited }); setUnlimited(!unlimited); setNote('Shows the Unlimited Sparks view on this phone. Nothing is bought.'); }} />
           </Row>
         </Card>
