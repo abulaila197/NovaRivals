@@ -142,6 +142,9 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
     if (!an) return;
     animRef.current = null;
     setAnim(null);
+    const q = queued.current;
+    queued.current = null;
+    if (q !== null) setTimeout(() => tapRef.current(q), 50); // after the new board has drawn (tap reads its state)
     const fills = isFull(an.after[an.b]) && !isFull(an.before[an.b]);
     if (fills) { play('pour'); buzz('medium'); cheers.good(); }
     commit(an.after);
@@ -164,7 +167,12 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
   }, [hearts]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------- tapping ----------
+  // a tap made while a pour is still running is kept (only the last one) and played when the pour ends, instead of being
+  // lost (Yazan 2026-12-13: some taps needed a second tap)
+  const queued = useRef<number | null>(null);
+  const tapRef = useRef<(i: number) => void>(() => {});
   const tap = (i: number) => {
+    if (animRef.current && !locked && !sheet && !solvedRef.current) { queued.current = i; return; }
     if (locked || sheet || solvedRef.current || animRef.current) return;
     const ts = tubesRef.current;
     if (selected === null) {
@@ -188,7 +196,9 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
     if (startPour(selected, i, { mine: true })) onAction?.({ kind: 'slide' });
   };
   // a rival effect (or anything that locks the board): the picked capsule goes back down
+  tapRef.current = tap;
   useEffect(() => { if (locked || sheet) setSelected(null); }, [locked, sheet]);
+  useEffect(() => { if (locked || sheet) queued.current = null; }, [locked, sheet]);
 
   // ---------- helpers ----------
   /** The next good pour from here: the made solution while you follow it, else a quick search. */

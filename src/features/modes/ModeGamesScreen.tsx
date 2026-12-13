@@ -30,7 +30,7 @@ export function ModeGamesScreen({ mode }: { mode: ListMode }) {
       <View style={s.root}>
         <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
         <TopBar k={k} title={t(mode)} band />
-        <ScrollView contentContainerStyle={{ paddingTop: top, paddingBottom: 40 * k, alignItems: 'center', gap: 18 * k }}>
+        <ScrollView decelerationRate="fast" contentContainerStyle={{ paddingTop: top, paddingBottom: 40 * k, alignItems: 'center', gap: 18 * k }}>
           <GameGrid>{GAME_LIST.map((g) => <ModeGame key={g.id} k={k} mode={mode} game={g} />)}</GameGrid>
         </ScrollView>
       </View>
