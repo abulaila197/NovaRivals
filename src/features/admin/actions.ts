@@ -58,7 +58,7 @@ export async function addHelpers(n: number) {
   await write('nr.wallet.v1', { ...w, helpers });
 }
 
-const PROGRESS_KEYS: Record<GameId, string> = { 'moon-camp': 'nr.moon.v1', 'star-links': 'nr.star.v1', 'fuel-up': 'nr.fuel.v1', 'meteor-slash': 'nr.slash.v1', 'crystal-rush': 'nr.crystal.v1', 'sky-tower': 'nr.sky.v1', 'power-grid': 'nr.grid.v1', 'crew-route': 'nr.route.v1' };
+const PROGRESS_KEYS: Record<GameId, string> = { 'moon-camp': 'nr.moon.v1', 'star-links': 'nr.star.v1', 'fuel-up': 'nr.fuel.v1', 'meteor-slash': 'nr.slash.v1', 'crystal-rush': 'nr.crystal.v1', 'sky-tower': 'nr.sky.v1', 'power-grid': 'nr.grid.v1', 'crew-route': 'nr.route.v1', 'jet-hop': 'nr.jet.v1' };
 export async function readLevel(game: GameId) {
   const s = await read<{ level?: number }>(PROGRESS_KEYS[game], {});
   return s.level ?? 0;

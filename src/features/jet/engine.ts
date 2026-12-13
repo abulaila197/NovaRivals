@@ -105,7 +105,7 @@ export class Engine {
   mirAt = -1;
 
   constructor(public seed: number, public opts: EngineOpts) {
-    this.goal = opts.kind === 'match' ? opts.goal : opts.kind === 'tutorial' ? 12 : Infinity;
+    this.goal = opts.kind === 'match' ? opts.goal : Infinity;
     this.course = new Course(seed, opts.kind === 'match' ? opts.start : 0);
     this.rand = rng(hash(seed, 5));
     for (let i = 0; i < NPA; i++) this.parts.push({ x: 0, y: 0, vx: 0, vy: 0, r: 0, age: 1, life: 0, c: 0 });
