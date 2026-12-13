@@ -716,8 +716,9 @@ export function draw(c: SkCanvas, K: Kit, v: JetView, e: Engine, imgs: JetImgs, 
 
   // ---------- full-screen effect layers ----------
   if (id === 'starryNight') {
+    // the purple layer covers the whole screen, not only the flying band (Yazan 2026-12-13)
     col(K.fill, '#9A6BFF', 0.12 * fk);
-    c.drawRect(Skia.XYWHRect(0, top, W, BAND_H * sc), K.fill);
+    c.drawRect(Skia.XYWHRect(0, 0, W, H), K.fill);
     K.line.setStrokeWidth(4 * sc);
     col(K.line, '#9A6BFF', 0.75 * fk);
     for (let i = 0; i < 5; i++) {
@@ -747,7 +748,8 @@ export function draw(c: SkCanvas, K: Kit, v: JetView, e: Engine, imgs: JetImgs, 
     K.thin.setStrokeWidth(1.5);
   }
   if (id === 'blackout') {
-    const rg = Skia.Shader.MakeRadialGradient({ x: hx, y: hy }, 150 * sc + 30, [Skia.Color('rgba(10,6,20,0)'), Skia.Color('rgba(10,6,20,0.96)')], [0.27, 1], 0);
+    // darker, with a smaller light around the hero: you can almost see nothing (Yazan 2026-12-13)
+    const rg = Skia.Shader.MakeRadialGradient({ x: hx, y: hy }, 112 * sc + 18, [Skia.Color('rgba(6,3,12,0)'), Skia.Color('rgba(6,3,12,0.995)')], [0.2, 1], 0);
     K.fill2.setShader(rg);
     K.fill2.setAlphaf(fk);
     c.drawRect(Skia.XYWHRect(0, 0, W, H), K.fill2);

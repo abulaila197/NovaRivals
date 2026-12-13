@@ -175,7 +175,7 @@ export class Engine {
       }
       this.hex.gs = [k + 1, k + 2, k + 3];
     }
-    if (id === 'snowDrift') for (let i = 0; i < 3; i++) { const q = c.gate(k + i); this.lift.push(clamp(q.cy + (i % 2 ? 75 : -75), 150, BAND_H - 150) - q.cy); this.liftAt.push(-1); }
+    if (id === 'snowDrift') for (let i = 0; i < 3; i++) { const q = c.gate(k + i); this.lift.push(clamp(q.cy + (i % 2 ? 92 : -92), 150, BAND_H - 150) - q.cy); this.liftAt.push(-1); }
     if (id === 'cautionTape') for (let i = 0; i < 3; i++) { this.spring.push(i % 2 ? 1 : -1); this.springAt.push(-1); }
     if (id === 'featherStorm') for (let i = 0; i < 3; i++) this.orbSide.push(i % 2 ? 1 : -1);
     if (id === 'underwater') for (let i = 0; i < 4; i++) this.vents.push(c.midX(c.gate(k + i)));
@@ -285,7 +285,7 @@ export class Engine {
     if (h && !h.ended) {
       for (let s = 0; s < h.gs.length; s++) {
         const sx = c.gate(h.gs[s]).x - this.dist;
-        if (h.id === 'snowDrift' && this.liftAt[s] < 0 && sx < HERO_X + 150) { this.liftAt[s] = this.t; if (!this.headless) this.puff(c.gate(h.gs[s]).x + GATE_W / 2, c.gate(h.gs[s]).cy, 1, 7, 160); }
+        if (h.id === 'snowDrift' && this.liftAt[s] < 0 && sx < HERO_X + 140) { this.liftAt[s] = this.t; if (!this.headless) this.puff(c.gate(h.gs[s]).x + GATE_W / 2, c.gate(h.gs[s]).cy, 1, 7, 160); }
         if (h.id === 'cautionTape' && this.springAt[s] < 0 && sx < HERO_X + 230) this.springAt[s] = this.t;
       }
     }
