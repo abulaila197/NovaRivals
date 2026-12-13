@@ -18,4 +18,4 @@ export const UNLIMITED_ENTITLEMENT = 'unlimited';
  * Crash reports (Sentry, free plan, Yazan 2026-12-13): the project's DSN. Empty = reports off. It is a public key
  * (it can only send reports), so it is fine in the app.
  */
-export const SENTRY_DSN = '';
+export const SENTRY_DSN = 'https://7acd854910261972663e3b75ee1594bd@o4512594081218560.ingest.de.sentry.io/4512594094784592';
