@@ -1,7 +1,7 @@
 /**
  * Crystal Rush move limits (Yazan 2026-12-02: move limit + 3 hearts). An average player (bot.ts) plays every Free play
- * board 7 times; the limit = the 80th percentile of its swaps x room by the board's tier (levels.ts tierOf: easy 1.4,
- * normal 1.2, hard 1.04; Yazan 2026-12-06: difficulty goes up and down). Match boards (difficulty 1..9) get one limit
+ * board 7 times; the limit = the 80th percentile of its swaps x room by the board's tier (levels.ts tierOf: easy 1.6,
+ * normal 1.4, hard 1.25, never under 15; Yazan 2026-12-13: more moves, the old 1.4 / 1.2 / 1.04 was too tight). Match boards (difficulty 1..9) get one limit
  * per difficulty from 40 boards each, normal and hard. Writes assets/levels/crystal-rush.json.
  * Run: esbuild this --bundle --platform=node, then node. PART=k/N plays only boards i % N == k into
  * /tmp/crystal-part-k.json (MERGE=N joins them; PART=match does the match limits).
@@ -66,8 +66,8 @@ for (let i = 0; i < LEVEL_COUNT && part !== 'match'; i++) {
     else { reseed[i] = keep.seed; scale[i] = keep.sc; r = keep.r; }
   }
   if (!r.done) fails.push(i);
-  const room = i < 10 ? 1.4 : [1.4, 1.2, 1.04][tierOf(i)];
-  moves[i] = Math.max(8, Math.ceil(r.p80 * room));
+  const room = i < 10 ? 1.6 : [1.6, 1.4, 1.25][tierOf(i)];
+  moves[i] = Math.max(15, Math.ceil(r.p80 * room));
   if (i % 50 === 0 || only) console.error('level', i, moves[i], 'reseed', reseed[i], 'scale', scale[i], r.runs.map((x) => x.moves).join(','));
 }
 const match: number[] = [0], matchHard: number[] = [0];
@@ -75,7 +75,7 @@ for (let m = 1; m <= 9 && !only && (!part || part === 'match'); m++) {
   for (const hard of [false, true]) {
     const all: number[] = [];
     for (let s = 0; s < 40; s++) { const b = new Board(matchSpec(m, hash(m * 1000 + 31, s + 7), hard)); all.push(playOut(b, 'average', s + 3, 150).moves); }
-    (hard ? matchHard : match).push(Math.max(hard ? match[m] : 0, Math.ceil(q(all, 0.85) * (hard ? 1.12 : 1.25))));
+    (hard ? matchHard : match).push(Math.max(hard ? match[m] : 0, Math.ceil(q(all, 0.85) * (hard ? 1.25 : 1.4))));
     console.error('match', m, hard ? 'hard' : '', (hard ? matchHard : match)[m], 'median', q(all, 0.5));
   }
 }

@@ -115,6 +115,9 @@ export function CrystalPlayArea(props: CrystalPlayProps) {
   const [meter, setMeter] = useState(meterFull ? need : 0);
   const solvedRef = useRef(false);
   const finale = useRef(false);
+  // the end-of-board bonus (moves left fire as rockets): the moves pill turns gold and says Bonus, so the count going
+  // down there is clearly not moves being used (Yazan 2026-12-13)
+  const [bonus, setBonus] = useState(false);
   const actionBusy = useRef(false);
   const pendingCheck = useRef<number | null>(null);
   const helps = useRef(0);
@@ -193,6 +196,7 @@ export function CrystalPlayArea(props: CrystalPlayProps) {
   };
   const runFinale = (n: number) => {
     finale.current = true;
+    setBonus(true);
     showToast(t('crFinale'), 1600);
     let i = 0;
     const step = () => {
@@ -424,8 +428,8 @@ export function CrystalPlayArea(props: CrystalPlayProps) {
         ))}</LiveView>
         <View style={{ flex: 1 }} />
         {freeMoves ? null : (
-          <View style={{ height: 42 * k, minWidth: 62 * k, borderRadius: 21 * k, backgroundColor: movesLeft > 0 ? C.brownDark : '#B8333C', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 * k }}>
-            <Text style={{ fontFamily: heavyFont, fontSize: (lang === 'ar' ? 10 : 9.5) * k, lineHeight: (lang === 'ar' ? 15 : 11) * k, color: '#FFE9B8', opacity: 0.85 }}>{t('crMoves')}</Text>
+          <View style={{ height: 42 * k, minWidth: 62 * k, borderRadius: 21 * k, backgroundColor: bonus ? '#E8A317' : movesLeft > 0 ? C.brownDark : '#B8333C', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 * k }}>
+            <Text style={{ fontFamily: heavyFont, fontSize: (lang === 'ar' ? 10 : 9.5) * k, lineHeight: (lang === 'ar' ? 15 : 11) * k, color: '#FFE9B8', opacity: 0.85 }}>{t(bonus ? 'crBonus' : 'crMoves')}</Text>
             <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 20 * k, lineHeight: 23 * k, color: '#FFE9B8' }}>{movesLeft}</Text>
           </View>
         )}
