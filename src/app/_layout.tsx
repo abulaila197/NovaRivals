@@ -25,9 +25,13 @@ import { FpsMeter } from '@/features/admin/FpsMeter';
 import { SparkleLayer } from '@/features/engine/Sparkles';
 import { ShopProvider } from '@/features/shop/store';
 import { initAds } from '@/lib/ads';
+import { initCrash } from '@/lib/crash';
 import { NoticeBar } from '@/features/notice/NoticeBar';
 import { LevelProvider } from '@/features/level/store';
 import { I18nProvider, useI18n } from '@/i18n';
+
+// crash reports first, so a crash while the app starts is caught too (lib/crash)
+initCrash();
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 SplashScreen.setOptions({ fade: false });

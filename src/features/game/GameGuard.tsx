@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/AppText';
 import { leaveToGames } from './ui';
 import { holdGameRate } from '@/lib/frameRate';
+import { reportError } from '@/lib/crash';
 
 /** while a game is on screen, Android holds one steady refresh rate (lib/frameRate) */
 function SteadyRate() {
@@ -29,6 +30,7 @@ export class GameGuard extends Component<Props, State> {
   componentDidCatch(error: Error, info: { componentStack?: string | null }) {
     const note = { game: this.props.game, at: new Date().toISOString(), msg: `${error.name}: ${error.message}`, stack: `${error.stack ?? ''}\n${info.componentStack ?? ''}`.slice(0, 4000) };
     AsyncStorage.setItem(LAST_ERROR_KEY, JSON.stringify(note)).catch(() => {});
+    reportError(error, `game:${this.props.game}`);
   }
   render() {
     const { error, n } = this.state;

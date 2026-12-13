@@ -92,7 +92,8 @@
           "color": "#E08A1E"
         }
       ],
-      "./plugins/withLevelPlay"
+      "./plugins/withLevelPlay",
+      "@sentry/react-native"
     ],
     "experiments": {
       "typedRoutes": false

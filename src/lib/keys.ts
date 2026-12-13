@@ -14,3 +14,8 @@ export const LEVELPLAY = {
 export const RC_KEYS = { android: 'goog_rYikgPDUamOnNGiBZGGdAxHTMZi', ios: 'appl_OnhqKVRJSknuLHjeumOVVXJqGHS' };
 /** RevenueCat entitlement that the Unlimited Sparks subscription grants */
 export const UNLIMITED_ENTITLEMENT = 'unlimited';
+/**
+ * Crash reports (Sentry, free plan, Yazan 2026-12-13): the project's DSN. Empty = reports off. It is a public key
+ * (it can only send reports), so it is fine in the app.
+ */
+export const SENTRY_DSN = '';
