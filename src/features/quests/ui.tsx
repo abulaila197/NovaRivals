@@ -28,7 +28,10 @@ export function missionRoute(m: Mission): string {
     case 'free': case 'variety': case 'helper': case 'box': return g ? GAMES[g].route : '/free';
     case 'tourFinal': case 'tourWin': return g ? `/tournament/${g}` : '/tournament';
     case 'coop': return g ? `/coop/${g}` : '/coop';
-    case 'photo': case 'pieces': return '/albums';
+    case 'photo': case 'pieces': case 'photos': return '/albums';
+    // player level: any game raises it; characters: the next one comes from the character chain
+    case 'level': return '/free';
+    case 'chars': return '/free';
     // a challenge is sent from any Free play result (Challenge button); a friend's challenge opens from their link
     case 'chSend': case 'chWin': return '/free';
     default: return g ? `/league/${g}` : '/league';
@@ -171,34 +174,6 @@ export function LookUnlockedSheet({ k, char, kind, look, onWear, onClose }: { k:
       <BigButton k={k} label={kind === 'skin' ? t('wearIt') : t('equipIt')} onPress={onWear} />
       <BigButton k={k} tone="cream" label={t('later')} onPress={onClose} />
     </Sheet>
-  );
-}
-
-/** A banner that drops in when a mission is finished, anywhere in the app. Tap = Quests. */
-export function QuestBanner() {
-  const { lastDone } = useQuests();
-  const { k } = useFrame();
-  const insets = useSafeAreaInsets();
-  const { t, heavyFont, isRTL, lang } = useI18n();
-  const [shown, setShown] = useState<number | null>(null);
-  useEffect(() => {
-    if (!lastDone || Date.now() - lastDone.at > 3000) return;
-    setShown(lastDone.at);
-    play('mission');
-    const id = setTimeout(() => setShown(null), 2600);
-    return () => clearTimeout(id);
-  }, [lastDone?.at]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!shown || !lastDone) return null;
-  const label = lastDone.target.type === 'daily' ? t('dailyDone') : lastDone.target.type === 'chain' ? t('stepDone') : t('missionDone');
-  return (
-    <Animated.View key={shown} entering={appear()} exiting={disappear()} pointerEvents="box-none"
-      style={{ position: 'absolute', top: Math.max(10 * k, insets.top + 4 * k), left: 0, right: 0, alignItems: 'center', zIndex: 300 }}>
-      <Pressable accessibilityRole="button" onPress={() => { setShown(null); router.push('/quests'); }}
-        style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8 * k, backgroundColor: C.cream, borderRadius: 18 * k, paddingHorizontal: 16 * k, paddingVertical: 8 * k, borderWidth: 2 * k, borderColor: '#ECBE47', boxShadow: `0px ${6 * k}px ${16 * k}px rgba(58,30,16,0.22)` }}>
-        <Svg width={20 * k} height={20 * k} viewBox="0 0 24 24" fill="none" stroke="#4F8A40" strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round"><Path d="M5 12.5l4.5 4.5L19 7.5" /></Svg>
-        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: C.brownDark, includeFontPadding: false }}>{label}</Text>
-      </Pressable>
-    </Animated.View>
   );
 }
 

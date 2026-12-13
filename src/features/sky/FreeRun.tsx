@@ -1,3 +1,4 @@
+import { runXp } from '@/features/level/xp';
 import { track } from '@/features/quests/bus';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -122,7 +123,7 @@ function FreeRun({ best }: { best: number }) {
     if (final > savedBest) addScore(final - savedBest);
     advance();
     setDrops(final >= RUN_PIECE_MIN ? grant(freePieces()) : []);
-    track({ t: 'free', game: 'sky-tower' });
+    track({ t: 'free', game: 'sky-tower', xp: runXp(final, 15) });
     if (ch && final > ch.p) track({ t: 'chWin' });
     if (chestFor('sky-tower', (runs ?? 0) + 1)) { const prize = rollBox(SKY_HELPERS); setOver({ kind: 'box', prize, drops: grant(prize.pieces) }); return; }
     setOver({ kind: 'end' });

@@ -17,7 +17,7 @@ import { TIERS, type Tier } from '@/features/modes/tiers';
 
 /** What the games report. `char` is the player's main character at that moment (added by track()). */
 export type QEvent =
-  | { t: 'free'; game: GameId }
+  | { t: 'free'; game: GameId; xp?: number }
   | { t: 'match'; game: GameId; mode: 'league' | 'tournament'; tier: Tier; win: boolean; hits: number; sweep: boolean; clean: boolean }
   | { t: 'cast'; game: GameId }
   | { t: 'league'; game: GameId; tier: Tier; place: number }
@@ -36,7 +36,19 @@ export type Tracked = QEvent & { char: CharId };
 export type Kind =
   | 'free' | 'variety' | 'win' | 'sweep' | 'clean' | 'hitWin' | 'hitWin2' | 'streak' | 'cast'
   | 'leagueTop3' | 'leagueWin' | 'tourFinal' | 'tourWin' | 'coop' | 'photo' | 'pieces' | 'box' | 'helper'
-  | 'invite' | 'chSend' | 'chWin';
+  | 'invite' | 'chSend' | 'chWin'
+  // missions about where you are, not what you do from now on (Yazan 2026-12-13): they check your current value, so a
+  // player already past it can claim at once. level = player level, chars = characters owned, photos = finished photos.
+  | 'level' | 'chars' | 'photos';
+export const STATE_KINDS: Kind[] = ['level', 'chars', 'photos'];
+/** the current values the state missions check */
+export type StateNow = { level: number; chars: number; photos: number };
+/** a state mission brought up to the current value (the same object when nothing changed) */
+export function stateStep(m: Mission, now: StateNow): Mission {
+  if (!STATE_KINDS.includes(m.kind) || m.have >= m.n) return m;
+  const v = Math.min(m.n, now[m.kind as keyof StateNow]);
+  return v === m.have ? m : { ...m, have: v };
+}
 
 /** One running mission. `have` counts up to `n`; `seen` = games already counted (variety); `run` = current win run (streak). */
 export type Mission = { kind: Kind; n: number; game?: GameId; tier?: Tier; band: number; have: number; seen?: GameId[]; seed: number };
@@ -79,6 +91,7 @@ export function step(m: Mission, e: QEvent): Mission {
     case 'invite': return e.t === 'invite' ? add() : m;
     case 'chSend': return e.t === 'chSend' ? add() : m;
     case 'chWin': return e.t === 'chWin' ? add() : m;
+    case 'level': case 'chars': case 'photos': return m;
   }
 }
 
@@ -106,6 +119,7 @@ export const BANDS: Record<number, Tpl[]> = {
     { kind: 'box', n: 1 },
     { kind: 'helper', n: 3 },
     { kind: 'invite', n: 1 },
+    { kind: 'level', n: 5 },
   ],
   3: [
     { kind: 'win', n: 3, g: true, c: true },
@@ -117,6 +131,8 @@ export const BANDS: Record<number, Tpl[]> = {
     { kind: 'free', n: 10, g: true, c: true },
     { kind: 'variety', n: 5 },
     { kind: 'chSend', n: 2 },
+    { kind: 'level', n: 10 },
+    { kind: 'chars', n: 3 },
   ],
   4: [
     { kind: 'leagueWin', n: 1, g: true },
@@ -127,6 +143,8 @@ export const BANDS: Record<number, Tpl[]> = {
     { kind: 'coop', n: 2, c: true },
     { kind: 'box', n: 2 },
     { kind: 'chWin', n: 1 },
+    { kind: 'level', n: 15 },
+    { kind: 'photos', n: 2 },
   ],
   5: [
     { kind: 'win', n: 4, tier: 'silver', c: true },
@@ -138,6 +156,8 @@ export const BANDS: Record<number, Tpl[]> = {
     { kind: 'hitWin2', n: 2 },
     { kind: 'variety', n: 8 },
     { kind: 'leagueWin', n: 1, tier: 'silver' },
+    { kind: 'level', n: 25 },
+    { kind: 'chars', n: 8 },
   ],
   6: [
     { kind: 'leagueWin', n: 1, tier: 'gold' },
@@ -149,6 +169,8 @@ export const BANDS: Record<number, Tpl[]> = {
     { kind: 'clean', n: 3, tier: 'gold' },
     { kind: 'hitWin', n: 5, tier: 'gold' },
     { kind: 'coop', n: 4, c: true },
+    { kind: 'level', n: 35 },
+    { kind: 'photos', n: 6 },
   ],
 };
 
@@ -244,6 +266,8 @@ export function chainMission(id: CharId, stepIdx: number, used: Kind[], lastGame
   const band = bands[Math.min(stepIdx, bands.length - 1)];
   const grow = CHAIN.indexOf(id) / Math.max(1, CHAIN.length - 1);
   const seed = hash(`chain:${id}:${stepIdx}:${reroll}`);
+  // every chain's 3rd step is "reach player level N" (later characters ask for a higher level); a swap gives a normal task
+  if (stepIdx === 2 && reroll === 0) return { kind: 'level', n: 4 + CHAIN.indexOf(id) * 3, band, have: 0, seed };
   // no task kind twice in one chain; if the band has nothing new left, only never the same as the step before
   const fresh = BANDS[band].some((x) => !used.includes(x.kind));
   return makeMission({ band, seed, avoid: fresh ? used : used.slice(-1), avoidGame: lastGame, grow });

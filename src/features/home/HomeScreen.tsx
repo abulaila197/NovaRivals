@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ModeButton } from '@/components/ModeButton';
 import { SettingsButton } from '@/components/SettingsButton';
 import { SparksPill } from '@/components/SparksPill';
+import { LevelBadge, LevelSheet } from '@/features/level/LevelBadge';
 import { LangButton } from '@/components/LangButton';
 import { STAMP_W, StampButton } from '@/components/StampButton';
 import { CHAR_BY_ID } from '@/features/characters/data';
@@ -95,6 +96,7 @@ export function HomeScreen() {
   const uiModes = [uiM0, uiM1, uiM2, uiM3];
   const [done, setDone] = useState(false);
   const [settings, setSettings] = useState(false);
+  const [levelOpen, setLevelOpen] = useState(false);
   useEffect(() => {
     if (skip) setDone(true);
     if (!run) return;
@@ -198,7 +200,7 @@ export function HomeScreen() {
         ) : null}
 
         {/* logo */}
-        <Animated.View style={[{ position: 'absolute', top: logoTop, left: (colW - logoW) / 2, width: logoW, height: logoH, zIndex: 20 }, logoSt]}>
+        <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: logoTop, left: (colW - logoW) / 2, width: logoW, height: logoH, zIndex: 20 }, logoSt]}>
           <Image source={LOGO} style={{ width: logoW, height: logoH }} contentFit="contain" transition={0} accessibilityLabel="Nova Rivals" />
           {done ? null : (
             <Animated.View style={[{ position: 'absolute', top: 0, left: 0, width: bandW, height: logoH, overflow: 'hidden' }, bandSt]}>
@@ -213,6 +215,7 @@ export function HomeScreen() {
         <Animated.View style={[s.topRow, { top: topY, left: 18 * k, right: 18 * k, flexDirection: isRTL ? 'row-reverse' : 'row' }, topSt]}>
           <SparksPill k={k} />
           <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', gap: 10 * k }}>
+            <LevelBadge k={k} onPress={() => setLevelOpen(true)} />
             <LangButton k={k} />
             <SettingsButton k={k} onPress={() => setSettings(true)} />
           </View>
@@ -252,6 +255,7 @@ export function HomeScreen() {
       </View>
       {run && !done ? <IntroFx k={k} cx={colX + colW / 2} cy={crossY} run={run} /> : null}
       {settings ? <SettingsSheet k={k} onClose={() => setSettings(false)} /> : null}
+      {levelOpen ? <LevelSheet k={k} onClose={() => setLevelOpen(false)} /> : null}
     </View>
   );
 }

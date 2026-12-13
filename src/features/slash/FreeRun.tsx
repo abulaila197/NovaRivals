@@ -1,3 +1,4 @@
+import { runXp } from '@/features/level/xp';
 import { track } from '@/features/quests/bus';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -137,7 +138,7 @@ function FreeRun({ best }: { best: number }) {
     if (final > savedBest) addScore(final - savedBest);
     advance();
     setDrops(final >= RUN_PIECE_MIN ? grant(freePieces()) : []);
-    track({ t: 'free', game: 'meteor-slash' });
+    track({ t: 'free', game: 'meteor-slash', xp: runXp(final, 30) });
     if (ch && final > ch.p) track({ t: 'chWin' });
     if (chestFor('meteor-slash', (runs ?? 0) + 1)) { const prize = rollBox(SLASH_HELPERS); setOver({ kind: 'box', prize, drops: grant(prize.pieces) }); return; }
     setOver({ kind: 'end' });

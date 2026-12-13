@@ -25,7 +25,8 @@ import { FpsMeter } from '@/features/admin/FpsMeter';
 import { SparkleLayer } from '@/features/engine/Sparkles';
 import { ShopProvider } from '@/features/shop/store';
 import { initAds } from '@/lib/ads';
-import { QuestBanner } from '@/features/quests/ui';
+import { NoticeBar } from '@/features/notice/NoticeBar';
+import { LevelProvider } from '@/features/level/store';
 import { I18nProvider, useI18n } from '@/i18n';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -82,6 +83,7 @@ function AppShell({ loaded }: { loaded: boolean }) {
         <WalletProvider>
         <ShopProvider>
         <AlbumsProvider>
+        <LevelProvider>
         <QuestsProvider>
         <SparksProvider>
           <StatusBar style="dark" />
@@ -102,9 +104,10 @@ function AppShell({ loaded }: { loaded: boolean }) {
           ) : null}
           {/* the app's one sparkle layer (stamps, celebrations): over every page, drawn on the UI thread */}
           {loaded ? <SparkleLayer /> : null}
-          {go ? <QuestBanner /> : null}
+          {go ? <NoticeBar /> : null}
         </SparksProvider>
         </QuestsProvider>
+        </LevelProvider>
         </AlbumsProvider>
         </ShopProvider>
         </WalletProvider>

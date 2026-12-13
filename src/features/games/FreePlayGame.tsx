@@ -196,7 +196,7 @@ function FreeGame({ game, level: savedLevel, advance, rank, setRank, addScore }:
           advance();
           // level 1 of the first open: Bibo joins you (name it), then Moon Camp goes on at level 2
           if (intro) { timers.after(() => { router.replace('/first'); }, 900); return; }
-          track({ t: 'free', game: game.id }); setDrops(grant(freePieces()));
+          track({ t: 'free', game: game.id, xp: mistakes === 0 ? 15 : 10 }); setDrops(grant(freePieces()));
           // a chest level opens its chest first (it must be collected), then the win sheet; leaving from the win sheet
           // can no longer lose the chest
           const chest = chestFor(game.id, lv.number);

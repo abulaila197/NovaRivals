@@ -5,10 +5,13 @@ import { usePlayer } from '@/features/characters/store';
 import { useWallet } from '@/features/game/wallet';
 import { useGameProgress } from '@/features/games/progress';
 import type { GameId } from '@/features/games/ids';
+import { useAlbums } from '@/features/albums/store';
+import { useLevel } from '@/features/level/store';
+import { pushNotice } from '@/features/notice/bus';
 import { listen } from './bus';
 import {
-  CHAIN, DAILY_SPARKS, chainMission, chainSteps, dailyMission, lookMission, missionSkins, missionWeapons, step,
-  type Kind, type Mission, type QEvent, type Tracked,
+  CHAIN, DAILY_SPARKS, chainMission, chainSteps, dailyMission, lookMission, missionSkins, missionWeapons, stateStep, step,
+  type Kind, type Mission, type QEvent, type StateNow, type Tracked,
 } from './data';
 
 export type LookKind = 'skin' | 'weapon';
@@ -25,8 +28,6 @@ const EMPTY: QuestSave = { chain: { char: null, step: 0, m: null, used: [], rero
 
 /** what a quest card points at */
 export type Target = { type: 'chain' } | { type: 'look'; char: CharId; kind: LookKind } | { type: 'daily'; slot: number };
-/** a mission just finished (for the banner) */
-export type Done = { at: number; target: Target };
 
 export const today = () => {
   const d = new Date();
@@ -41,7 +42,6 @@ type Ctx = {
   ready: boolean;
   /** missions finished and waiting to be claimed (the Home badge) */
   claimable: number;
-  lastDone: Done | null;
   /** after the ad: a new mission of the same difficulty (progress starts over). Daily: once per quest per day. */
   swap: (t: Target) => void;
   claimChain: () => CharId | null;
@@ -57,10 +57,15 @@ export function QuestsProvider({ children }: { children: ReactNode }) {
   const modesOpen = (moonLevel ?? 0) >= 5;
   const [save, setSave] = useState<QuestSave>(EMPTY);
   const [loaded, setLoaded] = useState(false);
-  const [lastDone, setLastDone] = useState<Done | null>(null);
   const ref = useRef<QuestSave>(EMPTY);
   const ctxRef = useRef({ player, modesOpen });
   ctxRef.current = { player, modesOpen };
+  // what the state missions check (player level, characters owned, finished photos)
+  const { level, ready: levelReady } = useLevel();
+  const { save: albums } = useAlbums();
+  const now: StateNow = { level, chars: player.owned.length, photos: albums.done.length };
+  const nowRef = useRef(now);
+  nowRef.current = now;
 
   const commit = useCallback((n: QuestSave) => {
     ref.current = n;
@@ -127,58 +132,78 @@ export function QuestsProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(id);
   }, [loaded, fill, commit]);
 
-  // events
-  useEffect(() => {
-    listen((raw: QEvent) => {
-      if (!loaded) return;
-      const p = ctxRef.current.player;
-      const e: Tracked = { ...raw, char: p.main && p.main in CHAR_BY_ID ? p.main : 'bibo' };
-      let s = fill(ref.current);
-      let done: Target | null = null;
-      // character chain: steps move on by themselves; the last one waits for Claim
+  /** a chain step that just finished: the next step starts at once; the last one waits for Claim */
+  const chainDone = (s: QuestSave, m: Mission): QuestSave => {
+    const ch = s.chain;
+    if (!ch.char) return s;
+    const stepNo = ch.step + 1;
+    setProgress(ch.char, stepNo);
+    if (stepNo < chainSteps(ch.char)) {
+      pushNotice({ kind: 'step' });
+      const nm = chainMission(ch.char, stepNo, ch.used, m.game ?? ch.lastGame);
+      return { ...s, chain: { ...ch, step: stepNo, m: nm, used: [...ch.used, nm.kind], lastGame: m.game ?? ch.lastGame, reroll: 0 } };
+    }
+    pushNotice({ kind: 'char', char: ch.char });
+    return { ...s, chain: { ...ch, step: stepNo, m } };
+  };
+  /** state missions brought up to the current values (a new chain step may already be met: it is checked again) */
+  const applyState = (s0: QuestSave): QuestSave => {
+    let s = s0;
+    for (let guard = 0; guard < 12; guard++) {
       const ch = s.chain;
-      if (ch.char && ch.m && !isDone(ch.m)) {
-        const m = step(ch.m, e);
-        if (m !== ch.m) {
-          if (isDone(m)) {
-            done = { type: 'chain' };
-            const stepNo = ch.step + 1;
-            setProgress(ch.char, stepNo);
-            if (stepNo < chainSteps(ch.char)) {
-              const nm = chainMission(ch.char, stepNo, ch.used, m.game ?? ch.lastGame);
-              s = { ...s, chain: { ...ch, step: stepNo, m: nm, used: [...ch.used, nm.kind], lastGame: m.game ?? ch.lastGame, reroll: 0 } };
-            } else s = { ...s, chain: { ...ch, step: stepNo, m } };
-          } else s = { ...s, chain: { ...ch, m } };
-        }
+      if (!ch.char || !ch.m || isDone(ch.m)) break;
+      const m = stateStep(ch.m, nowRef.current);
+      if (m === ch.m) break;
+      s = isDone(m) ? chainDone(s, m) : { ...s, chain: { ...ch, m } };
+    }
+    return s;
+  };
+
+  // events
+  useEffect(() => listen((raw: QEvent) => {
+    if (!loaded) return;
+    const p = ctxRef.current.player;
+    const e: Tracked = { ...raw, char: p.main && p.main in CHAR_BY_ID ? p.main : 'bibo' };
+    let s = fill(ref.current);
+    // character chain: steps move on by themselves; the last one waits for Claim
+    const ch = s.chain;
+    if (ch.char && ch.m && !isDone(ch.m)) {
+      const m = step(ch.m, e);
+      if (m !== ch.m) s = isDone(m) ? chainDone(s, m) : { ...s, chain: { ...ch, m } };
+    }
+    // skins and weapons: only the main character's count (Yazan 2026-12-03)
+    const mine = s.looks[e.char];
+    if (mine) {
+      let next = mine;
+      for (const kind of ['skin', 'weapon'] as const) {
+        const lc = next[kind];
+        if (!lc.m || isDone(lc.m)) continue;
+        const m = step(lc.m, e);
+        if (m === lc.m) continue;
+        next = { ...next, [kind]: { ...lc, m } };
+        if (isDone(m)) pushNotice({ kind: 'mission' });
       }
-      // skins and weapons: only the main character's count (Yazan 2026-12-03)
-      const mine = s.looks[e.char];
-      if (mine) {
-        let next = mine;
-        for (const kind of ['skin', 'weapon'] as const) {
-          const lc = next[kind];
-          if (!lc.m || isDone(lc.m)) continue;
-          const m = step(lc.m, e);
-          if (m === lc.m) continue;
-          next = { ...next, [kind]: { ...lc, m } };
-          if (isDone(m)) done = { type: 'look', char: e.char, kind };
-        }
-        if (next !== mine) s = { ...s, looks: { ...s.looks, [e.char]: next } };
-      }
-      // daily quests
-      const list = s.daily.list.map((d, slot) => {
-        if (isDone(d.m)) return d;
-        const m = step(d.m, e);
-        if (m === d.m) return d;
-        if (isDone(m)) done = { type: 'daily', slot };
-        return { ...d, m };
-      });
-      if (list.some((d, i) => d !== s.daily.list[i])) s = { ...s, daily: { ...s.daily, list } };
-      if (s !== ref.current) commit(s);
-      if (done) setLastDone({ at: Date.now(), target: done });
+      if (next !== mine) s = { ...s, looks: { ...s.looks, [e.char]: next } };
+    }
+    // daily quests
+    const list = s.daily.list.map((d) => {
+      if (isDone(d.m)) return d;
+      const m = step(d.m, e);
+      if (m === d.m) return d;
+      if (isDone(m)) pushNotice({ kind: 'daily' });
+      return { ...d, m };
     });
-    return () => listen(null);
-  }, [loaded, fill, commit, setProgress]);
+    if (list.some((d, i) => d !== s.daily.list[i])) s = { ...s, daily: { ...s.daily, list } };
+    s = applyState(s);
+    if (s !== ref.current) commit(s);
+  }), [loaded, fill, commit, setProgress]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // state missions: when the level, the characters or the photos change (and once the saves are in)
+  useEffect(() => {
+    if (!loaded || !playerReady || !levelReady) return;
+    const s = applyState(fill(ref.current));
+    if (s !== ref.current) commit(s);
+  }, [loaded, playerReady, levelReady, now.level, now.chars, now.photos]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const swap = useCallback((t: Target) => {
     const s = ref.current;
@@ -249,8 +274,8 @@ export function QuestsProvider({ children }: { children: ReactNode }) {
   }, [save, player.owned]);
 
   const value = useMemo(
-    () => ({ save, ready: loaded, claimable, lastDone, swap, claimChain, claimLook, claimDaily }),
-    [save, loaded, claimable, lastDone, swap, claimChain, claimLook, claimDaily],
+    () => ({ save, ready: loaded, claimable, swap, claimChain, claimLook, claimDaily }),
+    [save, loaded, claimable, swap, claimChain, claimLook, claimDaily],
   );
   return <C.Provider value={value}>{children}</C.Provider>;
 }
