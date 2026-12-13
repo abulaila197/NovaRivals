@@ -406,7 +406,7 @@ function drawPlanks(c: SkCanvas, sh: Shapes, v: SkyView, o: number[], looks: Sky
 
 /**
  * Free play's new things (Yazan 2026-12-13), drawn flat like the planks: gold boost rings, laser gates (a red beam
- * from a wall box that blinks, a soft glow while it charges), wind bands (white streaks drifting with the wind).
+ * between two striped posts that blinks, dashed while off), wind bands (a wall fan and arrows moving the wind's way).
  */
 function drawNewThings(c: SkCanvas, v: SkyView, o: number[], n: Now) {
   'worklet';
@@ -417,22 +417,51 @@ function drawNewThings(c: SkCanvas, v: SkyView, o: number[], n: Now) {
   const st = Skia.Paint();
   st.setAntiAlias(true);
   st.setStyle(1);
-  // wind: streaks across the band, moving the wind's way
+  // wind, look B (Yazan 2026-12-13): a spinning fan on the wall the wind blows from, soft arrows moving its way
   if (o[WI0 + 2]) {
     const y0 = sy(o[WI0 + 1]), y1 = sy(o[WI0]);
     const dir = o[WI0 + 2];
-    col(p, '#DDEBFF', 0.16);
-    c.drawRect(Skia.XYWHRect(0, y0, W, y1 - y0), p);
-    st.setStrokeWidth(2.2 * sc);
+    const L = offX + INNER_L * sc, R = offX + INNER_R * sc, span = R - L;
+    c.save();
+    c.clipRect(Skia.XYWHRect(0, y0, W, y1 - y0), 1, true);
+    st.setStrokeWidth(5 * sc);
     st.setStrokeCap(1);
-    for (let i = 0; i < 14; i++) {
-      const yy = y0 + ((i + 0.5) / 14) * (y1 - y0);
-      const len = (40 + (i % 3) * 18) * sc;
-      const speed = (160 + (i % 4) * 40) * sc;
-      const x = ((((n.t * speed * dir + i * 97 * sc) % (W + len)) + (W + len)) % (W + len)) - len;
-      col(st, '#FFFFFF', 0.8);
-      c.drawLine(x, yy, x + len, yy, st);
+    st.setStrokeJoin(1);
+    const rows = Math.max(2, Math.round((y1 - y0) / (90 * sc)));
+    for (let row = 0; row < rows; row++) {
+      const yy = y0 + ((row + 0.5) / rows) * (y1 - y0);
+      for (let k = 0; k < 5; k++) {
+        const u = (((n.t * 110 * sc + k * span / 5 + row * 35 * sc) % span) + span) % span;
+        const xx = dir > 0 ? L + u : R - u;
+        const a = Math.max(0, Math.sin((u / span) * Math.PI));
+        col(st, '#FFFFFF', 0.75 * a);
+        const ap = Skia.Path.Make();
+        ap.moveTo(xx - 8 * dir * sc, yy - 10 * sc); ap.lineTo(xx + 4 * dir * sc, yy); ap.lineTo(xx - 8 * dir * sc, yy + 10 * sc);
+        c.drawPath(ap, st);
+      }
     }
+    c.restore();
+    // the fan, on the side it blows from, kept on screen while the band is
+    const fy = Math.min(Math.max((y0 + y1) / 2, Math.max(y0, 0) + 60 * sc), Math.min(y1, H) - 60 * sc);
+    const fx = dir > 0 ? L + 2 * sc : R - 32 * sc;
+    const box = rr(fx, fy - 34 * sc, 30 * sc, 68 * sc, 8 * sc);
+    col(p, '#2B2F3A');
+    c.drawRRect(box, p);
+    st.setStrokeWidth(2.5 * sc);
+    col(st, '#14161C');
+    c.drawRRect(box, st);
+    c.save();
+    c.translate(fx + 15 * sc, fy);
+    c.scale(0.45, 1);
+    c.rotate(((n.t * 14) * 180) / Math.PI, 0, 0);
+    col(p, '#BFC7D6');
+    for (let bl = 0; bl < 4; bl++) {
+      c.rotate(90, 0, 0);
+      c.drawOval(Skia.XYWHRect(-7 * sc, -28 * sc, 14 * sc, 28 * sc), p);
+    }
+    c.restore();
+    col(p, '#FFC83D');
+    c.drawCircle(fx + 15 * sc, fy, 4 * sc, p);
   }
   // rings: a gold hoop with a white inner line; it swells and fades once you fly through
   for (let i = 0; i < NRI; i++) {
@@ -466,29 +495,46 @@ function drawNewThings(c: SkCanvas, v: SkyView, o: number[], n: Now) {
     const x0 = offX + o[j] * sc, x1 = offX + o[j + 1] * sc, y = sy(o[j + 2]);
     const on = o[j + 3] > 0;
     const charge = o[j + 4];
-    // the emitter box on the wall side
-    const fromLeft = o[j] < 100;
-    const bx = fromLeft ? x0 - 2 * sc : x1 - 14 * sc;
-    col(p, '#5B6478');
-    c.drawRRect(rr(bx, y - 9 * sc, 16 * sc, 18 * sc, 4 * sc), p);
-    col(p, on ? '#FF4D6D' : charge > 0 ? '#FF9DB0' : '#8A93A8');
-    c.drawCircle(bx + 8 * sc, y, 4 * sc, p);
-    // the far end: a small cap
-    const ex = fromLeft ? x1 : x0;
-    col(p, '#5B6478');
-    c.drawCircle(ex, y, 4 * sc, p);
+    // look A (Yazan 2026-12-13): a thick red beam with a dark outline between two short striped posts; when off, a
+    // dashed red line shows where it will fire and the post lights blink just before
+    const lo = Math.min(x0, x1), hi = Math.max(x0, x1);
+    const fl = 0.85 + 0.15 * Math.sin(n.t * 40);
+    st.setStrokeCap(1);
     if (on) {
-      const fl = 0.85 + 0.15 * Math.sin(n.t * 40);
-      col(p, '#FF4D6D', 0.28 * fl);
-      c.drawRRect(rr(Math.min(x0, x1), y - 6 * sc, Math.abs(x1 - x0), 12 * sc, 6 * sc), p);
-      col(p, '#FF4D6D', fl);
-      c.drawRRect(rr(Math.min(x0, x1), y - 2.5 * sc, Math.abs(x1 - x0), 5 * sc, 2.5 * sc), p);
-      col(p, '#FFFFFF', 0.9);
-      c.drawRRect(rr(Math.min(x0, x1), y - 1 * sc, Math.abs(x1 - x0), 2 * sc, 1 * sc), p);
+      st.setStrokeWidth(12 * sc);
+      col(st, '#14161C');
+      c.drawLine(lo, y, hi, y, st);
+      st.setStrokeWidth(8 * fl * sc);
+      col(st, '#FF2D55');
+      c.drawLine(lo, y, hi, y, st);
+      st.setStrokeWidth(2.5 * sc);
+      col(st, '#FFFFFF');
+      c.drawLine(lo, y, hi, y, st);
     } else {
-      // off: a faint dotted line shows where it will burn; it brightens just before
-      col(p, '#FF4D6D', 0.18 + charge * 0.5);
-      for (let x = Math.min(x0, x1) + 6 * sc; x < Math.max(x0, x1); x += 10 * sc) c.drawCircle(x, y, 1.6 * sc, p);
+      col(p, '#FF2D55', 0.35 + charge * 0.6);
+      for (let x = lo + 10 * sc; x < hi - 8 * sc; x += 14 * sc) c.drawRRect(rr(x, y - 1.3 * sc, 6 * sc, 2.6 * sc, 1.3 * sc), p);
+    }
+    for (let e = 0; e < 2; e++) {
+      const cx = e === 0 ? lo + 7 * sc : hi - 7 * sc;
+      const box = rr(cx - 7 * sc, y - 16 * sc, 14 * sc, 32 * sc, 4 * sc);
+      col(p, '#2B2F3A');
+      c.drawRRect(box, p);
+      c.save();
+      c.clipRRect(box, 1, true);
+      col(p, '#FFC83D');
+      for (let k = -3; k < 6; k++) {
+        const sp = Skia.Path.Make();
+        const yy = y - 16 * sc + k * 9 * sc;
+        sp.moveTo(cx - 7 * sc, yy); sp.lineTo(cx + 7 * sc, yy - 8 * sc); sp.lineTo(cx + 7 * sc, yy - 3 * sc); sp.lineTo(cx - 7 * sc, yy + 5 * sc); sp.close();
+        c.drawPath(sp, p);
+      }
+      c.restore();
+      st.setStrokeWidth(2.5 * sc);
+      col(st, '#14161C');
+      c.drawRRect(box, st);
+      col(p, on ? '#FF2D55' : charge > 0 && Math.sin(n.t * 30) > 0 ? '#FFFFFF' : '#5A606E');
+      c.drawCircle(cx, y, 4.5 * sc, p);
+      c.drawCircle(cx, y, 4.5 * sc, st);
     }
   }
 }
