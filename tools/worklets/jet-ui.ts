@@ -43,3 +43,25 @@ export function jetHostRun(seconds: number) {
   drop(901);
   return { best, events };
 }
+
+/** Free play's ad continue: crash, revive (hover in front of the last gate until the tap), fly on */
+export function jetReviveRun() {
+  'worklet';
+  make(902, { seed: 5, opts: { kind: 'free' }, autopilot: true }, 560);
+  const e = jetEngine(902)!;
+  for (let i = 0; i < 120 * 20; i++) { e.step(1 / 120, true); e.drain(); }
+  e.autopilot = false;
+  for (let i = 0; i < 120 * 10 && !e.dead; i++) { e.step(1 / 120, true); e.drain(); }
+  const deadAt = e.best;
+  const wasDead = e.dead;
+  apply(902, { c: 'revive' });
+  const d0 = e.dist;
+  for (let i = 0; i < 240; i++) { e.step(1 / 120, true); e.drain(); }
+  const heldStill = e.dist === d0 && e.waiting && !e.dead;
+  apply(902, { c: 'tap' });
+  e.autopilot = true;
+  for (let i = 0; i < 120 * 15 && !e.dead; i++) { e.step(1 / 120, true); e.drain(); }
+  const out = { wasDead, deadAt, heldStill, after: e.best, dead: e.dead };
+  drop(902);
+  return out;
+}

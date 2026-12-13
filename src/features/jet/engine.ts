@@ -97,6 +97,10 @@ export class Engine {
   autopilot = false;
   /** How to play: the course waits until the first tap */
   waiting = false;
+  /** where the hero hovers while waiting for the first tap (mid band at the start; the gap after an ad continue) */
+  hoverY = BAND_H / 2;
+  /** after an ad continue the safe time starts with your first tap, not while you wait */
+  safeOnTap = false;
   headless = false;
   readonly goal: number;
   rand: () => number;
@@ -127,7 +131,10 @@ export class Engine {
   // ---------- input and helpers ----------
   tap() {
     if (this.dead || this.goalHit) return;
-    if (this.waiting) this.waiting = false;
+    if (this.waiting) {
+      this.waiting = false;
+      if (this.safeOnTap) { this.safeOnTap = false; this.safeUntil = this.t + SAFE_S; }
+    }
     this.floatUntil = 0;
     let tm = 1;
     if (this.hexIs('freeze')) tm = 0.85;
@@ -256,7 +263,7 @@ export class Engine {
     const dt = rdt * (this.slow ? SLOW_X : 1);
     this.wt += dt;
     this.hexCheck();
-    if (this.waiting) { this.y = BAND_H / 2 + Math.sin(this.t * 3) * 10; this.parts.forEach((p) => { p.age += rdt; }); return; }
+    if (this.waiting) { this.y = this.hoverY + Math.sin(this.t * 3) * 10; this.parts.forEach((p) => { p.age += rdt; }); return; }
     const c = this.course;
     const hx = () => this.dist + HERO_X;
     // ---- moving on (Zenith's Rewind pulls the course back two gates)
@@ -456,16 +463,28 @@ export class Engine {
   }
   /** a match: back to just after the last checkpoint gate, floating in its gap until you tap */
   private toCheckpoint() {
+    this.placeAt(this.opts.kind === 'tutorial' ? Math.max(0, this.best) : this.check);
+    this.safeUntil = this.t + SAFE_S;
+    this.floatUntil = this.t + FLOAT_S;
+  }
+  /** Free play's one ad continue per flight: in front of the last gate you passed, hovering in its gap until you tap
+   * (the course holds still), with the safe time from that tap */
+  revive() {
+    if (!this.dead) return;
+    this.dead = false;
+    this.placeAt(Math.max(0, this.best));
+    this.hoverY = this.y;
+    this.waiting = true;
+    this.safeOnTap = true;
+  }
+  /** in front of gate k itself, level with its gap (never next to the obstacle that follows it) */
+  private placeAt(k: number) {
     const c = this.course;
-    // in front of the checkpoint gate itself, level with its gap (never next to the obstacle that follows it)
-    const k = this.opts.kind === 'tutorial' ? Math.max(0, this.best) : this.check;
     const q = c.gate(Math.max(1, k));
     this.dist = (k > 0 ? q.x - 90 : 300) - HERO_X;
     this.geo(q, this.g3);
     this.y = this.g3[0];
     this.vy = 0;
-    this.safeUntil = this.t + SAFE_S;
-    this.floatUntil = this.t + FLOAT_S;
     this.boostUntil = -1;
     this.rewindAt = -1;
     this.rewindFrom = 0;

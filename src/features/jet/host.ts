@@ -10,7 +10,7 @@ import { Engine, type EngineOpts, type JetEvent } from './engine';
 export type JetSpec = { seed: number; opts: EngineOpts; autopilot?: boolean; waiting?: boolean };
 export type JetMirror = { best: number; t: number; dead: boolean; goalHit: boolean; shield: boolean; magnet: boolean; slow: boolean; hex: boolean };
 export type JetCmd =
-  | { c: 'shield' } | { c: 'magnet' } | { c: 'slow' } | { c: 'tap' }
+  | { c: 'shield' } | { c: 'magnet' } | { c: 'slow' } | { c: 'tap' } | { c: 'revive' }
   | { c: 'hexOn'; id: EffectId; s: number } | { c: 'hexOff' }
   | { c: 'set'; patch: { autopilot?: boolean; waiting?: boolean; vw?: number } }
   /** screenshot builds only: run a worklet on the engine */
@@ -50,6 +50,7 @@ export function apply(id: number, cmd: JetCmd) {
     case 'magnet': e.magnetOn(); break;
     case 'slow': e.slowOn(); break;
     case 'tap': e.tap(); break;
+    case 'revive': e.revive(); break;
     case 'hexOn': e.hexOn(cmd.id, cmd.s); break;
     case 'hexOff': e.hexOff(); break;
     case 'exec': cmd.f(e); break;
@@ -101,6 +102,8 @@ export class JetHost {
   shieldOn() { if (this.m.shield) return false; this.m.shield = true; this.hold.shield = Date.now() + 250; this.send({ c: 'shield' }); return true; }
   magnetOn() { if (this.m.magnet) return false; this.m.magnet = true; this.hold.magnet = Date.now() + 250; this.send({ c: 'magnet' }); return true; }
   slowOn() { if (this.m.slow) return false; this.m.slow = true; this.hold.slow = Date.now() + 250; this.send({ c: 'slow' }); return true; }
+  /** Free play's ad continue (engine.revive) */
+  revive() { this.m.dead = false; this.send({ c: 'revive' }); }
   hexOn(id: EffectId, s: number) { this.m.hex = true; this.send({ c: 'hexOn', id, s }); }
   hexOff() { this.m.hex = false; this.send({ c: 'hexOff' }); }
   set(patch: Extract<JetCmd, { c: 'set' }>['patch']) { this.send({ c: 'set', patch }); }

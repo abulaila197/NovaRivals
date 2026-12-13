@@ -9,7 +9,8 @@ import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GameHeader, useTopY } from '@/features/game/GameHeader';
 import { useSparks } from '@/features/game/sparks';
-import { BigButton, BoxSheet, Sheet, SheetTitle } from '@/features/game/ui';
+import { AdBadge, AdBreak, BigButton, BoxSheet, Sheet, SheetTitle } from '@/features/game/ui';
+import { play } from '@/features/sound';
 import { useTimers } from '@/features/game/timers';
 import { BackToGames } from '@/features/game/ui';
 import { rollBox, useWallet, type BoxPrize } from '@/features/game/wallet';
@@ -46,8 +47,8 @@ import { TapHint } from './TapHint';
 /** the game's own first character (Argo) breaks into the first flight, this many seconds in */
 const FIRST_CUT_IN_S = 18;
 
-/** Free play: an endless flight for your best distance in gates (Yazan 2026-12-13). A crash ends the flight (no ad
- * continue). The course gets harder the further you fly (tune.ts dAt), with a new theme every 25 gates. */
+/** Free play: an endless flight for your best distance in gates (Yazan 2026-12-13). The first crash offers one ad
+ * continue per flight (back in front of the last gate you passed, waiting for your tap); the next crash ends it. The course gets harder the further you fly (tune.ts dAt), with a new theme every 25 gates. */
 export function JetFreePlay() {
   const { taught, setTaught, score: best, level } = useGameProgress('jet-hop');
   if (level === null) return <View style={{ flex: 1, backgroundColor: '#F3E5CC' }} />;
@@ -55,7 +56,7 @@ export function JetFreePlay() {
   return <FreeRun best={best} />;
 }
 
-type Over = null | { kind: 'end' } | { kind: 'box'; prize: BoxPrize; drops: Drop[] };
+type Over = null | { kind: 'fell' } | { kind: 'ad' } | { kind: 'end' } | { kind: 'box'; prize: BoxPrize; drops: Drop[] };
 
 function FreeRun({ best }: { best: number }) {
   const { k, W, H } = useFrame();
@@ -130,6 +131,8 @@ function FreeRun({ best }: { best: number }) {
     setOver({ kind: 'end' });
   };
   const timers = useTimers([run]);
+  // one ad continue per flight
+  const continued = useRef(false);
   // the flight waits for your first tap (the course holds still, the hero hovers)
   const [started, setStarted] = useState(false);
   useEffect(() => { setStarted(false); }, [run]);
@@ -139,13 +142,14 @@ function FreeRun({ best }: { best: number }) {
     for (const e of ev) {
       if (e.type === 'tap' && !started) setStarted(true);
       if (e.type === 'gate') { scoreL.set(e.best); lastPoint.current = engine.t; timer.current.act(engine.t); }
-      // a crash ends the flight: a moment to see it, then the end sheet
-      else if (e.type === 'crash' && engine.m.dead) timers.after(endRun, 750);
+      // a crash: a moment to see it, then the one ad continue of this flight, or the end sheet
+      else if (e.type === 'crash' && engine.m.dead) timers.after(() => { if (continued.current) endRun(); else setOver({ kind: 'fell' }); }, 750);
     }
   };
   // a new run is a new game: it costs Sparks (Yazan 2026-12-03)
   const { pay } = useSparks();
   const again = () => pay(() => {
+    continued.current = false;
     scoreL.set(0);
     startBest.current = Math.max(startBest.current, engine.best);
     setOver(null);
@@ -196,6 +200,17 @@ function FreeRun({ best }: { best: number }) {
       {fxd.stage}
       {talk && caster ? <OpeningChat k={k} W={W} H={H} rival={caster} say={talk} onDone={() => setTalk(null)} /> : null}
 
+      {over?.kind === 'fell' ? (
+        <Sheet k={k}>
+          <SheetTitle k={k}>{t('jhCrashTitle')}</SheetTitle>
+          <Text style={{ textAlign: 'center', fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: C.brownSoft }}>{t('jhOneMore')}</Text>
+          <BigButton k={k} tone="yellow" label={t('jhKeepFlying')} icon={<AdBadge k={k} />} onPress={() => setOver({ kind: 'ad' })} />
+          <BigButton k={k} tone="cream" label={t('msRunOver')} onPress={endRun} />
+          <BackToGames k={k} />
+        </Sheet>
+      ) : null}
+      {/* the ad continue: in front of the last gate you passed, hovering until your tap (engine.revive) */}
+      {over?.kind === 'ad' ? <AdBreak k={k} onDone={(ok) => { if (!ok) { setOver({ kind: 'fell' }); return; } continued.current = true; engine.revive(); setStarted(false); play('heart'); helpers.say(t('jhBackUp')); setOver(null); }} /> : null}
       {over?.kind === 'end' ? (
         <Sheet k={k}>
           <SheetTitle k={k}>{ch ? (score > ch.p ? t('chWin') : t('chLoseScore').replace('{name}', ch.name)) : newBest ? t('msNewBest') : t('msRunOver')}</SheetTitle>
