@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Dimensions, PixelRatio, Platform, Pressable, Share, View } from 'react-native';
+import { scheduleOnRN } from 'react-native-worklets';
+import { Text } from '@/components/AppText';
 import Animated, { useAnimatedProps, useFrameCallback, useSharedValue } from 'react-native-reanimated';
 import { TextInput } from '@/components/AppText';
 import { adminFlags, onAdminFlags } from './gate';
@@ -8,7 +10,13 @@ import { adminFlags, onAdminFlags } from './gate';
  * Admin frame meter (Yazan 2026-12-07: see the smoothness yourself). UI = frames the screen really drew per second
  * (the games run there now), JS = the app thread, worst = the longest UI frame of the last second in ms
  * (16.7 = perfect at 60 Hz). Drawn on the UI thread, so the meter itself costs nothing to the app thread.
+ * REC (Yazan 2026-12-13, frame drops on a 120 Hz phone): records 30 s of play, then opens the share sheet with a short
+ * report (per second: UI and JS frames, the worst frame; for the whole time: how many frames were late and by how much)
+ * to send from any phone, so a friend's phone can be measured too.
  */
+const REC_S = 30;
+type Rec = { on: boolean; t0: number; sec: number[]; worst: number[]; long20: number; long33: number; long50: number; frames: number; sum: number; secN: number; secT0: number; secWorst: number };
+const newRec = (): Rec => ({ on: false, t0: 0, sec: [], worst: [], long20: 0, long33: 0, long50: 0, frames: 0, sum: 0, secN: 0, secT0: 0, secWorst: 0 });
 const ATextInput = Animated.createAnimatedComponent(TextInput);
 
 export function FpsMeter() {
@@ -21,9 +29,53 @@ function Meter() {
   const ui = useSharedValue({ n: 0, t0: 0, worst: 0, fps: 0, w: 0 });
   const js = useSharedValue(0);
   const text = useSharedValue('');
+  const rec = useSharedValue<Rec>(newRec());
+  const [recLeft, setRecLeft] = useState(0);
+  const jsSecs = useRef<number[]>([]);
+  const report = (r: Rec) => {
+    setRecLeft(0);
+    const { width, height } = Dimensions.get('window');
+    const lines = r.sec.map((fps, i) => `${String(i + 1).padStart(2)}s  UI ${fps}  JS ${jsSecs.current[i] ?? '-'}  worst ${r.worst[i]}ms`);
+    const avg = r.frames ? (r.sum / r.frames).toFixed(1) : '-';
+    const msg = [
+      `Nova Rivals frame report (${REC_S} s)`,
+      `${Platform.OS} ${String(Platform.Version)}, screen ${Math.round(width)}x${Math.round(height)} @${PixelRatio.get()}`,
+      `frames ${r.frames}, average ${avg} ms, late >20 ms ${r.long20}, >33 ms ${r.long33}, >50 ms ${r.long50}`,
+      ...lines,
+    ].join('\n');
+    Share.share({ message: msg }).catch(() => {});
+  };
+  const start = () => {
+    if (recLeft) return;
+    jsSecs.current = [];
+    rec.value = { ...newRec(), on: true };
+    setRecLeft(REC_S);
+  };
+  useEffect(() => {
+    if (!recLeft) return;
+    const id = setTimeout(() => setRecLeft((n) => (n > 1 ? n - 1 : n)), 1000);
+    return () => clearTimeout(id);
+  }, [recLeft]);
   useFrameCallback((f) => {
     const s = ui.value;
     const dt = f.timeSincePreviousFrame ?? 16;
+    const r = rec.value;
+    if (r.on) {
+      if (!r.t0) { r.t0 = f.timestamp; r.secT0 = f.timestamp; }
+      else {
+        r.frames += 1; r.sum += dt; r.secN += 1;
+        if (dt > 20) r.long20 += 1;
+        if (dt > 33) r.long33 += 1;
+        if (dt > 50) r.long50 += 1;
+        if (dt > r.secWorst) r.secWorst = dt;
+      }
+      if (f.timestamp - r.secT0 >= 1000) {
+        r.sec.push(Math.round((r.secN * 1000) / (f.timestamp - r.secT0)));
+        r.worst.push(Math.round(r.secWorst));
+        r.secN = 0; r.secWorst = 0; r.secT0 = f.timestamp;
+      }
+      if (r.sec.length >= REC_S) { r.on = false; scheduleOnRN(report, { ...r, sec: [...r.sec], worst: [...r.worst] }); }
+    }
     if (!s.t0) s.t0 = f.timestamp;
     s.n += 1;
     if (dt > s.worst) s.worst = dt;
@@ -39,7 +91,7 @@ function Meter() {
     const tick = () => {
       n += 1;
       const now = performance.now();
-      if (now - t0 >= 1000) { js.value = Math.round((n * 1000) / (now - t0)); n = 0; t0 = now; }
+      if (now - t0 >= 1000) { js.value = Math.round((n * 1000) / (now - t0)); n = 0; t0 = now; if (rec.value.on) jsSecs.current.push(js.value); }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -47,8 +99,13 @@ function Meter() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const props = useAnimatedProps(() => ({ text: text.value, defaultValue: text.value }) as never);
   return (
-    <View pointerEvents="none" style={{ position: 'absolute', top: 36, left: 8, zIndex: 9999, elevation: 9999, backgroundColor: 'rgba(0,0,0,0.65)', borderRadius: 6, paddingHorizontal: 6 }}>
-      <ATextInput editable={false} animatedProps={props} style={{ color: '#7CFC00', fontSize: 11, fontFamily: 'monospace', padding: 2, minWidth: 170 }} />
+    <View pointerEvents="box-none" style={{ position: 'absolute', top: 36, left: 8, zIndex: 9999, elevation: 9999, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+      <View pointerEvents="none" style={{ backgroundColor: 'rgba(0,0,0,0.65)', borderRadius: 6, paddingHorizontal: 6 }}>
+        <ATextInput editable={false} animatedProps={props} style={{ color: '#7CFC00', fontSize: 11, fontFamily: 'monospace', padding: 2, minWidth: 170 }} />
+      </View>
+      <Pressable onPress={start} hitSlop={8} style={{ backgroundColor: recLeft ? '#E5484D' : 'rgba(0,0,0,0.65)', borderRadius: 6, paddingHorizontal: 7, paddingVertical: 3 }}>
+        <Text style={{ color: '#FFFFFF', fontSize: 11, fontFamily: 'monospace' }}>{recLeft ? `REC ${recLeft}` : 'REC 30s'}</Text>
+      </Pressable>
     </View>
   );
 }
