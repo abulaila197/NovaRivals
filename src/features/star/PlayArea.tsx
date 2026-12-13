@@ -1,6 +1,7 @@
 import { Image } from 'expo-image';
 import { memo, useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { Text } from '@/components/AppText';
 import { appear, disappear } from '@/theme/motion';
 import Animated from 'react-native-reanimated';
@@ -70,6 +71,9 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
   const [scanFx, setScanFx] = useState<{ id: number; cells: number[] } | null>(null);
   const pathsRef = useRef(paths);
   pathsRef.current = paths;
+  // Undo (Yazan 2026-12-13): free, as often as you like, but one step only: it takes back your last drawn change and
+  // then waits for your next move. Helpers, Scan and the teammate are never undone (their change clears it).
+  const [undo, setUndo] = useState<Paths | null>(null);
   const dragRef = useRef<Drag | null>(null);
   const correctRef = useRef<boolean[]>(level.ends.map((_, j) => isCorrect(level, paths[j], j)));
   const solvedRef = useRef(false);
@@ -93,8 +97,9 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
   };
 
   /** Every finished change goes through here: correct trails are counted (place / unplace), the win is checked. */
-  const commit = (next: Paths) => {
+  const commit = (next: Paths, undoTo: Paths | null = null) => {
     if (solvedRef.current) return;
+    setUndo(undoTo);
     pathsRef.current = next;
     setPaths(next);
     onPaths?.(next);
@@ -155,7 +160,7 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
       heartsRef.current -= 1;
       setHearts(heartsRef.current);
     }
-    commit(next);
+    commit(next, changed ? before : undo);
     if (charged && !solvedRef.current) {
       play('wrong');
       buzz('error');
@@ -166,6 +171,14 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
   };
   // a rival effect (or anything that locks the board) mid-drag: the trail stays where the finger was
   useEffect(() => { if ((locked || sheet) && dragRef.current) onUp(); }, [locked, sheet]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Undo: back to the trails before your last drawn change. Not a move and not a mistake (moves and hearts stay). */
+  const pressUndo = () => {
+    if (!undo || solvedRef.current || locked || sheet || dragRef.current) return;
+    play('tap');
+    buzz('light');
+    commit(undo);
+  };
 
   // ---------- helpers ----------
   /** Runs a helper; false when it has nothing to do (then it is not used up). */
@@ -332,6 +345,7 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
       {/* helpers */}
       {hideHelpers ? null : (
         <View style={{ position: 'absolute', top: y0 + rowH + gapV * 2 + boardSize, left: 0, right: 0, height: helpH, flexDirection: isRTL ? 'row-reverse' : 'row', justifyContent: 'center', alignItems: 'center', gap: 24 * k }}>
+          {guide ? null : <UndoButton k={k} label={t('undo')} on={!!undo && !solved && !locked} onPress={pressUndo} />}
           {HELPERS.map((h) => (
             <HelperButton key={h} k={k} h={h} count={wallet.helpers[h]} label={t(h)} isRTL={isRTL} onPress={() => pressHelper(h)} pulse={guide?.helper === h} dim={!!guide && guide.helper !== h} />
           ))}
@@ -357,6 +371,21 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
       ) : null}
       {sheet?.kind === 'ad' ? <AdBreak k={k} onDone={(ok) => (ok ? sheet.then() : setSheet(null))} /> : null}
     </>
+  );
+}
+
+/** Star Links' free Undo: same size as the helpers, no count (it is free), greyed while there is nothing to undo. */
+function UndoButton({ k, label, on, onPress }: { k: number; label: string; on: boolean; onPress: () => void }) {
+  const size = 53 * k;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !on }} disabled={!on} onPress={onPress} style={({ pressed }) => ({ opacity: on ? 1 : 0.4, transform: [{ scale: pressed ? 0.94 : 1 }] })}>
+      <View style={{ width: size, height: size, borderRadius: 17 * k, backgroundColor: C.cream, alignItems: 'center', justifyContent: 'center', boxShadow: `0px ${3 * k}px ${10 * k}px ${C.shadow}` }}>
+        <Svg width={size * 0.56} height={size * 0.56} viewBox="0 0 24 24">
+          <Path d="M9 5 3.5 10.5 9 16" fill="none" stroke={C.brownDark} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+          <Path d="M4 10.5h9.5a6 6 0 0 1 0 12H10" fill="none" stroke={C.brownDark} strokeWidth={3} strokeLinecap="round" />
+        </Svg>
+      </View>
+    </Pressable>
   );
 }
 
