@@ -80,7 +80,8 @@ function AppShell({ loaded }: { loaded: boolean }) {
   useEffect(() => { preloadPictures(lang); }, [lang]);
   // every sound readied ahead, a moment after the app is up (sound/index warmSounds), so none is made during play
   useEffect(() => {
-    if (!go) return;
+    // TEST ONLY (2026-12-14): warm-up off to prove it causes the start lag; replaced by the new sound engine next
+    if (!go || true) return;
     const id = setTimeout(warmSounds, 1500);
     return () => clearTimeout(id);
   }, [go]);
