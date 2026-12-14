@@ -19,6 +19,9 @@ export type Gate = {
   amp: number;
   ph: number;
   ring: boolean;
+  /** where this gate's boost fuel cell sits (only when ring): 1 high in the gap, 2 low in the gap, 3 out in the open
+   * between this gate and the next (Yazan 2026-12-14: a small pickup in different places, not a ring in the middle) */
+  cell: number;
   /** the theme its pipes are drawn in */
   theme: number;
   /** obstacles after this gate (0 = none): a spinning bar or a drone (y = its middle), a fan (dir 1 = blows up) */
@@ -62,7 +65,7 @@ export class Course {
     const mv = r();
     const moving = g >= OPENS.move && k > 1 && !busy && mv < moveP(D);
     const gt: Gate = {
-      k, x: 600 + (k - 1) * SPACING, cy, gap, amp: 0, ph: r() * 6.28, ring: k % RING_EVERY === 0,
+      k, x: 600 + (k - 1) * SPACING, cy, gap, amp: 0, ph: r() * 6.28, ring: k % RING_EVERY === 0, cell: 0,
       theme: Math.floor(g / THEME_EVERY) % 5, bar: 0, barY: 0, drone: 0, droneY: 0, wind: 0,
     };
     if (moving) gt.amp = MOVE_AMP * (0.8 + r() * 0.4);
@@ -73,6 +76,13 @@ export class Course {
     if (g >= OPENS.wind && roll < windP(D)) gt.wind = side;
     else if (g >= OPENS.drones && roll < windP(D) + droneP(D)) { gt.drone = 1; gt.droneY = side * DRONE_OFF; }
     else if (g >= OPENS.bars && roll < windP(D) + droneP(D) + barP(D)) { gt.bar = side; gt.barY = side * BAR_OFF; }
+    // the fuel cell's place comes from its own hash, so the course itself (and the rival times) stay the same
+    if (gt.ring) {
+      const h = rng(hash(this.seed + k * 7919, 91))();
+      gt.cell = h < 0.34 ? 1 : h < 0.67 ? 2 : 3;
+      // out in the open only where the way to the next gate is clear (no obstacle, no moving gate)
+      if (gt.cell === 3 && (gt.amp || gt.bar || gt.drone || gt.wind)) gt.cell = h < 0.83 ? 1 : 2;
+    }
     this.gates.push(gt);
   }
 

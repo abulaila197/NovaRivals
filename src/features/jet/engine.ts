@@ -3,7 +3,7 @@ import { hash, rng } from '@/features/sky/tower';
 import { Course, type Gate } from './course';
 import {
   BAND_H, BAR_HALF, BAR_T, BAR_W, BOOST_S, BOOST_X, CHECK, clamp, dAt, DRONE_BOB, DRONE_R, ease, FLOAT_S, G, GATE_W, HERO_X, HIT_R, MAGNET_PULL, MAGNET_S,
-  MAX_FALL, MAX_RISE, OPENS, RING_R, SAFE_S, SLOW_S, SLOW_X, SPACING, speedAt, TAP, WIND_HALF, WIND_K,
+  CELL_OFF, MAX_FALL, MAX_RISE, OPENS, RING_R, SAFE_S, SLOW_S, SLOW_X, SPACING, speedAt, TAP, WIND_HALF, WIND_K,
 } from './tune';
 
 /**
@@ -324,10 +324,9 @@ export class Engine {
       const q = c.gate(k);
       if (q.x + GATE_W < X - HIT_R && k > this.best) this.passGate(k);
       if (q.ring && !this.ringUsed(k)) {
-        this.geo(q, this.g3);
-        const rx = q.x + GATE_W / 2, ry = (this.g3[1] + this.g3[2]) / 2;
-        const reach = this.magnet ? 70 : RING_R + 6;
-        if (Math.abs(rx - X) < reach && Math.abs(ry - this.y) < reach + 20) this.takeRing(k);
+        this.cellPos(q, this.cp);
+        const reach = this.magnet ? 70 : RING_R + HIT_R * 0.6;
+        if (Math.abs(this.cp[0] - X) < reach && Math.abs(this.cp[1] - this.y) < reach) this.takeRing(k);
       }
       if (this.t >= this.safeUntil && this.hitsGate(q, X)) { this.crash(); return; }
       // obstacles after this gate
@@ -389,6 +388,22 @@ export class Engine {
     return this.g4[0] + this.orbSide[s] * amp * Math.cos((2 * Math.PI * d) / (ORB_V * ORB_T));
   }
 
+  /** where gate q's fuel cell is right now (follows a moving or pushed gap): out = [x, y] in course units */
+  cp: number[] = [0, 0];
+  private c4: number[] = [0, 0, 0];
+  cellPos(q: Gate, out: number[]) {
+    this.geo(q, this.c4);
+    if (q.cell === 3) {
+      const mid = this.c4[0];
+      this.geo(this.course.gate(q.k + 1), this.c4);
+      out[0] = this.course.midX(q);
+      out[1] = (mid + this.c4[0]) / 2;
+      return;
+    }
+    const half = (this.c4[2] - this.c4[1]) / 2;
+    out[0] = q.x + GATE_W / 2;
+    out[1] = this.c4[0] + (q.cell === 1 ? -1 : 1) * half * CELL_OFF * 2;
+  }
   private ringsUsed: Record<number, number> = {};
   ringUsed(k: number) { return this.ringsUsed[k] !== undefined; }
   ringAt(k: number) { return this.ringsUsed[k] ?? -1; }

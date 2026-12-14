@@ -46,10 +46,13 @@ export const JET_TIPS: Record<string, NewThing> = {
   },
   ring: {
     title: 'jhTipRing', line: 'jhTipRingLine',
+    // the boost fuel cell (Canvas.tsx fuelCell)
     art: (s) => svg(s, <>
-      <Circle cx={50} cy={50} r={30} stroke={B} strokeWidth={11} fill="none" />
-      <Circle cx={50} cy={50} r={30} stroke="#F5B62E" strokeWidth={7} fill="none" />
-      <Path d="M40 40 L52 50 L40 60 M52 40 L64 50 L52 60" stroke="#F5B62E" strokeWidth={5} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      <Circle cx={50} cy={52} r={40} fill="#FFD65A" opacity={0.3} />
+      <Rect x={41} y={18} width={18} height={9} rx={3} fill="#969CAA" stroke={B} strokeWidth={3.5} />
+      <Rect x={35} y={25} width={30} height={46} rx={8} fill="#FFC42E" stroke={B} strokeWidth={4.5} />
+      <Rect x={40} y={30} width={5} height={33} rx={2} fill="#FFEA96" />
+      <Path d="M52 36 L44 50 L50 50 L48 62 L58 46 L52 46 Z" fill="#FFFFFF" stroke={B} strokeWidth={2.5} strokeLinejoin="round" />
     </>),
   },
 };

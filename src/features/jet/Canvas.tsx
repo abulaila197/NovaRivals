@@ -7,7 +7,7 @@ import { THEMES } from '@/features/sky/themes';
 import type { Gate } from './course';
 import { CAP_H, CAP_W, NPA, PCOL, TRAIL, type Engine, type JetEvent } from './engine';
 import { jetEngine, mirrorOf, type JetMirror } from './host';
-import { BAND_H, BAR_HALF, BAR_T, BOOST_S, DRONE_R, ease, GATE_W, HERO_H, HERO_X, RING_R, SPACING, THEME_EVERY, WIND_HALF } from './tune';
+import { BAND_H, BAR_HALF, BAR_T, BOOST_S, DRONE_R, ease, GATE_W, HERO_H, HERO_X, SPACING, THEME_EVERY, WIND_HALF } from './tune';
 
 /**
  * Jet Hop drawn by the Skia game engine, on the UI thread, in the same frame the rules step (host.ts). Look (Yazan
@@ -46,6 +46,23 @@ const DRONE = require('../../../assets/images/sky/drone.webp');
 export type JetImgs = Record<'hero' | 'drone' | 'g0' | 'g1' | 'g2' | 'g3' | 'g4', SkImage>;
 export const jetPictures = (char: CharId) => ({ hero: FLY[char], drone: DRONE, g0: GATES[0], g1: GATES[1], g2: GATES[2], g3: GATES[3], g4: GATES[4] });
 
+/**
+ * Camera shake (Yazan 2026-12-14: the old shake moved the whole picture and left bare strips at the screen edges).
+ * A hit or a rewind gives the camera a jolt that fades out smoothly (trauma squared, two slow sines per axis), and
+ * the sky, hills and ground are drawn OVER px past every edge, so whatever the camera does no edge is ever bare.
+ */
+const SHAKE_S = 0.35;
+const SHAKE_PX = 7;
+export const OVER = 24;
+function cameraShake(t: number, at: number, sc: number) {
+  'worklet';
+  const age = t - at;
+  if (age < 0 || age >= SHAKE_S) return { x: 0, y: 0 };
+  const tr = 1 - age / SHAKE_S;
+  const a = tr * tr * SHAKE_PX * Math.max(0.8, sc);
+  return { x: a * (0.65 * Math.sin(t * 47 + 1.3) + 0.35 * Math.sin(t * 83 + 0.4)), y: a * (0.6 * Math.cos(t * 41 + 2.1) + 0.4 * Math.sin(t * 71 + 0.9)) };
+}
+
 /** the screen: size, scale (px per world unit), the band's top (px) */
 export type JetView = { W: number; H: number; sc: number; top: number; k: number };
 
@@ -69,6 +86,10 @@ function kit(H: number) {
   hex.close();
   return {
     fill: P(), fill2: P(), line: S(3), thin: S(1.5), img: P(), star, stars, skies, hex,
+    // shapes rebuilt every frame (hills, ground stripes): reset and refilled, never made anew
+    path: Skia.Path.Make(), g3: [0, 0, 0] as number[], cp: [0, 0] as number[],
+    bolt: Skia.Path.MakeFromSVGString('M0.15 -1 L-0.55 0.1 L-0.02 0.1 L-0.2 1 L0.6 -0.15 L0.05 -0.15 Z')!,
+    glow: Skia.Shader.MakeRadialGradient({ x: 0, y: 0 }, 1, [Skia.Color('rgba(255,214,90,0.75)'), Skia.Color('rgba(255,214,90,0)')], [0, 1], 0),
     dash: Skia.PathEffect.MakeDash([8, 7], 0)!,
     blades: (() => {
       const b = Skia.Path.Make();
@@ -94,14 +115,19 @@ const rr = (x: number, y: number, w: number, h: number, r: number) => {
   return Skia.RRectXY(Skia.XYWHRect(x, y, w, h), r, r);
 };
 
-/** the theme under the gates you are flying through now: index, next, blend (last 15 % of a theme blends) */
+/**
+ * The theme under the gates you are flying through now: index, next, blend. The blend follows your distance, not the
+ * gates you passed, so the sky and ground fade smoothly over the last 15 % of a theme (Yazan 2026-12-14: it used to
+ * step once per gate). Gate k sits at x = 600 + (k - 1) * SPACING (course.ts).
+ */
 function themeNow(e: Engine) {
   'worklet';
-  const g = e.course.start + e.best + 1;
+  const kf = Math.max(0, (e.dist + HERO_X - 600 - GATE_W) / SPACING + 1);
+  const g = e.course.start + kf + 1;
   const f = g / THEME_EVERY;
   const i = Math.floor(f);
   const fr = f - i;
-  return { i: i % 5, j: (i + 1) % 5, k: fr > 0.85 ? (fr - 0.85) / 0.15 : 0 };
+  return { i: i % 5, j: (i + 1) % 5, k: fr > 0.85 ? ease((fr - 0.85) / 0.15) : 0 };
 }
 
 function drawSky(c: SkCanvas, K: Kit, v: JetView, e: Engine) {
@@ -114,7 +140,7 @@ function drawSky(c: SkCanvas, K: Kit, v: JetView, e: Engine) {
     const th = THEMES[n];
     K.fill2.setShader(K.skies[n]);
     K.fill2.setAlphaf(a);
-    c.drawRect(Skia.XYWHRect(0, 0, W, H), K.fill2);
+    c.drawRect(Skia.XYWHRect(-OVER, -OVER, W + 2 * OVER, H + 2 * OVER), K.fill2);
     K.fill2.setShader(null);
     // sun or moon
     col(p, th.deco === 'cloud' ? '#FFE1A6' : '#FFF4D6', a * (th.deco === 'cloud' ? 0.95 : 0.85));
@@ -157,13 +183,14 @@ function drawSky(c: SkCanvas, K: Kit, v: JetView, e: Engine) {
     }
     // two hill layers in the theme's wall colours
     for (const [par, base, amp, cc, al] of [[0.12, 690, 24, th.wall, 0.28], [0.3, 760, 16, th.wl, 0.4]] as [number, number, number, string, number][]) {
-      const path = Skia.Path.Make();
-      path.moveTo(0, H);
-      for (let x = 0; x <= W + 20; x += 20) {
+      const path = K.path;
+      path.reset();
+      path.moveTo(-OVER, H + OVER);
+      for (let x = -OVER; x <= W + OVER + 20; x += 20) {
         const wx = x / sc + e.dist * par;
         path.lineTo(x, v.top + (base - Math.sin(wx / 70) * amp - Math.sin(wx / 23) * amp * 0.3) * sc);
       }
-      path.lineTo(W, H);
+      path.lineTo(W + OVER, H + OVER);
       path.close();
       col(p, cc, al * a);
       c.drawPath(path, p);
@@ -184,19 +211,20 @@ function drawGround(c: SkCanvas, K: Kit, v: JetView, e: Engine) {
     if (a <= 0.002) return;
     const th = THEMES[n];
     col(K.fill, th.wall, a);
-    c.drawRect(Skia.XYWHRect(0, gy, W, H - gy), K.fill);
+    c.drawRect(Skia.XYWHRect(-OVER, gy, W + 2 * OVER, H - gy + OVER), K.fill);
     col(K.fill, th.wl, a);
-    c.drawRect(Skia.XYWHRect(0, gy, W, 14 * sc), K.fill);
+    c.drawRect(Skia.XYWHRect(-OVER, gy, W + 2 * OVER, 14 * sc), K.fill);
     col(K.fill, th.pl, 0.55 * a);
     const step = 34 * sc;
     const off = ((e.dist * sc) % step + step) % step;
-    const path = Skia.Path.Make();
-    for (let x = -off - step; x < W + step; x += step) { path.moveTo(x, gy + 14 * sc); path.lineTo(x + 12 * sc, gy); path.lineTo(x + 24 * sc, gy); path.lineTo(x + 12 * sc, gy + 14 * sc); path.close(); }
+    const path = K.path;
+    path.reset();
+    for (let x = -off - step * Math.ceil(OVER / step + 1); x < W + OVER + step; x += step) { path.moveTo(x, gy + 14 * sc); path.lineTo(x + 12 * sc, gy); path.lineTo(x + 24 * sc, gy); path.lineTo(x + 12 * sc, gy + 14 * sc); path.close(); }
     c.drawPath(path, K.fill);
   };
   if (k > 0) { one(i, 1); one(j, k); } else one(i, 1);
   col(K.line, BROWN);
-  c.drawLine(0, gy, W, gy, K.line);
+  c.drawLine(-OVER, gy, W + OVER, gy, K.line);
 }
 
 /** one pipe from the gate picture of theme th: `edge` = the gap's edge (y px), up = the top pipe (flipped) */
@@ -228,18 +256,62 @@ function gateImg(imgs: JetImgs, th: number) {
   return th === 0 ? imgs.g0 : th === 1 ? imgs.g1 : th === 2 ? imgs.g2 : th === 3 ? imgs.g3 : imgs.g4;
 }
 
-function ring(c: SkCanvas, K: Kit, x: number, y: number, sc: number, t: number, a: number, burst: number) {
+/**
+ * The boost pickup (Yazan 2026-12-14): a small gold fuel cell with a white bolt and a soft glow, bobbing; taken = it
+ * pops bigger and fades. Drawn in a 40-unit box around (x, y).
+ */
+const CELL_LOOK: 'cell' | 'coin' = 'cell';
+function fuelCell(c: SkCanvas, K: Kit, x: number, y: number, sc: number, t: number, a: number, burst: number) {
   'worklet';
+  const s = sc * (1 + burst * 0.7);
   c.save();
-  c.translate(x, y);
-  c.scale((0.45 + 0.06 * Math.sin(t * 8)) * (1 + burst * 0.8), 1 + burst * 0.8);
-  const R = RING_R * sc * 1.25;
-  K.line.setStrokeWidth(8 * sc);
+  c.translate(x, y + Math.sin(t * 3.2 + x * 0.01) * 4 * sc);
+  // soft glow
+  K.fill2.setShader(K.glow);
+  K.fill2.setAlphaf(a * 0.8);
+  c.save();
+  c.scale(30 * s, 30 * s);
+  c.drawCircle(0, 0, 1, K.fill2);
+  c.restore();
+  K.fill2.setShader(null);
+  K.fill2.setAlphaf(1);
+  c.scale(s, s);
+  if (CELL_LOOK === 'cell') {
+    col(K.fill, '#969CAA', a);
+    c.drawRRect(rr(-6, -17, 12, 6, 2), K.fill);
+    K.line.setStrokeWidth(2.4);
+    col(K.line, BROWN, a);
+    c.drawRRect(rr(-6, -17, 12, 6, 2), K.line);
+    col(K.fill, '#FFC42E', a);
+    c.drawRRect(rr(-10, -12, 20, 30, 5), K.fill);
+    col(K.fill, '#FFEA96', a);
+    c.drawRRect(rr(-7, -9, 3.5, 22, 1.5), K.fill);
+    K.line.setStrokeWidth(3);
+    c.drawRRect(rr(-10, -12, 20, 30, 5), K.line);
+    c.translate(1, 3);
+  } else {
+    for (const sd of [-1, 1]) for (let i = 0; i < 3; i++) {
+      const w = 8 - i * 1.6, yy = -5 + i * 3.2 + Math.sin(t * 14) * 0.8;
+      col(K.fill, '#FFF9EB', a);
+      c.drawOval(Skia.XYWHRect(sd * (16 + w * 0.45) - w / 2, yy - 1.8, w, 3.6), K.fill);
+      K.line.setStrokeWidth(1.2);
+      col(K.line, BROWN, a);
+      c.drawOval(Skia.XYWHRect(sd * (16 + w * 0.45) - w / 2, yy - 1.8, w, 3.6), K.line);
+    }
+    col(K.fill, '#FFC42E', a);
+    c.drawCircle(0, 0, 13, K.fill);
+    K.line.setStrokeWidth(3);
+    col(K.line, BROWN, a);
+    c.drawCircle(0, 0, 13, K.line);
+  }
+  c.save();
+  c.scale(9, 9);
+  col(K.fill, '#FFFFFF', a);
+  c.drawPath(K.bolt, K.fill);
+  K.line.setStrokeWidth(1.6 / 9);
   col(K.line, BROWN, a);
-  c.drawCircle(0, 0, R, K.line);
-  K.line.setStrokeWidth(4.5 * sc);
-  col(K.line, '#F5B62E', a);
-  c.drawCircle(0, 0, R, K.line);
+  c.drawPath(K.bolt, K.line);
+  c.restore();
   K.line.setStrokeWidth(3);
   c.restore();
 }
@@ -441,10 +513,11 @@ export function draw(c: SkCanvas, K: Kit, v: JetView, e: Engine, imgs: JetImgs, 
   const t = e.t;
   const fk = e.hexK();
   const hx = HERO_X * sc, hy = Y(e.y);
-  const g3: number[] = [0, 0, 0];
+  const g3 = K.g3;
   c.save();
-  // a hit or a rewind shakes the screen
-  if (t - e.shakeAt < 0.3) { const s = (0.3 - (t - e.shakeAt)) * 26; c.translate(Math.sin(t * 90) * s, Math.cos(t * 70) * s); }
+  // a hit or a rewind jolts the camera (the backdrop reaches OVER px past the edges, so nothing bare shows)
+  const cam = cameraShake(t, e.shakeAt, sc);
+  if (cam.x !== 0 || cam.y !== 0) c.translate(cam.x, cam.y);
   const dash = e.hexIs('mindBlur') && e.dashOn();
   if (dash) c.translate(-6 * sc, 0);
   drawSky(c, K, v, e);
@@ -615,10 +688,13 @@ export function draw(c: SkCanvas, K: Kit, v: JetView, e: Engine, imgs: JetImgs, 
       c.restore();
       K.line.setStrokeWidth(3);
     }
-    // the speed ring in the gap
+    // the boost fuel cell: high or low in the gap, or out between this gate and the next
     if (q.ring) {
       const at = e.ringAt(q.k);
-      if (at < 0 || t - at < 0.4) ring(c, K, cx, (topE + botE) / 2, sc, t, at < 0 ? a : 1 - (t - at) / 0.4, at < 0 ? 0 : (t - at) / 0.4);
+      if (at < 0 || t - at < 0.35) {
+        e.cellPos(q, K.cp);
+        fuelCell(c, K, X(K.cp[0]), Y(K.cp[1]), sc, t, at < 0 ? a : 1 - (t - at) / 0.35, at < 0 ? 0 : (t - at) / 0.35);
+      }
     }
     // the obstacle after this gate
     if (q.bar || q.drone || q.wind) {

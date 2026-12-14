@@ -104,11 +104,13 @@ export const WIND_HALF = 48;
 export const CHECK = 5;
 export const SAFE_S = 1.6;
 export const FLOAT_S = 0.7;
-/** speed rings: one in the gap every RING_EVERY gates; through it = a gold trail boost */
+/** boost fuel cells: one every RING_EVERY gates, high or low in a gap or out between two gates; taking one = a gold
+ * trail boost (Yazan 2026-12-14: stronger, 1.35x for 1.8 s). RING_R = the pickup's reach. */
 export const RING_EVERY = 4;
-export const RING_R = 24;
-export const BOOST_X = 1.25;
-export const BOOST_S = 1.4;
+export const RING_R = 20;
+export const CELL_OFF = 0.25;
+export const BOOST_X = 1.35;
+export const BOOST_S = 1.8;
 
 /** a new theme (sky + gate set) every THEME_EVERY gates: Morning, Sunset, Night, Space, Aurora, then round again */
 export const THEME_EVERY = 25;

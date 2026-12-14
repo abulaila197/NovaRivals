@@ -43,7 +43,7 @@ export async function checkCode(code: string): Promise<boolean> {
  * then disappears from Settings).
  */
 export const TESTER_CODE_ON = true;
-const TESTER_HASH = 'd9b984fef7f81c08c27c95b713cca8f9e086ad950fc7f3f7b1d2a7ba3016f41f';
+const TESTER_HASH = '4df77dad0c981264f6e1989bb8d1a416ac313614c5ab66825bc7f6685d221bc8';
 export async function checkTesterCode(code: string): Promise<boolean> {
   if (!TESTER_CODE_ON) return false;
   try {
