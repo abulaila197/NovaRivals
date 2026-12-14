@@ -9,7 +9,9 @@ const B = '#4A2A18';
 /**
  * Sky Tower's card (Yazan 2026-12-13: the card showed the old look). The new flat style of the game: the sky climbs
  * through the tower's themes (morning, sunset, night, space), flat walls and platforms with no shine, no hearts, and
- * Nimbus on a big jump. Baked to assets/images/cards/sky-tower.webp (tools/card-art).
+ * Nimbus on a big jump.
+ * NOTE (Yazan 2026-12-14, card pick B): the shipped card assets/images/cards/sky-tower.webp is now a REAL game frame
+ * (sunset theme with a laser and a ring), not a bake of this component. Kept as the fallback drawing only.
  */
 export function SkyCardArt({ k, size }: { k: number; size: number }) {
   const S = size - 12 * k;
