@@ -22,6 +22,7 @@ import { QuestsProvider } from '@/features/quests/store';
 import { SparksProvider } from '@/features/game/sparks';
 import { Reminders } from '@/features/game/Reminders';
 import { FpsMeter } from '@/features/admin/FpsMeter';
+import { RootCover } from '@/features/loading/ModeLoading';
 import { SparkleLayer } from '@/features/engine/Sparkles';
 import { ShopProvider } from '@/features/shop/store';
 import { initAds } from '@/lib/ads';
@@ -110,6 +111,8 @@ function AppShell({ loaded }: { loaded: boolean }) {
           ) : null}
           {/* the app's one sparkle layer (stamps, celebrations): over every page, drawn on the UI thread */}
           {loaded ? <SparkleLayer /> : null}
+          {/* the loading page on the way into a mode, laid over Home until complete, then the mode page opens under it */}
+          {loaded ? <RootCover /> : null}
           {go ? <NoticeBar /> : null}
         </SparksProvider>
         </QuestsProvider>

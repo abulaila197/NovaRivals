@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams } from 'expo-router';
-import { createContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text } from '@/components/AppText';
 import { disappear } from '@/theme/motion';
@@ -59,11 +59,41 @@ const PAGES: Record<ModeKey, { art: number; title: { en: Title; ar: Title }; lin
 export const LOADING_PICTURES = (lang: 'en' | 'ar') => Object.values(PAGES).flatMap((p) => [p.art, p.title[lang].src]);
 
 /**
- * One still page with only the line moving (Yazan 2026-12-14: the start felt odd, the art zoomed while the kicker and
- * title faded in after the line). It stays hidden until the art and the title picture are both on screen (they are read
- * ahead at the splash, so that is a frame or two; 300 ms at most), then shows complete in one frame and the line starts.
+ * The way into a mode (Yazan 2026-12-14: a grey page flashed between Home and the loading page). The loading page is
+ * drawn ABOVE the whole app (RootCover in _layout), not inside the mode page, so Home stays on screen until the loading
+ * page is complete: it is laid over Home invisible, its art and title report they are on screen (read ahead at the
+ * splash, so a frame or two; 300 ms at most), it shows complete in one frame, and only then is the mode page opened
+ * under it. There is never a frame without a full page. The 2 s count from that frame; then the cover fades away as the
+ * mode page (built underneath meanwhile) fades in.
  */
-function ModeLoading({ mode, onReady }: { mode: ModeKey; onReady: () => void }) {
+type Phase = 'prep' | 'shown' | 'fading';
+type Cover = { id: number; mode: ModeKey; phase: Phase; go: () => void } | null;
+let cover: Cover = null;
+let coverIds = 0;
+const coverSubs = new Set<() => void>();
+const setCoverState = (c: Cover) => { cover = c; coverSubs.forEach((f) => f()); };
+const useCover = () => useSyncExternalStore((f) => { coverSubs.add(f); return () => { coverSubs.delete(f); }; }, () => cover);
+
+/** Home's mode buttons: lay the loading page over Home, then open the mode page under it. */
+export function openMode(mode: ModeKey, go: () => void) {
+  if (cover) return; // a second tap while the way in is under way does nothing
+  tapLog(`loading ${mode}: cover over Home`);
+  setCoverState({ id: ++coverIds, mode, phase: 'prep', go });
+}
+
+/** the cover over the whole app; mounted once in _layout */
+export function RootCover() {
+  const c = useCover();
+  if (!c) return null;
+  return (
+    <Animated.View key={c.id} exiting={disappear()} pointerEvents={c.phase === 'fading' ? 'none' : 'auto'} style={[StyleSheet.absoluteFill, { zIndex: 1000, elevation: 1000 }]}>
+      <ModeLoading c={c} />
+    </Animated.View>
+  );
+}
+
+function ModeLoading({ c }: { c: NonNullable<Cover> }) {
+  const { mode } = c;
   const page = PAGES[mode];
   const look = page.look;
   const { k } = useFrame();
@@ -76,13 +106,22 @@ function ModeLoading({ mode, onReady }: { mode: ModeKey; onReady: () => void }) 
   const [got, setGot] = useState(0);
   const [ready, setReady] = useState(false);
   const shown = () => setGot((n) => n + 1);
-  useEffect(() => { if (ready) tapLog(`loading ${mode}: page complete${got >= 2 ? '' : ' (pictures late)'}`); }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const id = setTimeout(() => setReady(true), 300); return () => clearTimeout(id); }, []);
   useEffect(() => { if (got >= 2) setReady(true); }, [got]);
   useEffect(() => {
     if (!ready) return;
+    tapLog(`loading ${mode}: page complete over Home${got >= 2 ? '' : ' (pictures late)'}`);
+    setCoverState({ ...c, phase: 'shown' });
     fill.value = withTiming(1, { duration: LOADING_MS, easing: Easing.linear });
-    onReady();
+    // the mode page opens under the cover once the complete cover has been drawn
+    let raf = requestAnimationFrame(() => { raf = requestAnimationFrame(() => c.go()); });
+    const id = setTimeout(() => {
+      if (cover?.id !== c.id) return;
+      tapLog(`loading ${mode}: cover fades, taps pass`);
+      setCoverState({ ...c, phase: 'fading' });
+      requestAnimationFrame(() => { if (cover?.id === c.id) setCoverState(null); });
+    }, LOADING_MS);
+    return () => { cancelAnimationFrame(raf); clearTimeout(id); };
   }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
   const barSt = useAnimatedStyle(() => ({ width: `${fill.value * 100}%` }));
   const barW = Math.min(W * 0.56, 240 * k);
@@ -90,22 +129,21 @@ function ModeLoading({ mode, onReady }: { mode: ModeKey; onReady: () => void }) 
   const line = page.line[ar ? 'ar' : 'en'];
   // never wider than the screen (32 px margins)
   const tk = Math.min(k, (W - 32 * k) / title.w);
+  // invisible over Home (nothing of it, not even its backdrop) until complete
   return (
-    <View style={[StyleSheet.absoluteFill, { backgroundColor: '#1B1A2E', overflow: 'hidden' }]}>
-      <View style={[StyleSheet.absoluteFill, { opacity: ready ? 1 : 0 }]}>
-        <Image source={page.art} style={{ width: '100%', height: '100%' }} contentFit="cover" contentPosition="center" transition={0} onDisplay={shown} />
-        <View style={{ position: 'absolute', top: insets.top + 40 * k, left: 16 * k, right: 16 * k, alignItems: 'center' }}>
-          <View style={{ alignSelf: 'stretch', alignItems: 'center' }}>
-            <Text style={{ fontFamily: heavyFont, fontSize: (ar ? 13 : 12) * k, lineHeight: (ar ? 22 : 18) * k, letterSpacing: ar ? 0 : 4 * k, color: look.kicker, textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 4 * k, textShadowOffset: { width: 0, height: 1 } }}>{t('appKicker')}</Text>
-            {/* the title picture keeps the place of its line: its glow spills over evenly above and below */}
-            <Image source={title.src} style={{ width: title.w * tk, height: title.h * tk, marginVertical: ((line - title.h) / 2) * tk }} contentFit="contain" transition={0} onDisplay={shown} />
-          </View>
-          {/* the line loader sits under the title (Yazan 2026-12-02); in Arabic it fills from the right */}
-          <View style={{ marginTop: 22 * k, width: barW, height: 9 * k, borderRadius: 5 * k, backgroundColor: look.bar.track, borderWidth: 1.5 * k, borderColor: look.bar.edge, overflow: 'hidden', alignItems: ar ? 'flex-end' : 'flex-start' }}>
-            <Animated.View style={[{ height: '100%', borderRadius: 5 * k, overflow: 'hidden' }, barSt]}>
-              <LinearGradient colors={look.bar.fill} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ width: barW, height: '100%', position: 'absolute', [ar ? 'right' : 'left']: 0 }} />
-            </Animated.View>
-          </View>
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: '#1B1A2E', overflow: 'hidden', opacity: ready ? 1 : 0 }]}>
+      <Image source={page.art} style={{ width: '100%', height: '100%' }} contentFit="cover" contentPosition="center" transition={0} onDisplay={shown} />
+      <View style={{ position: 'absolute', top: insets.top + 40 * k, left: 16 * k, right: 16 * k, alignItems: 'center' }}>
+        <View style={{ alignSelf: 'stretch', alignItems: 'center' }}>
+          <Text style={{ fontFamily: heavyFont, fontSize: (ar ? 13 : 12) * k, lineHeight: (ar ? 22 : 18) * k, letterSpacing: ar ? 0 : 4 * k, color: look.kicker, textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 4 * k, textShadowOffset: { width: 0, height: 1 } }}>{t('appKicker')}</Text>
+          {/* the title picture keeps the place of its line: its glow spills over evenly above and below */}
+          <Image source={title.src} style={{ width: title.w * tk, height: title.h * tk, marginVertical: ((line - title.h) / 2) * tk }} contentFit="contain" transition={0} onDisplay={shown} />
+        </View>
+        {/* the line loader sits under the title (Yazan 2026-12-02); in Arabic it fills from the right */}
+        <View style={{ marginTop: 22 * k, width: barW, height: 9 * k, borderRadius: 5 * k, backgroundColor: look.bar.track, borderWidth: 1.5 * k, borderColor: look.bar.edge, overflow: 'hidden', alignItems: ar ? 'flex-end' : 'flex-start' }}>
+          <Animated.View style={[{ height: '100%', borderRadius: 5 * k, overflow: 'hidden' }, barSt]}>
+            <LinearGradient colors={look.bar.fill} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ width: barW, height: '100%', position: 'absolute', [ar ? 'right' : 'left']: 0 }} />
+          </Animated.View>
         </View>
       </View>
     </View>
@@ -113,43 +151,25 @@ function ModeLoading({ mode, onReady }: { mode: ModeKey; onReady: () => void }) 
 }
 
 /**
- * A mode page opened from Home (`?intro=1`) starts under its loading page (Yazan 2026-12-06: the page used to sit on a
- * full line while the mode page was built after the 2 s). The loading page draws first; one frame later the mode page
- * starts building underneath it, so the 2 s cover that work, and when they are up the loading page fades away over a
- * page that is already there. No page change, no waiting for pictures.
+ * A mode page opened from Home (`?intro=1`) builds under the cover (RootCover): invisible there, and it fades in as the
+ * cover fades out, so its header can never show before the games (Yazan 2026-12-06). Opened any other way (no cover
+ * under way) it just shows.
  */
 export function ModeIntro({ mode, children }: { mode: ModeKey; children: ReactNode }) {
   const { intro } = useLocalSearchParams<{ intro?: string }>();
-  const [cover, setCover] = useState(intro === '1');
-  const [content, setContent] = useState(!cover);
-  const [fading, setFading] = useState(false);
-  // the mode page (header included) stays invisible under the cover and fades in as the cover fades out, so its header
-  // can never show before the games (Yazan 2026-12-06: the header's shadow/elevation drew above the cover on phones)
-  const show = useSharedValue(cover ? 0 : 1);
-  // the 2 s count from when the loading page is complete on screen (ModeLoading onReady)
-  const [ready, setReady] = useState(false);
+  const c = useCover();
+  const [mine] = useState(() => (intro === '1' && cover?.mode === mode ? cover.id : 0));
+  const covered = !!mine && c?.id === mine && c.phase !== 'fading';
+  const show = useSharedValue(covered ? 0 : 1);
   useEffect(() => {
-    if (!cover || !ready) return;
-    let raf = requestAnimationFrame(() => { raf = requestAnimationFrame(() => setContent(true)); });
-    // the cover stops catching taps the moment it starts to fade (Yazan 2026-12-13: a tap during the fade did nothing),
-    // then goes one frame later
-    const id = setTimeout(() => {
-      tapLog(`loading ${mode}: cover fades, taps pass`);
-      setFading(true);
-      show.value = withTiming(1, { duration: 220, easing: Easing.out(Easing.cubic) });
-      requestAnimationFrame(() => setCover(false));
-    }, LOADING_MS);
-    return () => { cancelAnimationFrame(raf); clearTimeout(id); };
-  }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!covered) show.value = withTiming(1, { duration: 220, easing: Easing.out(Easing.cubic) });
+  }, [covered]); // eslint-disable-line react-hooks/exhaustive-deps
+  // leaving the page (Back) while its cover is up takes the cover away too
+  useEffect(() => () => { if (mine && cover?.id === mine) setCoverState(null); }, [mine]);
   const pageSt = useAnimatedStyle(() => ({ opacity: show.value }));
   return (
     <View style={{ flex: 1, backgroundColor: '#1B1A2E' }}>
-      {content ? <Animated.View style={[{ flex: 1 }, pageSt]}><UnderCover.Provider value={intro === '1'}>{children}</UnderCover.Provider></Animated.View> : null}
-      {cover ? (
-        <Animated.View exiting={disappear()} pointerEvents={fading ? 'none' : 'auto'} style={[StyleSheet.absoluteFill, { zIndex: 1000, elevation: 1000 }]}>
-          <ModeLoading mode={mode} onReady={() => setReady(true)} />
-        </Animated.View>
-      ) : null}
+      <Animated.View style={[{ flex: 1 }, pageSt]}><UnderCover.Provider value={covered}>{children}</UnderCover.Provider></Animated.View>
     </View>
   );
 }
