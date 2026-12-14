@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
 import { AppState, Platform } from 'react-native';
+import { LENGTH_MS } from './lengths';
 
 /**
  * The game's small sound system: short effects only, no music.
@@ -135,19 +136,25 @@ export function setPrefs(patch: Partial<Prefs>) {
 export function onPrefs(l: (p: Prefs) => void) { listeners.add(l); return () => { listeners.delete(l); }; }
 
 /**
- * Up to VOICES players per sound (Yazan 2026-12-14): a sound that comes again while it still plays (pops in a cascade,
- * cuts in one swipe) starts on a free voice instead of cutting itself off. Voices are made when first needed; when all
- * are busy the oldest starts again.
+ * Sounds that can come again while they still play (pops in a cascade, cuts in one swipe, quick taps) get VOICES players,
+ * all made ahead with the rest (warmSounds), so a quick second one starts at once on its own player instead of cutting
+ * the first off. Every other sound has one player. Nothing is made in the middle of a game (Yazan 2026-12-14: a player
+ * made on the spot loads its file first, so it played late or not at all, and the making held up the game).
  */
 const VOICES = 3;
+const FAST: SoundName[] = [
+  'slice', 'msIce', 'msIron', 'msGold', 'msFire',
+  'crPop0', 'crPop1', 'crPop2', 'crPop3', 'crPop4', 'crPop5', 'crLine', 'crBomb', 'matchPop',
+  'skyPop', 'skyBoing', 'jetPuff', 'tap', 'place',
+];
 /**
  * Every player made with no status updates (Yazan 2026-12-14: worst frame went from 33 to 50 ms after all sounds were
  * readied ahead). On Android each expo-audio player runs a timer on the MAIN thread (the one that draws the games)
  * every updateInterval (500 ms by default) and sends a status message while it plays; with every sound readied that was
- * many timers waking the drawing thread. Nothing here reads status, so the timer is set to once an hour.
+ * many timers waking the drawing thread. Nothing here reads status, so the timer is set to once an hour, and a voice is
+ * taken as free once its sound's real length (lengths.ts) has passed since it started.
  */
-/** a voice that started this long ago is taken as free (the effects are short; a longer one just restarts) */
-const FREE_MS = 1200;
+const lengthOf = (name: SoundName) => (LENGTH_MS[name] ?? 1000) + 40;
 const make = (src: number) => createAudioPlayer(src, { updateInterval: 3_600_000 });
 type Pool = { ps: AudioPlayer[]; at: number[] };
 const pools: Partial<Record<SoundName, Pool>> = {};
@@ -166,12 +173,21 @@ export function warmSounds() {
   warmed = true;
   const names = Object.keys(SOURCES) as SoundName[];
   const loopNames = Object.keys(LOOPS) as LoopName[];
+  // the extra voices of the quick sounds, one round at a time (all second voices, then all third)
+  const extra: SoundName[] = [];
+  for (let v = 1; v < VOICES; v++) extra.push(...FAST);
   let i = 0;
+  let x = 0;
   const step = () => {
     try {
       for (let n = 0; n < 4 && i < names.length; n++, i++) {
         const name = names[i];
         if (!pools[name]) pools[name] = { ps: [make(SOURCES[name])], at: [0] };
+      }
+      if (i >= names.length && x < extra.length) {
+        for (let n = 0; n < 4 && x < extra.length; n++, x++) { const pool = pools[extra[x]]; if (pool && pool.ps.length < VOICES) { pool.ps.push(make(SOURCES[extra[x]])); pool.at.push(0); } }
+        setTimeout(step, 60);
+        return;
       }
       if (i >= names.length) {
         for (const l of loopNames) if (!loops[l]) { const p = make(LOOPS[l]); p.loop = true; loops[l] = { p, seen: 0, on: false, vol: -1 }; }
@@ -192,12 +208,14 @@ export function play(name: SoundName, vol = 1) {
     audioMode();
     let pool = pools[name];
     if (!pool) { pool = { ps: [], at: [] }; pools[name] = pool; }
-    // the voice is picked from what this side knows (when each one last started), never by asking the player if it is
-    // still playing: on Android that question waits for the drawing thread. A voice free for a moment is reused; else
-    // a new one (up to VOICES); else the oldest starts again.
+    // the voice is picked from what this side knows (when each one started, how long its sound is), never by asking the
+    // player if it is still playing: on Android that question waits for the drawing thread. A voice whose sound has
+    // ended is reused; else the one that started first starts again. A quick sound gets its other voices made here only
+    // if it plays before warmSounds made them.
     const now = Date.now();
-    let i = pool.at.findIndex((t) => now - t > FREE_MS);
-    if (i < 0 && pool.ps.length < VOICES) { pool.ps.push(make(SOURCES[name])); pool.at.push(0); i = pool.ps.length - 1; }
+    const len = lengthOf(name);
+    let i = pool.at.findIndex((t) => now - t > len);
+    if (i < 0 && pool.ps.length < (FAST.includes(name) ? VOICES : 1)) { pool.ps.push(make(SOURCES[name])); pool.at.push(0); i = pool.ps.length - 1; }
     if (i < 0) { i = 0; for (let j = 1; j < pool.at.length; j++) if (pool.at[j] < pool.at[i]) i = j; }
     const p = pool.ps[i];
     pool.at[i] = now;
