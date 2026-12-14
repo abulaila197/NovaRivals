@@ -38,6 +38,8 @@ export function SkyTutorial({ onDone, onBack }: { onDone: () => void; onBack?: (
   const stepRef = useRef(0);
   stepRef.current = step;
   const finished = step >= LESSONS.length;
+  // screenshot builds only: jump to the end of the lessons
+  if (process.env.EXPO_PUBLIC_SHOTS === '1') (globalThis as { __tut?: unknown }).__tut = { finish: () => setStep(LESSONS.length) };
   // lesson 4 counts 15 floors from where it starts (Yazan 2026-12-06: climbing past 15 during lessons 1-3 left it stuck)
   const climbFrom = useRef(0);
   const next = () => { play('place'); held.current = 0; setStep((x) => { const n = x + 1; if (n === 3) { engine.set({ noRise: false }); climbFrom.current = engine.best; } return n; }); };

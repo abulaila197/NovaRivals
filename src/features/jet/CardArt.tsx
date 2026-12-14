@@ -8,8 +8,8 @@ const AR = 316 / 420;
 const GAR = 218 / 1308;
 
 /**
- * Jet Hop's card: the cream sky of the first theme, two of Yazan's Flow gates (coral pipes, cream caps), a gold speed
- * ring in the far gap and Argo (the game's own character) flying through on a gold trail. Baked to
+ * Jet Hop's card: the cream sky of the first theme, two of Yazan's Flow gates (coral pipes, cream caps), a gold boost
+ * fuel cell in the far gap and Argo (the game's own character) flying through on a gold trail. Baked to
  * assets/images/cards/jet-hop.webp (tools/card-art).
  */
 export function JetCardArt({ k, size }: { k: number; size: number }) {
@@ -46,8 +46,11 @@ export function JetCardArt({ k, size }: { k: number; size: number }) {
         {gate(0.3, 0.5, 0.36)}
         {gate(0.8, 0.42, 0.36)}
         <Svg width={S} height={S} viewBox="0 0 100 100" style={{ position: 'absolute', left: 0, top: 0 }}>
-          <Circle cx={80} cy={42} r={7} stroke="#4A2A18" strokeWidth={3.6} fill="none" />
-          <Circle cx={80} cy={42} r={7} stroke="#F5B62E" strokeWidth={2.2} fill="none" />
+          {/* the boost fuel cell (Canvas.tsx fuelCell) */}
+          <Circle cx={80} cy={42} r={8.5} fill="#FFD65A" opacity={0.3} />
+          <Rect x={78} y={34.2} width={4} height={2.4} rx={0.8} fill="#969CAA" stroke="#4A2A18" strokeWidth={0.9} />
+          <Rect x={76.3} y={36} width={7.4} height={11.5} rx={2} fill="#FFC42E" stroke="#4A2A18" strokeWidth={1.2} />
+          <Path d="M80.7 38 L78.7 41.6 L80.2 41.6 L79.7 44.8 L82.2 40.8 L80.7 40.8 Z" fill="#FFFFFF" stroke="#4A2A18" strokeWidth={0.6} strokeLinejoin="round" />
         </Svg>
         <Image source={ARGO} style={{ position: 'absolute', left: S * 0.52 - (h * AR) / 2, top: S * 0.38, width: h * AR, height: h, transform: [{ rotate: '-8deg' }] }} contentFit="contain" transition={0} />
       </View>

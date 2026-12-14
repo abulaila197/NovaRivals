@@ -56,6 +56,8 @@ export function SlashTutorial({ onDone, onBack }: { onDone: () => void; onBack?:
   const st = useRef({ cuts: {} as Partial<Record<Kind, number>>, combo: false, core: false, live: 0, at: 0, id: 1000 });
   const snd = useRef({ cut: 0 });
   const finished = step >= LESSONS.length;
+  // screenshot builds only: jump to the end of the lessons
+  if (process.env.EXPO_PUBLIC_SHOTS === '1') (globalThis as { __tut?: unknown }).__tut = { finish: () => setStep(LESSONS.length) };
 
   // throw the lesson's meteors (slow: gravity well below a match's), again when they all fall away
   const toss = (i: number) => {
