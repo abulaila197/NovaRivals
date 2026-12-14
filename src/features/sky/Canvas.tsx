@@ -71,8 +71,12 @@ export function parseLook(l: string | null): SkyLook {
   return { kind, num: kind === 'number' ? a : '', bw: kind === 'break' ? Number(a) : 0, seed: kind === 'break' ? Number(b) : 0 };
 }
 
+/** how many paints and paths a frame uses at most (one per drawing spot in this file) */
+const PAINTS = 27;
+const PATHS = 8;
+
 /** everything drawn from shapes, made once per screen size (JS) */
-function shapes(W: number, H: number) {
+function shapes(W: number, H: number, sc: number) {
   const svg = (d: string) => Skia.Path.MakeFromSVGString(d)!;
   const gear = svg(gearPath(8));
   gear.setFillType(1);
@@ -87,8 +91,22 @@ function shapes(W: number, H: number) {
     s.transform(Skia.Matrix().translate(20, 20).rotate((n * 2 * Math.PI) / 3).translate(-20, -20));
     dizzy.addPath(s);
   }
+  const star = Skia.Path.Make();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 ? 0.48 : 1;
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    if (i === 0) star.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+    else star.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  star.close();
   return {
-    gear, stars, skies, dizzy,
+    gear, stars, skies, dizzy, star,
+    // made once per screen and reused every frame (2026-12-14, Yazan: worst frames 33-50 ms): a frame used to make a
+    // few hundred Skia objects (paints, paths, rectangles) that the phone then had to clean up in pauses
+    paints: Array.from({ length: PAINTS }, () => Skia.Paint()),
+    paths: Array.from({ length: PATHS }, () => Skia.Path.Make()),
+    plankDash: Skia.PathEffect.MakeDash([6 * sc, 4 * sc], 0)!,
+    visorBlur: Skia.MaskFilter.MakeBlur(0, 5 * sc, true),
     splat: svg(SPLAT),
     spring: svg('M6 20 L20 16 L6 12 L20 8 L6 4'),
     jetA: svg('M8 0 Q20 60 32 0 Z'), jetB: svg('M14 0 Q20 34 26 0 Z'),
@@ -105,9 +123,28 @@ const col = (p: SkPaint, c: string, a = 1) => {
   p.setColor(Skia.Color(c));
   p.setAlphaf(a);
 };
+/** rectangles as plain values (Skia reads them as they are drawn): no Skia object is made for each one */
+const xywh = (x: number, y: number, width: number, height: number) => {
+  'worklet';
+  return { x, y, width, height };
+};
 const rr = (x: number, y: number, w: number, h: number, r: number) => {
   'worklet';
-  return Skia.RRectXY(Skia.XYWHRect(x, y, w, h), r, r);
+  return { rect: { x, y, width: w, height: h }, rx: r, ry: r };
+};
+/** this frame's paint number i, back to a fresh paint (each drawing spot has its own number, so none is shared) */
+const pt = (sh: Shapes, i: number) => {
+  'worklet';
+  const q = sh.paints[i];
+  q.reset();
+  return q;
+};
+/** this frame's path number i, emptied (a drawn path is copied into the picture, so it can be reused at once) */
+const ph = (sh: Shapes, i: number) => {
+  'worklet';
+  const q = sh.paths[i];
+  q.reset();
+  return q;
 };
 
 /** where things are this frame: the rules' numbers moved on by `d` seconds */
@@ -142,15 +179,15 @@ function drawSky(c: SkCanvas, sh: Shapes, v: SkyView, cam: number) {
   'worklet';
   const { W, H, sc } = v;
   const { i, j, k } = themeAt(cam);
-  const p = Skia.Paint();
+  const p = pt(sh, 0);
   p.setAntiAlias(true);
   const one = (n: number, a: number) => {
     if (a <= 0.002) return;
     const th = THEMES[n];
-    const g = Skia.Paint();
+    const g = pt(sh, 1);
     g.setShader(sh.skies[n]);
     g.setAlphaf(a);
-    c.drawRect(Skia.XYWHRect(0, 0, W, H), g);
+    c.drawRect(xywh(0, 0, W, H), g);
     if (th.deco === 'cloud') {
       const span = H * 1.4;
       const base = -span + (((cam * sc * 0.25) % span) - span * 0.2);
@@ -163,9 +200,9 @@ function drawSky(c: SkCanvas, sh: Shapes, v: SkyView, cam: number) {
         const z = sc * s;
         const ox = x * W - 75 * z, oy = base + rep * span + y * span;
         if (oy > H || oy + 56 * z < 0) continue;
-        c.drawOval(Skia.XYWHRect(ox + (75 - 62) * z, oy + (36 - 18) * z, 124 * z, 36 * z), p);
-        c.drawOval(Skia.XYWHRect(ox + (98 - 36) * z, oy + (24 - 18) * z, 72 * z, 36 * z), p);
-        c.drawOval(Skia.XYWHRect(ox + (50 - 30) * z, oy + (28 - 15) * z, 60 * z, 30 * z), p);
+        c.drawOval(xywh(ox + (75 - 62) * z, oy + (36 - 18) * z, 124 * z, 36 * z), p);
+        c.drawOval(xywh(ox + (98 - 36) * z, oy + (24 - 18) * z, 72 * z, 36 * z), p);
+        c.drawOval(xywh(ox + (50 - 30) * z, oy + (28 - 15) * z, 60 * z, 30 * z), p);
       }
     } else {
       const span = H * 1.2;
@@ -184,12 +221,12 @@ function drawSky(c: SkCanvas, sh: Shapes, v: SkyView, cam: number) {
           const px = W * 0.77, py = oy + span * 0.3;
           c.save();
           c.rotate(-17, px, py);
-          const ring = Skia.Paint();
+          const ring = pt(sh, 2);
           ring.setAntiAlias(true);
           ring.setStyle(1);
           ring.setStrokeWidth(5);
           col(ring, '#FFD27A', a);
-          c.drawOval(Skia.XYWHRect(px - 62, py - 14, 124, 28), ring);
+          c.drawOval(xywh(px - 62, py - 14, 124, 28), ring);
           c.restore();
           col(p, '#F29BC0', a);
           c.drawCircle(px, py, 38, p);
@@ -202,28 +239,28 @@ function drawSky(c: SkCanvas, sh: Shapes, v: SkyView, cam: number) {
   if (k > 0) { one(j, 1); one(i, 1 - k); } else one(i, 1);
 }
 
-function drawWalls(c: SkCanvas, v: SkyView, cam: number) {
+function drawWalls(c: SkCanvas, sh: Shapes, v: SkyView, cam: number) {
   'worklet';
   const { W, H, sc, offX } = v;
   const bh = 30 * sc;
   const rows = Math.ceil(H / bh) + 2;
   const ty = ((cam * sc) % (bh * 2)) - bh * 2;
-  const body = Skia.Paint();
+  const body = pt(sh, 3);
   col(body, themeColor(cam, 'wall'));
-  const ln = Skia.Paint();
+  const ln = pt(sh, 4);
   col(ln, themeColor(cam, 'wl'));
   const wall = (left: number, width: number) => {
     if (width <= 0) return;
     c.save();
-    c.clipRect(Skia.XYWHRect(left, 0, width, H), 1, true);
-    c.drawRect(Skia.XYWHRect(left, 0, width, H), body);
+    c.clipRect(xywh(left, 0, width, H), 1, true);
+    c.drawRect(xywh(left, 0, width, H), body);
     const cols = Math.max(1, Math.ceil(width / (22 * sc)));
     const bw = width / cols;
     for (let r = 0; r < rows + 2; r++) {
       const top = ty + r * bh;
       if (top > H || top + bh < 0) continue;
-      c.drawRect(Skia.XYWHRect(left, top, width, 2 * sc), ln);
-      for (let q = 0; q <= cols; q++) c.drawRect(Skia.XYWHRect(left + q * bw - (r % 2 ? bw / 2 : 0), top, 2 * sc, bh), ln);
+      c.drawRect(xywh(left, top, width, 2 * sc), ln);
+      for (let q = 0; q <= cols; q++) c.drawRect(xywh(left + q * bw - (r % 2 ? bw / 2 : 0), top, 2 * sc, bh), ln);
     }
     c.restore();
   };
@@ -233,20 +270,20 @@ function drawWalls(c: SkCanvas, v: SkyView, cam: number) {
 }
 
 /** the plank that breaks under you: old dark wood, nails, sagging in the middle; its halves snap apart and fall */
-function drawBreak(c: SkCanvas, w: number, h: number, seed: number, drop: number, sc: number) {
+function drawBreak(c: SkCanvas, sh: Shapes, w: number, h: number, seed: number, drop: number, sc: number) {
   'worklet';
   const cx = w * (0.46 + 0.08 * ((seed % 5) / 4));
   const pts = [[cx - 1 * sc, 0], [cx + 2 * sc, h * 0.45], [cx - 1 * sc, h]];
   const r = h / 2;
-  const p = Skia.Paint();
+  const p = pt(sh, 5);
   p.setAntiAlias(true);
-  const st = Skia.Paint();
+  const st = pt(sh, 6);
   st.setAntiAlias(true);
   st.setStyle(1);
   st.setStrokeJoin(1);
   st.setStrokeCap(1);
   if (drop <= 0.5) {
-    const gap = Skia.Path.Make();
+    const gap = ph(sh, 0);
     gap.moveTo(pts[0][0] - 1.5 * sc, pts[0][1]);
     for (let i = 1; i < 3; i++) gap.lineTo(pts[i][0] - 1.5 * sc, pts[i][1]);
     for (let i = 2; i >= 0; i--) gap.lineTo(pts[i][0] + 1.5 * sc, pts[i][1]);
@@ -255,16 +292,16 @@ function drawBreak(c: SkCanvas, w: number, h: number, seed: number, drop: number
     c.drawPath(gap, p);
   }
   for (const side of [-1, 1]) {
-    const path = Skia.Path.Make();
+    const path = ph(sh, 1);
     if (side < 0) {
       path.moveTo(r, 0);
       for (const [x, y] of pts) path.lineTo(x, y);
       path.lineTo(r, h);
-      path.arcToOval(Skia.XYWHRect(0, 0, 2 * r, h), 90, 180, false);
+      path.arcToOval(xywh(0, 0, 2 * r, h), 90, 180, false);
     } else {
       path.moveTo(pts[0][0], 0);
       path.lineTo(w - r, 0);
-      path.arcToOval(Skia.XYWHRect(w - 2 * r, 0, 2 * r, h), -90, 180, false);
+      path.arcToOval(xywh(w - 2 * r, 0, 2 * r, h), -90, 180, false);
       for (let i = 2; i >= 0; i--) path.lineTo(pts[i][0], pts[i][1]);
     }
     path.close();
@@ -278,7 +315,7 @@ function drawBreak(c: SkCanvas, w: number, h: number, seed: number, drop: number
     c.drawPath(path, st);
     const x0 = side < 0 ? r : cx + 8 * sc;
     const x1 = side < 0 ? cx - 8 * sc : w - r;
-    const grain = Skia.Path.Make();
+    const grain = ph(sh, 2);
     grain.moveTo(x0, h * 0.62);
     grain.quadTo((x0 + x1) / 2, h * 0.5, x1, h * 0.66);
     if (w > 70 * sc) { grain.moveTo(x0 + 8 * sc, h * 0.8); grain.lineTo(x0 + 8 * sc + Math.max(4, (x1 - x0) * 0.35), h * 0.8); }
@@ -288,7 +325,7 @@ function drawBreak(c: SkCanvas, w: number, h: number, seed: number, drop: number
     col(p, BROWN);
     c.drawCircle(side < 0 ? r + 3 * sc : w - r - 3 * sc, h * 0.55, 1.8 * sc, p);
     if (side > 0) {
-      const m = Skia.Path.Make();
+      const m = ph(sh, 3);
       m.moveTo(pts[1][0] + 2 * sc, h * 0.45);
       m.lineTo(pts[1][0] + 7 * sc, h * 0.45 - 2 * sc);
       m.lineTo(pts[1][0] + 11 * sc, h * 0.45 + 0.5 * sc);
@@ -306,9 +343,9 @@ function drawPlanks(c: SkCanvas, sh: Shapes, v: SkyView, o: number[], looks: Sky
   const pl = themeColor(n.cam, 'pl');
   const po = themeColor(n.cam, 'po');
   const numC = themeColor(n.cam, 'num');
-  const p = Skia.Paint();
+  const p = pt(sh, 7);
   p.setAntiAlias(true);
-  const st = Skia.Paint();
+  const st = pt(sh, 8);
   st.setAntiAlias(true);
   st.setStyle(1);
   for (let s = 0; s < NPL; s++) {
@@ -326,10 +363,10 @@ function drawPlanks(c: SkCanvas, sh: Shapes, v: SkyView, o: number[], looks: Sky
     const f = o[j + 6];
     const r = h / 2;
     const fade = a < 0.997;
-    if (fade) { const lp = Skia.Paint(); lp.setAlphaf(a); c.saveLayer(lp, Skia.XYWHRect(left - 20 * sc, top - 30 * sc, w + 40 * sc, h + 70 * sc)); }
+    if (fade) { const lp = pt(sh, 9); lp.setAlphaf(a); c.saveLayer(lp, xywh(left - 20 * sc, top - 30 * sc, w + 40 * sc, h + 70 * sc)); }
     c.save();
     c.translate(left, top);
-    if (lk.kind === 'break') drawBreak(c, lk.bw * sc, h, lk.seed, o[j + 5], sc);
+    if (lk.kind === 'break') drawBreak(c, sh, lk.bw * sc, h, lk.seed, o[j + 5], sc);
     else {
       // flat: one colour and an outline, no shine strip (Yazan 2026-12-06)
       col(p, L.theme ? pl : L.body);
@@ -338,13 +375,13 @@ function drawPlanks(c: SkCanvas, sh: Shapes, v: SkyView, o: number[], looks: Sky
         c.save();
         c.clipRRect(rr(0, 0, w, h, r), 1, true);
         const cw = w / 12;
-        for (let q = 0; q < 12; q++) { col(p, q % 2 ? '#6B3FB8' : '#9BE15D'); c.drawRect(Skia.XYWHRect(q * cw, h * 0.55, cw + 0.5, h * 0.45), p); }
+        for (let q = 0; q < 12; q++) { col(p, q % 2 ? '#6B3FB8' : '#9BE15D'); c.drawRect(xywh(q * cw, h * 0.55, cw + 0.5, h * 0.45), p); }
         c.restore();
       }
       const bw = 2.5 * sc;
       col(st, L.theme ? po : BROWN);
       st.setStrokeWidth(bw);
-      st.setPathEffect(L.dash ? Skia.PathEffect.MakeDash([6 * sc, 4 * sc], 0) : null);
+      st.setPathEffect(L.dash ? sh.plankDash : null);
       c.drawRRect(rr(bw / 2, bw / 2, w - bw, h - bw, Math.max(0, r - bw / 2)), st);
       st.setPathEffect(null);
     }
@@ -365,12 +402,12 @@ function drawPlanks(c: SkCanvas, sh: Shapes, v: SkyView, o: number[], looks: Sky
     }
     // Bibo's Visor Lock: breaking and one-use planks glow mint (they hold you now)
     if (f & F_VISOR) {
-      const g = Skia.Paint();
+      const g = pt(sh, 10);
       g.setAntiAlias(true);
       g.setStyle(1);
       g.setStrokeWidth(3 * sc);
       col(g, '#5EE6C8');
-      g.setMaskFilter(Skia.MaskFilter.MakeBlur(0, 5 * sc, true));
+      g.setMaskFilter(sh.visorBlur);
       c.drawRRect(rr(-2 * sc, -2 * sc, w + 4 * sc, h + 4 * sc, r + 2 * sc), g);
       g.setMaskFilter(null);
       c.drawRRect(rr(-0.5 * sc, -0.5 * sc, w + 1 * sc, h + 1 * sc, r + 0.5 * sc), g);
@@ -408,13 +445,13 @@ function drawPlanks(c: SkCanvas, sh: Shapes, v: SkyView, o: number[], looks: Sky
  * Free play's new things (Yazan 2026-12-13), drawn flat like the planks: gold boost rings, laser gates (a red beam
  * between two striped posts that blinks, dashed while off), wind bands (a wall fan and arrows moving the wind's way).
  */
-function drawNewThings(c: SkCanvas, v: SkyView, o: number[], n: Now) {
+function drawNewThings(c: SkCanvas, sh: Shapes, v: SkyView, o: number[], n: Now) {
   'worklet';
   const { W, H, sc, offX } = v;
   const sy = (wy: number) => H - (wy - n.cam) * sc;
-  const p = Skia.Paint();
+  const p = pt(sh, 11);
   p.setAntiAlias(true);
-  const st = Skia.Paint();
+  const st = pt(sh, 12);
   st.setAntiAlias(true);
   st.setStyle(1);
   // wind, look B (Yazan 2026-12-13): fans set in the wall it blows from (drawWindFans, over the walls) and a few
@@ -424,7 +461,7 @@ function drawNewThings(c: SkCanvas, v: SkyView, o: number[], n: Now) {
     const dir = o[WI0 + 2];
     const L = offX + INNER_L * sc, R = offX + INNER_R * sc, span = R - L;
     c.save();
-    c.clipRect(Skia.XYWHRect(0, y0, W, y1 - y0), 1, true);
+    c.clipRect(xywh(0, y0, W, y1 - y0), 1, true);
     st.setStrokeWidth(3.2 * sc);
     st.setStrokeCap(1);
     st.setStrokeJoin(1);
@@ -436,7 +473,7 @@ function drawNewThings(c: SkCanvas, v: SkyView, o: number[], n: Now) {
         const xx = dir > 0 ? L + u : R - u;
         const a = Math.max(0, Math.sin((u / span) * Math.PI));
         col(st, '#FFFFFF', 0.38 * a);
-        const ap = Skia.Path.Make();
+        const ap = ph(sh, 4);
         ap.moveTo(xx - 5 * dir * sc, yy - 6.5 * sc); ap.lineTo(xx + 2.5 * dir * sc, yy); ap.lineTo(xx - 5 * dir * sc, yy + 6.5 * sc);
         c.drawPath(ap, st);
       }
@@ -463,7 +500,7 @@ function drawNewThings(c: SkCanvas, v: SkyView, o: number[], n: Now) {
     c.drawCircle(x, y, r + 3.8 * g * sc, st);
     // an up arrow inside
     col(p, '#F5B62E', 0.85 * a);
-    const ap = Skia.Path.Make();
+    const ap = ph(sh, 5);
     const q = g * sc;
     ap.moveTo(x, y - 10 * q); ap.lineTo(x + 8 * q, y); ap.lineTo(x + 3 * q, y); ap.lineTo(x + 3 * q, y + 9 * q); ap.lineTo(x - 3 * q, y + 9 * q); ap.lineTo(x - 3 * q, y); ap.lineTo(x - 8 * q, y); ap.close();
     c.drawPath(ap, p);
@@ -503,7 +540,7 @@ function drawNewThings(c: SkCanvas, v: SkyView, o: number[], n: Now) {
       c.clipRRect(box, 1, true);
       col(p, '#FFC83D');
       for (let k = -3; k < 6; k++) {
-        const sp = Skia.Path.Make();
+        const sp = ph(sh, 6);
         const yy = y - 16 * sc + k * 9 * sc;
         sp.moveTo(cx - 7 * sc, yy); sp.lineTo(cx + 7 * sc, yy - 8 * sc); sp.lineTo(cx + 7 * sc, yy - 3 * sc); sp.lineTo(cx - 7 * sc, yy + 5 * sc); sp.close();
         c.drawPath(sp, p);
@@ -521,7 +558,7 @@ function drawNewThings(c: SkCanvas, v: SkyView, o: number[], n: Now) {
 
 /** The wind's fans (Yazan 2026-12-13: set into the wall): a round vent in the wall it blows from, every so often
  * along the band, with blades spinning face-on. Drawn after the walls. */
-function drawWindFans(c: SkCanvas, v: SkyView, o: number[], n: Now) {
+function drawWindFans(c: SkCanvas, sh: Shapes, v: SkyView, o: number[], n: Now) {
   'worklet';
   if (!o[WI0 + 2]) return;
   const { W, H, sc, offX } = v;
@@ -530,9 +567,9 @@ function drawWindFans(c: SkCanvas, v: SkyView, o: number[], n: Now) {
   const dir = o[WI0 + 2];
   const cx = dir > 0 ? offX + WALL * sc * 0.5 : W - offX - WALL * sc * 0.5;
   const r = WALL * sc * 0.42;
-  const p = Skia.Paint();
+  const p = pt(sh, 13);
   p.setAntiAlias(true);
-  const st = Skia.Paint();
+  const st = pt(sh, 14);
   st.setAntiAlias(true);
   st.setStyle(1);
   const count = Math.max(1, Math.round((y1 - y0) / (170 * sc)));
@@ -552,7 +589,7 @@ function drawWindFans(c: SkCanvas, v: SkyView, o: number[], n: Now) {
     col(p, '#C9D1DF');
     for (let bl = 0; bl < 4; bl++) {
       c.rotate(90, 0, 0);
-      c.drawOval(Skia.XYWHRect(-r * 0.26, -r * 0.86, r * 0.52, r * 0.8), p);
+      c.drawOval(xywh(-r * 0.26, -r * 0.86, r * 0.52, r * 0.8), p);
     }
     c.restore();
     col(p, '#FFC83D');
@@ -565,11 +602,11 @@ function drawWindFans(c: SkCanvas, v: SkyView, o: number[], n: Now) {
 }
 
 /** falling meteors: a warning mark at the top first, then the rock with a flame tail (front layer, over effects) */
-function drawMeteors(c: SkCanvas, v: SkyView, o: number[], n: Now) {
+function drawMeteors(c: SkCanvas, sh: Shapes, v: SkyView, o: number[], n: Now) {
   'worklet';
   const { H, sc, offX } = v;
   const sy = (wy: number) => H - (wy - n.cam) * sc;
-  const p = Skia.Paint();
+  const p = pt(sh, 15);
   p.setAntiAlias(true);
   for (let i = 0; i < NME; i++) {
     const j = ME0 + i * ME;
@@ -581,7 +618,7 @@ function drawMeteors(c: SkCanvas, v: SkyView, o: number[], n: Now) {
       // under the header and the score, so it is never hidden
       const y = 150 * sc;
       col(p, '#E5484D', blink);
-      const tp = Skia.Path.Make();
+      const tp = ph(sh, 7);
       tp.moveTo(x, y - 14 * sc); tp.lineTo(x + 14 * sc, y + 11 * sc); tp.lineTo(x - 14 * sc, y + 11 * sc); tp.close();
       c.drawPath(tp, p);
       col(p, '#FFFFFF');
@@ -600,7 +637,7 @@ function drawMeteors(c: SkCanvas, v: SkyView, o: number[], n: Now) {
     col(p, '#5C3418');
     c.drawCircle(x - 6 * sc, y - 3 * sc, 4.5 * sc, p);
     c.drawCircle(x + 6 * sc, y + 5 * sc, 3.5 * sc, p);
-    const st = Skia.Paint();
+    const st = pt(sh, 16);
     st.setAntiAlias(true);
     st.setStyle(1);
     st.setStrokeWidth(2 * sc);
@@ -615,13 +652,13 @@ function drawHero(c: SkCanvas, sh: Shapes, v: SkyView, o: number[], n: Now, img:
   const h = HERO_H * sc;
   const w = h * ar;
   const a = o[SK.BLINK];
-  const p = Skia.Paint();
+  const p = pt(sh, 17);
   p.setAntiAlias(true);
-  const lp = Skia.Paint();
+  const lp = pt(sh, 18);
   lp.setAlphaf(a);
   const fx = offX + n.x * sc;
   const fy = H - (n.y - n.cam) * sc;
-  c.saveLayer(lp, Skia.XYWHRect(fx - w * 1.5, fy - h * 1.8, w * 3, h * 2.6));
+  c.saveLayer(lp, xywh(fx - w * 1.5, fy - h * 1.8, w * 3, h * 2.6));
   c.translate(fx, fy);
   c.scale(o[SK.SX] * o[SK.FACE], o[SK.SY]);
   c.translate(0, -h / 2);
@@ -638,11 +675,11 @@ function drawHero(c: SkCanvas, sh: Shapes, v: SkyView, o: number[], n: Now, img:
     c.drawPath(sh.jetB, p);
     c.restore();
   }
-  c.drawImageRect(img, Skia.XYWHRect(0, 0, img.width(), img.height()), Skia.XYWHRect(0, 0, w, h), p);
+  c.drawImageRect(img, xywh(0, 0, img.width(), img.height()), xywh(0, 0, w, h), p);
   if (o[SK.BOOTS] > 0) {
     col(p, '#F5B62E');
     c.drawRRect(rr(w * 0.18, h - 6 * sc, w * 0.64, 10 * sc, 5 * sc), p);
-    const st = Skia.Paint();
+    const st = pt(sh, 19);
     st.setAntiAlias(true);
     st.setStyle(1);
     st.setStrokeWidth(1.5 * sc);
@@ -650,10 +687,10 @@ function drawHero(c: SkCanvas, sh: Shapes, v: SkyView, o: number[], n: Now, img:
     c.drawRRect(rr(w * 0.18, h - 6 * sc, w * 0.64, 10 * sc, 5 * sc), st);
   }
   if (o[SK.SHIELD]) {
-    const box = Skia.XYWHRect(-w * 0.18, -h * 0.06, w * 1.36, h * 1.12);
+    const box = xywh(-w * 0.18, -h * 0.06, w * 1.36, h * 1.12);
     col(p, '#BFE6FF', 0.28 * 0.9);
     c.drawOval(box, p);
-    const st = Skia.Paint();
+    const st = pt(sh, 20);
     st.setAntiAlias(true);
     st.setStyle(1);
     st.setStrokeWidth(3 * sc);
@@ -668,7 +705,7 @@ function drawHero(c: SkCanvas, sh: Shapes, v: SkyView, o: number[], n: Now, img:
     c.scale(z / 40, z / 40);
     col(p, '#F5B62E');
     c.drawPath(sh.dizzy, p);
-    const st = Skia.Paint();
+    const st = pt(sh, 21);
     st.setAntiAlias(true);
     st.setStyle(1);
     st.setStrokeWidth(1);
@@ -697,7 +734,7 @@ export function useSkyFrames(o: {
   const world = useSharedValue<SkPicture>(empty);
   const front = useSharedValue<SkPicture>(empty);
   const { W, H, sc, offX, k, ar } = o.view;
-  const sh = useMemo(() => shapes(W, H), [W, H]);
+  const sh = useMemo(() => shapes(W, H, sc), [W, H, sc]);
   const { host, imgs, pack, looks, clock, running, canSteer, fxOn, font, dragSum, dragOn, onRN, drive } = o;
   const onFrame = useCallback((fi: { timeSincePreviousFrame: number | null }) => {
     'worklet';
@@ -738,11 +775,11 @@ export function useSkyFrames(o: {
     // ---------- the world ----------
     const rec = Skia.PictureRecorder();
     const c = rec.beginRecording(Skia.XYWHRect(0, 0, W, H));
-    const p = Skia.Paint();
+    const p = pt(sh, 22);
     p.setAntiAlias(true);
     drawSky(c, sh, v, n.cam);
     drawPlanks(c, sh, v, P, looks.value, n, font.value);
-    drawNewThings(c, v, P, n);
+    drawNewThings(c, sh, v, P, n);
     // drones (Flow picture, Yazan 2026-12-06): they bob and drift; stomp them from above
     const dimg = imgs.drone;
     const dw = DRONE_R * 3 * sc, dh = dw * (144 / 200);
@@ -751,11 +788,11 @@ export function useSkyFrames(o: {
       if (P[j + 2] <= 0.003) continue;
       p.setAlphaf(P[j + 2]);
       const x = offX + (P[j] + P[j + 3] * n.d) * sc, y = sy(P[j + 1]);
-      c.drawImageRect(dimg, Skia.XYWHRect(0, 0, dimg.width(), dimg.height()), Skia.XYWHRect(x - dw / 2, y - dh / 2, dw, dh), p);
+      c.drawImageRect(dimg, xywh(0, 0, dimg.width(), dimg.height()), xywh(x - dw / 2, y - dh / 2, dw, dh), p);
     }
     p.setAlphaf(1);
-    drawWalls(c, v, n.cam);
-    drawWindFans(c, v, P, n);
+    drawWalls(c, sh, v, n.cam);
+    drawWindFans(c, sh, v, P, n);
     drawPower(c, P[SK.PW], true, pc, sh.power);
     const hero = imgs.hero;
     p.setAlphaf(1);
@@ -766,10 +803,10 @@ export function useSkyFrames(o: {
     const f = rf.beginRecording(Skia.XYWHRect(0, 0, W, H));
     if (fxOn.value) drawHero(f, sh, v, P, n, hero);
     drawPower(f, P[SK.PW], false, pc, sh.power);
-    drawMeteors(f, v, P, n);
-    const bp = Skia.Paint();
+    drawMeteors(f, sh, v, P, n);
+    const bp = pt(sh, 23);
     bp.setAntiAlias(true);
-    const bs = Skia.Paint();
+    const bs = pt(sh, 24);
     bs.setAntiAlias(true);
     bs.setStyle(1);
     bs.setStrokeWidth(5);
@@ -787,19 +824,12 @@ export function useSkyFrames(o: {
       f.drawPath(sh.gear, bs);
       f.restore();
     }
-    const ring = Skia.Paint();
+    const ring = pt(sh, 25);
     ring.setAntiAlias(true);
     ring.setStyle(1);
     ring.setStrokeWidth(1);
-    const starPath = Skia.Path.Make();
-    for (let i = 0; i < 10; i++) {
-      const rr = i % 2 ? 0.48 : 1;
-      const aa = -Math.PI / 2 + (i * Math.PI) / 5;
-      if (i === 0) starPath.moveTo(Math.cos(aa) * rr, Math.sin(aa) * rr);
-      else starPath.lineTo(Math.cos(aa) * rr, Math.sin(aa) * rr);
-    }
-    starPath.close();
-    const starEdge = Skia.Paint();
+    const starPath = sh.star;
+    const starEdge = pt(sh, 26);
     starEdge.setAntiAlias(true);
     starEdge.setStyle(1);
     starEdge.setStrokeWidth(0.16);
@@ -834,7 +864,7 @@ export function useSkyFrames(o: {
       f.drawCircle(x, y, r - 0.5, ring);
     }
     // the rising screen: a soft warm glow at the bottom edge once it starts moving
-    if (P[SK.DANGER]) for (let i = 0; i < 6; i++) { col(p, '#F0624D', 0.05 + i * 0.07); f.drawRect(Skia.XYWHRect(0, H - 60 + i * 10, W, 10), p); }
+    if (P[SK.DANGER]) for (let i = 0; i < 6; i++) { col(p, '#F0624D', 0.05 + i * 0.07); f.drawRect(xywh(0, H - 60 + i * 10, W, 10), p); }
     front.value = rf.finishRecordingAsPicture();
   }, [host, W, H, sc, offX, k, ar, imgs, sh, drive]); // eslint-disable-line react-hooks/exhaustive-deps
   useFrameCallback(onFrame);
