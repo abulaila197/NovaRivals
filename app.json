@@ -3,7 +3,7 @@
     "name": "Nova Rivals",
     "slug": "nova-rivals",
     "scheme": "novarivals",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "backgroundColor": "#000000",
@@ -45,13 +45,6 @@
           "image": "./assets/images/splash-blank.png",
           "backgroundColor": "#000000",
           "imageWidth": 1
-        }
-      ],
-      [
-        "expo-audio",
-        {
-          "enableBackgroundPlayback": false,
-          "recordAudioAndroid": false
         }
       ],
       "expo-sharing",
@@ -100,7 +93,16 @@
           "organization": "nova-games",
           "project": "nova-rivals"
         }
-      ]
+      ],
+      [
+        "react-native-audio-api",
+        {
+          "iosBackgroundMode": false,
+          "androidPermissions": [],
+          "androidForegroundService": false
+        }
+      ],
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": false

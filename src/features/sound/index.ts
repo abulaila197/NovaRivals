@@ -1,8 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
+import { Asset } from 'expo-asset';
 import { AppState, Platform } from 'react-native';
-import { LENGTH_MS } from './lengths';
+import { AudioContext, AudioManager, type AudioBuffer, type AudioBufferSourceNode, type GainNode } from 'react-native-audio-api';
 
 /**
  * The game's small sound system: short effects only, no music.
@@ -136,92 +136,84 @@ export function setPrefs(patch: Partial<Prefs>) {
 export function onPrefs(l: (p: Prefs) => void) { listeners.add(l); return () => { listeners.delete(l); }; }
 
 /**
- * Sounds that can come again while they still play (pops in a cascade, cuts in one swipe, quick taps) get VOICES players,
- * all made ahead with the rest (warmSounds), so a quick second one starts at once on its own player instead of cutting
- * the first off. Every other sound has one player. Nothing is made in the middle of a game (Yazan 2026-12-14: a player
- * made on the spot loads its file first, so it played late or not at all, and the making held up the game).
+ * ONE game audio engine (react-native-audio-api, Web Audio on the phone; Yazan 2026-12-14). Every sound file is read
+ * and decoded into memory once, a moment after the app is up, on the engine's own threads. Everything plays through a
+ * single output stream mixed on the audio thread: a play is a tiny source node pointed at a decoded sound, so the same
+ * sound can overlap itself freely and nothing ever touches the drawing (main) thread. This replaced expo-audio, a
+ * music player that made a full Android media player on the main thread for every sound and voice (~140 at start),
+ * which caused the lag from Home into the first seconds of a game.
  */
-const VOICES = 3;
-const FAST: SoundName[] = [
-  'slice', 'msIce', 'msIron', 'msGold', 'msFire',
-  'crPop0', 'crPop1', 'crPop2', 'crPop3', 'crPop4', 'crPop5', 'crLine', 'crBomb', 'matchPop',
-  'skyPop', 'skyBoing', 'jetPuff', 'tap', 'place',
-];
-/**
- * Every player made with no status updates (Yazan 2026-12-14: worst frame went from 33 to 50 ms after all sounds were
- * readied ahead). On Android each expo-audio player runs a timer on the MAIN thread (the one that draws the games)
- * every updateInterval (500 ms by default) and sends a status message while it plays; with every sound readied that was
- * many timers waking the drawing thread. Nothing here reads status, so the timer is set to once an hour, and a voice is
- * taken as free once its sound's real length (lengths.ts) has passed since it started.
- */
-const lengthOf = (name: SoundName) => (LENGTH_MS[name] ?? 1000) + 40;
-const make = (src: number) => createAudioPlayer(src, { updateInterval: 3_600_000 });
-type Pool = { ps: AudioPlayer[]; at: number[] };
-const pools: Partial<Record<SoundName, Pool>> = {};
-let modeSet = false;
-function audioMode() {
-  if (!modeSet) { modeSet = true; setAudioModeAsync({ playsInSilentMode: false }).catch(() => {}); }
+let ctx: AudioContext | null = null;
+let out: GainNode | null = null;
+const buffers: Partial<Record<SoundName | `loop:${LoopName}`, AudioBuffer>> = {};
+let loading = false;
+
+function engine() {
+  if (ctx) return ctx;
+  if (Platform.OS === 'ios') {
+    // 'ambient': follows the silent switch (sound off when the phone is on silent) and mixes with the player's music
+    AudioManager.setSystemOptions({ ios: { category: 'ambient', mode: 'default', options: ['mixWithOthers'] } });
+  }
+  ctx = new AudioContext();
+  out = ctx.createGain();
+  out.gain.value = 0.8;
+  out.connect(ctx.destination);
+  return ctx;
 }
-/**
- * Every sound's first voice and the living loops are made ahead (Yazan 2026-12-14: no work in the middle of a run).
- * Making a player reads and readies its file; done the first time a sound played, that cost landed in the middle of
- * play (first spring, first drone). Now they are made a few at a time, a moment after the app is up, on idle frames.
- */
-let warmed = false;
-export function warmSounds() {
-  if (warmed) return;
-  warmed = true;
-  const names = Object.keys(SOURCES) as SoundName[];
-  const loopNames = Object.keys(LOOPS) as LoopName[];
-  // the extra voices of the quick sounds, one round at a time (all second voices, then all third)
-  const extra: SoundName[] = [];
-  for (let v = 1; v < VOICES; v++) extra.push(...FAST);
-  let i = 0;
-  let x = 0;
-  const step = () => {
-    try {
-      for (let n = 0; n < 4 && i < names.length; n++, i++) {
-        const name = names[i];
-        if (!pools[name]) pools[name] = { ps: [make(SOURCES[name])], at: [0] };
+
+/** reads every sound into memory, one after another, a moment after the app is up (called once from _layout) */
+export async function loadSounds() {
+  if (loading) return;
+  loading = true;
+  try {
+    const c = engine();
+    const all: [SoundName | `loop:${LoopName}`, number][] = [
+      ...(Object.keys(SOURCES) as SoundName[]).map((n) => [n, SOURCES[n]] as [SoundName, number]),
+      ...(Object.keys(LOOPS) as LoopName[]).map((n) => [`loop:${n}`, LOOPS[n]] as [`loop:${LoopName}`, number]),
+    ];
+    for (const [key, src] of all) {
+      if (buffers[key]) continue;
+      // the web engine reads a file address, the phone engine finds the packed file from its number itself
+      try { buffers[key] = await c.decodeAudioData(Platform.OS === 'web' ? Asset.fromModule(src).uri : src); } catch {
+        // one bad file never stops the rest
       }
-      if (i >= names.length && x < extra.length) {
-        for (let n = 0; n < 4 && x < extra.length; n++, x++) { const pool = pools[extra[x]]; if (pool && pool.ps.length < VOICES) { pool.ps.push(make(SOURCES[extra[x]])); pool.at.push(0); } }
-        setTimeout(step, 60);
-        return;
-      }
-      if (i >= names.length) {
-        for (const l of loopNames) if (!loops[l]) { const p = make(LOOPS[l]); p.loop = true; loops[l] = { p, seen: 0, on: false, vol: -1 }; }
-        return;
-      }
-    } catch {
-      return;
     }
-    setTimeout(step, 60);
-  };
-  setTimeout(step, 0);
+  } catch {
+    // no sound engine (should not happen): the game plays silent
+  }
 }
+
+/**
+ * How many copies of one sound may sound at the same moment. Enough for a cascade of pops or a fast swipe; a 5th copy
+ * stops the oldest, so a long chain never stacks into one loud noise. Ends are known from each sound's own length,
+ * so nothing is asked of the engine to find out what is still playing.
+ */
+const MAX_SAME = 4;
+const live: Partial<Record<SoundName, { src: AudioBufferSourceNode; end: number }[]>> = {};
 
 /** plays a sound; vol (0..1) scales it, for things further away */
 export function play(name: SoundName, vol = 1) {
-  if (!prefs.sound || vol <= 0.02) return;
+  if (!prefs.sound || vol <= 0.02 || !ctx || !out) return;
+  const buf = buffers[name];
+  if (!buf) return; // still loading in the first moments after start
   try {
-    audioMode();
-    let pool = pools[name];
-    if (!pool) { pool = { ps: [], at: [] }; pools[name] = pool; }
-    // the voice is picked from what this side knows (when each one started, how long its sound is), never by asking the
-    // player if it is still playing: on Android that question waits for the drawing thread. A voice whose sound has
-    // ended is reused; else the one that started first starts again. A quick sound gets its other voices made here only
-    // if it plays before warmSounds made them.
-    const now = Date.now();
-    const len = lengthOf(name);
-    let i = pool.at.findIndex((t) => now - t > len);
-    if (i < 0 && pool.ps.length < (FAST.includes(name) ? VOICES : 1)) { pool.ps.push(make(SOURCES[name])); pool.at.push(0); i = pool.ps.length - 1; }
-    if (i < 0) { i = 0; for (let j = 1; j < pool.at.length; j++) if (pool.at[j] < pool.at[i]) i = j; }
-    const p = pool.ps[i];
-    pool.at[i] = now;
-    p.volume = 0.8 * Math.min(1, vol);
-    p.seekTo(0).catch(() => {});
-    p.play();
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    if (vol < 0.98) {
+      const g = ctx.createGain();
+      g.gain.value = vol;
+      src.connect(g);
+      g.connect(out);
+    } else {
+      src.connect(out);
+    }
+    const now = ctx.currentTime;
+    let list = live[name];
+    if (!list) { list = []; live[name] = list; }
+    for (let i = list.length - 1; i >= 0; i--) if (list[i].end <= now) list.splice(i, 1);
+    if (list.length >= MAX_SAME) { const old = list.shift(); try { old?.src.stop(); } catch { /* already over */ } }
+    src.start();
+    list.push({ src, end: now + buf.duration });
   } catch {
     // a sound that fails never stops the game
   }
@@ -232,21 +224,33 @@ export function play(name: SoundName, vol = 1) {
  * near the thing is (0 = silent). One that is not set again for a moment stops by itself, so a paused, finished or
  * closed game never leaves a sound running. `at` = where in the loop to start (seconds), to match what is on screen.
  */
-// `on` and `vol` are kept here so a frame's update asks nothing of the player unless something really changes
-const loops: Partial<Record<LoopName, { p: AudioPlayer; seen: number; on: boolean; vol: number }>> = {};
+// `vol` is kept here so a frame's update touches the engine only when something really changes
+const loops: Partial<Record<LoopName, { src: AudioBufferSourceNode | null; g: GainNode; seen: number; vol: number }>> = {};
 let watch: ReturnType<typeof setInterval> | null = null;
-export function loopVol(name: LoopName, vol: number, at?: number) {
-  const now = Date.now();
+function loopOff(name: LoopName) {
   const L = loops[name];
-  if (!prefs.sound || vol <= 0.02) { if (L && L.on) { L.on = false; L.p.pause(); } return; }
+  if (!L || !L.src) return;
+  try { L.src.stop(); } catch { /* already over */ }
+  L.src = null;
+}
+export function loopVol(name: LoopName, vol: number, at?: number) {
+  if (!prefs.sound || vol <= 0.02 || !ctx || !out) { loopOff(name); return; }
+  const buf = buffers[`loop:${name}`];
+  if (!buf) return;
   try {
-    audioMode();
-    let l = L;
-    if (!l) { const p = make(LOOPS[name]); p.loop = true; l = { p, seen: now, on: false, vol: -1 }; loops[name] = l; }
-    l.seen = now;
-    const v = 0.8 * Math.min(1, vol);
-    if (Math.abs(v - l.vol) > 0.03) { l.vol = v; l.p.volume = v; }
-    if (!l.on) { l.on = true; l.p.seekTo(at ?? 0).catch(() => {}); l.p.play(); }
+    let L = loops[name];
+    if (!L) { const g = ctx.createGain(); g.connect(out); L = { src: null, g, seen: 0, vol: -1 }; loops[name] = L; }
+    L.seen = Date.now();
+    const v = Math.min(1, vol);
+    if (Math.abs(v - L.vol) > 0.03) { L.vol = v; L.g.gain.value = v; }
+    if (!L.src) {
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      src.connect(L.g);
+      src.start(0, (at ?? 0) % buf.duration);
+      L.src = src;
+    }
     if (!watch) watch = setInterval(quietLoops, 200);
   } catch {
     // never stops the game
@@ -255,16 +259,20 @@ export function loopVol(name: LoopName, vol: number, at?: number) {
 function quietLoops() {
   const now = Date.now();
   let any = false;
-  for (const l of Object.values(loops)) {
-    if (!l || !l.on) continue;
-    if (now - l.seen > 300) { l.on = false; l.p.pause(); } else any = true;
+  for (const name of Object.keys(loops) as LoopName[]) {
+    const L = loops[name];
+    if (!L || !L.src) continue;
+    if (now - L.seen > 300) loopOff(name); else any = true;
   }
   if (!any && watch) { clearInterval(watch); watch = null; }
 }
 export function stopLoops() {
-  for (const l of Object.values(loops)) if (l && l.on) { l.on = false; l.p.pause(); }
+  for (const name of Object.keys(loops) as LoopName[]) loopOff(name);
 }
-AppState.addEventListener('change', (s) => { if (s !== 'active') stopLoops(); });
+// the output stream sleeps while the app is in the background, and wakes when the player comes back
+AppState.addEventListener('change', (s) => {
+  if (s !== 'active') { stopLoops(); ctx?.suspend().catch(() => {}); } else ctx?.resume().catch(() => {});
+});
 
 export type Buzz = 'light' | 'medium' | 'error' | 'success';
 export function buzz(kind: Buzz) {

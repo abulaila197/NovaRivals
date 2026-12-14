@@ -26,7 +26,7 @@ import { RootCover } from '@/features/loading/ModeLoading';
 import { SparkleLayer } from '@/features/engine/Sparkles';
 import { ShopProvider } from '@/features/shop/store';
 import { initAds } from '@/lib/ads';
-import { warmSounds } from '@/features/sound';
+import { loadSounds } from '@/features/sound';
 import { tapLog } from '@/lib/tapLog';
 import { initCrash } from '@/lib/crash';
 import { NoticeBar } from '@/features/notice/NoticeBar';
@@ -78,11 +78,10 @@ function AppShell({ loaded }: { loaded: boolean }) {
   const { lang } = useI18n();
   // the pictures of the first taps are read during the splash
   useEffect(() => { preloadPictures(lang); }, [lang]);
-  // every sound readied ahead, a moment after the app is up (sound/index warmSounds), so none is made during play
+  // every sound read into the sound engine's memory a moment after the app is up (sound/index loadSounds)
   useEffect(() => {
-    // TEST ONLY (2026-12-14): warm-up off to prove it causes the start lag; replaced by the new sound engine next
-    if (!go || true) return;
-    const id = setTimeout(warmSounds, 1500);
+    if (!go) return;
+    const id = setTimeout(loadSounds, 1500);
     return () => clearTimeout(id);
   }, [go]);
   // Google's consent form (where the law asks for it) comes a moment after the app is up, then ads get ready
