@@ -148,8 +148,13 @@ export function laserP(D: number) {
   'worklet';
   return lerp(0.06, 0.11, clamp(D, 0, 1));
 }
-/** wind: a band of floors where the wind pushes you sideways (units/s²); one band every WIND_EVERY floors */
-export const WIND_ACC = 620;
+/**
+ * wind: a band of floors where the wind pushes you sideways; one band every WIND_EVERY floors. Stronger since Yazan
+ * 2026-12-14: a push on the speed (units/s²) plus a steady carry (units/s) that a dragging finger can't simply cancel,
+ * so you have to steer against it.
+ */
+export const WIND_ACC = 950;
+export const WIND_CARRY = 70;
 export const WIND_EVERY = 30;
 export const WIND_FLOORS = 7;
 /** falling meteors: a warning mark first, then the rock drops; one every few seconds once open */

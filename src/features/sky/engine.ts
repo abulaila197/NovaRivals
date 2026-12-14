@@ -4,7 +4,7 @@ import { droneX, hash, platX, rng, Tower, type Drone, type Laser, type Plat, typ
 import { BO, BO0, DR, DR0, LA, LA0, ME, ME0, NLA, NME, NRI, RI, RI0, WI0, emptyPack, resetPack, F_LAND, F_SPRING, F_TAPE, F_VISOR, NBO, ND, NPA, NPL, PA, PA0, PCOL, PL, PL0, SK, STAR } from './pack';
 import {
   ACCEL, BOOTS_BOUNCES, BOOTS_X, clamp, COMBO_MIN, COMBO_S, DECEL, DRONE_R, FALL_BACK, FL, FOLLOW, G, HALF, HERO_K, INNER_L, INNER_R, JETPACK_FLOORS, JETPACK_S,
-  LASER_ON, METEOR_R, METEOR_VY, METEOR_WARN, meteorGap, RING_JUMP, RING_R, WIND_ACC,
+  LASER_ON, METEOR_R, METEOR_VY, METEOR_WARN, meteorGap, RING_JUMP, RING_R, WIND_ACC, WIND_CARRY,
   JUMP, JUMP_RUN, MAX_VX, LAND_HOLD, DRAG_GAIN, DRAG_MAX, DRAG_FOLLOW, METER_FULL, rise, SAFE_S, SPRING_JUMP, STOMP_JUMP, WALL_KEEP, BIG_JUMP_FLOORS, dFree, D_TOP, THEME_EVERY, OPENS_FREE, OPENS_MATCH,
 } from './tune';
 
@@ -540,7 +540,10 @@ export class Engine {
       if (lz && laserOn(lz, this.pt) && this.x + HALF > lz.x0 && this.x - HALF < lz.x1 && Math.abs(lz.y - mid) < 30 * HERO_K) this.hit('zap', this.x - this.vx);
     }
     const w = this.tower.wind(f);
-    if (w && !this.lift) this.vx += w.dir * WIND_ACC * dt;
+    if (w && !this.lift) {
+      this.vx += w.dir * WIND_ACC * dt;
+      this.x = clamp(this.x + w.dir * WIND_CARRY * dt, INNER_L + HALF, INNER_R - HALF);
+    }
     // meteors: once open, one every few seconds over where you are heading; a mark shows first, then it drops
     if (this.best >= this.tower.opens.meteor) {
       if (this.meteorNext < 0) this.meteorNext = this.t + 2;
