@@ -4,8 +4,8 @@ import { droneX, hash, platX, rng, Tower, type Drone, type Laser, type Plat, typ
 import { BO, BO0, DR, DR0, LA, LA0, ME, ME0, NLA, NME, NRI, RI, RI0, WI0, emptyPack, resetPack, F_LAND, F_SPRING, F_TAPE, F_VISOR, NBO, ND, NPA, NPL, PA, PA0, PCOL, PL, PL0, SK, STAR } from './pack';
 import {
   ACCEL, BOOTS_BOUNCES, BOOTS_X, clamp, COMBO_MIN, COMBO_S, DECEL, DRONE_R, FALL_BACK, FL, FOLLOW, G, HALF, HERO_K, INNER_L, INNER_R, JETPACK_FLOORS, JETPACK_S,
-  LASER_ON, LASER_T, METEOR_R, METEOR_VY, METEOR_WARN, meteorGap, RING_JUMP, RING_R, WIND_ACC,
-  JUMP, JUMP_RUN, MAX_VX, LAND_HOLD, DRAG_GAIN, DRAG_MAX, DRAG_FOLLOW, METER_FULL, rise, SAFE_S, SPRING_JUMP, STOMP_JUMP, WALL_KEEP, BIG_JUMP_FLOORS, dFree, THEME_EVERY, OPENS_FREE, OPENS_MATCH,
+  LASER_ON, METEOR_R, METEOR_VY, METEOR_WARN, meteorGap, RING_JUMP, RING_R, WIND_ACC,
+  JUMP, JUMP_RUN, MAX_VX, LAND_HOLD, DRAG_GAIN, DRAG_MAX, DRAG_FOLLOW, METER_FULL, rise, SAFE_S, SPRING_JUMP, STOMP_JUMP, WALL_KEEP, BIG_JUMP_FLOORS, dFree, D_TOP, THEME_EVERY, OPENS_FREE, OPENS_MATCH,
 } from './tune';
 
 /**
@@ -102,7 +102,7 @@ type Meteor = { x: number; y: number; fallAt: number };
 /** a laser gate burns now (platform clock, so Time Freeze stops it too) */
 export function laserOn(l: Laser, pt: number) {
   'worklet';
-  const q = (((pt + l.ph) % LASER_T) + LASER_T) % LASER_T;
+  const q = (((pt + l.ph) % l.T) + l.T) % l.T;
   return q < LASER_ON;
 }
 
@@ -207,7 +207,7 @@ export class Engine {
   D(f: number) {
     if (this.opts.kind === 'free') return dFree(f);
     if (this.opts.kind === 'tutorial') return 0;
-    return clamp(this.D0 + f * 0.002, 0, 1.3);
+    return clamp(this.D0 + f * 0.002, 0, D_TOP);
   }
 
   resize(vh: number) { this.vh = vh; }
@@ -766,8 +766,8 @@ export class Engine {
       const lz: Laser | undefined = this.tower.laser(fl);
       if (lz && li < NLA) {
         const j = LA0 + li++ * LA;
-        const q = (((this.pt + lz.ph) % LASER_T) + LASER_T) % LASER_T;
-        o[j] = lz.x0; o[j + 1] = lz.x1; o[j + 2] = lz.y; o[j + 3] = q < LASER_ON ? 1 : 0; o[j + 4] = q > LASER_T - 0.5 ? (q - (LASER_T - 0.5)) / 0.5 : 0;
+        const q = (((this.pt + lz.ph) % lz.T) + lz.T) % lz.T;
+        o[j] = lz.x0; o[j + 1] = lz.x1; o[j + 2] = lz.y; o[j + 3] = q < LASER_ON ? 1 : 0; o[j + 4] = q > lz.T - 0.5 ? (q - (lz.T - 0.5)) / 0.5 : 0;
         if (inView(lz.y)) this.see('laser');
       }
     }

@@ -80,10 +80,12 @@ export const SAFE_S = 1.2;
  * Difficulty D (0 warm-up .. 1 hard, 1.3 in a very long Free play climb). Free play grows with the floor you reached;
  * a match tower of level n starts at dMatch(n) and grows a little with height.
  */
-// Yazan 2026-12-13 (the pace was too quick): flat warm-up to floor 30, full hard at floor 450, the top (1.3) at 700
+// Yazan 2026-12-13 (the pace was too quick): flat warm-up to floor 30. Yazan 2026-12-14 (the top was too hard): full
+// hard at floor 500, then a slow rise to the top 1.1 at floor 800 (was 1.3 at 700)
+export const D_TOP = 1.1;
 export function dFree(floor: number) {
   'worklet';
-  return (floor < 30 ? 0 : floor < 450 ? (floor - 30) / 420 : Math.min(1.3, 1 + ((floor - 450) / 250) * 0.3));
+  return (floor < 30 ? 0 : floor < 500 ? (floor - 30) / 470 : Math.min(D_TOP, 1 + ((floor - 500) / 300) * (D_TOP - 1)));
 }
 export function dMatch(n: number) {
   'worklet';
@@ -128,17 +130,23 @@ export const OPENS_MATCH: Opens = { spring: 5, break: 10, once: 15, move: 20, ga
 /** a boost ring: you fly through it and it throws you up (about 5 floors); one every few floors once open */
 export const RING_R = 17;
 export const RING_JUMP = 1850;
+// Yazan 2026-12-14: 80 % of the rings there were (0.5 .. 0.3 before)
 export function ringP(D: number) {
   'worklet';
-  return lerp(0.5, 0.3, D);
+  return lerp(0.4, 0.24, D);
 }
-/** laser gates: a beam from one wall across part of the tower that blinks (on LASER_ON of every LASER_T seconds) */
-export const LASER_T = 2.6;
-export const LASER_ON = 1.2;
-/** a gate every so many floors once open (floors ending in 5) */
-export function laserEvery(D: number) {
+/**
+ * Laser gates (Yazan 2026-12-14): a beam 30 % of the tower wide anywhere across it, on a random floor. Each gate
+ * keeps its own clock: on LASER_ON seconds, then off for its own LASER_OFF_MIN..MAX seconds, from a random start.
+ */
+export const LASER_ON = 0.9;
+export const LASER_OFF_MIN = 1.8;
+export const LASER_OFF_MAX = 3.2;
+export const LASER_W = 0.3;
+/** the chance a floor gets a gate once open (about one in 17 floors, one in 9 when hard); never two within 4 floors */
+export function laserP(D: number) {
   'worklet';
-  return D < 0.6 ? 20 : 10;
+  return lerp(0.06, 0.11, clamp(D, 0, 1));
 }
 /** wind: a band of floors where the wind pushes you sideways (units/s²); one band every WIND_EVERY floors */
 export const WIND_ACC = 620;
@@ -172,7 +180,8 @@ export function droneGap(D: number) {
   'worklet';
   return Math.round(lerp(22, 11, D));
 }
-export const DRONE_R = 22;
+// Yazan 2026-12-14: 85 % of the size they were (22), picture and hit area
+export const DRONE_R = 18.7;
 
 /** rival effects and helpers */
 export const JETPACK_FLOORS = 15;

@@ -10,7 +10,7 @@ import { GEAR, PAINT } from '@/features/rivals/stays';
 import { LA, LA0, ME, ME0, NLA, NME, NRI, RI, RI0, WI0, BO, BO0, DR, DR0, F_LAND, F_SPRING, F_TAPE, F_VISOR, NBO, ND, NPA, NPL, PA, PA0, PCOL, PL, PL0, SK, STAR } from './pack';
 import { drawPower, powerShapes, type PowerShapes } from './powerFx';
 import { THEMES, themeAt, themeColor } from './themes';
-import { FOLLOW, HALF, HERO_H, INNER_L, INNER_R, RING_R, WALL, WORLD_W } from './tune';
+import { DRONE_R, FOLLOW, HALF, HERO_H, INNER_L, INNER_R, RING_R, WALL, WORLD_W } from './tune';
 
 /**
  * Sky Tower drawn by the Skia game engine (Yazan 2026-12-07: smooth games). Two pictures a frame, made on the UI
@@ -745,7 +745,7 @@ export function useSkyFrames(o: {
     drawNewThings(c, v, P, n);
     // drones (Flow picture, Yazan 2026-12-06): they bob and drift; stomp them from above
     const dimg = imgs.drone;
-    const dw = 66 * sc, dh = dw * (144 / 200);
+    const dw = DRONE_R * 3 * sc, dh = dw * (144 / 200);
     for (let s = 0; s < ND; s++) {
       const j = DR0 + s * DR;
       if (P[j + 2] <= 0.003) continue;

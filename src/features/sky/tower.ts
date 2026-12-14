@@ -1,4 +1,4 @@
-import { DRONE_R, droneGap, FL, gapP, INNER_L, INNER_R, KINDS, laserEvery, numberFloorW, OPENS_MATCH, platW, RING_R, ringP, WIND_EVERY, WIND_FLOORS, clamp, type Opens } from './tune';
+import { DRONE_R, droneGap, FL, gapP, INNER_L, INNER_R, KINDS, LASER_OFF_MAX, LASER_OFF_MIN, LASER_ON, LASER_W, laserP, numberFloorW, OPENS_MATCH, platW, RING_R, ringP, WIND_EVERY, WIND_FLOORS, clamp, type Opens } from './tune';
 
 /**
  * A Sky Tower tower: the same seed always builds the same platforms, floor by floor, so you and the rival climb the
@@ -27,8 +27,8 @@ export type Plat = {
 export type Drone = { id: number; floor: number; y: number; x0: number; amp: number; spd: number; ph: number; dead: number };
 /** a boost ring (middle x, y); used = when you flew through it */
 export type Ring = { id: number; floor: number; x: number; y: number; used: number };
-/** a laser gate: the beam runs from x0 to x1 at height y; it is on for LASER_ON of every LASER_T seconds from ph */
-export type Laser = { id: number; floor: number; x0: number; x1: number; y: number; ph: number };
+/** a laser gate: the beam runs from x0 to x1 at height y; its own cycle T (on LASER_ON, then off), from phase ph */
+export type Laser = { id: number; floor: number; x0: number; x1: number; y: number; ph: number; T: number };
 /** a wind band: floors f0..f1, pushing to dir (-1 left, 1 right) */
 export type Wind = { f0: number; f1: number; dir: number };
 
@@ -165,11 +165,13 @@ export class Tower {
       const x = clamp(m + (r() - 0.5) * 180, INNER_L + RING_R + 8, INNER_R - RING_R - 8);
       this.rings.set(i, { id: this.nextId++, floor: i, x, y: i * FL + FL * 0.55, used: -1 });
     }
-    if (i >= this.opens.laser && !quiet && i % 10 === 5 && i % laserEvery(D) === 5 % laserEvery(D)) {
-      // from one wall across 38-48 % of the tower (Yazan 2026-12-13: shorter): the far side is always open
-      const len = (INNER_R - INNER_L) * (0.38 + r() * 0.1);
-      const left = r() < 0.5;
-      this.lasers.set(i, { id: this.nextId++, floor: i, x0: left ? INNER_L : INNER_R - len, x1: left ? INNER_L + len : INNER_R, y: i * FL + FL * 0.6, ph: r() * 2.6 });
+    const nearLaser = this.lasers.has(i - 1) || this.lasers.has(i - 2) || this.lasers.has(i - 3) || this.lasers.has(i - 4);
+    if (i >= this.opens.laser && !quiet && !this.rings.has(i) && !nearLaser && r() < laserP(D)) {
+      // 30 % of the tower wide at any place across it (Yazan 2026-12-14); posts hold both ends
+      const len = (INNER_R - INNER_L) * LASER_W;
+      const x0 = INNER_L + r() * (INNER_R - INNER_L - len);
+      const T = LASER_ON + LASER_OFF_MIN + r() * (LASER_OFF_MAX - LASER_OFF_MIN);
+      this.lasers.set(i, { id: this.nextId++, floor: i, x0, x1: x0 + len, y: i * FL + FL * 0.6, ph: r() * T, T });
     }
     if (i >= this.opens.wind && i % WIND_EVERY === 0) {
       const f0 = i + 3 + Math.floor(r() * 10);
