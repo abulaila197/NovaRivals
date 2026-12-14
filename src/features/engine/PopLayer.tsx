@@ -1,0 +1,168 @@
+import { Canvas, Picture, Skia, TextAlign, TextDirection, useTypeface, type SkPicture, type SkTypefaceFontProvider } from '@shopify/react-native-skia';
+import { useMemo, useRef } from 'react';
+import { useFrameCallback, useSharedValue, type SharedValue } from 'react-native-reanimated';
+
+import type { Lang } from '@/i18n/strings';
+
+/**
+ * The words that flash in the middle of play (Yazan 2026-12-14: "Sweet!", combo and floor lines, score pops), drawn by
+ * the engine instead of as app views. Each line is laid out ONCE when it is said (font, Arabic joining, shadow) and kept
+ * as a ready picture; a Skia layer that is always there draws the pictures on the UI thread, fading them in and out.
+ * Nothing is built, measured or laid out on screen while the game runs, so a line coming or going costs no frame.
+ *
+ * One layer per screen: `const pops = usePops()`, `<PopLayer pops={pops} />` over the play space (it fills its parent),
+ * then `pops.show(...)` from anywhere on the app thread.
+ */
+const N = 8;
+const IN_MS = 180;
+const OUT_MS = 150;
+/** per slot: x (NaN = middle of the layer), y (centre), t0 (Date.now at start), ms (life; 0 = free) */
+const M = 4;
+
+export type PopLook = {
+  /** font size, line height of the old text views is ignored: y is the line's centre */
+  size: number;
+  color: string;
+  shadow: string;
+  shadowY: number;
+  blur: number;
+  /** wider lines shrink to fit, down to 70% (like the old fit-to-width text) */
+  maxW: number;
+};
+
+export type Pops = {
+  show: (text: string, o: { x?: number; y: number; look: PopLook; ms: number; key?: string }) => void;
+  clear: () => void;
+  /** set by the layer */
+  lang: { current: Lang };
+  pics: SharedValue<(SkPicture | null)[]>;
+  meta: SharedValue<number[]>;
+  width: SharedValue<number>;
+};
+
+// the two title fonts, loaded once for the whole app (the first layer that mounts starts it)
+let provider: SkTypefaceFontProvider | null = null;
+const LILITA = require('../../../node_modules/@expo-google-fonts/lilita-one/400Regular/LilitaOne_400Regular.ttf');
+const BALOO = require('../../../node_modules/@expo-google-fonts/baloo-bhaijaan-2/800ExtraBold/BalooBhaijaan2_800ExtraBold.ttf');
+
+const BIG = 100000;
+function record(text: string, look: PopLook, ar: boolean): SkPicture | null {
+  if (!provider) return null;
+  const para = Skia.ParagraphBuilder.Make({ textAlign: TextAlign.Center, textDirection: ar ? TextDirection.RTL : TextDirection.LTR }, provider)
+    .pushStyle({
+      color: Skia.Color(look.color),
+      fontFamilies: [ar ? 'Baloo' : 'Lilita'],
+      fontSize: look.size,
+      shadows: [{ color: Skia.Color(look.shadow), offset: { x: 0, y: look.shadowY }, blurRadius: look.blur }],
+    })
+    .addText(text)
+    .pop()
+    .build();
+  para.layout(BIG);
+  const w = Math.max(1, para.getLongestLine());
+  const h = para.getHeight();
+  const s = Math.max(0.7, Math.min(1, look.maxW / w));
+  const rec = Skia.PictureRecorder();
+  const c = rec.beginRecording(Skia.XYWHRect(-w, -h * 2, w * 2, h * 4));
+  c.scale(s, s);
+  // the line is centred in a very wide box: move that centre to 0, 0
+  para.paint(c, -BIG / 2, -h / 2);
+  return rec.finishRecordingAsPicture();
+}
+
+export function usePops(): Pops {
+  const pics = useSharedValue<(SkPicture | null)[]>(new Array(N).fill(null));
+  const meta = useSharedValue<number[]>(new Array(N * M).fill(0));
+  const width = useSharedValue(0);
+  const lang = useRef<Lang>('en');
+  const keys = useRef<(string | undefined)[]>(new Array(N).fill(undefined));
+  const next = useRef(0);
+  const api = useMemo<Pops>(() => ({
+    lang, pics, meta, width,
+    show(text, o) {
+      const pic = record(text, o.look, lang.current === 'ar');
+      if (!pic) return;
+      const now = Date.now();
+      const m = meta.value;
+      // a line with the same key takes the old one's place; otherwise the next slot (the oldest one goes)
+      let i = o.key ? keys.current.findIndex((k, j) => k === o.key && now - m[j * M + 2] < m[j * M + 3]) : -1;
+      if (i < 0) { i = next.current; next.current = (next.current + 1) % N; }
+      keys.current[i] = o.key;
+      const nm = m.slice();
+      nm[i * M] = o.x ?? NaN; nm[i * M + 1] = o.y; nm[i * M + 2] = now; nm[i * M + 3] = o.ms;
+      const np = pics.value.slice();
+      np[i] = pic;
+      pics.value = np;
+      meta.value = nm;
+    },
+    clear() {
+      meta.value = new Array(N * M).fill(0);
+      keys.current.fill(undefined);
+    },
+  }), []); // eslint-disable-line react-hooks/exhaustive-deps
+  return api;
+}
+
+let empty: SkPicture | null = null;
+function emptyPic() {
+  if (!empty) { const r = Skia.PictureRecorder(); r.beginRecording(Skia.XYWHRect(0, 0, 1, 1)); empty = r.finishRecordingAsPicture(); }
+  return empty;
+}
+
+// one plain style object (the web Canvas can't take a list of styles)
+const FILL = { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, pointerEvents: 'none', zIndex: 9 } as const;
+
+export function PopLayer({ pops, lang }: { pops: Pops; lang: Lang }) {
+  // (one typeface each, like the floor numbers' font: this way also works on the web)
+  const lilita = useTypeface(LILITA);
+  const baloo = useTypeface(BALOO);
+  if (lilita && baloo && !provider) {
+    provider = Skia.TypefaceFontProvider.Make();
+    provider.registerFont(lilita, 'Lilita');
+    provider.registerFont(baloo, 'Baloo');
+  }
+  pops.lang.current = lang;
+  const { meta, pics, width } = pops;
+  const none = useMemo(emptyPic, []);
+  const pic = useSharedValue<SkPicture>(none);
+  const idle = useSharedValue(true);
+  // each frame on the UI thread: while a line is up, the ready pictures are put together with their fade; otherwise
+  // nothing is done at all
+  useFrameCallback(() => {
+    'worklet';
+    const m = meta.value;
+    const now = Date.now();
+    let up = false;
+    for (let i = 0; i < N; i++) { const t = now - m[i * M + 2]; if (m[i * M + 3] > 0 && t >= 0 && t <= m[i * M + 3]) { up = true; break; } }
+    if (!up) {
+      if (!idle.value) { idle.value = true; pic.value = none; }
+      return;
+    }
+    idle.value = false;
+    const ps = pics.value;
+    const rec = Skia.PictureRecorder();
+    const c = rec.beginRecording(Skia.XYWHRect(-2000, -2000, 6000, 6000));
+    const p = Skia.Paint();
+    for (let i = 0; i < N; i++) {
+      const ms = m[i * M + 3];
+      const t = now - m[i * M + 2];
+      const one = ps[i];
+      if (!one || ms <= 0 || t < 0 || t > ms) continue;
+      const a = Math.min(1, t / IN_MS, (ms - t) / OUT_MS);
+      const x = m[i * M];
+      c.save();
+      c.translate(x === x ? x : width.value / 2, m[i * M + 1]);
+      p.setAlphaf(a);
+      c.saveLayer(p);
+      c.drawPicture(one);
+      c.restore();
+      c.restore();
+    }
+    pic.value = rec.finishRecordingAsPicture();
+  });
+  return (
+    <Canvas pointerEvents="none" onLayout={(e) => { pops.width.value = e.nativeEvent.layout.width; }} style={FILL}>
+      <Picture picture={pic} />
+    </Canvas>
+  );
+}

@@ -1,12 +1,10 @@
 import { loopVol } from '@/features/sound';
 import { Canvas, Picture, useFont, type SkFont } from '@shopify/react-native-skia';
-import { LiveList, useLive } from '@/features/engine/live';
+import { PopLayer, usePops } from '@/features/engine/PopLayer';
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { Text } from '@/components/AppText';
-import { appear, disappear } from '@/theme/motion';
-import Animated, { useSharedValue } from 'react-native-reanimated';
+import { useSharedValue } from 'react-native-reanimated';
 import type { CharId } from '@/features/characters/data';
 import { useSkImages } from '@/features/engine/images';
 import type { BoardEffect } from '@/features/rivals/effects';
@@ -28,7 +26,6 @@ import { BAND_H } from './tune';
  */
 const NO_SELECT = { userSelect: 'none' } as object;
 const TONE: Record<string, string> = { plain: '#FFF3DE', gold: '#F5B62E', bad: '#FF6A5A', power: '#6FC6FF' };
-type Pop = { id: number; key: string; text: string; tone: string };
 
 export type JetFieldProps = {
   host: JetHost;
@@ -50,14 +47,14 @@ export type JetFieldProps = {
 };
 
 export function JetField({ host, W, H, top, ground, k, char, running, canTap, fx, onEvents, drive, children }: JetFieldProps) {
-  const { t, titleFont } = useI18n();
-  const pops = useLive<Pop[]>([]);
-  const popId = useRef(1);
+  const { t, lang } = useI18n();
+  // the middle lines are drawn by the engine's word layer: no app views come and go during play
+  const pops = usePops();
   const fxClock = useFxClock();
   const fxRef = useRef(fx);
   fxRef.current = fx;
-  const live = useRef({ host, onEvents, t, fxClock });
-  live.current = { host, onEvents, t, fxClock };
+  const live = useRef({ host, onEvents, t, fxClock, k, top, ground });
+  live.current = { host, onEvents, t, fxClock, k, top, ground };
   const sc = Math.max(0.2, (ground - top) / BAND_H);
   const clock = useSharedValue(0);
   const run = useSharedValue(running);
@@ -88,20 +85,21 @@ export function JetField({ host, W, H, top, ground, k, char, running, canTap, fx
     loopVol('bars', m.bars, m.barsAt);
     loopVol('fan', m.fan * 0.8);
     if (!ev.length) return;
-    const add: Pop[] = [];
     for (const e of ev) {
-      if (e.type === 'pop') add.push({ id: popId.current++, key: e.key, text: L.t(e.key as never), tone: e.tone });
+      if (e.type === 'pop') {
+        const k = L.k;
+        pops.show(L.t(e.key as never), { y: L.top + (L.ground - L.top) * 0.2 + 28 * k, ms: 1300, key: e.key, look: { size: 40 * k, color: TONE[e.tone] ?? '#FFF3DE', shadow: 'rgba(58,30,16,0.85)', shadowY: 3 * k, blur: 4 * k, maxW: 300 * k } });
+      }
       // the effect's last frame is drawn: the director's clock may go on
       else if (e.type === 'hexEnd' && fxRef.current) L.fxClock.done(fxRef.current.at);
     }
-    if (add.length) pops.set([...pops.v.filter((x) => !add.some((a) => a.key === x.key)).slice(-2), ...add]);
     L.onEvents(ev);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const pic = useJetFrames({ host: host.id, view: { W, H, sc, top, k }, imgs, clock, running: run, font: fontSV, onRN, drive });
 
   // Play again hands in a new host: the field stays mounted, the clock starts again with the new rules
   useEffect(() => {
-    pops.set([]);
+    pops.clear();
     clock.value = 0;
     host.start(W / sc);
     return () => host.stop();
@@ -121,11 +119,7 @@ export function JetField({ host, W, H, top, ground, k, char, running, canTap, fx
           <Canvas pointerEvents="none" style={{ pointerEvents: 'none', position: 'absolute', left: 0, top: 0, width: W, height: H }}>
             <Picture picture={pic} />
           </Canvas>
-          <LiveList live={pops} ms={1300}>{(list) => list.map((p) => (
-            <Animated.View key={p.id} pointerEvents="none" entering={appear()} exiting={disappear()} style={{ position: 'absolute', left: W / 2 - 150 * k, top: top + (ground - top) * 0.2, width: 300 * k, alignItems: 'center' }}>
-              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: titleFont, fontSize: 40 * k, lineHeight: 56 * k, color: TONE[p.tone] ?? '#FFF3DE', textShadowColor: 'rgba(58,30,16,0.85)', textShadowOffset: { width: 0, height: 3 * k }, textShadowRadius: 4 * k }}>{p.text}</Text>
-            </Animated.View>
-          ))}</LiveList>
+          <PopLayer pops={pops} lang={lang} />
         </View>
       </GestureDetector>
       {children}

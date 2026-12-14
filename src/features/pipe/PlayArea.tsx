@@ -473,7 +473,7 @@ export function PipePlayArea(props: PipePlayProps) {
           {hexOn?.id === 'featherStorm' ? <HolyHalf k={k} S={boardSize} half={hexOn.half ?? 'top'} /> : null}
           {banner ? <PowerBanner key={banner.id} k={k} size={boardSize} char={banner.char} name={`${CHAR_BY_ID[banner.char].name[lang]}: ${t(POWER_KEY[POWER_OF[banner.char]])}`} font={titleFont} isRTL={isRTL} /> : null}
         </BoardFx>
-        <CheerPop cheer={cheers.cheer} k={k} top={boardSize * 0.4} />
+        <CheerPop cheers={cheers} k={k} top={boardSize * 0.4} />
         {toast ? (
           <Animated.View key={toast.id} entering={appear()} exiting={disappear()} pointerEvents="none" style={{ position: 'absolute', zIndex: 8, top: -8 * k, alignSelf: 'center', maxWidth: boardSize - 16 * k, backgroundColor: C.brownMid, borderRadius: 14 * k, paddingHorizontal: 14 * k, paddingVertical: 5 * k }}>
             <Text numberOfLines={2} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: C.cream, textAlign: 'center' }}>{toast.text}</Text>

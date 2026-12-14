@@ -305,7 +305,7 @@ export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, 
         {eraseFx ? <EraseFx key={eraseFx.id} k={k} x={pad + eraseFx.cell[1] * (tile + gap)} y={pad + eraseFx.cell[0] * (tile + gap)} size={tile} /> : null}
         {scanFx?.place ? <HintRing key={`p${scanFx.id}`} k={k} x={pad + scanFx.place[1] * (tile + gap)} y={pad + scanFx.place[0] * (tile + gap)} size={tile} /> : null}
         {hint ? <HintRing k={k} x={pad + hint.c * (tile + gap)} y={pad + hint.r * (tile + gap)} size={tile} /> : null}
-        <CheerPop cheer={cheers.cheer} k={k} top={boardSize * 0.4} />
+        <CheerPop cheers={cheers} k={k} top={boardSize * 0.4} />
         {toast ? (
           <Animated.View key={toast.id} entering={appear()} exiting={disappear()} pointerEvents="none" style={{ position: 'absolute', zIndex: 8, bottom: boardSize - 10 * k, alignSelf: 'center', maxWidth: boardSize - 16 * k, backgroundColor: C.brownMid, borderRadius: 14 * k, paddingHorizontal: 14 * k, paddingVertical: 5 * k }}>
             <Text numberOfLines={2} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: C.cream, textAlign: 'center' }}>{toast.text}</Text>

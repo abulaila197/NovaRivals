@@ -146,6 +146,36 @@ let modeSet = false;
 function audioMode() {
   if (!modeSet) { modeSet = true; setAudioModeAsync({ playsInSilentMode: false }).catch(() => {}); }
 }
+/**
+ * Every sound's first voice and the living loops are made ahead (Yazan 2026-12-14: no work in the middle of a run).
+ * Making a player reads and readies its file; done the first time a sound played, that cost landed in the middle of
+ * play (first spring, first drone). Now they are made a few at a time, a moment after the app is up, on idle frames.
+ */
+let warmed = false;
+export function warmSounds() {
+  if (warmed) return;
+  warmed = true;
+  const names = Object.keys(SOURCES) as SoundName[];
+  const loopNames = Object.keys(LOOPS) as LoopName[];
+  let i = 0;
+  const step = () => {
+    try {
+      for (let n = 0; n < 4 && i < names.length; n++, i++) {
+        const name = names[i];
+        if (!pools[name]) pools[name] = { ps: [createAudioPlayer(SOURCES[name])], at: [0] };
+      }
+      if (i >= names.length) {
+        for (const l of loopNames) if (!loops[l]) { const p = createAudioPlayer(LOOPS[l]); p.loop = true; loops[l] = { p, seen: 0, on: false, vol: -1 }; }
+        return;
+      }
+    } catch {
+      return;
+    }
+    setTimeout(step, 60);
+  };
+  setTimeout(step, 0);
+}
+
 /** plays a sound; vol (0..1) scales it, for things further away */
 export function play(name: SoundName, vol = 1) {
   if (!prefs.sound || vol <= 0.02) return;
@@ -171,19 +201,21 @@ export function play(name: SoundName, vol = 1) {
  * near the thing is (0 = silent). One that is not set again for a moment stops by itself, so a paused, finished or
  * closed game never leaves a sound running. `at` = where in the loop to start (seconds), to match what is on screen.
  */
-const loops: Partial<Record<LoopName, { p: AudioPlayer; seen: number }>> = {};
+// `on` and `vol` are kept here so a frame's update asks nothing of the player unless something really changes
+const loops: Partial<Record<LoopName, { p: AudioPlayer; seen: number; on: boolean; vol: number }>> = {};
 let watch: ReturnType<typeof setInterval> | null = null;
 export function loopVol(name: LoopName, vol: number, at?: number) {
   const now = Date.now();
   const L = loops[name];
-  if (!prefs.sound || vol <= 0.02) { if (L && L.p.playing) L.p.pause(); return; }
+  if (!prefs.sound || vol <= 0.02) { if (L && L.on) { L.on = false; L.p.pause(); } return; }
   try {
     audioMode();
     let l = L;
-    if (!l) { const p = createAudioPlayer(LOOPS[name]); p.loop = true; l = { p, seen: now }; loops[name] = l; }
+    if (!l) { const p = createAudioPlayer(LOOPS[name]); p.loop = true; l = { p, seen: now, on: false, vol: -1 }; loops[name] = l; }
     l.seen = now;
-    l.p.volume = 0.8 * Math.min(1, vol);
-    if (!l.p.playing) { l.p.seekTo(at ?? 0).catch(() => {}); l.p.play(); }
+    const v = 0.8 * Math.min(1, vol);
+    if (Math.abs(v - l.vol) > 0.03) { l.vol = v; l.p.volume = v; }
+    if (!l.on) { l.on = true; l.p.seekTo(at ?? 0).catch(() => {}); l.p.play(); }
     if (!watch) watch = setInterval(quietLoops, 200);
   } catch {
     // never stops the game
@@ -193,13 +225,13 @@ function quietLoops() {
   const now = Date.now();
   let any = false;
   for (const l of Object.values(loops)) {
-    if (!l || !l.p.playing) continue;
-    if (now - l.seen > 300) l.p.pause(); else any = true;
+    if (!l || !l.on) continue;
+    if (now - l.seen > 300) { l.on = false; l.p.pause(); } else any = true;
   }
   if (!any && watch) { clearInterval(watch); watch = null; }
 }
 export function stopLoops() {
-  for (const l of Object.values(loops)) if (l && l.p.playing) l.p.pause();
+  for (const l of Object.values(loops)) if (l && l.on) { l.on = false; l.p.pause(); }
 }
 AppState.addEventListener('change', (s) => { if (s !== 'active') stopLoops(); });
 

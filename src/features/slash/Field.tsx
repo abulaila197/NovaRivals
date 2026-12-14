@@ -1,11 +1,9 @@
 import { Canvas, Picture } from '@shopify/react-native-skia';
-import { LiveList, useLive } from '@/features/engine/live';
+import { PopLayer, usePops } from '@/features/engine/PopLayer';
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { Text } from '@/components/AppText';
-import { appear, disappear } from '@/theme/motion';
-import Animated, { useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { useSkImages } from '@/features/engine/images';
 import { BoardFx, type BoardEffect } from '@/features/rivals/effects';
 import { CheerPop, useCheer } from '@/features/games/cheers';
@@ -33,7 +31,6 @@ const NO_SELECT = { userSelect: 'none' } as object;
 const TONE: Record<Tone, string> = {
   plain: '#FFFFFF', combo: '#FFD23F', gold: '#FFD23F', bad: '#FF6A5A', crit: '#FF4FD8', rush: '#FFB13B', ice: '#BFEFFF', fire: '#FFB13B', swarm: '#F4B8FF', core: '#FFE08A', blitz: '#7FF0C0', shield: '#BFE6FF', heart: '#FF8FA8',
 };
-type Pop = { id: number; text: string; x: number; y: number; tone: Tone; big?: boolean };
 
 export type FieldProps = {
   host: SlashHost;
@@ -53,7 +50,7 @@ export type FieldProps = {
 };
 
 export function Field({ host, W, H, oy, k, blade, running, canCut, fx, onEvents, children }: FieldProps) {
-  const { t, titleFont } = useI18n();
+  const { t, lang } = useI18n();
   const cheers = useCheer('slash');
   // the swipe on the UI thread: points x, y, time (s), and the flags the frame sets
   const pts = useSharedValue<number[]>([]);
@@ -68,8 +65,8 @@ export function Field({ host, W, H, oy, k, blade, running, canCut, fx, onEvents,
   const run = useSharedValue(running);
   useEffect(() => { run.value = running; }, [running]); // eslint-disable-line react-hooks/exhaustive-deps
   const store = useSharedValue<SlashStore>(newSlashStore());
-  const pops = useLive<Pop[]>([]);
-  const popId = useRef(1);
+  // score words are drawn by the engine's word layer: no app views come and go during play
+  const pops = usePops();
   const placed = useRef<{ x: number; y: number; at: number }[]>([]);
   const live = useRef({ host, onEvents, W, k, t, cheers });
   live.current = { host, onEvents, W, k, t, cheers };
@@ -77,7 +74,7 @@ export function Field({ host, W, H, oy, k, blade, running, canCut, fx, onEvents,
   // Play again hands in a new host: the field stays mounted (no rebuild = no lag, Yazan 2026-12-06), only its words
   // and swipe clear; the new rules are made on the UI thread here and dropped when the field lets go of them
   useEffect(() => {
-    pops.set([]);
+    pops.clear();
     placed.current = [];
     pts.value = [];
     host.start(W, zoneH, k, blade);
@@ -94,7 +91,6 @@ export function Field({ host, W, H, oy, k, blade, running, canCut, fx, onEvents,
     const L = live.current;
     L.host.take(m);
     if (!ev.length) return;
-    const add: Pop[] = [];
     for (const e of ev) {
       if (e.type === 'combo' && e.n >= 4) L.cheers.big(e.n >= 9 ? 2 : e.n >= 6 ? 1 : 0);
       if (e.type !== 'pop') continue;
@@ -105,9 +101,9 @@ export function Field({ host, W, H, oy, k, blade, running, canCut, fx, onEvents,
       let y = e.y;
       while (placed.current.some((q) => Math.abs(q.y - y) < lh * 0.9 && Math.abs(q.x - e.x) < L.W * 0.45)) y += lh;
       placed.current.push({ x: e.x, y, at: pnow });
-      add.push({ id: popId.current++, text, x: e.x, y, tone: e.tone, big: e.big });
+      const k = L.k;
+      pops.show(text, { x: Math.max(8 * k, Math.min(L.W - 228 * k, e.x - 110 * k)) + 110 * k, y: Math.max(4 * k, y - 24 * k) + lh / 2, ms: 900, look: { size: (e.big ? 30 : 22) * k, color: TONE[e.tone], shadow: 'rgba(58,30,16,0.75)', shadowY: 2 * k, blur: 4 * k, maxW: 220 * k } });
     }
-    if (add.length) pops.set([...pops.v.slice(-5), ...add]);
     L.onEvents(ev);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const frames = useSlashFrames({ host: host.id, view: { W, oy, zoneH, H, R: RADIUS * k, k }, blade, imgs, store, clock, running: run, fingers: pts, touching, uiOn, mirror, engineTrail, onRN });
@@ -183,15 +179,11 @@ export function Field({ host, W, H, oy, k, blade, running, canCut, fx, onEvents,
           <Canvas pointerEvents="none" style={{ pointerEvents: 'none', position: 'absolute', left: 0, top: 0, width: W, height: zoneH }}>
             <Picture picture={frames.front} />
           </Canvas>
-          <LiveList live={pops} ms={900}>{(list) => list.map((p) => (
-            <Animated.View key={p.id} entering={appear()} exiting={disappear()} style={{ position: 'absolute', left: Math.max(8 * k, Math.min(W - 228 * k, p.x - 110 * k)), top: Math.max(4 * k, p.y - 24 * k), width: 220 * k, alignItems: 'center' }}>
-              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: titleFont, fontSize: (p.big ? 30 : 22) * k, lineHeight: (p.big ? 44 : 32) * k, color: TONE[p.tone], textShadowColor: 'rgba(58,30,16,0.75)', textShadowOffset: { width: 0, height: 2 * k }, textShadowRadius: 4 * k }}>{p.text}</Text>
-            </Animated.View>
-          ))}</LiveList>
+          <PopLayer pops={pops} lang={lang} />
         </View>
       </View>
       </GestureDetector>
-      <CheerPop cheer={cheers.cheer} k={k} top={oy + H * 0.16} />
+      <CheerPop cheers={cheers} k={k} top={oy + H * 0.16} />
       {children}
     </View>
   );

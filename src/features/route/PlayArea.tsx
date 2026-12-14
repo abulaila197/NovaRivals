@@ -520,7 +520,7 @@ export function RoutePlayArea(props: RoutePlayProps) {
           {hexOn?.id === 'featherStorm' ? <HolyHalf k={k} S={boardSize} half={hexOn.half ?? 'top'} /> : null}
           {hexOn?.id === 'starryNight' || hexOn?.id === 'snowDrift' ? <HexChip k={k} S={boardSize} char={hexOn.id === 'starryNight' ? 'vex' : 'nimbus'} text={t(hexOn.id === 'starryNight' ? 'rtMirrorOn' : 'rtWindOn')} font={heavyFont} isRTL={isRTL} lang={lang} /> : null}
         </BoardFx>
-        <CheerPop cheer={cheers.cheer} k={k} top={boardSize * 0.4} />
+        <CheerPop cheers={cheers} k={k} top={boardSize * 0.4} />
         {toast ? (
           <Animated.View key={toast.id} entering={appear()} exiting={disappear()} pointerEvents="none" style={{ position: 'absolute', zIndex: 8, top: -10 * k, alignSelf: 'center', maxWidth: boardSize - 16 * k, backgroundColor: C.brownMid, borderRadius: 14 * k, paddingHorizontal: 14 * k, paddingVertical: 5 * k }}>
             <Text numberOfLines={2} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: C.cream, textAlign: 'center' }}>{toast.text}</Text>

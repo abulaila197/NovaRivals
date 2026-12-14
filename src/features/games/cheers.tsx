@@ -1,9 +1,7 @@
 import { play } from '@/features/sound';
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 
-import { Text } from '@/components/AppText';
-import { appear, disappear } from '@/theme/motion';
-import Animated from 'react-native-reanimated';
+import { PopLayer, usePops, type PopLook, type Pops } from '@/features/engine/PopLayer';
 import { useI18n } from '@/i18n';
 import type { Lang } from '@/i18n/strings';
 
@@ -48,11 +46,14 @@ const STEPS: Record<CheerGame, [number, number, number]> = {
 const GAP_MS = 1800;
 const SHOW_MS = 900;
 
-export type Cheer = { id: number; text: string; tier: 0 | 1 | 2 };
+/** where the comment goes: set by CheerPop when it draws (its line's centre and look) */
+type Place = { y: number; look: PopLook };
 
 export function useCheer(game: CheerGame) {
   const { lang } = useI18n();
-  const [cheer, setCheer] = useState<Cheer | null>(null);
+  // drawn by the engine's word layer (engine/PopLayer): saying a comment redraws no part of the game screen
+  const pops = usePops();
+  const place = useRef<Place | null>(null);
   const run = useRef(0);
   const lastAt = useRef(0);
   const last = useRef('');
@@ -64,15 +65,14 @@ export function useCheer(game: CheerGame) {
     const pool = POOLS[lang][game][tier].filter((w) => w !== last.current);
     const text = pool[Math.floor(Math.random() * pool.length)];
     last.current = text;
-    const id = now + Math.random();
-    setCheer({ id, text, tier });
-    setTimeout(() => setCheer((x) => (x && x.id === id ? null : x)), SHOW_MS);
+    if (place.current) pops.show(text, { y: place.current.y, look: place.current.look, ms: SHOW_MS + 150, key: 'cheer' });
   };
 
   // screenshot / video builds only: the driver can show a comment
   if (process.env.EXPO_PUBLIC_SHOTS === '1') (globalThis as { __nrCheer?: unknown }).__nrCheer = say;
   return {
-    cheer,
+    pops,
+    place,
     /** a good move (n of them at once): a run of them brings a comment */
     good: (n = 1) => {
       const was = run.current;
@@ -94,13 +94,12 @@ export function useCheer(game: CheerGame) {
   };
 }
 
-/** the comment over the board, in Crystal Rush's original look (Yazan 2026-12-03): one size, gold, soft brown shadow */
-export function CheerPop({ cheer, k, top }: { cheer: Cheer | null; k: number; top: number }) {
-  const { titleFont } = useI18n();
-  if (!cheer) return null;
-  return (
-    <Animated.View key={cheer.id} entering={appear()} exiting={disappear()} pointerEvents="none" style={{ position: 'absolute', zIndex: 9, top, left: 0, right: 0, alignItems: 'center' }}>
-      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: titleFont, fontSize: 34 * k, lineHeight: 48 * k, color: '#FFD23F', textShadowColor: 'rgba(58,30,16,0.8)', textShadowOffset: { width: 0, height: 2 * k }, textShadowRadius: 5 * k }}>{cheer.text}</Text>
-    </Animated.View>
-  );
+/**
+ * The comment over the board, in Crystal Rush's original look (Yazan 2026-12-03): one size, gold, soft brown shadow.
+ * Put it where the old text sat; it fills its parent and draws on the UI thread. `top` = where the line's box starts.
+ */
+export function CheerPop({ cheers, k, top }: { cheers: { pops: Pops; place: { current: Place | null } }; k: number; top: number }) {
+  const { lang } = useI18n();
+  cheers.place.current = { y: top + 24 * k, look: { size: 34 * k, color: '#FFD23F', shadow: 'rgba(58,30,16,0.8)', shadowY: 2 * k, blur: 5 * k, maxW: 9999 } };
+  return <PopLayer pops={cheers.pops} lang={lang} />;
 }

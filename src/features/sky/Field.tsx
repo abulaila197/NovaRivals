@@ -1,12 +1,10 @@
 import { loopVol } from '@/features/sound';
 import { Canvas, Picture, useFont, type SkFont } from '@shopify/react-native-skia';
-import { LiveList, useLive } from '@/features/engine/live';
+import { PopLayer, usePops } from '@/features/engine/PopLayer';
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { Text } from '@/components/AppText';
-import { appear, disappear } from '@/theme/motion';
-import Animated, { useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { useSharedValue, type SharedValue } from 'react-native-reanimated';
 import type { CharId } from '@/features/characters/data';
 import { useSkImages } from '@/features/engine/images';
 import { feetOf } from './feet';
@@ -34,7 +32,6 @@ export { PLANK } from './Canvas';
 const NO_SELECT = { userSelect: 'none' } as object;
 const NO_LOOKS: SkyLook[] = new Array(NPL).fill(null);
 const TONE: Record<Tone, string> = { plain: '#FFF3DE', combo: '#F0624D', gold: '#F5B62E', bad: '#FF6A5A', power: '#6FC6FF', heart: '#FF8FA8', shield: '#BFE6FF' };
-type Pop = { id: number; key: string; text: string; x: number; y: number; tone: Tone; big?: boolean };
 
 /**
  * screen scale: the tower fills a phone's width; on a tablet it grows until about 700 points of the climb fill the
@@ -63,11 +60,11 @@ export type FieldProps = {
 };
 
 export function Field({ host, W, H, oy, k, char, running, canSteer, fx, onEvents, drive, children }: FieldProps) {
-  const { t, titleFont } = useI18n();
-  const pops = useLive<Pop[]>([]);
-  const popId = useRef(1);
-  const live = useRef({ host, onEvents, t, W, H });
-  live.current = { host, onEvents, t, W, H };
+  const { t, lang } = useI18n();
+  // the middle lines (floors, combos) are drawn by the engine's word layer: no app views come and go during play
+  const pops = usePops();
+  const live = useRef({ host, onEvents, t, W, H, k, oy });
+  live.current = { host, onEvents, t, W, H, k, oy };
   const sc = towerScale(W, H, k);
   const offX = (W - WORLD_W * sc) / 2;
   // the clock, the rules and the drawing all live on the UI thread (host.ts, Canvas.tsx)
@@ -105,14 +102,13 @@ export function Field({ host, W, H, oy, k, char, running, canSteer, fx, onEvents
     loopVol('drone', m.hum);
     loopVol('fan', m.fan * 0.8);
     if (!ev.length) return;
-    const add: Pop[] = [];
     for (const e of ev) {
       if (e.type !== 'pop') continue;
       const text = L.t(e.key as never).replace('{n}', String(e.n ?? ''));
-      add.push({ id: popId.current++, key: e.key, text, x: L.W / 2, y: L.H * 0.34, tone: e.tone, big: e.big });
+      const k = L.k;
+      // a new combo (or floor) line takes the place of the last one with its key, so they never pile up
+      pops.show(text, { y: Math.max(L.oy + 40 * k, L.H * 0.34 - 30 * k) + 30 * k, ms: 1500, key: e.key, look: { size: 44 * k, color: TONE[e.tone], shadow: 'rgba(58,30,16,0.85)', shadowY: 3 * k, blur: 4 * k, maxW: 300 * k } });
     }
-    // a new combo (or floor) line takes the place of the last one, so they never pile up
-    if (add.length) pops.set([...pops.v.filter((x) => !add.some((a) => a.key === x.key)).slice(-3), ...add.filter((a, j) => !add.slice(j + 1).some((b) => b.key === a.key))]);
     L.onEvents(ev);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const frames = useSkyFrames({ host: host.id, view: { W, H, sc, offX, k, ar: HERO_AR[char] }, imgs, pack, looks, clock, running: run, canSteer: steer, fxOn, font: fontSV, dragSum, dragOn, onRN, drive });
@@ -120,7 +116,7 @@ export function Field({ host, W, H, oy, k, char, running, canSteer, fx, onEvents
   // Play again hands in a new host: the field stays mounted (no rebuild = no lag, Yazan 2026-12-06), only its words
   // clear and the clock starts again with the new rules (made on the UI thread here, gone when the field lets go)
   useEffect(() => {
-    pops.set([]);
+    pops.clear();
     clock.value = 0;
     host.start(H / sc);
     return () => host.stop();
@@ -153,11 +149,7 @@ export function Field({ host, W, H, oy, k, char, running, canSteer, fx, onEvents
           <Canvas pointerEvents="none" style={{ pointerEvents: 'none', position: 'absolute', left: 0, top: 0, width: W, height: H }}>
             <Picture picture={frames.front} />
           </Canvas>
-          <LiveList live={pops} ms={1500}>{(list) => list.map((p) => (
-            <Animated.View key={p.id} entering={appear()} exiting={disappear()} style={{ position: 'absolute', left: W / 2 - 150 * k, top: Math.max(oy + 40 * k, p.y - 30 * k), width: 300 * k, alignItems: 'center' }}>
-              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: titleFont, fontSize: 44 * k, lineHeight: 60 * k, color: TONE[p.tone], textShadowColor: 'rgba(58,30,16,0.85)', textShadowOffset: { width: 0, height: 3 * k }, textShadowRadius: 4 * k }}>{p.text}</Text>
-            </Animated.View>
-          ))}</LiveList>
+          <PopLayer pops={pops} lang={lang} />
         </View>
       </View>
       </GestureDetector>
