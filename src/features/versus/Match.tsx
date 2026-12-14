@@ -26,6 +26,7 @@ import { useFrame } from '@/theme/scale';
 import { fmtTime } from './art';
 import { OpeningChat } from './Chat';
 import { CUT_MS, useRivalFx } from './director';
+import { effectSound } from '@/features/sound/effects';
 import { FxClockContext } from '@/features/rivals/fxClock';
 import { ResultCinematic, roundWins, type RoundResult } from './ResultCinematic';
 import { PIECES } from '@/features/albums/data';
@@ -188,6 +189,8 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
         buzz('medium');
         play('rivalFx');
         rfx.current.cast({ side: rival, fromEnd: true }, say(rival, 'taunt', lang), { id: effectOf(rival), ms });
+        // the effect's own sound as it lands on your board, after the cut-in (Yazan 2026-12-14 sounds)
+        timers.after(() => play(effectSound(rival.char)), CUT_MS);
       }
       // the rival finishes first: round over (a timed round ends on the board's clock instead)
       if (!game.timed && c.rival >= pl.total) finishRound(false);

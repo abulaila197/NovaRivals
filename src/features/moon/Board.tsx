@@ -133,7 +133,7 @@ export function Board({ k, size, n, reg, colors, faces, marks, mistake, locked, 
 }
 
 /** a face placed on one of the 8 tiles around (clears the fog on this tile) */
-const faceNear = (m: Mark[][], r: number, c: number) => {
+export const faceNear = (m: Mark[][], r: number, c: number) => {
   for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) if ((dr || dc) && m[r + dr]?.[c + dc] === 2) return true;
   return false;
 };

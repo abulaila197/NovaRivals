@@ -148,7 +148,7 @@ export function PipePlayArea(props: PipePlayProps) {
     }
     if (!solvedRef.current && isSolved(g, o)) {
       solvedRef.current = true;
-      play('win');
+      play('levelDone');
       buzz('success');
       setHex(null);
       setLocks(new Set());
@@ -185,7 +185,7 @@ export function PipePlayArea(props: PipePlayProps) {
     if (locked || sheet || solvedRef.current || actionBusy.current) return;
     if (aim > 0) { applyWings(i); return; }
     if (guide && guide.tap !== i) { onBlocked?.(); return; }
-    if (g.kind[i] !== 'pipe') { blockedTap(i); return; }
+    if (g.kind[i] !== 'pipe') { play('woodKnock'); blockedTap(i); return; }
     const h = hexRef.current && hexRef.current.until > now() ? hexRef.current : null;
     if (h?.row !== undefined && Math.floor(i / g.n) === h.row) { blockedTap(i, 'pgWall'); return; }
     if (locksRef.current.has(i)) { blockedTap(i, 'pgLocked'); return; }

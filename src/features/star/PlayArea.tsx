@@ -116,7 +116,7 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
     }
     if (isSolved(level, next)) {
       solvedRef.current = true;
-      play('win');
+      play('levelDone');
       buzz('success');
       if (!freeMoves && moves.current.extra === 0) showToast(t('slPerfect'), 1400);
       onSolved({ mistakes: moves.current.extra });
@@ -142,7 +142,7 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
     setDrag(nd);
     const grew = nd.cur.length > d.cur.length;
     // vibration only when a pair links (and on the win), never on each tile (Yazan 2026-12-06: too much buzz)
-    if (grew && isLinked(level, nd.cur, nd.k)) { play('linkBlip'); buzz('medium'); cheers.good(); }
+    if (grew && isLinked(level, nd.cur, nd.k)) { play('linkBlip'); play('lineDone', 0.6); buzz('medium'); cheers.good(); }
     else play('step');
     onAction?.({ kind: 'draw' });
   };

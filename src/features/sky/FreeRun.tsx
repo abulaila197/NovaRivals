@@ -121,6 +121,8 @@ function FreeRun({ best }: { best: number }) {
       recordSolve({ id: 'sky-tower', formula: SKY_FORMULA }, learn, skyProfile(lv));
     }
     if (final > savedBest) addScore(final - savedBest);
+    // a new best run gets its own jingle (Yazan 2026-12-14 sounds)
+    if (final > savedBest && savedBest > 0) play('newBest');
     advance();
     setDrops(final >= RUN_PIECE_MIN ? grant(freePieces()) : []);
     track({ t: 'free', game: 'sky-tower', xp: runXp(final, 15) });

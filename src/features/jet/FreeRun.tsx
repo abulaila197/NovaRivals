@@ -123,6 +123,8 @@ function FreeRun({ best }: { best: number }) {
       recordSolve({ id: 'jet-hop', formula: JET_FORMULA }, learn, jetProfile(lv));
     }
     if (final > savedBest) addScore(final - savedBest);
+    // a new best run gets its own jingle (Yazan 2026-12-14 sounds)
+    if (final > savedBest && savedBest > 0) play('newBest');
     advance();
     setDrops(final >= RUN_PIECE_MIN ? grant(freePieces()) : []);
     track({ t: 'free', game: 'jet-hop', xp: runXp(final, 12) });

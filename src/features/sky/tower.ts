@@ -28,7 +28,7 @@ export type Drone = { id: number; floor: number; y: number; x0: number; amp: num
 /** a boost ring (middle x, y); used = when you flew through it */
 export type Ring = { id: number; floor: number; x: number; y: number; used: number };
 /** a laser gate: the beam runs from x0 to x1 at height y; its own cycle T (on LASER_ON, then off), from phase ph */
-export type Laser = { id: number; floor: number; x0: number; x1: number; y: number; ph: number; T: number };
+export type Laser = { id: number; floor: number; x0: number; x1: number; y: number; ph: number; T: number; on?: boolean };
 /** a wind band: floors f0..f1, pushing to dir (-1 left, 1 right) */
 export type Wind = { f0: number; f1: number; dir: number };
 

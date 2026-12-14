@@ -2,7 +2,7 @@ import type { EffectId } from '@/features/rivals/effects';
 import { hash, rng } from '@/features/sky/tower';
 import { Course, type Gate } from './course';
 import {
-  BAND_H, BAR_HALF, BAR_T, BAR_W, BOOST_S, BOOST_X, CHECK, clamp, dAt, DRONE_BOB, DRONE_R, ease, FLOAT_S, G, GATE_W, HERO_X, HIT_R, MAGNET_PULL, MAGNET_S,
+  BAND_H, BAR_HALF, BAR_T, BAR_W, BOOST_S, BOOST_X, CHECK, clamp, dAt, DRONE_BOB, DRONE_R, ease, FLOAT_S, G, GATE_W, HERO_X, HIT_R, MAGNET_PULL, MAGNET_S, MOVE_W,
   CELL_OFF, MAX_FALL, MAX_RISE, OPENS, RING_R, SAFE_S, SLOW_S, SLOW_X, SPACING, speedAt, TAP, WIND_HALF, WIND_K,
 } from './tune';
 
@@ -18,6 +18,8 @@ export type JetEvent =
   | { type: 'gate'; best: number }
   | { type: 'tap' } | { type: 'ring' } | { type: 'crash' } | { type: 'saved' } | { type: 'knock' } | { type: 'checkpoint'; gate: number }
   | { type: 'goal' } | { type: 'hexEnd' } | { type: 'rewind' }
+  /** sounds (Yazan 2026-12-14): a new theme starts, a pass close to a pipe, the next moving gate turns round */
+  | { type: 'theme' } | { type: 'close' } | { type: 'slide'; vol: number }
   | { type: 'helper'; id: 'shield' | 'magnet' | 'slow' }
   | { type: 'seen'; what: Seen }
   | { type: 'pop'; key: string; tone: 'gold' | 'bad' | 'plain' | 'power' };
@@ -319,6 +321,7 @@ export class Engine {
       this.trailY[0] = this.y + 6;
     }
     // ---- gates: pass, rings, crash
+    if (!this.headless) this.slideCheck();
     const X = hx();
     for (let k = Math.max(1, this.best - 1); k <= this.best + 3; k++) {
       const q = c.gate(k);
@@ -419,6 +422,11 @@ export class Engine {
   private passGate(k: number) {
     this.best = k;
     this.events.push({ type: 'gate', best: k });
+    const q = this.course.gate(k);
+    if (this.course.gate(k + 1).theme !== q.theme) this.events.push({ type: 'theme' });
+    // a close call: through with less than 8 units to the pipe
+    this.geo(q, this.g4);
+    if (Math.min(this.y - this.g4[1], this.g4[2] - this.y) - HIT_R < 8) this.events.push({ type: 'close' });
     if (this.opts.kind === 'match' && k % CHECK === 0 && k > this.check) { this.check = k; this.events.push({ type: 'checkpoint', gate: k }); }
     if (!this.goalHit && k >= this.goal) { this.goalHit = true; this.events.push({ type: 'goal' }); }
   }
@@ -448,6 +456,47 @@ export class Engine {
     return out;
   }
   barAngle(q: Gate) { return this.wt * BAR_W * q.bar + q.ph; }
+
+  // ---------- living sounds (Yazan 2026-12-14): the app thread reads these with the mirror ----------
+  /** how loud a thing at world (x, y) sounds: full beside you, silent ~420 units away */
+  nearVol(x: number, y: number) {
+    const d = Math.hypot(x - (this.dist + HERO_X), y - this.y);
+    return Math.max(0, Math.min(1, 1.25 - d / 340));
+  }
+  /** [drone hum, bars whirr, fan, where the bars' whirr is in its loop (s)] */
+  living(out: number[]) {
+    out[0] = 0; out[1] = 0; out[2] = 0; out[3] = 0;
+    const c = this.course;
+    for (let k = Math.max(1, this.best - 1); k <= this.best + 2; k++) {
+      const q = c.gate(k);
+      if (!q.bar && !q.drone && !q.wind) continue;
+      this.obstacleAt(q, this.g4);
+      const v = this.nearVol(this.g4[0], this.g4[1]);
+      if (q.drone && v > out[0]) out[0] = v;
+      if (q.wind) out[2] = Math.max(out[2], this.nearVol(this.g4[0], this.y));
+      if (q.bar && v > out[1]) {
+        out[1] = v;
+        // the loop's swoosh peaks at its start, as an arm stands upright across your way
+        const P = Math.PI / BAR_W;
+        const a = ((((this.barAngle(q) - Math.PI / 2) % Math.PI) + Math.PI) % Math.PI) / BAR_W;
+        out[3] = q.bar > 0 ? (P - a) % P : a;
+      }
+    }
+    out[0] *= out[0];
+    return out;
+  }
+  private slideK = 0;
+  private slideS = 0;
+  /** the next moving gate turning round at its end makes its metal slide sound */
+  private slideCheck() {
+    const k = this.best + 1;
+    const q = this.course.gate(k);
+    if (!q.amp) { this.slideK = 0; return; }
+    const s = Math.cos(this.wt * MOVE_W + q.ph) > 0 ? 1 : -1;
+    if (this.slideK === k && s !== this.slideS) this.events.push({ type: 'slide', vol: this.nearVol(q.x + GATE_W / 2, this.course.cyAt(q, this.wt)) });
+    this.slideK = k;
+    this.slideS = s;
+  }
   private hitsObstacle(q: Gate, X: number) {
     if (!q.bar && !q.drone) return false;
     this.obstacleAt(q, this.g4);

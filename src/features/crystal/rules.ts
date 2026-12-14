@@ -80,7 +80,7 @@ export type Ev =
   | { t: number; type: 'goal'; gi: number; left: number; from: number; c: number; kind: GoalKind; char?: CharId }
   | { t: number; type: 'cheer'; n: number }
   | { t: number; type: 'shuffle'; moves: { id: number; from: number; to: number }[]; d: number }
-  | { t: number; type: 'sound'; name: 'tap' | 'place' | 'boom' | 'slice' | 'helper' | 'win' | 'wrong' | 'mark' | 'heart' }
+  | { t: number; type: 'sound'; name: 'tap' | 'place' | 'boom' | 'slice' | 'helper' | 'win' | 'wrong' | 'mark' | 'heart' | 'crLine' | 'crBomb' | `crPop${0 | 1 | 2 | 3 | 4 | 5}` }
   | { t: number; type: 'fx'; name: string; cell?: number; cells?: number[]; d?: number; c?: number; dir?: number }
   | { t: number; type: 'meter'; n: number };
 
@@ -557,6 +557,7 @@ export class Board {
   run(res: Result, t0: number, seed: ((w: Wave) => void) | null, opt: { prefer?: number[]; dir?: 'h' | 'v' } = {}) {
     let t = t0;
     let first = true;
+    let popStep = 0;
     for (let guard = 0; guard < 60; guard++) {
       const w = new Wave(this, res, t);
       if (first && seed) seed(w);
@@ -598,8 +599,11 @@ export class Board {
         if (first && !seed) break;
         if (!first) break;
       }
+      const at = t;
       const end = w.resolve();
       t = end;
+      // each wave of matches pops one step higher (Yazan 2026-12-14 sounds)
+      if (w.anyMatch) { res.events.push({ t: at, type: 'sound', name: `crPop${Math.min(5, popStep) as 0 | 1 | 2 | 3 | 4 | 5}` }); popStep++; }
       if (!first && w.anyMatch) res.cascades += 1;
       if (res.cascades >= 2 && w.anyMatch) res.events.push({ t, type: 'cheer', n: res.cascades });
       // falls + pods out
@@ -718,7 +722,7 @@ export class Board {
     const [r, c] = this.rc(at);
     const reach = dir === 'h' ? Math.max(c, this.cols - 1 - c) : Math.max(r, this.rows - 1 - r);
     w.res.events.push({ t, type: 'rocket', cell: at, dir, c: col, reach });
-    w.res.events.push({ t, type: 'sound', name: 'slice' });
+    w.res.events.push({ t, type: 'sound', name: 'crLine' });
     if (dir === 'h') for (let x = 0; x < this.cols; x++) { if (x !== c) w.hit(this.idx(r, x), t + Math.abs(x - c) * T.rocketCell, false); }
     else for (let y = 0; y < this.rows; y++) { if (y !== r) w.hit(this.idx(y, c), t + Math.abs(y - r) * T.rocketCell, false); }
   }
@@ -726,7 +730,7 @@ export class Board {
   blast(w: Wave, at: number, rad: number, t: number, col: number, plus = false) {
     const [r0, c0] = this.rc(at);
     w.res.events.push({ t, type: 'blast', cell: at, r: plus ? 0.6 : rad + 0.5, c: col });
-    w.res.events.push({ t, type: 'sound', name: 'boom' });
+    w.res.events.push({ t, type: 'sound', name: plus ? 'boom' : 'crBomb' });
     if (plus) {
       for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (this.inside(r0 + dr, c0 + dc)) w.hit(this.idx(r0 + dr, c0 + dc), t + 0.04, false);
       return;

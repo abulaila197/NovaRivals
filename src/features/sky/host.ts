@@ -13,6 +13,8 @@ export type SkySpec = { seed: number; opts: EngineOpts; D0?: number; power?: Pow
 export type SkyMirror = {
   best: number; t: number; x: number; y: number; vx: number; cam: number; dragging: boolean; meter: number; meterFull: boolean;
   lift: boolean; shield: boolean; hex: boolean; powerLive: boolean; goalHit: boolean;
+  /** living sounds: the nearest drone's hum and the wind's fan (0..1) */
+  hum: number; fan: number;
 };
 /** what the screens may change on the rules from the app thread */
 export type SkyCmd =
@@ -24,7 +26,7 @@ export type SkyCmd =
   /** screenshot builds only: run a worklet on the engine */
   | { c: 'exec'; f: (e: Engine) => void };
 
-const START: SkyMirror = { best: 0, t: 0, x: 195, y: 0, vx: 0, cam: 0, dragging: false, meter: 0, meterFull: false, lift: false, shield: false, hex: false, powerLive: false, goalHit: false };
+const START: SkyMirror = { best: 0, t: 0, x: 195, y: 0, vx: 0, cam: 0, dragging: false, meter: 0, meterFull: false, lift: false, shield: false, hex: false, powerLive: false, goalHit: false, hum: 0, fan: 0 };
 let nextId = 1;
 
 /** the UI thread's engines, by host id */
@@ -88,6 +90,7 @@ export function mirrorOf(e: Engine): SkyMirror {
   return {
     best: e.best, t: e.t, x: e.x, y: e.y, vx: e.vx, cam: e.cam, dragging: e.dragging, meter: e.meter, meterFull: e.meterFull,
     lift: !!e.lift, shield: e.shield, hex: !!e.hex, powerLive: e.powerLive, goalHit: e.goalHit,
+    hum: e.hum(), fan: e.fan(),
   };
 }
 

@@ -32,13 +32,18 @@ export const SLASH_HELPERS: HelperId[] = ['slow', 'blast', 'shield'];
 export function soundOf(ev: EngineEvent[], last: { cut: number }) {
   const now = Date.now();
   for (const e of ev) {
-    if (e.type === 'cut' && now - last.cut > 70) { last.cut = now; play('slice'); }
+    if (e.type === 'cut') {
+      if (now - last.cut > 70) { last.cut = now; play('slice'); }
+      // each special rock's own sound on top of the swish (Yazan 2026-12-14)
+      const k = e.kind === 'ice' ? 'msIce' : e.kind === 'iron' ? 'msIron' : e.kind === 'gold' ? 'msGold' : e.kind === 'fire' ? 'msFire' : null;
+      if (k) play(k);
+    }
     else if (e.type === 'mine') { play('boom'); buzz('error'); }
     else if (e.type === 'rush') { play('go'); buzz('medium'); }
-    else if (e.type === 'tick') play('count');
+    else if (e.type === 'tick') play(e.n > 1 ? 'tick' : 'tickLast');
     else if (e.type === 'blocked' || e.type === 'power') play('helper');
     else if (e.type === 'heart') play('heart');
-    else if (e.type === 'combo') { play('place'); buzz('light'); }
+    else if (e.type === 'combo') { play('msCombo'); buzz('light'); }
   }
 }
 
@@ -211,7 +216,7 @@ export function SlashPlayArea({ k, W, top, hudY, height, level, locked, paused, 
         score.set(scoreRef.current);
         if (!timed && scoreRef.current >= level.target) {
           solved.current = true;
-          play('win');
+          play('levelDone');
           onSolved({ mistakes: mistakes.current });
         }
       } else if (e.type === 'mine' && !solved.current) {

@@ -136,6 +136,8 @@ function FreeRun({ best }: { best: number }) {
       recordSolve({ id: 'meteor-slash', formula: SLASH_FORMULA }, learn, slashProfile(lv));
     }
     if (final > savedBest) addScore(final - savedBest);
+    // a new best run gets its own jingle (Yazan 2026-12-14 sounds)
+    if (final > savedBest && savedBest > 0) play('newBest');
     advance();
     setDrops(final >= RUN_PIECE_MIN ? grant(freePieces()) : []);
     track({ t: 'free', game: 'meteor-slash', xp: runXp(final, 30) });

@@ -35,13 +35,17 @@ export function useJetHost(make: () => JetSpec, deps: unknown[]) {
 /** Sounds and buzzes for a batch of engine events (matches, Free play, How to play). */
 export function soundOf(ev: JetEvent[]) {
   for (const e of ev) {
-    if (e.type === 'tap') play('tap');
-    else if (e.type === 'gate') play('place');
-    else if (e.type === 'ring') { play('jump'); buzz('light'); }
+    // the new sounds (Yazan 2026-12-14) for the things that had a stand-in sound
+    if (e.type === 'tap') play('jetPuff');
+    else if (e.type === 'gate') play('jetPass');
+    else if (e.type === 'ring') { play('jetBoost'); buzz('light'); }
+    else if (e.type === 'theme') play('themeChime');
+    else if (e.type === 'close') play('jetClose');
+    else if (e.type === 'slide') play('gateSlide', e.vol);
     else if (e.type === 'crash') { play('boom'); buzz('error'); }
     else if (e.type === 'knock' || e.type === 'rewind') { play('wrong'); buzz('medium'); }
     else if (e.type === 'saved' || e.type === 'helper') play('helper');
-    else if (e.type === 'checkpoint') play('heart');
+    else if (e.type === 'checkpoint') play('jetCheck');
   }
 }
 
@@ -165,7 +169,7 @@ export function JetPlayArea({ k, W, top, hudY, height, level, locked, paused, bo
         gate.set(reached.current);
       } else if (e.type === 'goal' && !solved.current) {
         solved.current = true;
-        play('win');
+        play('levelDone');
         onSolved({ mistakes: mistakes.current });
       } else if (e.type === 'crash' && !solved.current) {
         // no hearts: the crash itself costs the way back from the last checkpoint

@@ -106,16 +106,23 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
    */
   const commit = (next: Tubes) => {
     const was = runCount(tubesRef.current);
+    // the frozen rocket thaws the first time any capsule is full (Yazan 2026-12-14 sounds)
+    if (isFrozen(tubesRef.current, frozen, frozen) && !isFrozen(next, frozen, frozen)) play('iceMelt');
     tubesRef.current = next;
     setTubes(next);
-    if (hiddenRef.current) { const h = hiddenAfter(next, hiddenRef.current); hiddenRef.current = h; setHidden(h); }
+    if (hiddenRef.current) {
+      const h = hiddenAfter(next, hiddenRef.current);
+      if (h.some((x, i) => x < (hiddenRef.current?.[i] ?? 0))) play('fuelReveal');
+      hiddenRef.current = h;
+      setHidden(h);
+    }
     onTubes?.(next);
     const now = runCount(next);
     for (let i = now; i < was; i++) onAction?.({ kind: 'place' });
     for (let i = was; i < now; i++) onAction?.({ kind: 'unplace' });
     if (isSolved(next) && !solvedRef.current) {
       solvedRef.current = true;
-      play('win');
+      play('levelDone');
       buzz('success');
       if (!freeMoves && moves.current.extra === 0) showToast(t('slPerfect'), 1400);
       onSolved({ mistakes: moves.current.extra });
@@ -160,7 +167,7 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
     queued.current = null;
     if (q !== null) timers.after(() => tapRef.current(q), 50); // after the new board has drawn (tap reads its state)
     const fills = isFull(an.after[an.b]) && !isFull(an.before[an.b]);
-    if (fills) { play('pour'); buzz('medium'); cheers.good(); }
+    if (fills) { play('pour'); play('lineDone', 0.6); buzz('medium'); cheers.good(); }
     commit(an.after);
     const pend = pending.current;
     pending.current = null;
@@ -190,7 +197,7 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
     if (locked || sheet || solvedRef.current || animRef.current) return;
     const ts = tubesRef.current;
     // the frozen capsule says no until a capsule is full
-    if (isFrozen(ts, i, frozen)) { setShake({ i, at: Date.now() }); buzz('light'); showToast(t('fuFrozen'), 1800); return; }
+    if (isFrozen(ts, i, frozen)) { setShake({ i, at: Date.now() }); buzz('light'); play('woodKnock'); showToast(t('fuFrozen'), 1800); return; }
     if (selected === null) {
       if (!ts[i].length || isFull(ts[i])) { buzz('light'); return; }
       if (guide?.pour && guide.pour[0] !== i) { onBlocked?.(); return; }

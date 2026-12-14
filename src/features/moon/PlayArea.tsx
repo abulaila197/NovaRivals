@@ -16,7 +16,7 @@ import type { StringKey } from '@/i18n/strings';
 import { C } from '@/theme/colors';
 import { GuideGlow, HelperButton, HintRing } from '@/features/game/helpers';
 import { RowGlow, StampPop } from '@/features/game/StampPop';
-import { Board, type Mistake } from './Board';
+import { Board, faceNear, type Mistake } from './Board';
 import type { Level } from './levels';
 import { EraseFx } from './EraseFx';
 import { scan, wrongXs, type Cell, type Mark, type ScanKind } from './logic';
@@ -125,7 +125,7 @@ export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, 
     orderRef.current = next;
     setOrder(next);
     if (next.length === n) {
-      play('win');
+      play('levelDone');
       buzz('success');
       // same as the other games: a board with no heart lost says so (not in How to play)
       if (!guide && mistakes.current === 0) showToast(t('slPerfect'), 1400);
@@ -159,6 +159,9 @@ export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, 
     if (guide && !(guide.place && guide.place[0] === r && guide.place[1] === c)) { onBlocked?.(); return; }
     if (sol[r] === c) {
       play('place');
+      // fog around it clears (Yazan 2026-12-14 sounds)
+      const fog = level.fog ?? [];
+      if (fog.some((i) => { const fr = Math.floor(i / n), fc = i % n; return Math.abs(fr - r) <= 1 && Math.abs(fc - c) <= 1 && !faceNear(marksRef.current, fr, fc); })) play('fogClear');
       buzz('medium');
       cheers.good();
       placeCorrect(r, c);

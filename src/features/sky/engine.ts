@@ -47,6 +47,9 @@ export type EngineEvent =
   | { type: 'seen'; what: Seen }
   /** Free play's new things: a boost ring, a laser or a meteor hit you */
   | { type: 'ring' } | { type: 'zap' } | { type: 'meteor' }
+  /** sounds (Yazan 2026-12-14): every 50th floor (theme = a new theme starts), a laser in view turns on, a meteor
+   * starts to fall; vol = how near it is (0..1) */
+  | { type: 'mark'; theme: boolean } | { type: 'laserOn'; vol: number } | { type: 'drop'; vol: number }
   | { type: 'pop'; key: string; n?: number; x: number; y: number; tone: Tone; big?: boolean };
 
 
@@ -97,7 +100,7 @@ export function autoDir(e: Engine): number {
 
 export type Seen = 'spring' | 'break' | 'once' | 'move' | 'gap' | 'drone' | 'ring' | 'laser' | 'wind' | 'meteor';
 /** a falling meteor: x, y, when its warning ends (it falls from then) */
-type Meteor = { x: number; y: number; fallAt: number };
+type Meteor = { x: number; y: number; fallAt: number; fell?: boolean };
 
 /** a laser gate burns now (platform clock, so Time Freeze stops it too) */
 export function laserOn(l: Laser, pt: number) {
@@ -169,6 +172,8 @@ export class Engine {
   bolts: { x: number; y: number; vy: number; born: number }[] = [];
   meteors: Meteor[] = [];
   meteorNext = -1;
+  /** the floor the last 50-floor sound was checked at */
+  lastMark = 0;
   boltNext = 0;
   parts: Part[] = [];
   events: EngineEvent[] = [];
@@ -273,6 +278,7 @@ export class Engine {
     this.vx = 0;
     this.best = Math.max(this.best, f);
     this.lastFloor = f;
+    this.lastMark = this.best;
     this.cam = this.y - this.vh * 0.3;
   }
 
@@ -546,6 +552,7 @@ export class Engine {
     }
     for (const m of this.meteors) {
       if (this.t < m.fallAt) { m.y = this.cam + this.vh + 40; continue; }
+      if (!m.fell) { m.fell = true; this.events.push({ type: 'drop', vol: this.nearVol(m.x, this.y) }); }
       m.y += METEOR_VY * dt;
       if (Math.abs(m.x - this.x) < METEOR_R + HALF - 2 && Math.abs(m.y - mid) < METEOR_R + 26 * HERO_K && this.hit('meteor', m.x)) m.y = -1e6;
     }
@@ -553,6 +560,23 @@ export class Engine {
   }
 
   visibleDrones() { return this.dronesNear(); }
+  /** how loud a thing at (x, y) sounds to you: full next to you, silent past ~520 units */
+  nearVol(x: number, y: number) {
+    const d = Math.hypot(x - this.x, y - this.y);
+    return Math.max(0, Math.min(1, 1.25 - d / 420));
+  }
+  /** the living sounds' volumes now (the app thread reads them with the mirror): the nearest drone's hum, the wind's fan */
+  hum() {
+    const f0 = Math.floor((this.cam - 40) / FL);
+    const f1 = Math.floor((this.cam + this.vh + 40) / FL);
+    let v = 0;
+    for (let f = f0; f <= f1; f++) {
+      const d = this.tower.drone(f);
+      if (d && d.dead < 0) v = Math.max(v, this.nearVol(droneX(d, this.pt), d.y));
+    }
+    return v * v;
+  }
+  fan() { return this.tower.wind(Math.floor(this.y / FL)) && !this.lift ? 1 : 0; }
   private dronesNear() {
     const out: Drone[] = [];
     const f0 = Math.floor((this.cam - 40) / FL);
@@ -649,6 +673,8 @@ export class Engine {
       this.events.push({ type: 'floor', best: f });
       // the only text on the field: a floor milestone (a new theme starts there), in the middle of the screen
       if (crossed) this.pop('skyFloor', 195, 0, 'gold', true, Math.floor(f / THEME_EVERY) * THEME_EVERY);
+      if (Math.floor(f / 50) > Math.floor(this.lastMark / 50)) this.events.push({ type: 'mark', theme: crossed });
+      this.lastMark = f;
       if (!this.goalHit && f >= this.goal) { this.goalHit = true; this.events.push({ type: 'goal' }); }
     }
     if (this.lift) this.lastFloor = Math.max(this.lastFloor, f);
@@ -767,8 +793,13 @@ export class Engine {
       if (lz && li < NLA) {
         const j = LA0 + li++ * LA;
         const q = (((this.pt + lz.ph) % lz.T) + lz.T) % lz.T;
-        o[j] = lz.x0; o[j + 1] = lz.x1; o[j + 2] = lz.y; o[j + 3] = q < LASER_ON ? 1 : 0; o[j + 4] = q > lz.T - 0.5 ? (q - (lz.T - 0.5)) / 0.5 : 0;
-        if (inView(lz.y)) this.see('laser');
+        const on = q < LASER_ON;
+        o[j] = lz.x0; o[j + 1] = lz.x1; o[j + 2] = lz.y; o[j + 3] = on ? 1 : 0; o[j + 4] = q > lz.T - 0.5 ? (q - (lz.T - 0.5)) / 0.5 : 0;
+        if (inView(lz.y)) {
+          this.see('laser');
+          if (on && !lz.on) this.events.push({ type: 'laserOn', vol: this.nearVol((lz.x0 + lz.x1) / 2, lz.y) });
+        }
+        lz.on = on;
       }
     }
     const wn = this.tower.wind(Math.floor((this.cam + this.vh * 0.5) / FL)) ?? this.tower.wind(Math.floor(this.y / FL));

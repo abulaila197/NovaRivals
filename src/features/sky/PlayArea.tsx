@@ -65,10 +65,19 @@ export function useSkyHost(make: () => SkySpec, deps: unknown[]) {
 export function soundOf(ev: EngineEvent[]) {
   for (const e of ev) {
     if (e.type === 'combo') { play('place'); buzz('light'); }
-    else if (e.type === 'spring' || e.type === 'ring') play('jump');
-    else if (e.type === 'stomp') play('land');
-    else if (e.type === 'break' || e.type === 'knock' || e.type === 'stun') play('wrong');
-    else if (e.type === 'zap' || e.type === 'meteor') { play('wrong'); buzz('medium'); }
+    // the new sounds (Yazan 2026-12-14) for the things that had a stand-in sound
+    else if (e.type === 'spring') play('skyBoing');
+    else if (e.type === 'ring') play('skyRing');
+    else if (e.type === 'stomp') { play('land'); play('droneClank', 0.6); }
+    else if (e.type === 'break') play('skyCrack');
+    else if (e.type === 'land' && e.kind === 'once') play('skyPop');
+    else if (e.type === 'knock') { play('droneClank'); play('wrong', 0.6); }
+    else if (e.type === 'stun') play('wrong');
+    else if (e.type === 'zap') { play('laserZap'); buzz('medium'); }
+    else if (e.type === 'meteor') { play('wrong'); buzz('medium'); }
+    else if (e.type === 'laserOn') play('laserBuzz', e.vol);
+    else if (e.type === 'drop') play('meteorFall', e.vol);
+    else if (e.type === 'mark') play(e.theme ? 'themeChime' : 'milestone');
     else if (e.type === 'fall') { play('boom'); buzz('error'); }
     else if (e.type === 'saved' || e.type === 'power' || e.type === 'helper') play('helper');
   }
@@ -263,7 +272,7 @@ export function SkyPlayArea({ k, W, top, hudY, height, level, locked, paused, bo
         floor.set(reached.current);
       } else if (e.type === 'goal' && !solved.current) {
         solved.current = true;
-        play('win');
+        play('levelDone');
         onSolved({ mistakes: mistakes.current });
       } else if (e.type === 'fall' && !solved.current) {
         // no hearts (Yazan 2026-12-06): the fall itself costs the time of 5 floors

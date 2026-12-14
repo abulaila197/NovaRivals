@@ -1,3 +1,4 @@
+import { loopVol } from '@/features/sound';
 import { Canvas, Picture, useFont, type SkFont } from '@shopify/react-native-skia';
 import { LiveList, useLive } from '@/features/engine/live';
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
@@ -82,6 +83,10 @@ export function JetField({ host, W, H, top, ground, k, char, running, canTap, fx
   const onRN = useMemo(() => (m: JetMirror, ev: JetEvent[]) => {
     const L = live.current;
     L.host.take(m, ev);
+    // living sounds, by how near they are (they stop by themselves once this stops coming)
+    loopVol('drone', m.hum);
+    loopVol('bars', m.bars, m.barsAt);
+    loopVol('fan', m.fan * 0.8);
     if (!ev.length) return;
     const add: Pop[] = [];
     for (const e of ev) {

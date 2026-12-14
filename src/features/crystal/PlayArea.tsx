@@ -138,18 +138,21 @@ export function CrystalPlayArea(props: CrystalPlayProps) {
   // ---------- the engine's news ----------
   const onEvents = (ev: Out[]) => {
     let snd: SoundName | null = null;
+    // a wave's own rising pop takes the place of the plain match pop
+    let cr = false;
     for (const e of ev) {
       if (e.type === 'goal') {
         { const n = [...left.v]; n[e.gi] = Math.max(0, e.left); left.set(n); }
         if (!finale.current) onAction?.({ kind: 'place' });
         snd = snd ?? 'matchPop';
-      } else if (e.type === 'sound') snd = e.name as SoundName;
+      } else if (e.type === 'sound' && e.name.startsWith('cr')) { play(e.name as SoundName); cr = true; }
+      else if (e.type === 'sound') snd = e.name as SoundName;
       else if (e.type === 'cheer') {
         cheers.big(e.n >= 5 ? 2 : e.n >= 3 ? 1 : 0);
         snd = 'matchPop';
       }
     }
-    if (snd) play(snd === 'place' ? 'matchPop' : snd);
+    if (snd && !(cr && (snd === 'place' || snd === 'matchPop'))) play(snd === 'place' ? 'matchPop' : snd);
   };
 
   /** plays an action's result and runs what follows when the board is still again */
@@ -190,7 +193,7 @@ export function CrystalPlayArea(props: CrystalPlayProps) {
     if (!freeMoves && heartsRef.current <= 0 && usedRef.current >= moves) outOfHearts();
   };
   const win = (bonus: number) => {
-    play('win');
+    play('levelDone');
     buzz('success');
     if (!freeMoves && extra.current === 0) showToast(t('slPerfect'), 1400);
     if (level.free && !freeMoves) setStreak((s) => s + 1);

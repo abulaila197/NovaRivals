@@ -114,7 +114,7 @@ export function RoutePlayArea(props: RoutePlayProps) {
     if (isDone(rules, next)) {
       solvedRef.current = true;
       dragging.current = false;
-      play('win');
+      play('levelDone');
       buzz('success');
       setHex(null);
       setWave(Date.now());
@@ -136,6 +136,9 @@ export function RoutePlayArea(props: RoutePlayProps) {
   };
 
   // ---------- drawing ----------
+  // a wall's knock, once per touch (a drag along a wall asks many times)
+  const knockAt = useRef(0);
+  const knock = () => { const now = Date.now(); if (now - knockAt.current > 400) play('woodKnock'); knockAt.current = now; };
   const blocked = (cell: number, key?: StringKey) => {
     setShake({ cell, at: Date.now() });
     buzz('light');
@@ -195,7 +198,7 @@ export function RoutePlayArea(props: RoutePlayProps) {
     }
     const h = active() ? hexRef.current! : null;
     const d = dirOf(n, head, b);
-    if (rules.wall[head * 4 + d]) { blocked(b, 'rtWall'); return false; }
+    if (rules.wall[head * 4 + d]) { knock(); blocked(b, 'rtWall'); return false; }
     if (!canStep(rules, head, b)) { blocked(b, 'rtOneway'); return false; }
     if (h?.tape?.some(([c, s]) => (c === head && s === d) || (c === b && nb(n, b, s) === head))) { blocked(b, 'rtTape'); return false; }
     if (h?.row !== undefined && h.id === 'groundPound' && Math.floor(b / n) === h.row) { blocked(b, 'rtRow'); return false; }

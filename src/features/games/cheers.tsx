@@ -1,3 +1,4 @@
+import { play } from '@/features/sound';
 import { useRef, useState } from 'react';
 
 import { Text } from '@/components/AppText';
@@ -76,6 +77,8 @@ export function useCheer(game: CheerGame) {
     good: (n = 1) => {
       const was = run.current;
       run.current += n;
+      // a run of good moves climbs in pitch (Yazan 2026-12-14 sounds)
+      play(`streak${Math.min(5, run.current - 1) as 0 | 1 | 2 | 3 | 4 | 5}`, 0.6);
       const [a, b, c] = STEPS[game];
       const now = run.current;
       if (was < c && now >= c) say(2);
@@ -84,7 +87,7 @@ export function useCheer(game: CheerGame) {
       else if (now > c && Math.floor((now - c) / 5) > Math.floor((was - c) / 5)) say(2);
     },
     /** a mistake ends the run */
-    bad: () => { run.current = 0; },
+    bad: () => { if (run.current >= 2) play('streakReset', 0.6); run.current = 0; },
     /** a combo the game measures itself */
     big: (tier: 0 | 1 | 2) => say(tier),
     reset: () => { run.current = 0; },
