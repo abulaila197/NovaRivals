@@ -1,3 +1,4 @@
+import { tapLog } from '@/lib/tapLog';
 import { router } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
@@ -50,8 +51,9 @@ export function SparksProvider({ children }: { children: ReactNode }) {
   // a game waiting for Sparks (after an ad, it starts as soon as the Sparks land)
   const waiting = useRef<(() => void) | null>(null);
   const pay = useCallback((go: () => void) => {
-    if (unlimited) { go(); return; }
-    if (spendSparks(GAME_COST)) { play('sparkSpend'); go(); return; }
+    if (unlimited) { tapLog('sparks: unlimited, go'); go(); return; }
+    if (spendSparks(GAME_COST)) { tapLog('sparks: paid, go'); play('sparkSpend'); go(); return; }
+    tapLog('sparks: not enough, sheet');
     play('wrong');
     setSheet({ go });
   }, [unlimited, spendSparks]);

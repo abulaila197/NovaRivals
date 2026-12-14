@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Pressable, ScrollView, Share, View } from 'react-native';
 import { LAST_ERROR_KEY } from '@/features/game/GameGuard';
+import { clearTapLog, readTapLog } from '@/lib/tapLog';
 import { Text } from '@/components/AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TopBar } from '@/components/TopBar';
@@ -39,6 +40,8 @@ function AdminPage() {
   const top = Math.max(34 * k, insets.top + 6 * k) + 64 * k;
   const [dirty, setDirty] = useState(false);
   const [note, setNote] = useState('');
+  const [taps, setTaps] = useState<string[]>([]);
+  useEffect(() => { readTapLog().then((r) => setTaps([...r])); }, []);
   const [lastErr, setLastErr] = useState<{ game: string; at: string; msg: string; stack: string } | null>(null);
   useEffect(() => { AsyncStorage.getItem(LAST_ERROR_KEY).then((v) => { if (v) setLastErr(JSON.parse(v)); }).catch(() => {}); }, []);
   const [owned, setOwned] = useState<CharId[]>([]);
@@ -171,6 +174,15 @@ function AdminPage() {
         <Card title="Last game error">
           <Small>{lastErr ? `${lastErr.game} · ${lastErr.at}\n${lastErr.msg}\n\n${lastErr.stack.slice(0, 1200)}` : 'No game error saved on this phone.'}</Small>
           {lastErr ? <Row><Btn label="Share it" onPress={() => { Share.share({ message: `${lastErr.game} ${lastErr.at}\n${lastErr.msg}\n${lastErr.stack}` }); }} /><Btn label="Clear" onPress={() => { AsyncStorage.removeItem(LAST_ERROR_KEY).catch(() => {}); setLastErr(null); }} /></Row> : null}
+        </Card>
+
+        <Card title="Tap log">
+          <Small>{taps.length ? `Last steps of opening games (newest last):\n${taps.slice(-14).join('\n')}` : 'Nothing yet. Open a game from Free play, then come back here.'}</Small>
+          <Row>
+            <Btn label="Share it" onPress={() => { readTapLog().then((r) => Share.share({ message: r.join('\n') || 'empty' })); }} />
+            <Btn label="Refresh" onPress={() => { readTapLog().then((r) => setTaps([...r])); }} />
+            <Btn label="Clear" onPress={() => { clearTapLog(); setTaps([]); }} />
+          </Row>
         </Card>
 
         <Card title="Whole save">

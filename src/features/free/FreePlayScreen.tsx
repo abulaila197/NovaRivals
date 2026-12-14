@@ -1,3 +1,4 @@
+import { tapLog } from '@/lib/tapLog';
 import { ModeIntro } from '@/features/loading/ModeLoading';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -43,7 +44,7 @@ function FreeCard({ k, game, label }: { k: number; game: GameDef<any>; label: st
   const { score } = useGameProgress(game.id);
   const { W } = useFrame();
   const { pay } = useSparks();
-  return <GameCard game={game} side={<ScorePill k={cardScale(k, W)} label={label} value={score} />} onPress={() => pay(() => router.push(game.route as never))} />;
+  return <GameCard game={game} side={<ScorePill k={cardScale(k, W)} label={label} value={score} />} onPress={() => pay(() => { tapLog(`push ${game.route}`); router.push(game.route as never); })} />;
 }
 
 function ScorePill({ k, label, value }: { k: number; label: string; value: number }) {

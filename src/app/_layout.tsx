@@ -2,7 +2,7 @@ import { Baloo2_700Bold, Baloo2_800ExtraBold } from '@expo-google-fonts/baloo-2'
 import { BalooBhaijaan2_700Bold, BalooBhaijaan2_800ExtraBold } from '@expo-google-fonts/baloo-bhaijaan-2';
 import { LilitaOne_400Regular } from '@expo-google-fonts/lilita-one';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
@@ -25,6 +25,7 @@ import { FpsMeter } from '@/features/admin/FpsMeter';
 import { SparkleLayer } from '@/features/engine/Sparkles';
 import { ShopProvider } from '@/features/shop/store';
 import { initAds } from '@/lib/ads';
+import { tapLog } from '@/lib/tapLog';
 import { initCrash } from '@/lib/crash';
 import { NoticeBar } from '@/features/notice/NoticeBar';
 import { LevelProvider } from '@/features/level/store';
@@ -92,6 +93,7 @@ function AppShell({ loaded }: { loaded: boolean }) {
         <SparksProvider>
           <StatusBar style="dark" />
           <Reminders />
+          <PageLog />
           <FpsMeter />
           {loaded ? (
             <BootDone.Provider value={go}>
@@ -120,4 +122,11 @@ function AppShell({ loaded }: { loaded: boolean }) {
       <BootSplash hide={go} />
     </View>
   );
+}
+
+/** writes each page change to the tap log (lib/tapLog.ts), so a game that took two taps to open shows where it waited */
+function PageLog() {
+  const path = usePathname();
+  useEffect(() => { tapLog(`page ${path}`); }, [path]);
+  return null;
 }

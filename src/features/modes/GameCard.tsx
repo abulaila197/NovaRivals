@@ -7,6 +7,7 @@ import { UnderCover } from '@/features/loading/ModeLoading';
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
 import { cardGrid, cardScale, useFrame } from '@/theme/scale';
+import { tapLog } from '@/lib/tapLog';
 
 /**
  * A game's card on a mode page (Free play, League, Tournament, Co-op): its art and name, with something beside the
@@ -20,7 +21,13 @@ export function GameCard({ game, side, onPress }: { game: GameDef<any>; side?: R
   const artW = cardW - 28 * ck;
   const title = t(game.label);
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      onPressIn={() => tapLog(`card ${game.id}: finger down`)}
+      onPressOut={() => tapLog(`card ${game.id}: finger up`)}
+      onPress={() => { tapLog(`card ${game.id}: press`); onPress(); }}
+      style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.97 : 1 }] })}>
       <View style={{ width: cardW, borderRadius: 26 * ck, backgroundColor: C.cream, padding: 14 * ck, gap: 10 * ck, boxShadow: `0px ${4 * ck}px 0px #D9C3A0, 0px ${10 * ck}px ${20 * ck}px rgba(90,52,32,0.14)` }}>
         <View style={{ height: 210 * ck, borderRadius: 18 * ck, backgroundColor: game.cardTint, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
           {/* the game's scene drawn in Flow; the little board sits on top */}
