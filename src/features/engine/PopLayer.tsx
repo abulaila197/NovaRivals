@@ -38,6 +38,8 @@ export type Pops = {
   pics: SharedValue<(SkPicture | null)[]>;
   meta: SharedValue<number[]>;
   width: SharedValue<number>;
+  /** the layer's frame work, switched on while a line is up (set by the layer) */
+  run: { current: ((on: boolean) => void) | null };
 };
 
 // the two title fonts, loaded once for the whole app (the first layer that mounts starts it)
@@ -77,8 +79,10 @@ export function usePops(): Pops {
   const lang = useRef<Lang>('en');
   const keys = useRef<(string | undefined)[]>(new Array(N).fill(undefined));
   const next = useRef(0);
+  const run = useRef<((on: boolean) => void) | null>(null);
+  const stop = useRef<ReturnType<typeof setTimeout> | null>(null);
   const api = useMemo<Pops>(() => ({
-    lang, pics, meta, width,
+    lang, pics, meta, width, run,
     show(text, o) {
       const pic = record(text, o.look, lang.current === 'ar');
       if (!pic) return;
@@ -94,6 +98,12 @@ export function usePops(): Pops {
       np[i] = pic;
       pics.value = np;
       meta.value = nm;
+      // the layer works each frame only while a line is up, and rests (no frame work at all) a moment after the last
+      run.current?.(true);
+      if (stop.current) clearTimeout(stop.current);
+      let end = 0;
+      for (let j = 0; j < N; j++) end = Math.max(end, nm[j * M + 2] + nm[j * M + 3]);
+      stop.current = setTimeout(() => run.current?.(false), end - now + 120);
     },
     clear() {
       meta.value = new Array(N * M).fill(0);
@@ -128,7 +138,7 @@ export function PopLayer({ pops, lang }: { pops: Pops; lang: Lang }) {
   const idle = useSharedValue(true);
   // each frame on the UI thread: while a line is up, the ready pictures are put together with their fade; otherwise
   // nothing is done at all
-  useFrameCallback(() => {
+  const cb = useFrameCallback(() => {
     'worklet';
     const m = meta.value;
     const now = Date.now();
@@ -159,7 +169,8 @@ export function PopLayer({ pops, lang }: { pops: Pops; lang: Lang }) {
       c.restore();
     }
     pic.value = rec.finishRecordingAsPicture();
-  });
+  }, false);
+  pops.run.current = (on) => cb.setActive(on);
   return (
     <Canvas pointerEvents="none" onLayout={(e) => { pops.width.value = e.nativeEvent.layout.width; }} style={FILL}>
       <Picture picture={pic} />

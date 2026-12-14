@@ -140,6 +140,15 @@ export function onPrefs(l: (p: Prefs) => void) { listeners.add(l); return () => 
  * are busy the oldest starts again.
  */
 const VOICES = 3;
+/**
+ * Every player made with no status updates (Yazan 2026-12-14: worst frame went from 33 to 50 ms after all sounds were
+ * readied ahead). On Android each expo-audio player runs a timer on the MAIN thread (the one that draws the games)
+ * every updateInterval (500 ms by default) and sends a status message while it plays; with every sound readied that was
+ * many timers waking the drawing thread. Nothing here reads status, so the timer is set to once an hour.
+ */
+/** a voice that started this long ago is taken as free (the effects are short; a longer one just restarts) */
+const FREE_MS = 1200;
+const make = (src: number) => createAudioPlayer(src, { updateInterval: 3_600_000 });
 type Pool = { ps: AudioPlayer[]; at: number[] };
 const pools: Partial<Record<SoundName, Pool>> = {};
 let modeSet = false;
@@ -162,10 +171,10 @@ export function warmSounds() {
     try {
       for (let n = 0; n < 4 && i < names.length; n++, i++) {
         const name = names[i];
-        if (!pools[name]) pools[name] = { ps: [createAudioPlayer(SOURCES[name])], at: [0] };
+        if (!pools[name]) pools[name] = { ps: [make(SOURCES[name])], at: [0] };
       }
       if (i >= names.length) {
-        for (const l of loopNames) if (!loops[l]) { const p = createAudioPlayer(LOOPS[l]); p.loop = true; loops[l] = { p, seen: 0, on: false, vol: -1 }; }
+        for (const l of loopNames) if (!loops[l]) { const p = make(LOOPS[l]); p.loop = true; loops[l] = { p, seen: 0, on: false, vol: -1 }; }
         return;
       }
     } catch {
@@ -183,11 +192,15 @@ export function play(name: SoundName, vol = 1) {
     audioMode();
     let pool = pools[name];
     if (!pool) { pool = { ps: [], at: [] }; pools[name] = pool; }
-    let i = pool.ps.findIndex((p) => !p.playing);
-    if (i < 0 && pool.ps.length < VOICES) { pool.ps.push(createAudioPlayer(SOURCES[name])); pool.at.push(0); i = pool.ps.length - 1; }
+    // the voice is picked from what this side knows (when each one last started), never by asking the player if it is
+    // still playing: on Android that question waits for the drawing thread. A voice free for a moment is reused; else
+    // a new one (up to VOICES); else the oldest starts again.
+    const now = Date.now();
+    let i = pool.at.findIndex((t) => now - t > FREE_MS);
+    if (i < 0 && pool.ps.length < VOICES) { pool.ps.push(make(SOURCES[name])); pool.at.push(0); i = pool.ps.length - 1; }
     if (i < 0) { i = 0; for (let j = 1; j < pool.at.length; j++) if (pool.at[j] < pool.at[i]) i = j; }
     const p = pool.ps[i];
-    pool.at[i] = Date.now();
+    pool.at[i] = now;
     p.volume = 0.8 * Math.min(1, vol);
     p.seekTo(0).catch(() => {});
     p.play();
@@ -211,7 +224,7 @@ export function loopVol(name: LoopName, vol: number, at?: number) {
   try {
     audioMode();
     let l = L;
-    if (!l) { const p = createAudioPlayer(LOOPS[name]); p.loop = true; l = { p, seen: now, on: false, vol: -1 }; loops[name] = l; }
+    if (!l) { const p = make(LOOPS[name]); p.loop = true; l = { p, seen: now, on: false, vol: -1 }; loops[name] = l; }
     l.seen = now;
     const v = 0.8 * Math.min(1, vol);
     if (Math.abs(v - l.vol) > 0.03) { l.vol = v; l.p.volume = v; }
