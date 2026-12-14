@@ -98,6 +98,7 @@
         "react-native-audio-api",
         {
           "iosBackgroundMode": false,
+          "iosMicrophonePermission": "Nova Rivals does not use the microphone. Its sound engine includes recording code, so Apple asks for this note.",
           "androidPermissions": [],
           "androidForegroundService": false
         }
