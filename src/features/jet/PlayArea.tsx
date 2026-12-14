@@ -9,7 +9,7 @@ import { HelperButton } from '@/features/game/helpers';
 import { AdBadge, AdBreak, BigButton, HELPER_ART, Sheet, SheetTitle } from '@/features/game/ui';
 import { useWallet, type HelperId } from '@/features/game/wallet';
 import type { GamePlayProps } from '@/features/games/types';
-import { NewThingSheet, useNewThings } from '@/features/games/NewThing';
+import { NewThingBanner, useNewThings } from '@/features/games/NewThing';
 import { SkyToast } from '@/features/sky/PlayArea';
 import { buzz, play } from '@/features/sound';
 import { useYou } from '@/features/versus/you';
@@ -20,7 +20,7 @@ import type { JetEvent } from './engine';
 import { JetField } from './Field';
 import { JetHost, type JetSpec } from './host';
 import type { JetLevel } from './levels';
-import { JET_TIPS } from './tips';
+import { JET_REGULAR, JET_TIPS } from './tips';
 import { TapHint } from './TapHint';
 
 /** Jet Hop's helpers (Yazan 2026-12-13): Shield (your next crash does nothing), Magnet (6 s: pulls you to the next gap's
@@ -53,7 +53,7 @@ export function useJetHelpers(engine: JetHost, onUsed: (h: HelperId) => void) {
   const { wallet, spendHelper, addHelper } = useWallet();
   const [sheet, setSheet] = useState<null | { kind: 'helperAd'; h: HelperId } | { kind: 'ad'; h: HelperId }>(null);
   // new-thing tips: the first time each new thing shows up the flight pauses on its card
-  const tips = useNewThings('jet');
+  const tips = useNewThings('jet', false, JET_REGULAR);
   const seen = (ev: JetEvent[]) => { const w = ev.flatMap((e) => (e.type === 'seen' ? [e.what as string] : [])); if (w.length) tips.show(w); };
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
   useEffect(() => {
@@ -77,7 +77,7 @@ export function useJetHelpers(engine: JetHost, onUsed: (h: HelperId) => void) {
   };
   const sheetEl = (k: number) => (
     <>
-      <NewThingSheet k={k} tips={tips} things={JET_TIPS} />
+      <NewThingBanner k={k} tips={tips} things={JET_TIPS} />
       {sheet?.kind === 'helperAd' ? (
         <Sheet k={k} onClose={() => setSheet(null)}>
           <SheetTitle k={k}>{t(sheet.h)}</SheetTitle>
@@ -90,7 +90,7 @@ export function useJetHelpers(engine: JetHost, onUsed: (h: HelperId) => void) {
       ) : null}
     </>
   );
-  return { wallet, press, sheet, busy: !!sheet || tips.open, seen, sheetEl, toast, say };
+  return { wallet, press, sheet, busy: !!sheet, seen, sheetEl, toast, say };
 }
 
 /** The gate pill on the header's hearts line: a little gate icon, "Gate 12 / 40" and a line that fills. */

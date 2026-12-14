@@ -13,7 +13,7 @@ import { HelperButton } from '@/features/game/helpers';
 import { AdBadge, AdBreak, BigButton, HELPER_ART, Sheet, SheetTitle } from '@/features/game/ui';
 import { useWallet, type HelperId } from '@/features/game/wallet';
 import { CheerPop, useCheer } from '@/features/games/cheers';
-import { NewThingSheet, useNewThings, type NewThing } from '@/features/games/NewThing';
+import { NewThingBanner, useNewThings, type NewThing } from '@/features/games/NewThing';
 import type { GamePlayProps } from '@/features/games/types';
 import { barSeconds } from '@/features/rivals/rival';
 import { buzz, play, type SoundName } from '@/features/sound';
@@ -255,10 +255,10 @@ export function CrystalPlayArea(props: CrystalPlayProps) {
   // ---------- new-thing tips: each one explained once, the first board it is on ----------
   const tips = useNewThings('crystal', !!guide);
   useEffect(() => { const id = setTimeout(() => tips.show(tipsOf(b)), 600); return () => clearTimeout(id); }, [level]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { onBusy?.(!!sheet || tips.open); }, [sheet, tips.open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { onBusy?.(!!sheet); }, [sheet]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------- moves ----------
-  const canAct = () => !locked && !sheet && !tips.open && !solvedRef.current && !actionBusy.current && !engine.busy() && !banner;
+  const canAct = () => !locked && !sheet && !solvedRef.current && !actionBusy.current && !engine.busy() && !banner;
   /** counts one move; true when the move can go ahead */
   const takeMove = () => {
     if (freeMoves) return true;
@@ -479,7 +479,7 @@ export function CrystalPlayArea(props: CrystalPlayProps) {
           <BigButton k={k} tone="cream" label={t('close')} onPress={() => setSheet(null)} />
         </Sheet>
       ) : null}
-      <NewThingSheet k={k} tips={tips} things={CRYSTAL_TIPS} />
+      <NewThingBanner k={k} tips={tips} things={CRYSTAL_TIPS} />
       {sheet?.kind === 'ad' ? <AdBreak k={k} onDone={(ok) => (ok ? sheet.then() : setSheet(null))} /> : null}
     </>
   );

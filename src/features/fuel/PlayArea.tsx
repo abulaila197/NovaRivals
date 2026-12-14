@@ -18,7 +18,7 @@ import { C } from '@/theme/colors';
 import { Board, boardPad, layoutTubes, WINDOW, type PourAnim } from './Board';
 import { CAP, type FuelLevel, type Pour } from './levels';
 import { FUEL_TIPS, fuelTipsOf } from './tips';
-import { NewThingSheet, useNewThings } from '@/features/games/NewThing';
+import { NewThingBanner, useNewThings } from '@/features/games/NewThing';
 import { canPour, freePours, fullColours, hiddenAfter, isFrozen, isFull, isSolved, maskTubes, pour, pourAmount, runCount, solveFrom, topOf, type Tubes } from './model';
 import { useTimers } from '@/features/game/timers';
 
@@ -90,7 +90,7 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
   // first-time tips for the new things (hidden fuel, the frozen rocket)
   const tips = useNewThings('fuel', !!guide);
   useEffect(() => { const id = setTimeout(() => tips.show(fuelTipsOf(level)), 500); return () => clearTimeout(id); }, [level]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { onBusy?.(!!sheet || tips.open); }, [sheet, tips.open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { onBusy?.(!!sheet); }, [sheet]); // eslint-disable-line react-hooks/exhaustive-deps
   // screenshot builds only: lets the shot script play the board
   if (process.env.EXPO_PUBLIC_SHOTS === '1') (globalThis as { __nrFuel?: unknown }).__nrFuel = { level, tubes: () => tubesRef.current, tap: (i: number) => tap(i), pour: (a: number, b: number) => startPour(a, b, { mine: true }), stuck: () => setSheet({ kind: 'stuck' }) };
 
@@ -187,7 +187,7 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
   const tapRef = useRef<(i: number) => void>(() => {});
   const tap = (i: number) => {
     if (animRef.current && !locked && !sheet && !solvedRef.current) { queued.current = i; return; }
-    if (locked || sheet || tips.open || solvedRef.current || animRef.current) return;
+    if (locked || sheet || solvedRef.current || animRef.current) return;
     const ts = tubesRef.current;
     // the frozen capsule says no until a capsule is full
     if (isFrozen(ts, i, frozen)) { setShake({ i, at: Date.now() }); buzz('light'); showToast(t('fuFrozen'), 1800); return; }
@@ -461,7 +461,7 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
         </Sheet>
       ) : null}
       {sheet?.kind === 'ad' ? <AdBreak k={k} onDone={(ok) => (ok ? sheet.then() : setSheet(null))} /> : null}
-      <NewThingSheet k={k} tips={tips} things={FUEL_TIPS} />
+      <NewThingBanner k={k} tips={tips} things={FUEL_TIPS} />
     </>
   );
 }

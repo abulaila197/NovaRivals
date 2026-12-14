@@ -21,6 +21,8 @@ import { SlashHost } from './host';
 import { Field } from './Field';
 import { soundOf } from './PlayArea';
 import { type Kind, type Throw } from './script';
+import { HowToTips } from '@/features/games/NewThing';
+import { SLASH_HOWTO, SLASH_TIPS } from './tips';
 import { useTimers } from '@/features/game/timers';
 
 const BACKDROP = require('../../../assets/images/backdrop.webp');
@@ -123,6 +125,8 @@ export function SlashTutorial({ onDone, onBack }: { onDone: () => void; onBack?:
           </RoundButton>
         }
       />
+      {/* the regular things this game has from the start, as pop-ups once the lessons are done (Yazan 2026-12-14) */}
+      <HowToTips k={k} run={finished} ids={SLASH_HOWTO} things={SLASH_TIPS} />
     </View>
   );
 }

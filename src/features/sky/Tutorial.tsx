@@ -14,6 +14,8 @@ import { useYou } from '@/features/versus/you';
 import { useI18n } from '@/i18n';
 import type { StringKey } from '@/i18n/strings';
 import { C } from '@/theme/colors';
+import { HowToTips } from '@/features/games/NewThing';
+import { SKY_REGULAR, SKY_TIPS } from './tips';
 import { useFrame } from '@/theme/scale';
 import { type EngineEvent } from './engine';
 import { SkyHost } from './host';
@@ -87,6 +89,8 @@ export function SkyTutorial({ onDone, onBack }: { onDone: () => void; onBack?: (
           </RoundButton>
         }
       />
+      {/* the regular things this game has from the start, as pop-ups once the lessons are done (Yazan 2026-12-14) */}
+      <HowToTips k={k} run={finished} ids={SKY_REGULAR} things={SKY_TIPS} />
     </View>
   );
 }

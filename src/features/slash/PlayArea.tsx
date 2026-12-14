@@ -12,7 +12,7 @@ import { useWallet, type HelperId } from '@/features/game/wallet';
 import type { GamePlayProps, MatchFeed } from '@/features/games/types';
 import { useYou } from '@/features/versus/you';
 import { buzz, play } from '@/features/sound';
-import { NewThingSheet, useNewThings } from '@/features/games/NewThing';
+import { NewThingBanner, useNewThings } from '@/features/games/NewThing';
 import { useI18n } from '@/i18n';
 import { HUD_GAP, HUD_HEARTS_W, HUD_PILL_W } from '@/features/game/GameHeader';
 import { C } from '@/theme/colors';
@@ -23,7 +23,7 @@ import { SlashHost } from './host';
 import { Field } from './Field';
 import type { SlashLevel } from './levels';
 import { HEARTS } from './tune';
-import { SLASH_TIPS } from './tips';
+import { SLASH_REGULAR, SLASH_TIPS } from './tips';
 
 /** Meteor Slash's helpers (Yazan 2026-12-02): Slow-mo, Blast, Shield. */
 export const SLASH_HELPERS: HelperId[] = ['slow', 'blast', 'shield'];
@@ -51,7 +51,7 @@ export function useSlashHelpers(engine: SlashHost, onUsed: (h: HelperId) => void
   const { wallet, spendHelper, addHelper } = useWallet();
   const [sheet, setSheet] = useState<null | { kind: 'helperAd'; h: HelperId } | { kind: 'ad'; h: HelperId }>(null);
   // new-thing tips: the first time each new thing shows up the game pauses on its card (Yazan 2026-12-06)
-  const tips = useNewThings('slash');
+  const tips = useNewThings('slash', false, SLASH_REGULAR);
   const seen = (ev: EngineEvent[]) => { const w = ev.flatMap((e) => (e.type === 'seen' ? [e.what as string] : [])); if (w.length) tips.show(w); };
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
   const [shield, setShield] = useState(false);
@@ -84,7 +84,7 @@ export function useSlashHelpers(engine: SlashHost, onUsed: (h: HelperId) => void
   };
   const sheetEl = (k: number) => (
     <>
-      <NewThingSheet k={k} tips={tips} things={SLASH_TIPS} />
+      <NewThingBanner k={k} tips={tips} things={SLASH_TIPS} />
       {    sheet?.kind === 'helperAd' ? (
       <Sheet k={k} onClose={() => setSheet(null)}>
         <SheetTitle k={k}>{t(sheet.h)}</SheetTitle>
@@ -97,7 +97,7 @@ export function useSlashHelpers(engine: SlashHost, onUsed: (h: HelperId) => void
     ) : null}
     </>
   );
-  return { wallet, press, sheet, busy: !!sheet || tips.open, seen, sheetEl, toast, shield, setShield };
+  return { wallet, press, sheet, busy: !!sheet, seen, sheetEl, toast, shield, setShield };
 }
 
 /** The hearts (top right, Yazan 2026-12-13), the shield chip under them and the helper toast, over the field. Hearts

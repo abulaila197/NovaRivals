@@ -18,3 +18,7 @@ export const SLASH_TIPS: Record<string, NewThing> = {
   mine: { title: 'msTipMine', line: 'msTipMineLine', art: pic('mine') },
   core: { title: 'msTipCore', line: 'msTipCoreLine', art: pic('core') },
 };
+/** every meteor kind comes in any run (Yazan 2026-12-14): never a line in a game. How to play teaches most of them in
+ * its lessons and shows the rest (SLASH_HOWTO) as pop-ups at its end */
+export const SLASH_REGULAR = Object.keys(SLASH_TIPS);
+export const SLASH_HOWTO = ['swarm', 'heart', 'frenzy'] as const;

@@ -17,7 +17,7 @@ import { BoardFx, type EffectId } from '@/features/rivals/effects';
 import { barSeconds } from '@/features/rivals/rival';
 import { buzz, play } from '@/features/sound';
 import { useYou } from '@/features/versus/you';
-import { NewThingSheet, useNewThings } from '@/features/games/NewThing';
+import { NewThingBanner, useNewThings } from '@/features/games/NewThing';
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
 import { GRID_TIPS, gridTipsOf } from './tips';
@@ -120,7 +120,7 @@ export function PipePlayArea(props: PipePlayProps) {
   // new-thing tips (games/NewThing.tsx): each new tile explained once, the first board it is on
   const tips = useNewThings('grid', !!guide);
   useEffect(() => { const id = setTimeout(() => tips.show(gridTipsOf(g)), 500); return () => clearTimeout(id); }, [level]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { onBusy?.(!!sheet || frozen || tips.open); }, [sheet, frozen, tips.open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { onBusy?.(!!sheet || frozen); }, [sheet, frozen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const showToast = (text: string, ms = 1500) => {
     const id = Date.now() + Math.random();
@@ -182,7 +182,7 @@ export function PipePlayArea(props: PipePlayProps) {
   // ---------- tapping ----------
   const blockedTap = (i: number, key?: Parameters<typeof t>[0]) => { bump(setShake, [i]); buzz('light'); if (key) showToast(t(key), 1300); };
   const tap = (i: number) => {
-    if (locked || sheet || tips.open || solvedRef.current || actionBusy.current) return;
+    if (locked || sheet || solvedRef.current || actionBusy.current) return;
     if (aim > 0) { applyWings(i); return; }
     if (guide && guide.tap !== i) { onBlocked?.(); return; }
     if (g.kind[i] !== 'pipe') { blockedTap(i); return; }
@@ -236,7 +236,7 @@ export function PipePlayArea(props: PipePlayProps) {
     if (heartsRef.current <= 0) onOutOfHearts();
   };
   const longPress = (i: number) => {
-    if (locked || sheet || tips.open || solvedRef.current || g.kind[i] !== 'pipe') return;
+    if (locked || sheet || solvedRef.current || g.kind[i] !== 'pipe') return;
     if (guide && guide.lock !== i) { onBlocked?.(); return; }
     setLocks((s) => { const n = new Set(s); if (n.has(i)) n.delete(i); else n.add(i); return n; });
     play('mark');
@@ -491,7 +491,7 @@ export function PipePlayArea(props: PipePlayProps) {
         </View>
       )}
 
-      <NewThingSheet k={k} tips={tips} things={GRID_TIPS} />
+      <NewThingBanner k={k} tips={tips} things={GRID_TIPS} />
       {sheet?.kind === 'helperAd' ? (
         <Sheet k={k} onClose={() => setSheet(null)}>
           <SheetTitle k={k}>{t(sheet.h)}</SheetTitle>

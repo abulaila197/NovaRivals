@@ -15,7 +15,7 @@ import type { GamePlayProps } from '@/features/games/types';
 import { LOOKS } from '@/features/characters/looks';
 import { buzz, play } from '@/features/sound';
 import { useYou } from '@/features/versus/you';
-import { NewThingSheet, useNewThings } from '@/features/games/NewThing';
+import { NewThingBanner, useNewThings } from '@/features/games/NewThing';
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
 import { useFrame } from '@/theme/scale';
@@ -24,7 +24,7 @@ import { SkyHost, type SkySpec } from './host';
 import { Field } from './Field';
 import { startD, type SkyLevel } from './levels';
 import { POWER_LOOK } from './powerFx';
-import { SKY_TIPS } from './tips';
+import { SKY_REGULAR, SKY_TIPS } from './tips';
 
 /** Sky Tower's helpers (Yazan 2026-12-02): Spring boots, Jetpack, Shield. */
 export const SKY_HELPERS: HelperId[] = ['spring', 'jetpack', 'shield'];
@@ -83,7 +83,7 @@ export function useSkyHelpers(engine: SkyHost, onUsed: (h: HelperId) => void) {
   const { wallet, spendHelper, addHelper } = useWallet();
   const [sheet, setSheet] = useState<null | { kind: 'helperAd'; h: HelperId } | { kind: 'ad'; h: HelperId }>(null);
   // new-thing tips: the first time each new thing shows up the game pauses on its card (Yazan 2026-12-06)
-  const tips = useNewThings('sky');
+  const tips = useNewThings('sky', false, SKY_REGULAR);
   const seen = (ev: EngineEvent[]) => { const w = ev.flatMap((e) => (e.type === 'seen' ? [e.what as string] : [])); if (w.length) tips.show(w); };
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
   useEffect(() => {
@@ -107,7 +107,7 @@ export function useSkyHelpers(engine: SkyHost, onUsed: (h: HelperId) => void) {
   };
   const sheetEl = (k: number) => (
     <>
-      <NewThingSheet k={k} tips={tips} things={SKY_TIPS} />
+      <NewThingBanner k={k} tips={tips} things={SKY_TIPS} />
       {    sheet?.kind === 'helperAd' ? (
       <Sheet k={k} onClose={() => setSheet(null)}>
         <SheetTitle k={k}>{t(sheet.h)}</SheetTitle>
@@ -120,7 +120,7 @@ export function useSkyHelpers(engine: SkyHost, onUsed: (h: HelperId) => void) {
     ) : null}
     </>
   );
-  return { wallet, press, sheet, busy: !!sheet || tips.open, seen, sheetEl, toast, say };
+  return { wallet, press, sheet, busy: !!sheet, seen, sheetEl, toast, say };
 }
 
 /** a toast line under the header */

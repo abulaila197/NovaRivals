@@ -16,7 +16,7 @@ import type { GamePlayProps } from '@/features/games/types';
 import { BoardFx, type EffectId } from '@/features/rivals/effects';
 import { buzz, play } from '@/features/sound';
 import { CHAR_COLOR, lighten } from '@/features/star/levels';
-import { NewThingSheet, useNewThings } from '@/features/games/NewThing';
+import { NewThingBanner, useNewThings } from '@/features/games/NewThing';
 import { useI18n } from '@/i18n';
 import type { StringKey } from '@/i18n/strings';
 import { C } from '@/theme/colors';
@@ -90,7 +90,7 @@ export function RoutePlayArea(props: RoutePlayProps) {
   // new-thing tips (games/NewThing.tsx): each new tile explained once, the first board it is on
   const tips = useNewThings('route', !!guide);
   useEffect(() => { const id = setTimeout(() => tips.show(routeTipsOf(rules)), 500); return () => clearTimeout(id); }, [level]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { onBusy?.(!!sheet || tips.open); }, [sheet, tips.open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { onBusy?.(!!sheet); }, [sheet]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const showToast = (text: string, ms = 1500) => {
     const id = Date.now() + Math.random();
@@ -166,7 +166,7 @@ export function RoutePlayArea(props: RoutePlayProps) {
     return false;
   };
   const onDown = (cell: number) => {
-    if (locked || sheet || tips.open || solvedRef.current) return;
+    if (locked || sheet || solvedRef.current) return;
     if (tapMark(cell)) return;
     const cur = lineRef.current;
     const at = cur.indexOf(cell);
@@ -234,7 +234,7 @@ export function RoutePlayArea(props: RoutePlayProps) {
     return true;
   };
   const onMove = (cell: number) => {
-    if (!dragging.current || locked || sheet || tips.open || solvedRef.current) return;
+    if (!dragging.current || locked || sheet || solvedRef.current) return;
     let target = cell;
     const cur = lineRef.current;
     const head = cur[cur.length - 1];
@@ -303,7 +303,7 @@ export function RoutePlayArea(props: RoutePlayProps) {
     if (heartsRef.current <= 0) onOutOfHearts();
   };
   // a rival effect (or anything that locks the board) mid-drag: the line stays where it was
-  useEffect(() => { if (locked || sheet || tips.open) { dragging.current = false; lastWrong.current = -1; } }, [locked, sheet, tips.open]);
+  useEffect(() => { if (locked || sheet) { dragging.current = false; lastWrong.current = -1; } }, [locked, sheet]);
 
   // ---------- helpers ----------
   /** your line cut back to the part that follows the answer */
@@ -509,7 +509,7 @@ export function RoutePlayArea(props: RoutePlayProps) {
             wave={wave}
             shake={shake}
             mirror={mirror}
-            locked={locked || !!sheet || tips.open || solvedRef.current}
+            locked={locked || !!sheet || solvedRef.current}
             onDown={onDown}
             onMove={onMove}
             onUp={onUp}
@@ -534,7 +534,7 @@ export function RoutePlayArea(props: RoutePlayProps) {
         </View>
       )}
 
-      <NewThingSheet k={k} tips={tips} things={ROUTE_TIPS} />
+      <NewThingBanner k={k} tips={tips} things={ROUTE_TIPS} />
       {sheet?.kind === 'helperAd' ? (
         <Sheet k={k} onClose={() => setSheet(null)}>
           <SheetTitle k={k}>{t(sheet.h)}</SheetTitle>

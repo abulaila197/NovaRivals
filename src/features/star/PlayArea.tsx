@@ -23,7 +23,7 @@ import type { Rule } from './logic';
 import { solveOrder } from './order';
 import { compose, empty, emptyTiles, endDrag, faceOwner, fixWrong, isCorrect, isLinked, isSolved, moveDrag, owners, placeAnswer, startDrag, type Drag, type Paths } from './model';
 import { useTimers } from '@/features/game/timers';
-import { NewThingSheet, useNewThings } from '@/features/games/NewThing';
+import { NewThingBanner, useNewThings } from '@/features/games/NewThing';
 import { STAR_TIPS, starTipsOf } from './tips';
 
 const mixHex = (a: string, b: string, t: number) => {
@@ -90,7 +90,7 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
 
   const tips = useNewThings('star', !!guide);
   useEffect(() => { const id = setTimeout(() => tips.show(starTipsOf(level)), 500); return () => clearTimeout(id); }, [level]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { onBusy?.(!!sheet || tips.open); }, [sheet, tips.open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { onBusy?.(!!sheet); }, [sheet]); // eslint-disable-line react-hooks/exhaustive-deps
   // screenshot builds only: lets the shot script solve the board
   if (process.env.EXPO_PUBLIC_SHOTS === '1') (globalThis as { __nrStar?: unknown }).__nrStar = { level, set: (p: Paths) => commit(p) };
 
@@ -339,7 +339,7 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
           linked={linked}
           head={drag ? { k: drag.k, cell: drag.cur[drag.cur.length - 1] } : null}
           pulseEmpty={allLinked && !drag && emptyTiles(level, shown).length > 0 && !solved}
-          locked={locked || !!sheet || tips.open || solved}
+          locked={locked || !!sheet || solved}
           onDown={onDown}
           onMove={onMove}
           onUp={onUp}
@@ -387,7 +387,7 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
         </Sheet>
       ) : null}
       {sheet?.kind === 'ad' ? <AdBreak k={k} onDone={(ok) => (ok ? sheet.then() : setSheet(null))} /> : null}
-      <NewThingSheet k={k} tips={tips} things={STAR_TIPS} />
+      <NewThingBanner k={k} tips={tips} things={STAR_TIPS} />
     </>
   );
 }

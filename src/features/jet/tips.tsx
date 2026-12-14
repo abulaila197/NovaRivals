@@ -56,3 +56,6 @@ export const JET_TIPS: Record<string, NewThing> = {
     </>),
   },
 };
+/** the boost fuel cell comes from the first gates (Yazan 2026-12-14): How to play teaches it; the obstacles that open
+ * further on (moving gates, bars, drones, wind) get the top line */
+export const JET_REGULAR = ['ring'] as const;

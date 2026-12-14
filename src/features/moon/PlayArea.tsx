@@ -21,7 +21,7 @@ import type { Level } from './levels';
 import { EraseFx } from './EraseFx';
 import { scan, wrongXs, type Cell, type Mark, type ScanKind } from './logic';
 import { useTimers } from '@/features/game/timers';
-import { NewThingSheet, useNewThings } from '@/features/games/NewThing';
+import { NewThingBanner, useNewThings } from '@/features/games/NewThing';
 import { MOON_TIPS, moonTipsOf } from './tips';
 
 const blank = (n: number): Mark[][] => Array.from({ length: n }, () => new Array<Mark>(n).fill(0));
@@ -101,7 +101,7 @@ export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, 
 
   const tips = useNewThings('moon', !!guide);
   useEffect(() => { const id = setTimeout(() => tips.show(moonTipsOf(level)), 500); return () => clearTimeout(id); }, [level]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { onBusy?.(!!sheet || tips.open); }, [sheet, tips.open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { onBusy?.(!!sheet); }, [sheet]); // eslint-disable-line react-hooks/exhaustive-deps
   // screenshot builds only: lets the shot script solve the board
   if (process.env.EXPO_PUBLIC_SHOTS === '1') (globalThis as { __nrBoard?: unknown }).__nrBoard = { n, sol };
 
@@ -290,7 +290,7 @@ export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, 
       {/* board */}
       <View style={{ position: 'absolute', top: y0 + rowH + gapV, left: (W - boardSize) / 2 }}>
         <BoardFx fx={boardFx ?? null} S={boardSize} radius={22 * k} grid={{ n, pad, tile, gap }} colorAt={colorAt}>
-          <Board k={k} size={boardSize} n={n} reg={reg} colors={level.colors} faces={level.faces} marks={marks} fog={level.fog} mistake={mistake} locked={locked || !!sheet || tips.open || solved || hearts <= 0} onToggle={onToggle} onPlace={onPlace} onPaint={onPaint} />
+          <Board k={k} size={boardSize} n={n} reg={reg} colors={level.colors} faces={level.faces} marks={marks} fog={level.fog} mistake={mistake} locked={locked || !!sheet || solved || hearts <= 0} onToggle={onToggle} onPlace={onPlace} onPaint={onPaint} />
         </BoardFx>
         {guide?.xs ? guide.xs.filter(([r, c]) => marks[r][c] === 0).map(([r, c]) => (
           <GuideGlow key={`t${r}-${c}`} k={k} x={pad + c * (tile + gap)} y={pad + r * (tile + gap)} size={tile} />
@@ -337,7 +337,7 @@ export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, 
         </Sheet>
       ) : null}
       {sheet?.kind === 'ad' ? <AdBreak k={k} onDone={(ok) => (ok ? sheet.then() : setSheet(null))} /> : null}
-      <NewThingSheet k={k} tips={tips} things={MOON_TIPS} />
+      <NewThingBanner k={k} tips={tips} things={MOON_TIPS} />
     </>
   );
 }

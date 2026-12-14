@@ -30,3 +30,6 @@ export const SKY_TIPS: Record<string, NewThing> = {
   meteor: { title: 'skTipMeteor', line: 'skTipMeteorLine', art: (s) => <>{over(s, 'M50 10 L64 34 H36 Z', '#E5484D', 5)}{over(s, 'M44 46 L56 46 M40 52 L60 52', '#FF7A2E', 5)}<View style={{ position: 'absolute', left: s * 0.32, top: s * 0.56, width: s * 0.36, height: s * 0.36, borderRadius: s, backgroundColor: '#7A4A2E', borderWidth: 3, borderColor: '#4A2A18' }} /></> },
   drone: { title: 'skTipDrone', line: 'skTipDroneLine', art: (s) => <Image source={DRONE} style={{ width: s * 0.9, height: s * 0.65 }} contentFit="contain" transition={0} /> },
 };
+/** the regular planks and drones every tower has (Yazan 2026-12-14): never a line in a game, pop-ups in How to play;
+ * the Free play things that open high up (rings, lasers, wind, meteors) get the top line */
+export const SKY_REGULAR = ['spring', 'break', 'once', 'move', 'gap', 'drone'] as const;
