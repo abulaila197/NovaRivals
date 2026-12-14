@@ -8,6 +8,7 @@ import type { Gate } from './course';
 import { CAP_H, CAP_W, NPA, PCOL, TRAIL, type Engine, type JetEvent } from './engine';
 import { jetEngine, mirrorOf, type JetMirror } from './host';
 import { BAND_H, BAR_HALF, BAR_T, BOOST_S, DRONE_R, ease, GATE_W, HERO_H, HERO_X, SPACING, THEME_EVERY, WIND_HALF } from './tune';
+import { makePool, poolPath, rrxy, xywh } from '@/features/engine/draw';
 
 /**
  * Jet Hop drawn by the Skia game engine, on the UI thread, in the same frame the rules step (host.ts). Look (Yazan
@@ -87,7 +88,9 @@ function kit(H: number) {
   return {
     fill: P(), fill2: P(), line: S(3), thin: S(1.5), img: P(), star, stars, skies, hex,
     // shapes rebuilt every frame (hills, ground stripes): reset and refilled, never made anew
-    path: Skia.Path.Make(), g3: [0, 0, 0] as number[], cp: [0, 0] as number[],
+    path: Skia.Path.Make(),
+    // per-frame paths come from here (engine/draw): no new Skia object each frame
+    pool: makePool(0, 7), g3: [0, 0, 0] as number[], cp: [0, 0] as number[],
     bolt: Skia.Path.MakeFromSVGString('M0.15 -1 L-0.55 0.1 L-0.02 0.1 L-0.2 1 L0.6 -0.15 L0.05 -0.15 Z')!,
     glow: Skia.Shader.MakeRadialGradient({ x: 0, y: 0 }, 1, [Skia.Color('rgba(255,214,90,0.75)'), Skia.Color('rgba(255,214,90,0)')], [0, 1], 0),
     dash: Skia.PathEffect.MakeDash([8, 7], 0)!,
@@ -112,7 +115,7 @@ const col = (p: SkPaint, c: string, a = 1) => {
 };
 const rr = (x: number, y: number, w: number, h: number, r: number) => {
   'worklet';
-  return Skia.RRectXY(Skia.XYWHRect(x, y, w, h), r, r);
+  return rrxy(x, y, w, h, r, r);
 };
 
 /**
@@ -140,7 +143,7 @@ function drawSky(c: SkCanvas, K: Kit, v: JetView, e: Engine) {
     const th = THEMES[n];
     K.fill2.setShader(K.skies[n]);
     K.fill2.setAlphaf(a);
-    c.drawRect(Skia.XYWHRect(-OVER, -OVER, W + 2 * OVER, H + 2 * OVER), K.fill2);
+    c.drawRect(xywh(-OVER, -OVER, W + 2 * OVER, H + 2 * OVER), K.fill2);
     K.fill2.setShader(null);
     // sun or moon
     col(p, th.deco === 'cloud' ? '#FFE1A6' : '#FFF4D6', a * (th.deco === 'cloud' ? 0.95 : 0.85));
@@ -154,9 +157,9 @@ function drawSky(c: SkCanvas, K: Kit, v: JetView, e: Engine) {
         const xx = ((((q * 170 - e.dist * 0.22) * sc) % span) + span) % span - 150;
         const yy = v.top + (90 + ((q * 131) % 470)) * sc;
         const z = sc * (0.85 + (q % 3) * 0.2);
-        c.drawOval(Skia.XYWHRect(xx - 46 * z, yy - 15 * z, 92 * z, 30 * z), p);
-        c.drawOval(Skia.XYWHRect(xx - 4 * z, yy - 23 * z, 60 * z, 28 * z), p);
-        c.drawOval(Skia.XYWHRect(xx - 50 * z, yy - 15 * z, 52 * z, 22 * z), p);
+        c.drawOval(xywh(xx - 46 * z, yy - 15 * z, 92 * z, 30 * z), p);
+        c.drawOval(xywh(xx - 4 * z, yy - 23 * z, 60 * z, 28 * z), p);
+        c.drawOval(xywh(xx - 50 * z, yy - 15 * z, 52 * z, 22 * z), p);
       }
     } else {
       const soft = th.deco === 'glow';
@@ -176,7 +179,7 @@ function drawSky(c: SkCanvas, K: Kit, v: JetView, e: Engine) {
         col(rg, '#FFD27A', a);
         c.save();
         c.rotate(-17, px, py);
-        c.drawOval(Skia.XYWHRect(px - 50 * sc - 6, py - 11 * sc - 2, 100 * sc + 12, 22 * sc + 4), rg);
+        c.drawOval(xywh(px - 50 * sc - 6, py - 11 * sc - 2, 100 * sc + 12, 22 * sc + 4), rg);
         c.restore();
         rg.setStrokeWidth(1.5);
       }
@@ -211,9 +214,9 @@ function drawGround(c: SkCanvas, K: Kit, v: JetView, e: Engine) {
     if (a <= 0.002) return;
     const th = THEMES[n];
     col(K.fill, th.wall, a);
-    c.drawRect(Skia.XYWHRect(-OVER, gy, W + 2 * OVER, H - gy + OVER), K.fill);
+    c.drawRect(xywh(-OVER, gy, W + 2 * OVER, H - gy + OVER), K.fill);
     col(K.fill, th.wl, a);
-    c.drawRect(Skia.XYWHRect(-OVER, gy, W + 2 * OVER, 14 * sc), K.fill);
+    c.drawRect(xywh(-OVER, gy, W + 2 * OVER, 14 * sc), K.fill);
     col(K.fill, th.pl, 0.55 * a);
     const step = 34 * sc;
     const off = ((e.dist * sc) % step + step) % step;
@@ -238,13 +241,13 @@ function pipe(c: SkCanvas, K: Kit, v: JetView, img: SkImage, th: number, x: numb
   K.img.setAlphaf(a);
   c.save();
   if (up) { c.translate(0, edge); c.scale(1, -1); } else c.translate(0, edge);
-  c.drawImageRect(img, Skia.XYWHRect(0, 0, iw, ih), Skia.XYWHRect(cx - w / 2, 0, w, h), K.img);
+  c.drawImageRect(img, xywh(0, 0, iw, ih), xywh(cx - w / 2, 0, w, h), K.img);
   // a long pipe: repeat the body (under the cap) until it reaches the screen's edge
   let y = h - 2;
   const b0 = G_CAP[th] + 40;
   const bh = (ih - b0) * s;
   while (y < need) {
-    c.drawImageRect(img, Skia.XYWHRect(0, b0, iw, ih - b0), Skia.XYWHRect(cx - w / 2, y, w, bh), K.img);
+    c.drawImageRect(img, xywh(0, b0, iw, ih - b0), xywh(cx - w / 2, y, w, bh), K.img);
     y += bh - 2;
   }
   c.restore();
@@ -293,10 +296,10 @@ function fuelCell(c: SkCanvas, K: Kit, x: number, y: number, sc: number, t: numb
     for (const sd of [-1, 1]) for (let i = 0; i < 3; i++) {
       const w = 8 - i * 1.6, yy = -5 + i * 3.2 + Math.sin(t * 14) * 0.8;
       col(K.fill, '#FFF9EB', a);
-      c.drawOval(Skia.XYWHRect(sd * (16 + w * 0.45) - w / 2, yy - 1.8, w, 3.6), K.fill);
+      c.drawOval(xywh(sd * (16 + w * 0.45) - w / 2, yy - 1.8, w, 3.6), K.fill);
       K.line.setStrokeWidth(1.2);
       col(K.line, BROWN, a);
-      c.drawOval(Skia.XYWHRect(sd * (16 + w * 0.45) - w / 2, yy - 1.8, w, 3.6), K.line);
+      c.drawOval(xywh(sd * (16 + w * 0.45) - w / 2, yy - 1.8, w, 3.6), K.line);
     }
     col(K.fill, '#FFC42E', a);
     c.drawCircle(0, 0, 13, K.fill);
@@ -339,7 +342,7 @@ function bar(c: SkCanvas, K: Kit, x: number, y: number, ang: number, sc: number)
   K.line.setStrokeWidth(2.5 * sc);
   c.drawRRect(rr(-L, -T / 2, L * 2, T, T / 2), K.line);
   col(K.fill, '#FFFFFF', 0.35);
-  c.drawRect(Skia.XYWHRect(-L + 8 * sc, -T / 2 + 3 * sc, L * 2 - 16 * sc, 4 * sc), K.fill);
+  c.drawRect(xywh(-L + 8 * sc, -T / 2 + 3 * sc, L * 2 - 16 * sc, 4 * sc), K.fill);
   for (const sx of [-L, L - 18 * sc]) {
     col(K.fill, CREAM);
     c.drawRRect(rr(sx, -T / 2 - 2 * sc, 18 * sc, T + 4 * sc, 6 * sc), K.fill);
@@ -372,7 +375,7 @@ function fan(c: SkCanvas, K: Kit, v: JetView, x: number, dir: number, t: number)
       const u = (t * 170 * sc + (kk * span) / 5 + c2 * 45 * sc) % span;
       const yy = mouth + d * (14 * sc + u);
       col(K.thin, '#FFFFFF', 0.32 * Math.sin((u / span) * Math.PI));
-      const path = Skia.Path.Make();
+      const path = poolPath(K.pool, 0);
       path.moveTo(cx - 8 * sc, yy - 7 * d * sc);
       path.lineTo(cx, yy + 2 * d * sc);
       path.lineTo(cx + 8 * sc, yy - 7 * d * sc);
@@ -429,13 +432,13 @@ function hero(c: SkCanvas, K: Kit, v: JetView, e: Engine, img: SkImage, x: numbe
   if (e.t - e.flameAt < 0.2 || boost) {
     const fl = (boost ? 30 : 18) * sc * (0.85 + 0.3 * Math.abs(Math.sin(e.t * 40)));
     const fx = -w * 0.3, fy = h * 0.28;
-    const path = Skia.Path.Make();
+    const path = poolPath(K.pool, 1);
     path.moveTo(fx - 6 * sc, fy);
     path.quadTo(fx, fy + fl * 1.2, fx + 6 * sc, fy);
     path.close();
     col(K.fill, '#FF9F3A', a);
     c.drawPath(path, K.fill);
-    const p2 = Skia.Path.Make();
+    const p2 = poolPath(K.pool, 2);
     p2.moveTo(fx - 3 * sc, fy);
     p2.quadTo(fx, fy + fl * 0.7, fx + 3 * sc, fy);
     p2.close();
@@ -443,14 +446,14 @@ function hero(c: SkCanvas, K: Kit, v: JetView, e: Engine, img: SkImage, x: numbe
     c.drawPath(p2, K.fill);
   }
   K.img.setAlphaf(a);
-  c.drawImageRect(img, Skia.XYWHRect(0, 0, img.width(), img.height()), Skia.XYWHRect(-w / 2, -h / 2, w, h), K.img);
+  c.drawImageRect(img, xywh(0, 0, img.width(), img.height()), xywh(-w / 2, -h / 2, w, h), K.img);
   K.img.setAlphaf(1);
   if (e.shield) {
     col(K.fill, '#BFE6FF', 0.25 * a);
-    c.drawOval(Skia.XYWHRect(-w * 0.72, -h * 0.66, w * 1.44, h * 1.32), K.fill);
+    c.drawOval(xywh(-w * 0.72, -h * 0.66, w * 1.44, h * 1.32), K.fill);
     K.line.setStrokeWidth(3 * sc);
     col(K.line, '#7FC8F2', 0.9 * a);
-    c.drawOval(Skia.XYWHRect(-w * 0.72, -h * 0.66, w * 1.44, h * 1.32), K.line);
+    c.drawOval(xywh(-w * 0.72, -h * 0.66, w * 1.44, h * 1.32), K.line);
     K.line.setStrokeWidth(3);
   }
   // Argo's Heavy: a weight under you
@@ -532,7 +535,7 @@ export function draw(c: SkCanvas, K: Kit, v: JetView, e: Engine, imgs: JetImgs, 
     const ga = Skia.Shader.MakeLinearGradient({ x: x - 34 * sc, y: 0 }, { x: x + 34 * sc, y: 0 }, [Skia.Color('rgba(120,210,245,0)'), Skia.Color('rgba(120,210,245,0.28)'), Skia.Color('rgba(120,210,245,0)')], [0, 0.5, 1], 0);
     K.fill2.setShader(ga);
     K.fill2.setAlphaf(fk);
-    c.drawRect(Skia.XYWHRect(x - 34 * sc, top, 68 * sc, BAND_H * sc), K.fill2);
+    c.drawRect(xywh(x - 34 * sc, top, 68 * sc, BAND_H * sc), K.fill2);
     K.fill2.setShader(null);
     for (let i = 0; i < 16; i++) {
       const sp = 170 + ((i * 37) % 90);
@@ -612,7 +615,7 @@ export function draw(c: SkCanvas, K: Kit, v: JetView, e: Engine, imgs: JetImgs, 
       const len = (dn ? g3[1] - (g3[0] - q.gap / 2) : g3[0] + q.gap / 2 - g3[2]) * sc;
       const y0 = dn ? topE - len : botE + len;
       const dir = dn ? 1 : -1;
-      const path = Skia.Path.Make();
+      const path = poolPath(K.pool, 3);
       const n = 5;
       for (let i = 0; i <= n * 8; i++) {
         const u = i / (n * 8);
@@ -638,7 +641,7 @@ export function draw(c: SkCanvas, K: Kit, v: JetView, e: Engine, imgs: JetImgs, 
       const upw = e.lift[slot] < 0;
       if (lt < 0 && x < W) {
         const ay = upw ? topE - 16 * sc : botE + 16 * sc;
-        const path = Skia.Path.Make();
+        const path = poolPath(K.pool, 4);
         path.moveTo(cx - 12 * sc, ay); path.lineTo(cx + 12 * sc, ay); path.lineTo(cx, ay + (upw ? -16 : 16) * sc); path.close();
         col(K.fill, '#FFFFFF', 0.5 + 0.5 * Math.sin(t * 14));
         c.drawPath(path, K.fill);
@@ -665,7 +668,7 @@ export function draw(c: SkCanvas, K: Kit, v: JetView, e: Engine, imgs: JetImgs, 
       col(K.line, '#C9962E');
       c.save();
       c.rotate(-20, cx, oy);
-      c.drawArc(Skia.XYWHRect(cx - R * 1.55, oy - R * 0.42, R * 3.1, R * 0.84), 180, 180, false, K.line);
+      c.drawArc(xywh(cx - R * 1.55, oy - R * 0.42, R * 3.1, R * 0.84), 180, 180, false, K.line);
       c.restore();
       col(K.fill, '#D63A52');
       c.drawCircle(cx, oy, R, K.fill);
@@ -676,15 +679,15 @@ export function draw(c: SkCanvas, K: Kit, v: JetView, e: Engine, imgs: JetImgs, 
       col(K.fill, '#D63A52');
       c.drawCircle(cx - R * 0.08, oy - R * 0.08, R * 0.62, K.fill);
       col(K.fill, '#FFFFFF', 0.9);
-      c.drawOval(Skia.XYWHRect(cx - R * 0.66, oy - R * 0.56, R * 0.56, R * 0.32), K.fill);
+      c.drawOval(xywh(cx - R * 0.66, oy - R * 0.56, R * 0.56, R * 0.32), K.fill);
       c.save();
       c.rotate(-20, cx, oy);
       K.line.setStrokeWidth(5.5 * sc);
       col(K.line, BROWN);
-      c.drawArc(Skia.XYWHRect(cx - R * 1.55, oy - R * 0.42, R * 3.1, R * 0.84), 0, 180, false, K.line);
+      c.drawArc(xywh(cx - R * 1.55, oy - R * 0.42, R * 3.1, R * 0.84), 0, 180, false, K.line);
       K.line.setStrokeWidth(3 * sc);
       col(K.line, '#F5C542');
-      c.drawArc(Skia.XYWHRect(cx - R * 1.55, oy - R * 0.42, R * 3.1, R * 0.84), 0, 180, false, K.line);
+      c.drawArc(xywh(cx - R * 1.55, oy - R * 0.42, R * 3.1, R * 0.84), 0, 180, false, K.line);
       c.restore();
       K.line.setStrokeWidth(3);
     }
@@ -707,7 +710,7 @@ export function draw(c: SkCanvas, K: Kit, v: JetView, e: Engine, imgs: JetImgs, 
           if (q.bar) bar(c, K, ox, oy, e.barAngle(q), sc);
           else {
             const dw = DRONE_R * 2.85 * sc, dh = dw * (144 / 200);
-            c.drawImageRect(imgs.drone, Skia.XYWHRect(0, 0, imgs.drone.width(), imgs.drone.height()), Skia.XYWHRect(ox - dw / 2, oy - dh / 2, dw, dh), K.img);
+            c.drawImageRect(imgs.drone, xywh(0, 0, imgs.drone.width(), imgs.drone.height()), xywh(ox - dw / 2, oy - dh / 2, dw, dh), K.img);
           }
         }
       }
@@ -732,7 +735,7 @@ export function draw(c: SkCanvas, K: Kit, v: JetView, e: Engine, imgs: JetImgs, 
   if (t < e.boostUntil) {
     const fade = Math.min(1, (t - e.boostAt) / 0.15) * Math.min(1, (e.boostUntil - t) / 0.35);
     for (const [w, cc, al] of [[22, '#F5B62E', 0.28], [12, '#FFD86B', 0.7], [4, '#FFF6D6', 0.95]] as [number, string, number][]) {
-      const path = Skia.Path.Make();
+      const path = poolPath(K.pool, 5);
       for (let i = 0; i < TRAIL; i++) { const px = X(e.trailX[i]), py = Y(e.trailY[i]); if (i === 0) path.moveTo(px, py); else path.lineTo(px, py); }
       K.line.setStrokeWidth(w * sc);
       col(K.line, cc, al * fade);
@@ -794,7 +797,7 @@ export function draw(c: SkCanvas, K: Kit, v: JetView, e: Engine, imgs: JetImgs, 
   if (id === 'starryNight') {
     // the purple layer covers the whole screen, not only the flying band (Yazan 2026-12-13)
     col(K.fill, '#9A6BFF', 0.12 * fk);
-    c.drawRect(Skia.XYWHRect(0, 0, W, H), K.fill);
+    c.drawRect(xywh(0, 0, W, H), K.fill);
     K.line.setStrokeWidth(4 * sc);
     col(K.line, '#9A6BFF', 0.75 * fk);
     for (let i = 0; i < 5; i++) {
@@ -807,7 +810,7 @@ export function draw(c: SkCanvas, K: Kit, v: JetView, e: Engine, imgs: JetImgs, 
   }
   if (id === 'clawSlash') {
     col(K.fill, '#FF6E28', 0.13 * fk);
-    c.drawRect(Skia.XYWHRect(0, top, W, BAND_H * sc), K.fill);
+    c.drawRect(xywh(0, top, W, BAND_H * sc), K.fill);
     K.thin.setStrokeWidth(2);
     col(K.thin, '#F0624D', 0.45 * fk);
     for (let i = 0; i < 8; i++) { const yy = Y(30 + ((i * 79) % 560) * 1.3), xx = ((((i * 131 - t * 1100) * sc) % W) + W) % W; c.drawLine(xx, yy, xx + 60 * sc, yy, K.thin); }
@@ -819,7 +822,7 @@ export function draw(c: SkCanvas, K: Kit, v: JetView, e: Engine, imgs: JetImgs, 
       const ph = (t * 0.8 + i / 3) % 1;
       col(K.thin, '#5FA8D3', (1 - ph) * 0.6 * fk);
       const r = (60 + ph * 260) * sc;
-      c.drawArc(Skia.XYWHRect(hx - r, hy - r, r * 2, r * 2), -29, 58, false, K.thin);
+      c.drawArc(xywh(hx - r, hy - r, r * 2, r * 2), -29, 58, false, K.thin);
     }
     K.thin.setStrokeWidth(1.5);
   }
@@ -828,7 +831,7 @@ export function draw(c: SkCanvas, K: Kit, v: JetView, e: Engine, imgs: JetImgs, 
     const rg = Skia.Shader.MakeRadialGradient({ x: hx, y: hy }, 131 * sc + 24, [Skia.Color('rgba(8,4,16,0)'), Skia.Color('rgba(8,4,16,0.978)')], [0.235, 1], 0);
     K.fill2.setShader(rg);
     K.fill2.setAlphaf(fk);
-    c.drawRect(Skia.XYWHRect(0, 0, W, H), K.fill2);
+    c.drawRect(xywh(0, 0, W, H), K.fill2);
     K.fill2.setShader(null);
     K.fill2.setAlphaf(1);
   }
@@ -856,7 +859,7 @@ export function draw(c: SkCanvas, K: Kit, v: JetView, e: Engine, imgs: JetImgs, 
       const eg = Skia.Shader.MakeLinearGradient({ x: 0, y: 0 }, { x: W, y: 0 }, [Skia.Color('rgba(224,79,176,0.28)'), Skia.Color('rgba(224,79,176,0)'), Skia.Color('rgba(224,79,176,0)'), Skia.Color('rgba(224,79,176,0.28)')], [0, 0.18, 0.82, 1], 0);
       K.fill2.setShader(eg);
       K.fill2.setAlphaf(kk);
-      c.drawRect(Skia.XYWHRect(0, top, W, BAND_H * sc), K.fill2);
+      c.drawRect(xywh(0, top, W, BAND_H * sc), K.fill2);
       K.fill2.setShader(null);
       K.fill2.setAlphaf(1);
       K.thin.setStrokeWidth(2.5);
@@ -888,11 +891,11 @@ export function draw(c: SkCanvas, K: Kit, v: JetView, e: Engine, imgs: JetImgs, 
       const a = (t - e.rewindAt) / 0.75;
       const kk = a < 1 ? 1 : 0;
       col(K.fill, '#7A55D8', 0.25 * kk);
-      c.drawRect(Skia.XYWHRect(0, top, W, BAND_H * sc), K.fill);
+      c.drawRect(xywh(0, top, W, BAND_H * sc), K.fill);
       col(K.fill, '#FFFFFF', 0.18 * kk);
-      for (let y = top + ((t * 900) % 24); y < top + BAND_H * sc; y += 24) c.drawRect(Skia.XYWHRect(0, y, W, 5), K.fill);
+      for (let y = top + ((t * 900) % 24); y < top + BAND_H * sc; y += 24) c.drawRect(xywh(0, y, W, 5), K.fill);
       for (const dx of [-26, 26]) {
-        const path = Skia.Path.Make();
+        const path = poolPath(K.pool, 6);
         const bx = W / 2 + dx * sc;
         path.moveTo(bx + 20 * sc, top + 150 * sc); path.lineTo(bx - 24 * sc, top + 180 * sc); path.lineTo(bx + 20 * sc, top + 210 * sc); path.close();
         col(K.fill, '#FFFFFF', kk);

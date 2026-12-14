@@ -8,6 +8,7 @@ import { deadTrack, evalTrack, type Shard, type Track, type TV } from '@/feature
 import { HELPER_ART } from '@/features/game/ui';
 import { iceFrame, NFX, NPART, NPIECE, type Engine, type Out, type UiMsg } from './engine';
 import { SPR } from './sprites';
+import { makePool, poolPaint, rrxy, xywh } from '@/features/engine/draw';
 
 /**
  * Crystal Rush drawn by the Skia game engine (Yazan 2026-12-07: smooth like the games it is inspired by).
@@ -130,6 +131,12 @@ export function CrystalCanvas({ engine, imgs, size, pad, S, ext, running, onEven
 
   // the UI thread: the clock, every motion and the drawing
   const pieceClips = useMemo(pieceClipsOf, []);
+  // the frame's paints and the glint shape, made once (engine/draw): no new Skia object each frame
+  const pool = useMemo(() => {
+    const glint = Skia.Path.Make();
+    glint.moveTo(0, -1); glint.quadTo(0.12, -0.12, 1, 0); glint.quadTo(0.12, 0.12, 0, 1); glint.quadTo(-0.12, 0.12, -1, 0); glint.quadTo(-0.12, -0.12, 0, -1); glint.close();
+    return { ...makePool(2, 0), glint };
+  }, []);
   const tmp = useMemo(() => ({ v: { x: 0, y: 0, sx: 1, sy: 1, a: 1, r: 0 } as TV, pt: [0, 0] }), []);
   const onFrame = useCallback((fi: { timeSincePreviousFrame: number | null }) => {
     'worklet';
@@ -140,7 +147,7 @@ export function CrystalCanvas({ engine, imgs, size, pad, S, ext, running, onEven
     const S2 = st.S;
     const rec = Skia.PictureRecorder();
     const c = rec.beginRecording(Skia.XYWHRect(0, 0, W, H));
-    const paint = Skia.Paint();
+    const paint = poolPaint(pool, 0);
     // shake: the board moves a little, then settles
     let sx = 0, sy = 0;
     const rem = st.shake.dur - (now - st.shake.t);
@@ -152,13 +159,13 @@ export function CrystalCanvas({ engine, imgs, size, pad, S, ext, running, onEven
     c.translate(ox + sx, oy + sy);
     // pieces, clipped to the board (new ones drop in from above it)
     c.save();
-    c.clipRect(Skia.XYWHRect(0, 0, innerW, innerH), 1, true);
+    c.clipRect(xywh(0, 0, innerW, innerH), 1, true);
     const v = tmp.v;
     for (let i = 0; i < st.p.length; i++) {
       const tr = st.p[i];
       if (!evalTrack(tr, now, v, tmp.pt)) continue;
       if (fAmp) { v.y -= fAmp * (0.6 + 0.4 * Math.sin(now * 6 + i)); v.r += Math.sin(now * 5 + i * 1.7) * 0.25 * (fAmp / (S2 * 0.45)); }
-      drawActor(c, paint, tr, v, imgs, fontSV.value, false);
+      drawActor(c, paint, poolPaint(pool, 1), tr, v, imgs, fontSV.value, false);
     }
     // ice frames, crates and goo over the pieces
     const L = st.L;
@@ -175,12 +182,10 @@ export function CrystalCanvas({ engine, imgs, size, pad, S, ext, running, onEven
     for (let i = 0; i < st.f.length; i++) {
       const tr = st.f[i];
       if (!evalTrack(tr, now, v, tmp.pt)) continue;
-      drawActor(c, paint, tr, v, imgs, null, true);
+      drawActor(c, paint, poolPaint(pool, 1), tr, v, imgs, null, true);
     }
     const g = S2 * 22;
-    // the glint shape (unit size)
-    const glint = Skia.Path.Make();
-    glint.moveTo(0, -1); glint.quadTo(0.12, -0.12, 1, 0); glint.quadTo(0.12, 0.12, 0, 1); glint.quadTo(-0.12, 0.12, -1, 0); glint.quadTo(-0.12, -0.12, 0, -1); glint.close();
+    const glint = pool.glint;
     for (let i = 0; i < st.sh.length; i++) {
       const q = st.sh[i];
       const tt = now - q.t0;
@@ -209,7 +214,7 @@ export function CrystalCanvas({ engine, imgs, size, pad, S, ext, running, onEven
         paint.setAlphaf(pa);
         // the crystal fills the middle of its picture: break that part, at the size it is drawn
         const iw = img.width(), ih = img.height();
-        c.drawImageRect(img, Skia.XYWHRect(iw * 0.2, ih * 0.2, iw * 0.6, ih * 0.6), Skia.XYWHRect(0, 0, 1, 1), paint);
+        c.drawImageRect(img, xywh(iw * 0.2, ih * 0.2, iw * 0.6, ih * 0.6), xywh(0, 0, 1, 1), paint);
         c.restore();
         continue;
       }
@@ -227,12 +232,12 @@ export function CrystalCanvas({ engine, imgs, size, pad, S, ext, running, onEven
         continue;
       }
       c.rotate(45, 0, 0);
-      c.drawRRect(Skia.RRectXY(Skia.XYWHRect(-q.s, -q.s, q.s * 2, q.s * 2), q.s * 0.4, q.s * 0.4), paint);
+      c.drawRRect(rrxy(-q.s, -q.s, q.s * 2, q.s * 2, q.s * 0.4, q.s * 0.4), paint);
       c.restore();
     }
     c.restore();
     pic.value = rec.finishRecordingAsPicture();
-  }, [W, H, ox, oy, innerW, innerH, cols, imgs, pieceClips]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [W, H, ox, oy, innerW, innerH, cols, imgs, pieceClips, pool]); // eslint-disable-line react-hooks/exhaustive-deps
   useFrameCallback(onFrame);
 
   return (
@@ -273,10 +278,10 @@ function drawFit(c: SkCanvas, paint: ReturnType<typeof Skia.Paint>, img: SkImage
   let dw = w, dh = h;
   if (!fill) { const k = Math.min(w / iw, h / ih); dw = iw * k; dh = ih * k; }
   paint.setAlphaf(a);
-  c.drawImageRect(img, Skia.XYWHRect(0, 0, iw, ih), Skia.XYWHRect(x + (w - dw) / 2, y + (h - dh) / 2, dw, dh), paint);
+  c.drawImageRect(img, xywh(0, 0, iw, ih), xywh(x + (w - dw) / 2, y + (h - dh) / 2, dw, dh), paint);
 }
 
-function drawActor(c: SkCanvas, paint: ReturnType<typeof Skia.Paint>, tr: Track, v: TV, imgs: Record<string, SkImage>, font: SkFont | null, isFx: boolean) {
+function drawActor(c: SkCanvas, paint: ReturnType<typeof Skia.Paint>, stroke: ReturnType<typeof Skia.Paint>, tr: Track, v: TV, imgs: Record<string, SkImage>, font: SkFont | null, isFx: boolean) {
   'worklet';
   const look = tr.look;
   if (!look || v.a <= 0.002) return;
@@ -300,7 +305,6 @@ function drawActor(c: SkCanvas, paint: ReturnType<typeof Skia.Paint>, tr: Track,
     paint.setColor(Skia.Color(hot ? '#FF5A46' : '#FFF8E6'));
     paint.setAlphaf(v.a);
     c.drawCircle(cx, cy, R, paint);
-    const stroke = Skia.Paint();
     stroke.setStyle(1);
     stroke.setStrokeWidth(Math.max(1.5, w * 0.035));
     stroke.setColor(Skia.Color(BADGE));

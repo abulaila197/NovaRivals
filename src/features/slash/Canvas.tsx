@@ -8,6 +8,7 @@ import { mirrorOf, slashEngine, type SlashMirror } from './host';
 import { SPRITES } from './sprites';
 import { ICE_S, SLOW_S } from './tune';
 import { motionAt, type RateSeg, type SlashMsg, type UiBit, type UiBody, type UiHalf, type UiSpark, type UiSplat } from './ui';
+import { makePool, poolPaint, poolPath, rrxy, xywh } from '@/features/engine/draw';
 
 /**
  * Meteor Slash drawn by the Skia game engine (Yazan 2026-12-07: smooth like the slicing games it is inspired by).
@@ -130,6 +131,8 @@ export function useSlashFrames(o: {
   const ribbon: Ribbon = useMemo(() => o.blade.layers.map((l) => ({ w: l.w, off: l.off ?? 0, c: l.c, o: l.o ?? 1 })), [o.blade]);
   const base = (o.blade.base ?? 7) * (R / 34);
   const shapes = useMemo(splats, []);
+  // per-frame paints and paths come from here (engine/draw): no new Skia object each frame
+  const pool = useMemo(() => makePool(10, 1), []);
   const { host, imgs, store, clock, running, fingers, touching, uiOn, mirror, engineTrail, onRN } = o;
   const bid = o.blade.id;
   const onFrame = useCallback((fi: { timeSincePreviousFrame: number | null }) => {
@@ -161,7 +164,7 @@ export function useSlashFrames(o: {
     // ---------- the world ----------
     const rec = Skia.PictureRecorder();
     const c = rec.beginRecording(Skia.XYWHRect(0, 0, W, H));
-    const p = Skia.Paint();
+    const p = poolPaint(pool, 0);
     p.setAntiAlias(true);
     // the slow (ice / slow-mo / Star Core) and fire (x2) tints
     const t = st.tint;
@@ -169,8 +172,8 @@ export function useSlashFrames(o: {
     const slow = t.core ? 1 : slowLeft > 0 ? Math.min(1, slowLeft / 0.4, (Math.max(SLOW_S, ICE_S) - slowLeft + 0.3) / 0.3) : 0;
     const fireLeft = t.fireUntil - now;
     const fire = fireLeft > 0 ? Math.min(1, fireLeft / 0.4) : 0;
-    if (slow > 0) { p.setColor(Skia.Color('#8FD8F5')); p.setAlphaf(slow * 0.22); c.drawRect(Skia.XYWHRect(0, 0, W, H), p); }
-    if (fire > 0) { p.setColor(Skia.Color('#FF8A3A')); p.setAlphaf(fire * 0.16); c.drawRect(Skia.XYWHRect(0, 0, W, H), p); }
+    if (slow > 0) { p.setColor(Skia.Color('#8FD8F5')); p.setAlphaf(slow * 0.22); c.drawRect(xywh(0, 0, W, H), p); }
+    if (fire > 0) { p.setColor(Skia.Color('#FF8A3A')); p.setAlphaf(fire * 0.16); c.drawRect(xywh(0, 0, W, H), p); }
     let sx = 0, sy = 0;
     if (now < st.shake) { const f = Math.min(1, (st.shake - now) / 0.45); sx = Math.sin(now * 80) * 9 * k * f; sy = Math.cos(now * 65) * 6 * k * f; }
     c.save();
@@ -211,14 +214,14 @@ export function useSlashFrames(o: {
         const len = Math.min(R * 4, sp * 0.16);
         const ta = Math.min(0.85, sp / (H * 0.9));
         if (len > 2 && ta > 0.01) {
-          const tp = Skia.Paint();
+          const tp = poolPaint(pool, 1);
           tp.setAntiAlias(true);
           tp.setShader(Skia.Shader.MakeLinearGradient({ x: 0, y: 0 }, { x: len, y: 0 }, [Skia.Color(b.tint), Skia.Color(`${b.tint}00`)], [0, 1], 0));
           tp.setAlphaf(ta * 0.95);
           c.save();
           c.translate(x, y);
           c.rotate((Math.atan2(-vy, -b.vx) * 180) / Math.PI, 0, 0);
-          c.drawRRect(Skia.RRectXY(Skia.XYWHRect(0, -R * 0.31, len, R * 0.62), R * 0.2, R * 0.2), tp);
+          c.drawRRect(rrxy(0, -R * 0.31, len, R * 0.62, R * 0.2, R * 0.2), tp);
           c.restore();
         }
       }
@@ -228,14 +231,14 @@ export function useSlashFrames(o: {
       c.save();
       c.translate(x, y);
       c.rotate((rot * 180) / Math.PI, 0, 0);
-      c.drawImageRect(img, Skia.XYWHRect(0, 0, img.width(), img.height()), Skia.XYWHRect(-z / 2, -z / 2, z, z), p);
+      c.drawImageRect(img, xywh(0, 0, img.width(), img.height()), xywh(-z / 2, -z / 2, z, z), p);
       if (isMine || (isCore && still)) {
         const lv = isMine ? (Math.sin(now * 11 + b.id) + 1) / 2 : (0.6 + 0.4 * Math.sin(now * 20)) * 0.5;
         const li = imgs[isMine ? 'mine-light' : 'core'];
         if (li && lv > 0.01) {
-          const lp = Skia.Paint();
+          const lp = poolPaint(pool, 2);
           lp.setAlphaf(lv);
-          c.drawImageRect(li, Skia.XYWHRect(0, 0, li.width(), li.height()), Skia.XYWHRect(-z / 2, -z / 2, z, z), lp);
+          c.drawImageRect(li, xywh(0, 0, li.width(), li.height()), xywh(-z / 2, -z / 2, z, z), lp);
         }
       }
       c.restore();
@@ -253,12 +256,12 @@ export function useSlashFrames(o: {
       const v = h.view * Math.max(0, Math.min(1, (4 - age) / 0.5));
       if (v <= 0) continue;
       const z = B * Math.max(0.6, v / R);
-      const hp = Skia.Paint();
+      const hp = poolPaint(pool, 3);
       hp.setAlphaf(Math.min(1, v / (R * 0.5)));
       c.save();
       c.translate(x, y);
       c.rotate(((h.r0 + h.spin * d) * 180) / Math.PI, 0, 0);
-      c.drawImageRect(img, Skia.XYWHRect(0, 0, img.width(), img.height()), Skia.XYWHRect(-z / 2, -z / 2, z, z), hp);
+      c.drawImageRect(img, xywh(0, 0, img.width(), img.height()), xywh(-z / 2, -z / 2, z, z), hp);
       c.restore();
     }
     // sparks
@@ -278,7 +281,7 @@ export function useSlashFrames(o: {
       const D = R * 5;
       const fa = Math.max(0, 1 - a * 2.5);
       if (fa > 0) { p.setColor(Skia.Color('#FFD15A')); p.setAlphaf(fa); c.drawCircle(o2.x, o2.y, (D / 2) * (0.4 + a * 0.8), p); }
-      const rp = Skia.Paint();
+      const rp = poolPaint(pool, 4);
       rp.setAntiAlias(true);
       rp.setStyle(1);
       rp.setColor(Skia.Color('#FF7A3A'));
@@ -299,9 +302,9 @@ export function useSlashFrames(o: {
       const a = (now - q.t0) / 0.45;
       if (a < 0 || a >= 1) continue;
       const z = 320 * (R / 34) * (0.75 + a * 0.9);
-      const cp = Skia.Paint();
+      const cp = poolPaint(pool, 5);
       cp.setAlphaf(1 - a * a);
-      f.drawImageRect(cutImg, Skia.XYWHRect(0, 0, cutImg.width(), cutImg.height()), Skia.XYWHRect(q.x - z / 2, q.y - z / 2, z, z), cp);
+      f.drawImageRect(cutImg, xywh(0, 0, cutImg.width(), cutImg.height()), xywh(q.x - z / 2, q.y - z / 2, z, z), cp);
     }
     // the swipe: the finger's own points, or the engine's while an effect bends the blade
     const ui = uiOn.value;
@@ -311,7 +314,7 @@ export function useSlashFrames(o: {
     if (n >= 2) {
       const u = R / 34;
       for (const ly of ribbon) {
-        const path = Skia.Path.Make();
+        const path = poolPath(pool, 0);
         const right: number[] = [];
         for (let i = 0; i < n; i++) {
           const a = Math.max(0, i - 1) * 3;
@@ -332,7 +335,7 @@ export function useSlashFrames(o: {
         }
         for (let i = right.length - 2; i >= 0; i -= 2) path.lineTo(right[i], right[i + 1]);
         path.close();
-        const rp = Skia.Paint();
+        const rp = poolPaint(pool, 6);
         rp.setAntiAlias(true);
         rp.setColor(Skia.Color(ly.c));
         rp.setAlphaf(ly.o);
@@ -347,12 +350,12 @@ export function useSlashFrames(o: {
       if (!img) continue;
       const fa = Math.min(1, (1 - age / b.life) * 1.4);
       const z = 64 * (b.size / 18);
-      const bp = Skia.Paint();
+      const bp = poolPaint(pool, 7);
       bp.setAlphaf(fa);
       f.save();
       f.translate(b.x0 + b.vx * age, b.y0 + b.vy * age + 0.5 * zoneH * 0.9 * age * age);
       f.rotate(((b.r0 + b.spin * age) * 180) / Math.PI, 0, 0);
-      f.drawImageRect(img, Skia.XYWHRect(0, 0, img.width(), img.height()), Skia.XYWHRect(-z / 2, -z / 2, z, z), bp);
+      f.drawImageRect(img, xywh(0, 0, img.width(), img.height()), xywh(-z / 2, -z / 2, z, z), bp);
       f.restore();
     }
     // the tip sparkle at the finger
@@ -360,14 +363,14 @@ export function useSlashFrames(o: {
     const down = ui ? touching.value === 1 && n >= 3 : engineTrail.value.down && n > 2;
     if (tip && down) {
       const z = 96 * (R / 34);
-      f.drawImageRect(tip, Skia.XYWHRect(0, 0, tip.width(), tip.height()), Skia.XYWHRect(pts[(n - 1) * 3] - z / 2, pts[(n - 1) * 3 + 1] - z / 2, z, z), Skia.Paint());
+      f.drawImageRect(tip, xywh(0, 0, tip.width(), tip.height()), xywh(pts[(n - 1) * 3] - z / 2, pts[(n - 1) * 3 + 1] - z / 2, z, z), poolPaint(pool, 8));
     }
     // the co-op teammate's laser
     const lz = st.laser;
     if (lz) {
       const la = 1 - (now - lz.t0) / 0.35;
       if (la > 0) {
-        const lp = Skia.Paint();
+        const lp = poolPaint(pool, 9);
         lp.setAntiAlias(true);
         lp.setStyle(1);
         lp.setStrokeCap(1);
