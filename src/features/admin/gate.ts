@@ -36,19 +36,3 @@ export async function checkCode(code: string): Promise<boolean> {
     return false;
   }
 }
-
-/**
- * Tester code (Yazan 2026-12-13, closed testing only): in Settings, the right number fills Sparks to the top, as often
- * as needed. Only its SHA-256 is in the app. TURN OFF BEFORE THE PUBLIC LAUNCH: set TESTER_CODE_ON to false (the box
- * then disappears from Settings).
- */
-export const TESTER_CODE_ON = true;
-const TESTER_HASH = '4df77dad0c981264f6e1989bb8d1a416ac313614c5ab66825bc7f6685d221bc8';
-export async function checkTesterCode(code: string): Promise<boolean> {
-  if (!TESTER_CODE_ON) return false;
-  try {
-    return (await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, `nova-rivals-tester:${code.trim()}`)) === TESTER_HASH;
-  } catch {
-    return false;
-  }
-}
