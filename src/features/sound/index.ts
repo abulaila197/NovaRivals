@@ -3,6 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { Asset } from 'expo-asset';
 import { AppState, Platform } from 'react-native';
 import { AudioContext, AudioManager, type AudioBuffer, type AudioBufferSourceNode, type GainNode } from 'react-native-audio-api';
+import { tapLog } from '@/lib/tapLog';
 
 /**
  * The game's small sound system: short effects only, no music.
@@ -194,6 +195,7 @@ const live: Partial<Record<SoundName, { src: AudioBufferSourceNode; end: number 
 /** plays a sound; vol (0..1) scales it, for things further away */
 export function play(name: SoundName, vol = 1) {
   if (!prefs.sound || vol <= 0.02 || !ctx || !out) return;
+  check();
   const buf = buffers[name];
   if (!buf) return; // still loading in the first moments after start
   try {
@@ -269,10 +271,55 @@ function quietLoops() {
 export function stopLoops() {
   for (const name of Object.keys(loops) as LoopName[]) loopOff(name);
 }
+/**
+ * Keeping the one output alive (Dec 20: sound gone on Android for ~12 h, then back). The phone can stop the output
+ * stream by itself: another app takes the audio, a call, a Bluetooth switch, the app woken in the background. Before,
+ * nothing started it again until the app was closed and opened. Now the output is checked when the app comes to the
+ * front, after an interruption or a route change, and (at most once a second) when a sound is asked for while it is
+ * not running. A suspended output is resumed; a closed one is built again around the sounds already in memory
+ * (decoded sounds don't belong to one output). Each stop and restart goes to the tap log.
+ */
+let wakeAt = 0;
+function wake(why: string) {
+  if (!ctx || AppState.currentState !== 'active') return;
+  wakeAt = Date.now();
+  const st = ctx.state;
+  if (st === 'running') return;
+  tapLog(`sound ${st} (${why}): restarting`);
+  if (Platform.OS === 'ios') AudioManager.setAudioSessionActivity(true).catch(() => {});
+  if (st === 'closed') { rebuild(); return; }
+  ctx.resume().then(() => {
+    // a resume that doesn't take: build the output again
+    setTimeout(() => { if (ctx && ctx.state !== 'running' && AppState.currentState === 'active') rebuild(); }, 600);
+  }).catch(() => rebuild());
+}
+function rebuild() {
+  tapLog('sound output rebuilt');
+  stopLoops();
+  for (const k of Object.keys(loops) as LoopName[]) delete loops[k];
+  for (const k of Object.keys(live) as SoundName[]) delete live[k];
+  const old = ctx;
+  ctx = null;
+  out = null;
+  try { old?.close().catch(() => {}); } catch { /* already closed */ }
+  try { engine(); } catch { /* no engine: silent */ }
+}
+/** a sound was asked for: if the output isn't running while the app is in front, wake it (at most once a second) */
+function check() {
+  if (ctx && ctx.state !== 'running' && Date.now() - wakeAt > 1000) wake('play');
+}
 // the output stream sleeps while the app is in the background, and wakes when the player comes back
 AppState.addEventListener('change', (s) => {
-  if (s !== 'active') { stopLoops(); ctx?.suspend().catch(() => {}); } else ctx?.resume().catch(() => {});
+  if (s !== 'active') { stopLoops(); ctx?.suspend().catch(() => {}); } else wake('front');
 });
+if (Platform.OS !== 'web') {
+  try {
+    AudioManager.addSystemEventListener('interruption', (e) => { if (e.type === 'ended') setTimeout(() => wake('interruption'), 300); else tapLog('sound interrupted'); });
+    AudioManager.addSystemEventListener('routeChange', () => setTimeout(() => wake('route'), 300));
+  } catch {
+    // an older native side without these events: the checks above still run
+  }
+}
 
 export type Buzz = 'light' | 'medium' | 'error' | 'success';
 export function buzz(kind: Buzz) {

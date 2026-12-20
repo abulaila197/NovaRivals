@@ -35,11 +35,19 @@ function wordsOf(c: ReactNode): string {
 /**
  * Android's own adjustsFontSizeToFit ignores minimumFontScale and sizes against the line height, so with our roomy
  * Arabic line heights it shrank labels to a tiny size or drew nothing at all (Yazan 2026-12-13, Home mode buttons).
- * This one fits the words itself: it lays them out without a line limit, and if they need more lines than allowed it
- * scales the font (and its line height) down by how much they overflow, never under minimumFontScale. The first fit
- * is hidden for the frame it takes; later changes (a clock, a score) are measured again from full size.
+ * This one fits the words itself: it lays them out without a line limit and searches for the biggest size whose
+ * words fit in the allowed lines, never under minimumFontScale. The first fit is hidden for the frames it takes;
+ * later changes (a clock, a score) are measured again from full size.
+ *
+ * Dec 20 (names cut, e.g. "مخيم" for "مخيم القمر"): the old version took the widest wrapped line as the room. A
+ * two-word name wraps into two one-word lines, so the room looked one word wide, the font dropped to the minimum and
+ * the name was still cut. Android reports a wrapped text's width as its widest line, not the space it had, so the
+ * space is not known from one layout. The search keeps two sizes instead: the biggest known to fit and the smallest
+ * known to overflow. The first try is the safe guess (all the words in the widest line's room), then it halves the
+ * gap, 3 or 4 tries at most.
  * iOS keeps its own fitting (it works there); web has none.
  */
+const STEP_DONE = 0.025;
 const FitText = forwardRef<RNText, TextProps>(function FitText({ style, numberOfLines = 1, minimumFontScale = 0.5, adjustsFontSizeToFit: _a, onTextLayout, children, ...props }, ref) {
   const base = StyleSheet.flatten(roomy(style)) ?? {};
   const fs = base.fontSize ?? 14;
@@ -47,20 +55,44 @@ const FitText = forwardRef<RNText, TextProps>(function FitText({ style, numberOf
   const [fitted, setFitted] = useState(false);
   // hidden only until the very first fit
   const [shown, setShown] = useState(false);
+  // the search: biggest scale seen to fit, smallest seen to overflow
+  const range = useRef({ fit: 0, over: Infinity });
   const words = wordsOf(children);
   const seen = useRef(words);
   // new words: measure again from full size (without the line limit); words that fit show at once, so a clock or a
   // score never blinks
-  if (seen.current !== words) { seen.current = words; if (fitted) setFitted(false); if (scale !== 1) setScale(1); }
+  if (seen.current !== words) {
+    seen.current = words;
+    range.current = { fit: 0, over: Infinity };
+    if (fitted) setFitted(false);
+    if (scale !== 1) setScale(1);
+  }
+  const done = (sc: number) => { if (sc !== scale) setScale(sc); setFitted(true); setShown(true); };
   const textLayout = (e: NativeSyntheticEvent<TextLayoutEventData>) => {
     onTextLayout?.(e);
     if (fitted) return;
     const lines = e.nativeEvent.lines;
-    if (lines.length <= numberOfLines || scale <= minimumFontScale + 1e-3) { setFitted(true); setShown(true); return; }
-    // how much too long: all the words' width over the room of the allowed lines (the widest wrapped line = the room)
+    const r = range.current;
+    const min = minimumFontScale;
+    if (lines.length <= numberOfLines) {
+      r.fit = scale;
+      // fits at full size, or the gap above is small enough: this size it is
+      if (scale >= 1 || r.over - scale < STEP_DONE) { done(scale); return; }
+      setScale((scale + Math.min(1, r.over)) / 2);
+      return;
+    }
+    r.over = Math.min(r.over, scale);
+    if (scale <= min + 1e-3) { done(min); return; }
+    if (r.fit > 0) {
+      // a fitting size is known: settle on it once the gap is small, otherwise try halfway
+      if (r.over - r.fit < STEP_DONE) { done(r.fit); return; }
+      setScale((r.fit + r.over) / 2);
+      return;
+    }
+    // first overflow: the safe guess. The space is at least the widest line, so all the words at need/room size fit.
     const room = Math.max(1, ...lines.map((l) => l.width)) * numberOfLines;
     const need = lines.reduce((a, l) => a + l.width, 0);
-    setScale(Math.max(minimumFontScale, scale * Math.min(0.95, (room / need) * 0.97)));
+    setScale(Math.max(min, Math.min(scale * 0.95, scale * (room / need) * 0.97)));
   };
   const sized: TextStyle = { fontSize: fs * scale };
   if (base.lineHeight) sized.lineHeight = base.lineHeight * scale;

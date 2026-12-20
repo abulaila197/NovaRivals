@@ -32,9 +32,12 @@ import { initCrash } from '@/lib/crash';
 import { NoticeBar } from '@/features/notice/NoticeBar';
 import { LevelProvider } from '@/features/level/store';
 import { I18nProvider, useI18n } from '@/i18n';
+import { keepPhoneLtr, LTR, phoneWasRtl } from '@/features/start/ltr';
 
 // crash reports first, so a crash while the app starts is caught too (lib/crash)
 initCrash();
+// the phone never flips the app right to left; the app mirrors Arabic itself (features/start/ltr.ts)
+keepPhoneLtr();
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 SplashScreen.setOptions({ fade: false });
@@ -54,7 +57,7 @@ export default function RootLayout() {
   // Bumping gen remounts the whole app under the providers: a full restart from the splash, in the new language.
   const [gen, setGen] = useState(0);
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: '#000000', overflow: 'hidden' }}>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: '#000000', overflow: 'hidden', ...LTR }}>
       <SafeAreaProvider>
         <CrashCatch>
           <I18nProvider>
@@ -138,5 +141,6 @@ function AppShell({ loaded }: { loaded: boolean }) {
 function PageLog() {
   const path = usePathname();
   useEffect(() => { tapLog(`page ${path}`); }, [path]);
+  useEffect(() => { if (phoneWasRtl) tapLog('phone started right to left (fixed from the next start)'); }, []);
   return null;
 }

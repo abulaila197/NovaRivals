@@ -7,6 +7,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSharedValue, type SharedValue } from 'react-native-reanimated';
 import type { CharId } from '@/features/characters/data';
 import { useSkImages } from '@/features/engine/images';
+import { tapLog } from '@/lib/tapLog';
 import { feetOf } from './feet';
 import { BoardFx, type BoardEffect } from '@/features/rivals/effects';
 import { useI18n } from '@/i18n';
@@ -81,6 +82,8 @@ export function Field({ host, W, H, oy, k, char, running, canSteer, fx, onEvents
   const fontSV = useSharedValue<SkFont | null>(null);
   useEffect(() => { fontSV.value = font; }, [font]); // eslint-disable-line react-hooks/exhaustive-deps
   const imgs = useSkImages(useMemo(() => skyPictures(char), [char]), [char]);
+  // Dec 20 (no character in Sky Tower on an iPhone): the tap log says which hero picture loaded and its size
+  useEffect(() => { if (imgs) tapLog(`sky hero ${char}: ${imgs.hero ? `${imgs.hero.width()}x${imgs.hero.height()}` : 'MISSING'}, ${W}x${H}`); }, [imgs]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // steering: relative drag (Yazan 2026-12-02). Put a finger anywhere and slide: the character moves as far as the
   // finger does (x DRAG_GAIN), so the thumb never covers it. The Pan adds up how far it moved; the UI frame reads it.

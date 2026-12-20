@@ -38,7 +38,8 @@ export type PipePlayProps = GamePlayProps<PipeLevel> & {
   hideHelpers?: boolean;
   /** Tutorial guide: only this tile turns (it glows), only long-press on `lock`, only this helper, or only the power */
   guide?: { tap?: number; lock?: number; helper?: HelperId; power?: boolean } | null;
-  onBlocked?: () => void;
+  /** a tap the guide doesn't want; `hold` = it was the right tile, but this step wants a long-press */
+  onBlocked?: (hold?: boolean) => void;
   /** tutorial: taps are not counted and cost no hearts */
   freeMoves?: boolean;
   /** tutorial / demo: the power meter starts full; demo: whose power it is */
@@ -184,7 +185,7 @@ export function PipePlayArea(props: PipePlayProps) {
   const tap = (i: number) => {
     if (locked || sheet || solvedRef.current || actionBusy.current) return;
     if (aim > 0) { applyWings(i); return; }
-    if (guide && guide.tap !== i) { onBlocked?.(); return; }
+    if (guide && guide.tap !== i) { onBlocked?.(guide.lock === i); return; }
     if (g.kind[i] !== 'pipe') { play('woodKnock'); blockedTap(i); return; }
     const h = hexRef.current && hexRef.current.until > now() ? hexRef.current : null;
     if (h?.row !== undefined && Math.floor(i / g.n) === h.row) { blockedTap(i, 'pgWall'); return; }

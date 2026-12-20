@@ -68,9 +68,15 @@ export function PipeTutorial({ onDone, onBack }: { onDone: () => void; onBack?: 
   const stepRef = useRef(0);
   stepRef.current = step;
   const [nudge, setNudge] = useState(0);
+  // Dec 20: a tap on the glowing tile at the lock step used to count as wrong (the step looked stuck): now a hint
+  const [hold, setHold] = useState(false);
   const cur = STEPS[Math.min(step, FINISH)];
   const next = () => { play('tap'); setStep((x) => Math.min(x + 1, FINISH)); };
-  const blocked = () => { play('wrong'); buzz('light'); setNudge(Date.now()); };
+  const blocked = (h?: boolean) => {
+    setHold(!!h);
+    if (h) play('tap'); else { play('wrong'); buzz('light'); }
+    setNudge(Date.now());
+  };
   useEffect(() => {
     if (!nudge) return;
     const id = setTimeout(() => setNudge(0), 1600);
@@ -102,7 +108,7 @@ export function PipeTutorial({ onDone, onBack }: { onDone: () => void; onBack?: 
       />
       <Animated.View key={step} entering={appear()} style={{ position: 'absolute', top: coachTop, left: 18 * k, right: 18 * k, minHeight: 90 * k, backgroundColor: '#FFFFFF', borderRadius: 18 * k, padding: 12 * k, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 * k, boxShadow: `0px ${4 * k}px ${12 * k}px rgba(58,30,16,0.16)` }}>
         <Bulb k={k} />
-        <Text style={{ flex: 1, fontFamily: heavyFont, fontSize: 15.5 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: nudge ? '#C0573F' : C.brownDark, textAlign: isRTL ? 'right' : 'left' }}>{t(nudge ? 'pgTutNo' : cur.text)}</Text>
+        <Text style={{ flex: 1, fontFamily: heavyFont, fontSize: 15.5 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: nudge && !hold ? '#C0573F' : C.brownDark, textAlign: isRTL ? 'right' : 'left' }}>{t(nudge ? (hold ? 'pgTutHold' : 'pgTutNo') : cur.text)}</Text>
       </Animated.View>
       <PipePlayArea
         key="tut"

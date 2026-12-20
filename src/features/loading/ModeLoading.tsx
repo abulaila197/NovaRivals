@@ -161,15 +161,24 @@ export function ModeIntro({ mode, children }: { mode: ModeKey; children: ReactNo
   const [mine] = useState(() => (intro === '1' && cover?.mode === mode ? cover.id : 0));
   const covered = !!mine && c?.id === mine && c.phase !== 'fading';
   const show = useSharedValue(covered ? 0 : 1);
+  // Dec 20 (dark empty screen after Back to games / after the home button): the fade lived only in a UI-thread value
+  // that starts at 0. When Android rebuilt the page (unfreezing after a game, coming back from the background) the
+  // view took that 0 again and the page stayed hidden over its navy back wall. Once the fade is over the page is a
+  // plain view with no animated opacity at all, so no rebuild can hide it.
+  const [settled, setSettled] = useState(!covered);
   useEffect(() => {
-    if (!covered) show.value = withTiming(1, { duration: 220, easing: Easing.out(Easing.cubic) });
+    if (covered) return;
+    show.value = withTiming(1, { duration: 220, easing: Easing.out(Easing.cubic) });
+    const id = setTimeout(() => setSettled(true), 260);
+    return () => clearTimeout(id);
   }, [covered]); // eslint-disable-line react-hooks/exhaustive-deps
   // leaving the page (Back) while its cover is up takes the cover away too
   useEffect(() => () => { if (mine && cover?.id === mine) setCoverState(null); }, [mine]);
   const pageSt = useAnimatedStyle(() => ({ opacity: show.value }));
+  // same tree before and after (no remount of the page): only the style changes
   return (
-    <View style={{ flex: 1, backgroundColor: '#1B1A2E' }}>
-      <Animated.View style={[{ flex: 1 }, pageSt]}><UnderCover.Provider value={covered}>{children}</UnderCover.Provider></Animated.View>
+    <View style={{ flex: 1, backgroundColor: settled ? '#F3E5CC' : '#1B1A2E' }}>
+      <Animated.View style={[{ flex: 1 }, settled ? { opacity: 1 } : pageSt]}><UnderCover.Provider value={covered}>{children}</UnderCover.Provider></Animated.View>
     </View>
   );
 }

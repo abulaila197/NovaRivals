@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Modal, Pressable } from 'react-native';
+import { Modal, Pressable, View } from 'react-native';
+import { LTR } from '@/features/start/ltr';
 import { Text } from '@/components/AppText';
 import { BigButton, Sheet, SheetTitle } from '@/features/game/ui';
 import { useReload } from '@/features/start/reload';
@@ -36,11 +37,13 @@ export function LangButton({ k }: { k: number }) {
     </Pressable>
       {ask ? (
         <Modal transparent statusBarTranslucent animationType="none" onRequestClose={() => setAsk(false)}>
+          <View style={{ flex: 1, ...LTR }}>
           <Sheet k={k} onClose={() => setAsk(false)}>
             <SheetTitle k={k}>{t('langAsk')}</SheetTitle>
             <BigButton k={k} tone="yellow" label={t('langYes')} onPress={() => { setAsk(false); setLang(next); reload(); }} />
             <BigButton k={k} tone="cream" label={t('cancel')} onPress={() => setAsk(false)} />
           </Sheet>
+          </View>
         </Modal>
       ) : null}
     </>

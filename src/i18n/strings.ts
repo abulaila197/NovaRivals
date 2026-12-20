@@ -534,6 +534,7 @@ export const STRINGS = {
     pgTut4: 'Stuck? Tap Reveal and it turns the next tile for you',
     pgTut5: 'Now power every pod with no loose pipe ends. Extra taps cost hearts',
     pgTutNo: 'Not that one. Use the glowing tile',
+    pgTutHold: 'Keep your finger on the tile until the lock shows',
   },
   ar: {
     // ads + payments (Yazan 2026-12-03)
@@ -1069,6 +1070,7 @@ export const STRINGS = {
     pgTut4: 'محتار؟ دوس كشف وهو يلفّلك القطعة اللي عليها الدور',
     pgTut5: 'يلا وصّل الكهربا لكل الكبسولات ومن غير ماسورة سايبة. اللفّ الزيادة بقلوب',
     pgTutNo: 'مش دي. استخدم القطعة المنوّرة',
+    pgTutHold: 'سيب صباعك على القطعة لحد ما القفل يظهر',
   },
 } as const;
 

@@ -1,6 +1,7 @@
+import { useLiveFrames } from '@/features/engine/liveLoop';
 import { Skia, type SkCanvas, type SkFont, type SkImage, type SkPaint, type SkPicture, type SkShader } from '@shopify/react-native-skia';
 import { useCallback, useMemo } from 'react';
-import { useFrameCallback, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import type { CharId } from '@/features/characters/data';
 import { THEMES } from '@/features/sky/themes';
@@ -503,7 +504,7 @@ export function useJetFrames(o: {
     draw(c, K, v, e, imgs, font.value);
     pic.value = rec.finishRecordingAsPicture();
   }, [host, W, H, sc, top, k, imgs, K, drive]); // eslint-disable-line react-hooks/exhaustive-deps
-  useFrameCallback(onFrame);
+  useLiveFrames(onFrame);
   return pic;
 }
 

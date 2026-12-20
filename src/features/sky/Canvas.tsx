@@ -1,6 +1,7 @@
+import { useLiveFrames } from '@/features/engine/liveLoop';
 import { Skia, type SkCanvas, type SkFont, type SkImage, type SkPaint, type SkPicture, type SkShader } from '@shopify/react-native-skia';
 import { useCallback, useMemo } from 'react';
-import { useFrameCallback, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import type { Engine, EngineEvent } from './engine';
 import { mirrorOf, skyEngine, type SkyMirror } from './host';
@@ -654,11 +655,12 @@ function drawHero(c: SkCanvas, sh: Shapes, v: SkyView, o: number[], n: Now, img:
   const a = o[SK.BLINK];
   const p = pt(sh, 17);
   p.setAntiAlias(true);
-  const lp = pt(sh, 18);
-  lp.setAlphaf(a);
   const fx = offX + n.x * sc;
   const fy = H - (n.y - n.cam) * sc;
-  c.saveLayer(lp, xywh(fx - w * 1.5, fy - h * 1.8, w * 3, h * 2.6));
+  // Dec 20 (no character on iPhone): the blink used to fade a saved layer around the hero. Each part now takes the
+  // blink in its own paint instead, so the hero no longer depends on an offscreen layer at all.
+  if (a <= 0.01) return;
+  c.save();
   c.translate(fx, fy);
   c.scale(o[SK.SX] * o[SK.FACE], o[SK.SY]);
   c.translate(0, -h / 2);
@@ -669,32 +671,33 @@ function drawHero(c: SkCanvas, sh: Shapes, v: SkyView, o: number[], n: Now, img:
     c.save();
     c.translate(w * 0.3, h * 0.62);
     c.scale((w * 0.4) / 40, ((h * 0.5) / 50) * (0.8 + 0.3 * Math.abs(Math.sin(n.t * 30))));
-    col(p, '#FFB23E');
+    col(p, '#FFB23E', a);
     c.drawPath(sh.jetA, p);
-    col(p, '#FFF0B5');
+    col(p, '#FFF0B5', a);
     c.drawPath(sh.jetB, p);
     c.restore();
   }
+  p.setAlphaf(a);
   c.drawImageRect(img, xywh(0, 0, img.width(), img.height()), xywh(0, 0, w, h), p);
   if (o[SK.BOOTS] > 0) {
-    col(p, '#F5B62E');
+    col(p, '#F5B62E', a);
     c.drawRRect(rr(w * 0.18, h - 6 * sc, w * 0.64, 10 * sc, 5 * sc), p);
     const st = pt(sh, 19);
     st.setAntiAlias(true);
     st.setStyle(1);
     st.setStrokeWidth(1.5 * sc);
-    col(st, BROWN);
+    col(st, BROWN, a);
     c.drawRRect(rr(w * 0.18, h - 6 * sc, w * 0.64, 10 * sc, 5 * sc), st);
   }
   if (o[SK.SHIELD]) {
     const box = xywh(-w * 0.18, -h * 0.06, w * 1.36, h * 1.12);
-    col(p, '#BFE6FF', 0.28 * 0.9);
+    col(p, '#BFE6FF', 0.28 * 0.9 * a);
     c.drawOval(box, p);
     const st = pt(sh, 20);
     st.setAntiAlias(true);
     st.setStyle(1);
     st.setStrokeWidth(3 * sc);
-    col(st, '#7FC8F2', 0.9);
+    col(st, '#7FC8F2', 0.9 * a);
     c.drawOval(box, st);
   }
   if (o[SK.DIZZY]) {
@@ -867,6 +870,6 @@ export function useSkyFrames(o: {
     if (P[SK.DANGER]) for (let i = 0; i < 6; i++) { col(p, '#F0624D', 0.05 + i * 0.07); f.drawRect(xywh(0, H - 60 + i * 10, W, 10), p); }
     front.value = rf.finishRecordingAsPicture();
   }, [host, W, H, sc, offX, k, ar, imgs, sh, drive]); // eslint-disable-line react-hooks/exhaustive-deps
-  useFrameCallback(onFrame);
+  useLiveFrames(onFrame);
   return { world, front };
 }

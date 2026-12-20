@@ -1,6 +1,7 @@
+import { useLiveFrames } from '@/features/engine/liveLoop';
 import { Skia, type SkCanvas, type SkImage, type SkPath, type SkPicture } from '@shopify/react-native-skia';
 import { useCallback, useMemo } from 'react';
-import { useFrameCallback, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { BLADE_ART, type Blade } from './blades';
 import { scheduleOnRN } from 'react-native-worklets';
 import { NB, NBIT, NH, NP, NS, SPRITE_K, TRAIL_S, type EngineEvent } from './engine';
@@ -386,6 +387,6 @@ export function useSlashFrames(o: {
     }
     front.value = rec2.finishRecordingAsPicture();
   }, [host, W, oy, zoneH, H, R, k, imgs, ribbon, base, bid]); // eslint-disable-line react-hooks/exhaustive-deps
-  useFrameCallback(onFrame);
+  useLiveFrames(onFrame);
   return { world, front };
 }

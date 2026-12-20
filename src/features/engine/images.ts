@@ -11,6 +11,8 @@ export function loadImage(src: number): Promise<SkImage | null> {
   let p = cache.get(src);
   if (!p) {
     p = loadData(src, (d) => Skia.Image.MakeImageFromEncoded(d)).catch(() => null);
+    // a picture that failed is tried again next time instead of staying missing for the whole run
+    p.then((img) => { if (!img) cache.delete(src); });
     cache.set(src, p);
   }
   return p;
