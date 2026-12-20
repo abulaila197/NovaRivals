@@ -9,7 +9,7 @@ import { mirrorOf, slashEngine, type SlashMirror } from './host';
 import { SPRITES } from './sprites';
 import { ICE_S, SLOW_S } from './tune';
 import { motionAt, type RateSeg, type SlashMsg, type UiBit, type UiBody, type UiHalf, type UiSpark, type UiSplat } from './ui';
-import { cc, drawOff, frameBegin, frameEnd, makePool, now as nowMs, poolPaint, poolPath, profAdd, rrxy, xywh } from '@/features/engine/draw';
+import { cc, drawOff, profMark, profSlow, profStart, frameBegin, frameEnd, makePool, now as nowMs, poolPaint, poolPath, profAdd, rrxy, xywh } from '@/features/engine/draw';
 
 /**
  * Meteor Slash drawn by the Skia game engine (Yazan 2026-12-07: smooth like the slicing games it is inspired by).
@@ -168,6 +168,7 @@ export function useSlashFrames(o: {
     const st = store.value;
     const m = motionAt(st.segs, now);
     // ---------- the world ----------
+    profStart();
     const c = frameBegin(slotW);
     const p = poolPaint(pool, 0);
     p.setAntiAlias(true);
@@ -296,7 +297,9 @@ export function useSlashFrames(o: {
       c.drawCircle(o2.x, o2.y, rr - R * 0.09 * (0.3 + a * 1.2), rp);
     }
     c.restore();
+    profMark('world');
     world.value = frameEnd(slotW);
+    profMark('world picture handed over');
 
     // ---------- the blade (over the meteors and any effect) ----------
     const f = frameBegin(slotF);
@@ -389,7 +392,10 @@ export function useSlashFrames(o: {
       }
     }
     front.value = frameEnd(slotF);
-    profAdd(t1 - t0, nowMs() - t1);
+    profMark('front picture handed over');
+    const dr = nowMs() - t1;
+    profAdd(t1 - t0, dr);
+    profSlow('slash', dr);
   }, [host, W, oy, zoneH, H, R, k, imgs, ribbon, base, bid, slotW, slotF]); // eslint-disable-line react-hooks/exhaustive-deps
   useLiveFrames(onFrame);
   return { world, front };

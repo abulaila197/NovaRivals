@@ -9,7 +9,7 @@ import type { Gate } from './course';
 import { CAP_H, CAP_W, NPA, PCOL, TRAIL, type Engine, type JetEvent } from './engine';
 import { jetEngine, mirrorOf, type JetMirror } from './host';
 import { BAND_H, BAR_HALF, BAR_T, BOOST_S, DRONE_R, ease, GATE_W, HERO_H, HERO_X, SPACING, THEME_EVERY, WIND_HALF } from './tune';
-import { cc, drawOff, frameBegin, frameEnd, makePool, now, poolPath, profAdd, rrxy, xywh } from '@/features/engine/draw';
+import { cc, drawOff, profMark, profSlow, profStart, frameBegin, frameEnd, makePool, now, poolPath, profAdd, rrxy, xywh } from '@/features/engine/draw';
 
 /**
  * Jet Hop drawn by the Skia game engine, on the UI thread, in the same frame the rules step (host.ts). Look (Yazan
@@ -522,12 +522,18 @@ export function useJetFrames(o: {
     }
     if (drawOff()) { profAdd(t1 - t0, 0); return; }
     const v: JetView = { W, H, sc, top, k };
+    profStart();
     const c = frameBegin(slot);
     e.drawBegin();
+    profMark('begin');
     draw(c, K, v, e, imgs, font.value);
+    profMark('draw');
     e.drawEnd();
     pic.value = frameEnd(slot);
-    profAdd(t1 - t0, now() - t1);
+    profMark('picture handed over');
+    const dr = now() - t1;
+    profAdd(t1 - t0, dr);
+    profSlow('jet', dr);
   }, [host, W, H, sc, top, k, imgs, K, drive, slot]); // eslint-disable-line react-hooks/exhaustive-deps
   useLiveFrames(onFrame);
   return pic;

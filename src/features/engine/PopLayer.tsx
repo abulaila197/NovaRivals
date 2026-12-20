@@ -54,6 +54,8 @@ const LILITA = require('../../../node_modules/@expo-google-fonts/lilita-one/400R
 const BALOO = require('../../../node_modules/@expo-google-fonts/baloo-bhaijaan-2/800ExtraBold/BalooBhaijaan2_800ExtraBold.ttf');
 
 const BIG = 100000;
+/** drop finder: pop-up lines that took long to build (the frame report lists them) */
+export const popSlow: { at: number; ms: number; text: string }[] = [];
 function record(text: string, look: PopLook, ar: boolean): SkPicture | null {
   if (!provider) return null;
   const para = Skia.ParagraphBuilder.Make({ textAlign: TextAlign.Center, textDirection: ar ? TextDirection.RTL : TextDirection.LTR }, provider)
@@ -92,7 +94,10 @@ export function usePops(): Pops {
     lang, pics, meta, width, run, pic,
     show(text, o) {
       if (debugFlags().noHud) return; // drop finder switch: no pop-up words
+      const t0 = performance.now();
       const pic = record(text, o.look, lang.current === 'ar');
+      const ms = performance.now() - t0;
+      if (ms > 12) { popSlow.push({ at: Date.now(), ms: Math.round(ms), text }); if (popSlow.length > 20) popSlow.shift(); }
       if (!pic) return;
       const now = Date.now();
       const m = meta.value;

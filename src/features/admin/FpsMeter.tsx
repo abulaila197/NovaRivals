@@ -5,7 +5,8 @@ import { Text } from '@/components/AppText';
 import Animated, { useAnimatedProps, useFrameCallback, useSharedValue } from 'react-native-reanimated';
 import { TextInput } from '@/components/AppText';
 import { adminFlags, onAdminFlags } from './gate';
-import { prof } from '@/features/engine/draw';
+import { gcNow, prof, slowList } from '@/features/engine/draw';
+import { popSlow } from '@/features/engine/PopLayer';
 import { commitCount } from '@/lib/commits';
 import { debugNote } from './debug';
 
@@ -39,7 +40,9 @@ function Meter() {
   const [recLeft, setRecLeft] = useState(0);
   const jsSecs = useRef<string[]>([]);
   const jsLong = useRef(0);
-  const report = (r: Rec) => {
+  const jsGaps = useRef<string[]>([]);
+  const recAt = useRef(0);
+  const report = (r: Rec & { slow: { at: number; game: string; part: string; ms: number; draw: number; gc: number; gcMs: number }[] }) => {
     setRecLeft(0);
     const { width, height } = Dimensions.get('window');
     const lines = r.sec.map((fps, i) => `${String(i + 1).padStart(2)}s  UI ${fps}  JS ${jsSecs.current[i] ?? '-'}  worst ${r.worst[i]}ms  ${r.game[i] ?? ''}`);
@@ -50,6 +53,9 @@ function Meter() {
       `frames ${r.frames}, average ${avg} ms, late >20 ms ${r.long20}, >33 ms ${r.long33}, >50 ms ${r.long50}`,
       `pauses from outside the game (late frame, game work under 8 ms): ${r.pauses}`,
       `slow app-thread moments (>50 ms): ${jsLong.current}`,
+      ...jsGaps.current.map((x) => `  app thread ${x}`),
+      ...r.slow.filter((x) => x.at >= recAt.current).map((x) => `  slow drawing ${((x.at - recAt.current) / 1000).toFixed(1)}s ${x.game}: ${x.draw} ms, longest part "${x.part}" ${x.ms} ms, memory cleanup ${x.gc ? `${x.gc}x ${x.gcMs} ms` : 'none'}`),
+      ...popSlow.filter((x) => x.at >= recAt.current).map((x) => `  pop-up words built ${((x.at - recAt.current) / 1000).toFixed(1)}s: ${x.ms} ms "${x.text}"`),
       `drop finder switches on: ${debugNote()}`,
       'JS = app-thread frames (longest gap ms, screen updates); game = rules + drawing per frame in ms (average / worst)',
       ...lines,
@@ -60,6 +66,8 @@ function Meter() {
     if (recLeft) return;
     jsSecs.current = [];
     jsLong.current = 0;
+    jsGaps.current = [];
+    recAt.current = Date.now();
     rec.value = { ...newRec(), on: true };
     setRecLeft(REC_S);
   };
@@ -93,7 +101,7 @@ function Meter() {
         r.game.push(s.game);
         r.secN = 0; r.secWorst = 0; r.secT0 = f.timestamp;
       }
-      if (r.sec.length >= REC_S) { r.on = false; scheduleOnRN(report, { ...r, sec: [...r.sec], worst: [...r.worst], game: [...r.game] }); }
+      if (r.sec.length >= REC_S) { r.on = false; scheduleOnRN(report, { ...r, sec: [...r.sec], worst: [...r.worst], game: [...r.game], slow: slowList().map((x) => ({ ...x })) }); }
     }
     if (!s.t0) s.t0 = f.timestamp;
     s.n += 1;
@@ -109,13 +117,19 @@ function Meter() {
   });
   useEffect(() => {
     let n = 0, t0 = performance.now(), last = t0, gap = 0, c0 = commitCount(), raf = 0;
+    let gc = gcNow(), up = commitCount();
     const tick = () => {
       n += 1;
       const now = performance.now();
       const d = now - last;
       last = now;
       if (d > gap) gap = d;
-      if (d > 50 && rec.value.on) jsLong.current += 1;
+      const g2 = gcNow(), u2 = commitCount();
+      if (d > 50 && rec.value.on) {
+        jsLong.current += 1;
+        if (jsGaps.current.length < 15) jsGaps.current.push(`${((Date.now() - recAt.current) / 1000).toFixed(1)}s: ${Math.round(d)} ms, screen updates ${u2 - up}, memory cleanup ${g2[0] - gc[0] ? `${g2[0] - gc[0]}x ${Math.round(g2[1] - gc[1])} ms` : 'none'}`);
+      }
+      gc = g2; up = u2;
       if (now - t0 >= 1000) {
         const c = commitCount();
         js.value = `${Math.round((n * 1000) / (now - t0))} (gap ${Math.round(gap)}, upd ${c - c0})`;

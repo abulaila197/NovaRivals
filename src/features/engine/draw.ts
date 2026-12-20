@@ -105,6 +105,62 @@ export const profAdd = (step: number, draw: number) => {
   if (draw > p.maxDraw) p.maxDraw = draw;
   p.work += step + draw;
 };
+/**
+ * Slow-frame detective (Dec 20: single 130-180 ms frames now and then). A game marks the parts of its frame
+ * (`profMark('walls')`); when a frame's drawing takes over SLOW_MS, the part that took longest, how long, and whether
+ * the UI thread's memory cleanup (garbage collection) ran inside that frame go to a short list the frame report prints.
+ */
+const SLOW_MS = 33;
+type Slow = { at: number; game: string; part: string; ms: number; draw: number; gc: number; gcMs: number };
+type Marks = { last: number; part: string; max: number; gcN: number; gcT: number };
+const marks = (): Marks => {
+  'worklet';
+  const g = globalThis as unknown as { __nrMarks?: Marks };
+  if (!g.__nrMarks) g.__nrMarks = { last: 0, part: '', max: 0, gcN: 0, gcT: 0 };
+  return g.__nrMarks;
+};
+/** the runtime's own memory-cleanup counters (Hermes), or zeros */
+export const gcNow = (): [number, number] => {
+  'worklet';
+  const h = (globalThis as unknown as { HermesInternal?: { getInstrumentedStats?: () => Record<string, number> } }).HermesInternal;
+  if (!h || !h.getInstrumentedStats) return [0, 0];
+  const s = h.getInstrumentedStats();
+  return [s.js_numGCs ?? 0, (s.js_gcTime ?? s.js_gcCPUTime ?? 0) * 1000];
+};
+export const slowList = (): Slow[] => {
+  'worklet';
+  const g = globalThis as unknown as { __nrSlow?: Slow[] };
+  if (!g.__nrSlow) g.__nrSlow = [];
+  return g.__nrSlow;
+};
+/** start of a game frame's drawing */
+export const profStart = () => {
+  'worklet';
+  const m = marks();
+  m.last = now(); m.part = ''; m.max = 0;
+  const gc = gcNow();
+  m.gcN = gc[0]; m.gcT = gc[1];
+};
+/** the part just drawn ends here */
+export const profMark = (part: string) => {
+  'worklet';
+  const m = marks();
+  const t = now();
+  const d = t - m.last;
+  if (d > m.max) { m.max = d; m.part = part; }
+  m.last = t;
+};
+/** end of the frame: a slow one is kept for the report */
+export const profSlow = (game: string, draw: number) => {
+  'worklet';
+  if (draw < SLOW_MS) return;
+  const m = marks();
+  const gc = gcNow();
+  const L = slowList();
+  L.push({ at: Date.now(), game, part: m.part, ms: Math.round(m.max), draw: Math.round(draw), gc: gc[0] - m.gcN, gcMs: Math.round(gc[1] - m.gcT) });
+  if (L.length > 20) L.shift();
+};
+
 /** drop finder (admin/debug.ts): true while the Admin switch 'Game drawing off' is on; the game keeps its last picture */
 export const drawOff = () => {
   'worklet';

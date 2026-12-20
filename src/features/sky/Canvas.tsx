@@ -1,5 +1,5 @@
 import { useFrameSlot, useLiveFrames } from '@/features/engine/liveLoop';
-import { cc, drawOff, frameBegin, frameEnd, now, profAdd } from '@/features/engine/draw';
+import { cc, drawOff, frameBegin, frameEnd, now, profAdd, profMark, profSlow, profStart } from '@/features/engine/draw';
 import { Skia, type SkCanvas, type SkFont, type SkImage, type SkPaint, type SkPicture, type SkShader } from '@shopify/react-native-skia';
 import { useCallback, useMemo } from 'react';
 import { useSharedValue, type SharedValue } from 'react-native-reanimated';
@@ -804,12 +804,17 @@ export function useSkyFrames(o: {
     const sy = (wy: number) => H - (wy - n.cam) * sc;
     const pc = { W, H, sc, k, t: n.t, q: P[SK.PWQ], hx: offX + n.x * sc, hy: sy(n.y) };
     // ---------- the world ----------
+    profStart();
     const c = frameBegin(slotW);
     const p = pt(sh, 22);
     p.setAntiAlias(true);
+    profMark('begin');
     drawSky(c, sh, v, n.cam);
+    profMark('sky');
     drawPlanks(c, sh, v, P, looks.value, n, font.value);
+    profMark('planks');
     drawNewThings(c, sh, v, P, n);
+    profMark('rings/lasers/wind');
     // drones (Flow picture, Yazan 2026-12-06): they bob and drift; stomp them from above
     const dimg = imgs.drone;
     const dw = DRONE_R * 3 * sc, dh = dw * (144 / 200);
@@ -821,13 +826,17 @@ export function useSkyFrames(o: {
       c.drawImageRect(dimg, xywh(0, 0, dimg.width(), dimg.height()), xywh(x - dw / 2, y - dh / 2, dw, dh), p);
     }
     p.setAlphaf(1);
+    profMark('drones');
     drawWalls(c, sh, v, n.cam);
+    profMark('walls');
     drawWindFans(c, sh, v, P, n);
     drawPower(c, P[SK.PW], true, pc, sh.power);
     const hero = imgs.hero;
     p.setAlphaf(1);
     drawHero(c, sh, v, P, n, hero);
+    profMark('fans/power/hero');
     world.value = frameEnd(slotW);
+    profMark('world picture handed over');
     // ---------- over any effect: you always see yourself, your power, bolts and sparks ----------
     const f = frameBegin(slotF);
     if (fxOn.value) drawHero(f, sh, v, P, n, hero);
@@ -894,8 +903,12 @@ export function useSkyFrames(o: {
     }
     // the rising screen: a soft warm glow at the bottom edge once it starts moving
     if (P[SK.DANGER]) for (let i = 0; i < 6; i++) { col(p, '#F0624D', 0.05 + i * 0.07); f.drawRect(xywh(0, H - 60 + i * 10, W, 10), p); }
+    profMark('front');
     front.value = frameEnd(slotF);
-    profAdd(t1 - t0, now() - t1);
+    profMark('front picture handed over');
+    const dr = now() - t1;
+    profAdd(t1 - t0, dr);
+    profSlow('sky', dr);
   }, [host, W, H, sc, offX, k, ar, imgs, sh, drive, slotW, slotF]); // eslint-disable-line react-hooks/exhaustive-deps
   useLiveFrames(onFrame);
   return { world, front };
