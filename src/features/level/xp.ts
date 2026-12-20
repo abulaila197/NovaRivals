@@ -58,5 +58,5 @@ export const XP_MISSION = 20;
  */
 export const RUN_XP_MAX = 60;
 export const RUN_PER = { 'sky-tower': 15, 'meteor-slash': 30, 'jet-hop': 12 } as const;
-export const GOAL_UNIT = { 'sky-tower': 150, 'meteor-slash': 300, 'jet-hop': 120 } as const;
+export const GOAL_UNIT = { 'sky-tower': 200, 'meteor-slash': 500, 'jet-hop': 120 } as const;
 export const runXp = (score: number, per: number) => Math.min(RUN_XP_MAX, 5 + Math.floor(score / per));
