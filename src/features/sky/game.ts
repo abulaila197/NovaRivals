@@ -14,8 +14,8 @@ export const SKY_TOWER: GameDef<SkyLevel> = {
   label: 'skyTower',
   route: '/sky-tower',
   helpers: SKY_HELPERS,
-  // a fall costs a heart and 5 floors (Yazan 2026-12-02)
-  hearts: true,
+  // no hearts (Yazan 2026-12-06): in a match a fall puts you back 5 floors and you keep climbing
+  hearts: false,
   firstChar: 'nimbus',
   formula: SKY_FORMULA,
   levelCount: LEVEL_COUNT,
@@ -29,7 +29,9 @@ export const SKY_TOWER: GameDef<SkyLevel> = {
   Tutorial: SkyTutorial,
   doneKey: 'skyDone',
   CardArt: SkyCardArt,
+  cardArt: require('../../../assets/images/cards/sky-tower.webp'),
   cardBg: require('../../../assets/images/sky-tower-card.webp'),
+  cardTint: '#BFA189',
   fullScreen: true,
   freeLabel: 'best',
 };

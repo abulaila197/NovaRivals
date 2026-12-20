@@ -1,12 +1,14 @@
 import { Platform } from 'react-native';
-import mobileAds, { AdEventType, AdsConsent, AdsConsentPrivacyOptionsRequirementStatus, MaxAdContentRating, RewardedAd, RewardedAdEventType, TestIds } from 'react-native-google-mobile-ads';
+import { AdsConsent, AdsConsentPrivacyOptionsRequirementStatus } from 'react-native-google-mobile-ads';
 import { getTrackingPermissionsAsync, requestTrackingPermissionsAsync } from 'expo-tracking-transparency';
-import { AD_UNITS } from './keys';
+import { LevelPlay, LevelPlayInitRequest, LevelPlayPrivacySettings, LevelPlayRewardedAd } from 'unity-levelplay-mediation';
+import { LEVELPLAY } from './keys';
 
 /**
- * AdMob rewarded ads (Yazan 2026-12-03: only ads the player chooses to watch, no interstitials).
- * Google's consent form (UMP) is gathered first; ads are only requested once consent allows it.
- * On iPhone, Apple's "Allow tracking?" prompt follows, once, before the SDK starts (App Privacy says ads track).
+ * Rewarded ads through Unity LevelPlay (Yazan 2026-12-08: AdMob never approved the account, AppLovin closed sign-ups).
+ * Only ads the player chooses to watch, no interstitials (Yazan 2026-12-03).
+ * Order at start: Google's consent form (UMP, EEA/UK only) -> its answer handed to LevelPlay -> Apple's
+ * "Allow tracking?" prompt (iPhone, once) -> LevelPlay starts. The Google package now only supplies that consent form.
  */
 
 /** iPhone only: ask Apple's tracking question once; any answer is fine, ads still play without tracking */
@@ -19,13 +21,24 @@ async function askTracking(): Promise<void> {
     // older iOS without the prompt: nothing to ask
   }
 }
-const unit = () => {
-  const real = Platform.OS === 'ios' ? AD_UNITS.ios : AD_UNITS.android;
-  return __DEV__ || !real ? TestIds.REWARDED : real;
-};
+
+const app = () => (Platform.OS === 'ios' ? LEVELPLAY.ios : LEVELPLAY.android);
+
+let privacyNeeded = false;
+
+/** EEA/UK players: LevelPlay only personalises ads when the consent form said yes; elsewhere nothing to pass on */
+async function passConsent(): Promise<void> {
+  try {
+    if (!(await AdsConsent.getGdprApplies())) return;
+    const c = await AdsConsent.getUserChoices();
+    await LevelPlayPrivacySettings.setGDPRConsent(c.storeAndAccessInformationOnDevice && c.selectPersonalisedAds);
+  } catch {
+    // no answer readable: treat as no consent
+    try { await LevelPlayPrivacySettings.setGDPRConsent(false); } catch { /* SDK missing */ }
+  }
+}
 
 let ready: Promise<boolean> | null = null;
-let privacyNeeded = false;
 
 /** consent first, then the SDK; safe to call more than once */
 export function initAds(): Promise<void> {
@@ -35,22 +48,84 @@ export function initAds(): Promise<void> {
         const info = await AdsConsent.requestInfoUpdate();
         const after = info.canRequestAds ? info : await AdsConsent.loadAndShowConsentFormIfRequired();
         privacyNeeded = after.privacyOptionsRequirementStatus === AdsConsentPrivacyOptionsRequirementStatus.REQUIRED;
-        if (!after.canRequestAds) return false;
       } catch {
-        // no consent service (offline): ads are tried again on the next start
+        // no consent service (offline or no form set up): LevelPlay gets 'no consent' where it applies
       }
+      await passConsent();
+      // the app is rated 13+ (Yazan 2026-12-03), not made for children
+      try { await LevelPlayPrivacySettings.setCOPPA(false); } catch { /* ignore */ }
       await askTracking();
-      try {
-        // the app is rated 13+ (Yazan 2026-12-03): keep ads to Teen content and below
-        await mobileAds().setRequestConfiguration({ maxAdContentRating: MaxAdContentRating.T });
-        await mobileAds().initialize();
-        return true;
-      } catch {
-        return false;
-      }
+      return new Promise<boolean>((resolve) => {
+        LevelPlay.init(LevelPlayInitRequest.builder(app()).build(), {
+          onInitSuccess: () => { resolve(true); load(); },
+          onInitFailed: () => { ready = null; resolve(false); },
+        }).catch(() => { ready = null; resolve(false); });
+      });
     })();
   }
   return ready.then(() => {});
+}
+
+/**
+ * Dec 20 (Yazan's pick: the ads start under the splash): resolves once the SDK has started AND the first ad finished
+ * loading (or either failed), so the heavy first load (the ad's web view) happens behind the still splash.
+ */
+export function adsReady(): Promise<void> {
+  return initAds().then(() => ready!).then((ok) => (ok ? load().then(() => {}) : undefined)).catch(() => {});
+}
+
+/**
+ * One rewarded ad object for the whole app, loaded ahead so the next tap plays at once.
+ * LevelPlay keeps a loaded ad until it is shown; after each show the next one loads.
+ */
+let ad: LevelPlayRewardedAd | null = null;
+type Waiter = (r: 'earned' | 'closed' | 'none') => void;
+let state: { loaded: boolean; loading: boolean; onLoad: ((ok: boolean) => void)[]; showing: Waiter | null; earned: boolean } = {
+  loaded: false, loading: false, onLoad: [], showing: null, earned: false,
+};
+
+function unit(): LevelPlayRewardedAd {
+  if (ad) return ad;
+  const id = Platform.OS === 'ios' ? LEVELPLAY.rewardedIos : LEVELPLAY.rewardedAndroid;
+  ad = new LevelPlayRewardedAd(id);
+  const loaded = (ok: boolean) => {
+    state.loading = false;
+    state.loaded = ok;
+    const w = state.onLoad;
+    state.onLoad = [];
+    w.forEach((f) => f(ok));
+  };
+  const end = (r: 'earned' | 'closed' | 'none') => {
+    const w = state.showing;
+    state.showing = null;
+    state.loaded = false;
+    w?.(r);
+    load(); // ready for the next tap
+  };
+  ad.setListener({
+    onAdLoaded: () => loaded(true),
+    onAdLoadFailed: () => loaded(false),
+    onAdDisplayed: () => {},
+    onAdDisplayFailed: () => end('none'),
+    onAdRewarded: () => { state.earned = true; },
+    onAdClosed: () => end(state.earned ? 'earned' : 'closed'),
+  });
+  return ad;
+}
+
+function load(): Promise<boolean> {
+  if (state.loaded) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    state.onLoad.push(resolve);
+    if (state.loading) return;
+    state.loading = true;
+    unit().loadAd().catch(() => {
+      state.loading = false;
+      const w = state.onLoad;
+      state.onLoad = [];
+      w.forEach((f) => f(false));
+    });
+  });
 }
 
 /** plays one rewarded ad; 'earned' only when the player watched it to the end, 'none' when no ad could load */
@@ -58,25 +133,16 @@ export async function showRewarded(): Promise<'earned' | 'closed' | 'none'> {
   if (!ready) initAds();
   const ok = await ready;
   if (!ok) return 'none';
+  if (state.showing) return 'none';
+  // no ad within 15 s: give up rather than leave the player waiting
+  const got = await Promise.race([load(), new Promise<boolean>((r) => setTimeout(() => r(false), 15000))]);
+  if (!got) return 'none';
   return new Promise((resolve) => {
-    const ad = RewardedAd.createForAdRequest(unit());
-    let earned = false;
-    let done = false;
-    const offs: (() => void)[] = [];
-    const finish = (r: 'earned' | 'closed' | 'none') => {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
-      offs.forEach((f) => f());
-      resolve(r);
-    };
-    // no ad within 15 s: give up rather than leave the player waiting
-    const timer = setTimeout(() => finish('none'), 15000);
-    offs.push(ad.addAdEventListener(RewardedAdEventType.LOADED, () => { clearTimeout(timer); ad.show().catch(() => finish('none')); }));
-    offs.push(ad.addAdEventListener(RewardedAdEventType.EARNED_REWARD, () => { earned = true; }));
-    offs.push(ad.addAdEventListener(AdEventType.CLOSED, () => finish(earned ? 'earned' : 'closed')));
-    offs.push(ad.addAdEventListener(AdEventType.ERROR, () => finish(earned ? 'earned' : 'none')));
-    ad.load();
+    state.earned = false;
+    state.showing = resolve;
+    unit().showAd().catch(() => {
+      if (state.showing === resolve) { state.showing = null; state.loaded = false; resolve('none'); load(); }
+    });
   });
 }
 
@@ -84,5 +150,8 @@ export function privacyChoicesNeeded(): boolean {
   return privacyNeeded;
 }
 export async function showPrivacyChoices(): Promise<void> {
-  try { await AdsConsent.showPrivacyOptionsForm(); } catch { /* nothing to show */ }
+  try {
+    await AdsConsent.showPrivacyOptionsForm();
+    await passConsent();
+  } catch { /* nothing to show */ }
 }

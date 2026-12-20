@@ -1,12 +1,15 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import Animated, { Easing, FadeIn, FadeInDown, FadeOut, useAnimatedStyle, useSharedValue, withDelay, withTiming, ZoomIn } from 'react-native-reanimated';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
+import { appear, disappear } from '@/theme/motion';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FACES } from '@/features/characters/faces';
 import { GameHeader, HEARTS, hudMidY, useTopY } from '@/features/game/GameHeader';
 import { AdBadge, AdBreak, BigButton, HeartIcon, Sheet, SheetTitle } from '@/features/game/ui';
+import { BackToGames } from '@/features/game/ui';
 import { useAppActive } from '@/features/games/playClock';
 import { PauseSheet, useAutoPause } from '@/features/games/pause';
 import type { BaseLevel, GameDef } from '@/features/games/types';
@@ -20,6 +23,7 @@ import { useYou } from '@/features/versus/you';
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
 import { useFrame } from '@/theme/scale';
+import { HARD_BY_COOP_GAME } from './pool';
 import { setModes, useModes, type CoopRun } from './store';
 import { PIECES } from '@/features/albums/data';
 import { DropsRow } from '@/features/albums/DropsRow';
@@ -58,12 +62,14 @@ function CoopRunView({ game: def, you, mate, board }: { game: GameDef<any>; you:
   const phaseRef = useRef<string>('hello');
   const [hearts, setHearts] = useState(HEARTS);
   const [score, setScore] = useState(0);
-  const levels: BaseLevel[] = useMemo(() => SIZES.map((n, i) => def.boardOfSize(n, i * 31 + Math.random() * 999)), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const levels: BaseLevel[] = useMemo(() => SIZES.map((n, i) => def.boardOfSize(n, i * 31 + Math.random() * 999, HARD_BY_COOP_GAME[Math.min(i, HARD_BY_COOP_GAME.length - 1)])), []); // eslint-disable-line react-hooks/exhaustive-deps
   const helpEvery = coopHelpEvery(def, mate);
   // rival system: each countdown is set from your speed so a normal team clears the run about 60% of the time
   const limitFor = (i: number) => coopLimit(def, def.profile(levels[i]), def.pieces(levels[i]), helpEvery, def.formula.coop.clear[i]);
-  const [left, setLeft] = useState(() => limitFor(0));
-  const leftRef = useRef(left);
+  // the countdown lives in a ref; only the strip (CoopStrip) redraws each second, never the board (Yazan 2026-12-07)
+  const leftRef = useRef(limitFor(0));
+  const ticks = useRef(new Set<() => void>());
+  const tick = () => ticks.current.forEach((f) => f());
   const [assist, setAssist] = useState(0);
   const [sheet, setSheet] = useState<null | 'hearts' | 'ad'>(null);
   // paused = the pause sheet (Yazan 2026-12-02); boardBusy = a sheet of the board itself (helper ad, stuck)
@@ -87,10 +93,10 @@ function CoopRunView({ game: def, you, mate, board }: { game: GameDef<any>; you:
       // the countdown stops while the app is in the background
       if (busyRef.current || !appActive.current) return;
       leftRef.current -= 1;
-      setLeft(leftRef.current);
-      if (leftRef.current <= 0) { endRun(false); return; }
       helpClock.current += 1;
       if (helpClock.current >= helpEvery) { helpClock.current = 0; setAssist((a) => a + 1); }
+      tick();
+      if (leftRef.current <= 0) endRun(false);
     }, 1000);
     return () => clearInterval(id);
   }, [phase, game]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -114,9 +120,9 @@ function CoopRunView({ game: def, you, mate, board }: { game: GameDef<any>; you:
     setTimeout(() => {
       setGame((g) => g + 1);
       leftRef.current = limitFor(game + 1);
-      setLeft(leftRef.current);
       setHearts(HEARTS);
       helpClock.current = 0;
+      tick();
       phaseRef.current = 'play';
       setPhase('play');
     }, 1400);
@@ -138,7 +144,6 @@ function CoopRunView({ game: def, you, mate, board }: { game: GameDef<any>; you:
   const stripTop = topY + (def.fullScreen ? 68 : 92) * k;
   const areaTop = stripTop + 70 * k;
   const bottomPad = Math.max(20 * k, insets.bottom + 10 * k);
-  const urgent = left <= 10;
   const area = lv && phase !== 'hello' ? (
         <PlayArea
           key={`${game}-${restarts}`}
@@ -165,16 +170,18 @@ function CoopRunView({ game: def, you, mate, board }: { game: GameDef<any>; you:
       {/* a full-screen game (Meteor Slash) plays behind the header and strip */}
       {def.fullScreen ? area : null}
       <GameHeader k={k} title={`${t('game')} ${game + 1}/${SIZES.length}`} hearts={def.hearts ? hearts : undefined} pill={def.fullScreen} onBack={() => { if (phase === 'play') { setAskQuit(true); setPaused(true); } else router.canGoBack() ? router.back() : router.replace('/'); }} onPause={() => { if (phase === 'play') setPaused(true); }} />
-      <View style={{ position: 'absolute', top: stripTop, left: 16 * k, right: 16 * k, height: 64 * k, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <MateChip k={k} side={you} label={t('you')} />
-        <View style={{ alignItems: 'center', backgroundColor: urgent ? '#E8454F' : C.cream, borderRadius: 18 * k, paddingHorizontal: 16 * k, paddingVertical: 2 * k, boxShadow: `0px ${2 * k}px ${8 * k}px ${C.shadow}` }}>
-          <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 28 * k, lineHeight: 36 * k, color: urgent ? '#FFFFFF' : C.brownDark }}>{fmtTime(left)}</Text>
-        </View>
-        <MateChip k={k} side={mate} end label={mate.name[lang]} progress={helpClock.current / helpEvery} />
-      </View>
+      <CoopStrip k={k} top={stripTop} rtl={isRTL} ticks={ticks.current} left={leftRef} help={helpClock} helpEvery={helpEvery}>
+        {(progress) => (
+          <>
+            <MateChip k={k} side={you} label={t('you')} />
+            {progress.clock}
+            <MateChip k={k} side={mate} end label={mate.name[lang]} progress={progress.help} />
+          </>
+        )}
+      </CoopStrip>
       {!def.fullScreen ? area : null}
       {phase === 'between' ? (
-        <Animated.View entering={ZoomIn.springify().damping(10)} exiting={FadeOut} pointerEvents="none" style={{ position: 'absolute', top: H * 0.42, left: 0, right: 0, alignItems: 'center', zIndex: 40 }}>
+        <Animated.View entering={appear()} exiting={disappear()} pointerEvents="none" style={{ position: 'absolute', top: H * 0.42, left: 0, right: 0, alignItems: 'center', zIndex: 40 }}>
           <View style={{ backgroundColor: C.cream, borderRadius: 22 * k, paddingHorizontal: 26 * k, paddingVertical: 8 * k, boxShadow: `0px ${5 * k}px 0px #D9C3A0` }}>
             <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 30 * k, lineHeight: 38 * k, color: C.brownDark }}>{t('cleared')}</Text>
           </View>
@@ -188,6 +195,7 @@ function CoopRunView({ game: def, you, mate, board }: { game: GameDef<any>; you:
           </View>
           <BigButton k={k} tone="yellow" label={t('heartForAd')} icon={<AdBadge k={k} />} onPress={() => setSheet('ad')} />
           <BigButton k={k} tone="cream" label={t('giveUp')} onPress={() => { setSheet(null); endRun(false); }} />
+          <BackToGames k={k} onPress={() => { setSheet(null); endRun(false); }} />
         </Sheet>
       ) : null}
       {sheet === 'ad' ? <AdBreak k={k} onDone={(ok) => { if (!ok) { setSheet('hearts'); return; } play('heart'); setHearts(1); setSheet(null); }} /> : null}
@@ -204,7 +212,7 @@ function CoopRunView({ game: def, you, mate, board }: { game: GameDef<any>; you:
           onQuit={() => { setPaused(false); setSheet(null); endRun(false); }}
         />
       ) : null}
-      {phase === 'hello' ? <OpeningChat k={k} W={W} H={H} rival={mate} say={hello} y={H * 0.3} onDone={() => { phaseRef.current = 'play'; setPhase('play'); }} /> : null}
+      {phase === 'hello' ? <OpeningChat k={k} W={W} H={H} rival={mate} say={hello} onDone={() => { phaseRef.current = 'play'; setPhase('play'); }} /> : null}
       {phase === 'over' && savedBoard ? <CoopEnd k={k} W={W} H={H} games={SIZES.length} mate={mate} line={bye} score={score} cleared={cleared} board={savedBoard} drops={drops} /> : null}
     </View>
   );
@@ -216,11 +224,11 @@ function MateChip({ k, side, end, label, progress }: { k: number; side: Rival; e
   const flip = end ? !isRTL : isRTL;
   return (
     <View style={{ flexDirection: flip ? 'row-reverse' : 'row', alignItems: 'center', gap: 8 * k }}>
-      <View style={{ width: face, height: face, borderRadius: face / 2, backgroundColor: C.cream, alignItems: 'center', justifyContent: 'center', boxShadow: `0px ${2 * k}px ${8 * k}px ${C.shadow}` }}>
+      <View style={{ width: face, height: face, borderRadius: face / 2, backgroundColor: C.cream, alignItems: 'center', justifyContent: 'center', boxShadow: `0px ${2 * k}px 0px ${C.shadow}` }}>
         <Image source={FACES[side.char]} style={{ width: face * 0.92, height: face * 0.92 }} contentFit="contain" transition={0} />
       </View>
       <View style={{ gap: 3 * k, alignItems: flip ? 'flex-end' : 'flex-start' }}>
-        <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 24 : 19) * k, color: C.brown, maxWidth: 100 * k }}>{label}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 24 : 19) * k, color: C.brown, maxWidth: 100 * k }}>{label}</Text>
         {progress === undefined ? null : (
           <View style={{ width: 84 * k, height: 9 * k, borderRadius: 5 * k, backgroundColor: '#E8D3B6', overflow: 'hidden', alignItems: flip ? 'flex-end' : 'flex-start' }}>
             <View style={{ width: `${Math.round(Math.min(1, progress) * 100)}%`, height: '100%', backgroundColor: '#76B761', borderRadius: 5 * k }} />
@@ -239,11 +247,11 @@ function CoopEnd({ k, W, H, games, mate, line, score, cleared, board, drops }: {
   const mineAt = board.findIndex((r) => r.mine);
   const shown = board.slice(0, 8);
   return (
-    <Animated.View entering={FadeIn} style={{ position: 'absolute', top: 0, left: 0, width: W, height: H, backgroundColor: 'rgba(58,30,16,0.72)', alignItems: 'center', paddingTop: Math.max(40 * k, insets.top + 20 * k), paddingHorizontal: 20 * k, gap: 12 * k, zIndex: 90 }}>
-      <Animated.Text entering={ZoomIn.springify().damping(8)} style={{ fontFamily: titleFont, fontSize: 34 * k, lineHeight: (lang === 'ar' ? 52 : 42) * k, color: '#FFD23F' }}>{cleared >= games ? t('cleared') : t('timeUp')}</Animated.Text>
+    <Animated.View entering={appear()} style={{ position: 'absolute', top: 0, left: 0, width: W, height: H, backgroundColor: 'rgba(58,30,16,0.72)', alignItems: 'center', paddingTop: Math.max(40 * k, insets.top + 20 * k), paddingHorizontal: 20 * k, gap: 12 * k, zIndex: 90 }}>
+      <Animated.Text maxFontSizeMultiplier={1} entering={appear()} style={{ fontFamily: titleFont, fontSize: 34 * k, lineHeight: (lang === 'ar' ? 52 : 42) * k, color: '#FFD23F' }}>{cleared >= games ? t('cleared') : t('timeUp')}</Animated.Text>
       <Text style={{ fontFamily: heavyFont, fontSize: 18 * k, color: '#FFF8EC' }}>{`${t('teamScore')}: ${score}`}</Text>
       {chatOn ? (
-        <Animated.View entering={FadeInDown.delay(300)} style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 * k, alignSelf: 'stretch' }}>
+        <Animated.View entering={appear(300)} style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 * k, alignSelf: 'stretch' }}>
           <Image source={FACES[mate.char]} style={{ width: 56 * k, height: 56 * k }} contentFit="contain" />
           <View style={{ flex: 1 }}><Bubble k={k} text={line} name={mate.name[lang]} tail="none" maxW={W - 110 * k} /></View>
         </Animated.View>
@@ -269,7 +277,7 @@ function CoopRow({ k, i, h, r, fromBottom, isRTL }: { k: number; i: number; h: n
     <Animated.View style={[{ position: 'absolute', left: 0, right: 0, height: h, borderRadius: 12 * k, backgroundColor: r.mine ? '#FFE7A8' : C.cream, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', paddingHorizontal: 10 * k, gap: 8 * k }, st]}>
       <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 17 * k, width: 22 * k, textAlign: 'center', color: C.brownSoft }}>{i + 1}</Text>
       <Image source={FACES[r.char as keyof typeof FACES]} style={{ width: 30 * k, height: 30 * k }} contentFit="contain" />
-      <Text numberOfLines={1} style={{ flex: 1, fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 24 : 20) * k, color: C.brownDark, textAlign: isRTL ? 'right' : 'left' }}>{lang === 'ar' ? r.teamAr ?? r.team : r.team}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ flex: 1, fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 24 : 20) * k, color: C.brownDark, textAlign: isRTL ? 'right' : 'left' }}>{lang === 'ar' ? r.teamAr ?? r.team : r.team}</Text>
       <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 17 * k, color: C.brownDark }}>{r.score}</Text>
     </Animated.View>
   );
@@ -286,3 +294,27 @@ function seedBoard(usedNames: string[]): CoopRun[] {
 }
 
 const s = StyleSheet.create({ root: { flex: 1, backgroundColor: '#F3E5CC', overflow: 'hidden' } });
+
+/** The Co-op strip: you, the countdown, your teammate's help bar. It alone redraws each second (the board does not). */
+function CoopStrip({ k, top, rtl, ticks, left, help, helpEvery, children }: {
+  k: number; top: number; rtl: boolean; ticks: Set<() => void>; left: { current: number }; help: { current: number }; helpEvery: number;
+  children: (p: { clock: React.ReactNode; help: number }) => React.ReactNode;
+}) {
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    const f = () => redraw((v) => v + 1);
+    ticks.add(f);
+    return () => { ticks.delete(f); };
+  }, [ticks]);
+  const urgent = left.current <= 10;
+  const clock = (
+    <View style={{ alignItems: 'center', backgroundColor: urgent ? '#E8454F' : C.cream, borderRadius: 18 * k, paddingHorizontal: 16 * k, paddingVertical: 2 * k, boxShadow: `0px ${2 * k}px 0px ${C.shadow}` }}>
+      <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 28 * k, lineHeight: 36 * k, color: urgent ? '#FFFFFF' : C.brownDark }}>{fmtTime(Math.max(0, left.current))}</Text>
+    </View>
+  );
+  return (
+    <View style={{ position: 'absolute', top, left: 16 * k, right: 16 * k, height: 64 * k, flexDirection: rtl ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      {children({ clock, help: help.current / helpEvery })}
+    </View>
+  );
+}

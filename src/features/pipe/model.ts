@@ -2,8 +2,8 @@
  * Power Grid's rules (game 7, Yazan 2026-12-02: the pipe turn puzzle). A square board of tiles; each tile carries
  * pipe ends on some of its 4 sides (bits N=1, E=2, S=4, W=8). A tap turns a tile 90 degrees clockwise. The Nova core
  * sends power along joined pipes; a dead-end tile is a crew pod. The board is done when every tile has power and no
- * pipe end points at nothing. Special tiles (from level 60): a rock (no pipes, never turns), a bridge (one line N-S and
- * one line W-E that cross without joining, never turns). From level 150 some boards wrap: a pipe leaving one edge comes
+ * pipe end points at nothing. Special tiles (from level 12): a rock (no pipes, never turns), a bridge (one line N-S and
+ * one line W-E that cross without joining, never turns). From level 35 some boards wrap: a pipe leaving one edge comes
  * back in on the other side. Shared by the app and the level maker (tools/pipe-turn), so no React here.
  */
 export const DX = [0, 1, 0, -1];
@@ -82,17 +82,21 @@ export function powerOf(g: Grid, o: number[]) {
   return { on, bv, bh };
 }
 
-/** every tile has power and no pipe end points at nothing */
+/**
+ * Solved (Yazan 2026-12-06): every crew pod has power and no powered pipe end points at nothing. Tiles the power never
+ * reaches may stay as they are (a board can be finished without using every spare tile).
+ */
 export function isSolved(g: Grid, o: number[]) {
   const { on } = powerOf(g, o);
+  for (const p of podsOf(g)) if (!on[p]) return false;
   for (let i = 0; i < g.n * g.n; i++) {
-    if (g.kind[i] === 'rock') continue;
-    if (!on[i]) return false;
+    if (g.kind[i] !== 'pipe' || !on[i]) continue;
     const m = maskNow(g, o, i);
     for (let d = 0; d < 4; d++) {
       if (!(m & (1 << d))) continue;
       const j = nb(g, i, d);
       if (j < 0 || g.kind[j] === 'rock') return false;
+      if (g.kind[j] === 'bridge') continue;
       if (!(maskNow(g, o, j) & (1 << opp(d)))) return false;
     }
   }

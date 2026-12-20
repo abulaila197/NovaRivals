@@ -1,11 +1,12 @@
 import { Image } from 'expo-image';
 import { memo, useEffect, useRef } from 'react';
 import { View, type GestureResponderEvent } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import type { CharId } from '@/features/characters/data';
 import { HEART, RED } from '@/features/game/ui';
 import { FACES } from '@/features/characters/faces';
+import { StampPop } from '@/features/game/StampPop';
 import { line, type Cell, type Mark } from './logic';
 
 /** Web only: a quick double tap must not select (highlight) the tile. */
@@ -64,7 +65,7 @@ export function Board({ k, size, n, reg, colors, faces, marks, mistake, locked, 
   const paint = (cells: Cell[]) => {
     const m = marksRef.current;
     const want = g.current.to;
-    const todo = cells.filter(([r, c]) => m[r][c] !== 2 && m[r][c] !== want);
+    const todo = cells.filter(([r, c]) => m[r][c] < 2 && m[r][c] !== want);
     if (todo.length) onPaint(todo, want);
   };
 
@@ -105,15 +106,15 @@ export function Board({ k, size, n, reg, colors, faces, marks, mistake, locked, 
         const twice = st.tapCell && st.tapCell[0] === cell[0] && st.tapCell[1] === cell[1] && now - st.tapAt < DOUBLE_MS;
         if (twice) {
           st.tapCell = null;
-          if (marksRef.current[cell[0]][cell[1]] !== 2) onPlace(cell);
+          if (marksRef.current[cell[0]][cell[1]] < 2) onPlace(cell);
         } else {
           st.tapCell = cell;
           st.tapAt = now;
-          if (marksRef.current[cell[0]][cell[1]] !== 2) onToggle(cell);
+          if (marksRef.current[cell[0]][cell[1]] < 2) onToggle(cell);
         }
         st.start = null;
       }}
-      style={{ width: size, height: size, borderRadius: 22 * k, backgroundColor: '#FFFFFF', padding: pad, ...NO_SELECT, boxShadow: `0px ${6 * k}px ${18 * k}px rgba(90,52,32,0.16)` }}
+      style={{ width: size, height: size, borderRadius: 22 * k, backgroundColor: '#FFFFFF', padding: pad, ...NO_SELECT, boxShadow: `0px ${6 * k}px 0px rgba(90,52,32,0.112)` }}
     >
       <View pointerEvents="none" style={{ flex: 1, gap }}>
         {reg.map((row, r) => (
@@ -140,7 +141,7 @@ const Tile = memo(function Tile({ k, size, color, mark, face }: { k: number; siz
 
 function XMark({ size }: { size: number }) {
   const sc = useSharedValue(0.4);
-  useEffect(() => { sc.value = withSpring(1, { damping: 12, stiffness: 420 }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { sc.value = withTiming(1, { duration: 220, easing: Easing.out(Easing.cubic) }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const st = useAnimatedStyle(() => ({ transform: [{ scale: sc.value }] }));
   const w = size * 0.56;
   return (
@@ -153,13 +154,12 @@ function XMark({ size }: { size: number }) {
 }
 
 function FaceIn({ size, face }: { size: number; face: CharId }) {
-  const sc = useSharedValue(0.3);
-  useEffect(() => { sc.value = withSpring(1, { damping: 9, stiffness: 260 }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const st = useAnimatedStyle(() => ({ transform: [{ scale: sc.value }] }));
   return (
-    <Animated.View style={[{ position: 'absolute', width: size * 1.04, height: size * 1.04 }, st]}>
-      <Image source={FACES[face]} style={{ width: '100%', height: '100%' }} contentFit="contain" transition={0} />
-    </Animated.View>
+    <View style={{ position: 'absolute', width: size * 1.04, height: size * 1.04 }}>
+      <StampPop size={size * 1.04}>
+        <Image source={FACES[face]} style={{ width: '100%', height: '100%' }} contentFit="contain" transition={0} />
+      </StampPop>
+    </View>
   );
 }
 
@@ -175,7 +175,7 @@ function MistakeFx({ k, size, x, y, face, color }: { k: number; size: number; x:
   const split = useSharedValue(0);
   const hop = useSharedValue(0);
   useEffect(() => {
-    sc.value = withSequence(withSpring(1, { damping: 10, stiffness: 300 }), withDelay(330, withTiming(0.2, { duration: 220, easing: Easing.in(Easing.quad) })));
+    sc.value = withSequence(withTiming(1, { duration: 220, easing: Easing.out(Easing.cubic) }), withDelay(330, withTiming(0.2, { duration: 220, easing: Easing.in(Easing.quad) })));
     sh.value = withDelay(150, withSequence(...[1, -1, 0.8, -0.8, 0.4, 0].map((v) => withTiming(v, { duration: 55 }))));
     op.value = withDelay(560, withTiming(0, { duration: 200 }));
     hop.value = withSequence(withTiming(1, { duration: 120 }), withDelay(480, withTiming(0, { duration: 220 })));

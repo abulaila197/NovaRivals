@@ -1,13 +1,16 @@
 import { Image } from 'expo-image';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeOut, ZoomIn, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
+import { appear, disappear } from '@/theme/motion';
+import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FACES } from '@/features/characters/faces';
 import { GameHeader, hudMidY, HEARTS, useTopY } from '@/features/game/GameHeader';
 import { AdBadge, AdBreak, BigButton, HeartIcon, Sheet, SheetTitle } from '@/features/game/ui';
+import { BackToGames } from '@/features/game/ui';
 import { roundScore } from '@/features/games/progress';
-import type { BaseLevel, GameDef } from '@/features/games/types';
+import type { BaseLevel, GameDef, MatchFeed } from '@/features/games/types';
 import { say } from '@/features/rivals/chats';
 import { lostProgress, matchChance, recordMatch, recordSolve, replayChance, rivalTime, roundChance, type Ctx } from '@/features/rivals/brain';
 import { SolveTimer } from '@/features/rivals/solveTime';
@@ -21,14 +24,18 @@ import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
 import { useFrame } from '@/theme/scale';
 import { fmtTime } from './art';
-import { CutIn, OpeningChat } from './Chat';
+import { OpeningChat } from './Chat';
+import { CUT_MS, useRivalFx } from './director';
+import { effectSound } from '@/features/sound/effects';
+import { FxClockContext } from '@/features/rivals/fxClock';
 import { ResultCinematic, roundWins, type RoundResult } from './ResultCinematic';
 import { PIECES } from '@/features/albums/data';
 import { useAlbums, type Drop } from '@/features/albums/store';
 import { track } from '@/features/quests/bus';
+import { useTimers } from '@/features/game/timers';
+import { GameGuard } from '@/features/game/GameGuard';
 
 const BACKDROP = require('../../../assets/images/backdrop.webp');
-const CUT_MS = 1500;
 /** screenshot builds only: show the rival hot or tilting */
 const SHOT_MOOD = process.env.EXPO_PUBLIC_SHOTS === '1' ? ((globalThis as { __nrMood?: Mood }).__nrMood ?? null) : null;
 const TICK = 100;
@@ -54,9 +61,7 @@ type Props = {
   onQuit?: () => void;
 };
 
-type Cast = { who: 'you' | 'rival'; line: string; at: number } | null;
 /** an effect on your board: `until` is on game time (a pause holds it), `key` restarts its look after a pause */
-type Fx = { id: ReturnType<typeof effectOf>; ms: number; until: number; key: number } | null;
 
 /**
  * A match against one rival on the same boards: no rival progress bar (Yazan 2026-11-27); the rival's clock runs
@@ -64,9 +69,10 @@ type Fx = { id: ReturnType<typeof effectOf>; ms: number; until: number; key: num
  * Every effect starts with a 1.5 s cut-in of the caster with a taunt, and locks the board while it plays.
  */
 export function Match({ game, you, rival, levels, talk = true, ctx, title, replayWithAd, onDone, onQuit }: Props) {
+  const timers = useTimers([]);
   const { k, W, H } = useFrame();
   const insets = useSafeAreaInsets();
-  const { t, lang, isRTL } = useI18n();
+  const { t, lang, isRTL, heavyFont } = useI18n();
   const topY = useTopY(k);
   const [phase, setPhase] = useState<'chat' | 'intro' | 'play' | 'end' | 'result'>(talk ? 'chat' : 'intro');
   const [round, setRound] = useState(0);
@@ -80,9 +86,11 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
   const [sheet, setSheet] = useState<null | 'hearts' | 'ad' | 'lost' | 'replayAd'>(null);
   const replayed = useRef(new Set<number>());
   const resultsRef = useRef<RoundResult[]>([]);
-  const [, setFrame] = useState(0);
-  const [cast, setCast] = useState<Cast>(null);
-  const [fx, setFx] = useState<Fx>(null);
+  // the match clock ticks 10 times a second: only the strip and a timed board's numbers follow it, never the board
+  // itself (Yazan 2026-12-07: smooth games)
+  const ticks = useRef(new Set<() => void>());
+  const [timeLock, setTimeLock] = useState(false);
+  const timeLockRef = useRef(false);
   const [endText, setEndText] = useState('');
 
   const lv = levels[round];
@@ -115,8 +123,7 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
     c.delay = again ? 2 : 0;
     if (again) c.rivalBar = 0;
     setHearts(HEARTS);
-    setFx(null);
-    setCast(null);
+    rfx.current.clear();
   };
   useEffect(() => {
     if (phase !== 'intro') return;
@@ -129,10 +136,10 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
   const busy = paused || boardBusy || !!sheet;
   // effects, cut-ins and freezes run on game time: a pause (or a call) holds them with the time they have left
   const gc = useGameClock(busy);
-  useEffect(() => {
-    if (busy) return;
-    setFx((x) => (x ? { ...x, ms: Math.max(300, x.until - gc.now()), key: Date.now() } : x));
-  }, [busy]); // eslint-disable-line react-hooks/exhaustive-deps
+  // cut-ins and effects: on the UI thread, held by the same pause (director.tsx)
+  const fxd = useRivalFx(k, [{ side: you, fromEnd: false }, { side: rival, fromEnd: true }], busy);
+  const rfx = useRef(fxd);
+  rfx.current = fxd;
   useAutoPause(() => setPaused(true), phase === 'play');
   const busyRef = useRef(busy);
   const appActive = useAppActive();
@@ -171,22 +178,25 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
       // has waited a while (1-star rivals cast at once). Spaced out, never right before it finishes (game's formula).
       if (c.rivalBar >= 1 && !frozen) c.fullFor += dt;
       const goodMoment = stars <= 1 || youProg > at.faces || at.prog > f.bar.late || c.fullFor >= f.bar.waitS;
-      if (c.rivalBar >= 1 && !frozen && now > c.lockUntil && goodMoment && c.you - c.lastCast >= f.bar.gapS && pl.total - c.rival > f.bar.endS) {
+      const leftS = game.timed ? game.timed - c.you : pl.total - c.rival;
+      if (c.rivalBar >= 1 && !frozen && now > c.lockUntil && goodMoment && c.you - c.lastCast >= f.bar.gapS && leftS > f.bar.endS) {
         c.rivalBar = 0;
         c.fullFor = 0;
         c.lastCast = c.you;
         tally.current.hits += 1;
         const ms = Math.max(1500, effectMs(rival, you));
         c.lockUntil = now + CUT_MS + ms;
-        setCast({ who: 'rival', line: say(rival, 'taunt', lang), at: Date.now() });
         buzz('medium');
         play('rivalFx');
-        gc.after(CUT_MS, () => { setCast(null); setFx({ id: effectOf(rival), ms, until: gc.now() + ms, key: Date.now() }); });
-        gc.after(CUT_MS + ms, () => setFx(null));
+        rfx.current.cast({ side: rival, fromEnd: true }, say(rival, 'taunt', lang), { id: effectOf(rival), ms });
+        // the effect's own sound as it lands on your board, after the cut-in (Yazan 2026-12-14 sounds)
+        timers.after(() => play(effectSound(rival.char)), CUT_MS);
       }
-      // the rival finishes first: round over
-      if (c.rival >= pl.total) finishRound(false);
-      setFrame((f) => f + 1);
+      // the rival finishes first: round over (a timed round ends on the board's clock instead)
+      if (!game.timed && c.rival >= pl.total) finishRound(false);
+      const lk = gc.now() < c.lockUntil;
+      if (lk !== timeLockRef.current) { timeLockRef.current = lk; setTimeLock(lk); }
+      ticks.current.forEach((fn) => fn());
     }, TICK);
     return () => clearInterval(id);
   }, [phase, round]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -199,12 +209,57 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
     track({ t: 'cast', game: game.id });
     const ms = effectMs(you, rival);
     c.lockUntil = now + CUT_MS;
-    setCast({ who: 'you', line: say(you, 'taunt', lang), at: Date.now() });
     buzz('medium');
     // your effect hits the rival after the cut-in: its clock stops for the effect's time
-    gc.after(CUT_MS, () => { setCast(null); clock.current.frozenUntil = gc.now() + ms; });
+    rfx.current.cast({ side: you, fromEnd: false }, say(you, 'taunt', lang), null, { onCut: () => { clock.current.frozenUntil = gc.now() + ms; } });
   };
 
+  /** a timed round: the rival's points now (its plan covers the target; past its end it keeps the same pace) */
+  const rivalPts = (extra = 0) => {
+    const c = clock.current;
+    const pl = plan.current;
+    const tgt = game.pieces(lv);
+    const rt = c.rival + extra;
+    return Math.round(rt >= pl.total ? (tgt * rt) / pl.total : tgt * planAt(pl, rt).faces);
+  };
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
+  const rivalPtsRef = useRef(rivalPts);
+  rivalPtsRef.current = rivalPts;
+  const feed: MatchFeed = useMemo(() => ({
+    subscribe: (fn) => { ticks.current.add(fn); return () => { ticks.current.delete(fn); }; },
+    timeLeft: () => (game.timed && phaseRef.current === 'play' ? Math.max(0, game.timed - clock.current.you) : null),
+    rivalScore: () => rivalPtsRef.current(),
+  }), []); // eslint-disable-line react-hooks/exhaustive-deps
+  /** a timed round is over: the most points wins (a tie goes to you). `out`: you ended it early (no hearts left), so
+   * the rival's points are what it reaches by the end of the round's full clock. */
+  const finishTimed = (score: number, out = false) => {
+    if (finished.current) return;
+    finished.current = true;
+    const c = clock.current;
+    tally.current.mistakes += c.mistakes;
+    const rp = rivalPts(out && game.timed ? Math.max(0, game.timed - c.you) : 0);
+    const youWon = score >= rp;
+    // your pace teaches the brain: the time you would take to reach the board's target at this pace
+    const tgt = game.pieces(lv);
+    const lt = timer.current.learnable(playT());
+    if (lt !== null && score >= tgt * (f.speed.learnLost?.minProg ?? 0.3)) recordSolve(game, (lt * tgt) / score, game.profile(lv));
+    const secs = game.timed ?? c.you;
+    const res: RoundResult = { you: { sec: youWon ? secs : null, score }, rival: { sec: secs, score: rp } };
+    if (youWon) play('win'); else { play('roundLose'); buzz('error'); }
+    setEndText(youWon ? t('youWonRound') : `${rival.name[lang]} ${t('wonRound')}`);
+    rfx.current.clear();
+    setSheet(null);
+    const all = [...resultsRef.current, res];
+    resultsRef.current = all;
+    setResults(all);
+    setPhase('end');
+    timers.after(() => {
+      finished.current = false;
+      if (!youWon && replayWithAd && !replayed.current.has(round)) { setSheet('lost'); return; }
+      nextRound(all);
+    }, 1500);
+  };
   const finished = useRef(false);
   const finishRound = (youFirst: boolean, gaveUp = false) => {
     if (finished.current) return;
@@ -232,14 +287,13 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
     if (youSec !== null && res.you.score <= res.rival.score) res.you.score = res.rival.score + 10 + Math.round(Math.random() * 40);
     if (youSec === null) { play('roundLose'); buzz('error'); } else play('win');
     setEndText(youSec !== null ? t('youFinished') : `${rival.name[lang]} ${t('finished')}`);
-    setFx(null);
-    setCast(null);
+    rfx.current.clear();
     setSheet(null);
     const all = [...resultsRef.current, res];
     resultsRef.current = all;
     setResults(all);
     setPhase('end');
-    setTimeout(() => {
+    timers.after(() => {
       finished.current = false;
       // Tournament: a lost round can be replayed once with an ad
       if (youSec === null && replayWithAd && !replayed.current.has(round)) { setSheet('lost'); return; }
@@ -262,6 +316,7 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
     setPaused(false);
   };
   /** Pause > Quit or the back arrow (confirmed; Yazan 2026-12-02: a loss outside free play): the match is given up and counts as a loss; the rounds left go to the rival. */
+  const finishMatch = () => { recordMatch(game, rival, youWin, P); onDone({ rounds: results, youWin, youTotal, rivalTotal, hits: tally.current.hits, clean: tally.current.mistakes === 0 }); };
   const forfeit = () => {
     setPaused(false);
     const need = Math.floor(levels.length / 2) + 1;
@@ -300,18 +355,15 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
   }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------- layout ----------
-  const c = clock.current;
-  const now = gc.now();
   // a full-screen game's score pill shares the hearts' line, so the strip moves up under it
   const stripTop = topY + (game.fullScreen ? 68 : 92) * k;
   const stripH = 64 * k;
   const areaTop = stripTop + stripH + 6 * k;
   const bottomPad = Math.max(20 * k, insets.bottom + 10 * k);
-  const frozen = now < c.frozenUntil;
-  const locked = phase !== 'play' || now < c.lockUntil || !!cast || !!fx;
+  const locked = phase !== 'play' || timeLock || fxd.cutting || !!fxd.fx;
   const boardTop = areaTop + 52 * k + 20 * k;
   const area = lv ? (
-        <PlayArea
+        <GameGuard game={game.id}><PlayArea
           key={`${round}-${replayed.current.has(round) ? 'r' : ''}-${restarts}`}
           k={k}
           W={W}
@@ -323,8 +375,10 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
           setHearts={setHearts}
           locked={locked || paused}
           paused={busy}
-          boardFx={fx ? { id: fx.id, ms: fx.ms, at: fx.key } : null}
+          boardFx={fxd.fx}
           onSolved={() => finishRound(true)}
+          feed={game.timed ? feed : undefined}
+          onTimeUp={game.timed ? finishTimed : undefined}
           onOutOfHearts={() => setSheet('hearts')}
           onBusy={setBoardBusy}
           onAction={(a) => {
@@ -337,39 +391,34 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
             // Star Links: a correct trail that gets cut no longer counts in the chase
             if (a.kind === 'unplace') cc.placed = Math.max(0, cc.placed - 1);
           }}
-        />
+        /></GameGuard>
   ) : null;
 
   return (
+    <FxClockContext.Provider value={fxd.clock}>
     <View style={s.root}>
       <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
       {/* a full-screen game (Meteor Slash) plays behind the header and strip */}
       {game.fullScreen ? area : null}
       <GameHeader k={k} title={title ?? `${t('round')} ${round + 1}/${levels.length}`} hearts={game.hearts ? hearts : undefined} pill={game.fullScreen} onBack={() => { if (phase === 'play' || phase === 'intro') { setAskQuit(true); setPaused(true); } else onQuit?.(); }} onPause={() => { if (phase === 'play' || phase === 'intro') setPaused(true); }} />
 
-      {/* you vs rival strip: faces, effect bars, your play time in the middle */}
-      <View style={{ position: 'absolute', top: stripTop, left: 16 * k, right: 16 * k, height: stripH, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <SideChip k={k} side={you} bar={c.youBar} ready={c.youBar >= 1 && !locked} onPress={youCast} label={t('you')} />
-        <View style={{ alignItems: 'center' }}>
-          <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 22 * k, lineHeight: 28 * k, color: C.brownDark }}>{fmtTime(c.you)}</Text>
-        </View>
-        <SideChip k={k} side={rival} bar={c.rivalBar} end frozen={frozen} frozenMs={frozen ? c.frozenUntil - now : 0} effect={effectOf(you)} mood={phase === 'play' ? (SHOT_MOOD ?? c.mood) : null} />
-      </View>
+      {/* you vs rival strip: faces, effect bars, your play time in the middle (it alone follows the clock) */}
+      <Strip k={k} top={stripTop} h={stripH} you={you} rival={rival} clock={clock} now={gc.now} feed={feed} timed={game.timed} locked={locked} playing={phase === 'play'} onCast={youCast} />
 
       {lv && !game.fullScreen ? area : null}
 
       {phase === 'intro' ? (
-        <Animated.View entering={ZoomIn.springify().damping(10)} exiting={FadeOut} pointerEvents="none" style={{ position: 'absolute', top: boardTop + 60 * k, left: 0, right: 0, alignItems: 'center', zIndex: 40 }}>
+        <Animated.View entering={appear()} exiting={disappear()} pointerEvents="none" style={{ position: 'absolute', top: boardTop + 60 * k, left: 0, right: 0, alignItems: 'center', zIndex: 40 }}>
           <Banner k={k} text={`${t('round')} ${round + 1}`} />
         </Animated.View>
       ) : null}
       {phase === 'end' ? (
-        <Animated.View entering={ZoomIn.springify().damping(10)} exiting={FadeOut} pointerEvents="none" style={{ position: 'absolute', top: boardTop + 60 * k, left: 0, right: 0, alignItems: 'center', zIndex: 40 }}>
+        <Animated.View entering={appear()} exiting={disappear()} pointerEvents="none" style={{ position: 'absolute', top: boardTop + 60 * k, left: 0, right: 0, alignItems: 'center', zIndex: 40 }}>
           <Banner k={k} text={endText} />
         </Animated.View>
       ) : null}
 
-      {cast ? <CutIn key={cast.at} k={k} W={W} side={cast.who === 'you' ? you : rival} fromEnd={cast.who === 'rival'} line={cast.line} y={boardTop + 30 * k} /> : null}
+      {fxd.stage}
 
       {sheet === 'hearts' ? (
         <Sheet k={k}>
@@ -379,13 +428,16 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
           </View>
           <BigButton k={k} tone="yellow" label={t('heartForAd')} icon={<AdBadge k={k} />} onPress={() => setSheet('ad')} />
           <BigButton k={k} tone="cream" label={t('giveUp')} onPress={() => finishRound(false, true)} />
+          <BackToGames k={k} onPress={forfeit} />
         </Sheet>
       ) : null}
       {sheet === 'lost' ? (
         <Sheet k={k}>
           <SheetTitle k={k}>{`${t('roundLost')} ${round + 1}`}</SheetTitle>
+          <Text style={{ textAlign: 'center', fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: C.brownSoft }}>{t('replayEasier')}</Text>
           <BigButton k={k} tone="yellow" label={t('replayRound')} icon={<AdBadge k={k} />} onPress={() => setSheet('replayAd')} />
           <BigButton k={k} tone="cream" label={t('continue')} onPress={() => { setSheet(null); nextRound(resultsRef.current); }} />
+          <BackToGames k={k} onPress={forfeit} />
         </Sheet>
       ) : null}
       {sheet === 'replayAd' ? <AdBreak k={k} onDone={(ok) => (ok ? replayRound() : setSheet('lost'))} /> : null}
@@ -402,11 +454,12 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
           onQuit={forfeit}
         />
       ) : null}
-      {phase === 'chat' ? <OpeningChat k={k} W={W} H={H} rival={rival} y={boardTop + 30 * k} onDone={() => setPhase('intro')} /> : null}
+      {phase === 'chat' ? <OpeningChat k={k} W={W} H={H} rival={rival} onDone={() => setPhase('intro')} /> : null}
       {phase === 'result' ? (
-        <ResultCinematic k={k} W={W} H={H} you={you} rival={rival} rounds={results} endLine={talk ? endLine : undefined} drops={drops} onContinue={() => { recordMatch(game, rival, youWin, P); onDone({ rounds: results, youWin, youTotal, rivalTotal, hits: tally.current.hits, clean: tally.current.mistakes === 0 }); }} />
+        <ResultCinematic k={k} W={W} H={H} you={you} rival={rival} rounds={results} endLine={talk ? endLine : undefined} drops={drops} onContinue={finishMatch} onLeave={finishMatch} />
       ) : null}
     </View>
+    </FxClockContext.Provider>
   );
 }
 
@@ -414,13 +467,34 @@ function Banner({ k, text }: { k: number; text: string }) {
   const { titleFont, lang } = useI18n();
   return (
     <View style={{ backgroundColor: C.cream, borderRadius: 22 * k, paddingHorizontal: 26 * k, paddingVertical: 8 * k, boxShadow: `0px ${5 * k}px 0px #D9C3A0, 0px ${10 * k}px ${24 * k}px rgba(58,30,16,0.3)` }}>
-      <Text numberOfLines={1} style={{ fontFamily: titleFont, fontSize: 30 * k, lineHeight: (lang === 'ar' ? 46 : 38) * k, color: C.brownDark }}>{text}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: titleFont, fontSize: 30 * k, lineHeight: (lang === 'ar' ? 46 : 38) * k, color: C.brownDark }}>{text}</Text>
     </View>
   );
 }
 
 /** A side's face with its name and special-effect bar. Your chip glows and can be tapped when the bar is full. The
  * rival's face burns orange when it is hot and wobbles when it tilts (rival system: hot / tilt). */
+type Clock = { you: number; youBar: number; rivalBar: number; frozenUntil: number; mood: Mood };
+/** The you vs rival strip: redraws itself on each tick of the match clock (the rest of the screen does not). */
+function Strip({ k, top, h, you, rival, clock, now, feed, timed, locked, playing, onCast }: { k: number; top: number; h: number; you: Rival; rival: Rival; clock: { current: Clock }; now: () => number; feed: MatchFeed; timed?: number; locked: boolean; playing: boolean; onCast: () => void }) {
+  const { t, isRTL } = useI18n();
+  const [, setTick] = useState(0);
+  useEffect(() => feed.subscribe(() => setTick((x) => x + 1)), [feed]);
+  const c = clock.current;
+  const n = now();
+  const frozen = n < c.frozenUntil;
+  return (
+    <View style={{ position: 'absolute', top, left: 16 * k, right: 16 * k, height: h, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      <SideChip k={k} side={you} bar={c.youBar} ready={c.youBar >= 1 && !locked} onPress={onCast} label={t('you')} />
+      <View style={{ alignItems: 'center' }}>
+        {/* a timed round counts down (red in the final rush) */}
+        <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 22 * k, lineHeight: 28 * k, color: timed && timed - c.you <= 10 ? '#E5484D' : C.brownDark }}>{fmtTime(timed ? Math.max(0, Math.ceil(timed - c.you)) : c.you)}</Text>
+      </View>
+      <SideChip k={k} side={rival} bar={c.rivalBar} end frozen={frozen} frozenMs={frozen ? c.frozenUntil - n : 0} effect={effectOf(you)} mood={playing ? (SHOT_MOOD ?? c.mood) : null} />
+    </View>
+  );
+}
+
 function SideChip({ k, side, bar, end, ready, onPress, label, frozen, frozenMs, effect, mood }: { k: number; side: Rival; bar: number; end?: boolean; ready?: boolean; onPress?: () => void; label?: string; frozen?: boolean; frozenMs?: number; effect?: ReturnType<typeof effectOf>; mood?: Mood }) {
   const { lang, heavyFont, isRTL } = useI18n();
   const glow = useSharedValue(0);
@@ -441,12 +515,12 @@ function SideChip({ k, side, bar, end, ready, onPress, label, frozen, frozenMs, 
       <View style={{ width: face, height: face }}>
         <Animated.View style={[{ position: 'absolute', top: -5 * k, left: -5 * k, width: face + 10 * k, height: face + 10 * k, borderRadius: face, backgroundColor: '#FFD23F', boxShadow: `0px 0px ${14 * k}px #FFD23F` }, glowSt]} />
         <Animated.View style={[{ position: 'absolute', top: -5 * k, left: -5 * k, width: face + 10 * k, height: face + 10 * k, borderRadius: face, backgroundColor: '#FF7A2F', boxShadow: `0px 0px ${16 * k}px #FF5A1F` }, heatSt]} />
-        <Animated.View style={[{ width: face, height: face, borderRadius: face / 2, backgroundColor: C.cream, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', boxShadow: `0px ${2 * k}px ${8 * k}px ${C.shadow}` }, tiltSt]}>
+        <Animated.View style={[{ width: face, height: face, borderRadius: face / 2, backgroundColor: C.cream, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', boxShadow: `0px ${2 * k}px 0px ${C.shadow}` }, tiltSt]}>
           <Image source={FACES[side.char]} style={{ width: face * 0.92, height: face * 0.92 }} contentFit="contain" transition={0} />
         </Animated.View>
       </View>
       <View style={{ gap: 3 * k, alignItems: (end ? !isRTL : isRTL) ? 'flex-end' : 'flex-start' }}>
-        <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 24 : 19) * k, color: C.brown, maxWidth: 100 * k }}>{label ?? side.name[lang]}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 24 : 19) * k, color: C.brown, maxWidth: 100 * k }}>{label ?? side.name[lang]}</Text>
         <View style={{ width: 84 * k, height: 9 * k, borderRadius: 5 * k, backgroundColor: '#E8D3B6', overflow: 'hidden', alignItems: (end ? !isRTL : isRTL) ? 'flex-end' : 'flex-start' }}>
           <View style={{ width: `${Math.round(bar * 100)}%`, height: '100%', borderRadius: 5 * k, backgroundColor: bar >= 1 ? '#F0A030' : '#C9A27A' }} />
         </View>

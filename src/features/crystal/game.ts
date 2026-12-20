@@ -27,5 +27,7 @@ export const CRYSTAL_RUSH: GameDef<CrystalLevel> = {
   Tutorial: CrystalTutorial,
   doneKey: 'crystalDone',
   CardArt: CrystalCardArt,
+  cardArt: require('../../../assets/images/cards/crystal-rush.webp'),
   cardBg: require('../../../assets/images/crystal-rush-card.webp'),
+  cardTint: '#8D6F5E',
 };

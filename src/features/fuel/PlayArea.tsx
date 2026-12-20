@@ -1,9 +1,12 @@
 import { Image } from 'expo-image';
 import { useEffect, useRef, useState } from 'react';
-import { Text, View } from 'react-native';
-import Animated, { FadeIn, FadeOut, ZoomIn } from 'react-native-reanimated';
+import { View } from 'react-native';
+import { Text } from '@/components/AppText';
+import { appear, disappear } from '@/theme/motion';
+import Animated from 'react-native-reanimated';
 import { FACES } from '@/features/characters/faces';
 import { HelperButton } from '@/features/game/helpers';
+import { RowGlow, StampPop } from '@/features/game/StampPop';
 import { AdBadge, AdBreak, BigButton, HELPER_ART, Sheet, SheetTitle } from '@/features/game/ui';
 import { useWallet, type HelperId } from '@/features/game/wallet';
 import type { GamePlayProps } from '@/features/games/types';
@@ -13,13 +16,17 @@ import { buzz, play } from '@/features/sound';
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
 import { Board, boardPad, layoutTubes, WINDOW, type PourAnim } from './Board';
-import { CAP, mix, type FuelLevel, type Pour } from './levels';
-import { canPour, freePours, fullColours, isFull, isSolved, pour, pourAmount, runCount, solveFrom, type Tubes } from './model';
+import { CAP, type FuelLevel, type Pour } from './levels';
+import { FUEL_TIPS, fuelTipsOf } from './tips';
+import { NewThingBanner, useNewThings } from '@/features/games/NewThing';
+import { canPour, freePours, fullColours, hiddenAfter, isFrozen, isFull, isSolved, maskTubes, pour, pourAmount, runCount, solveFrom, topOf, type Tubes } from './model';
+import { useTimers } from '@/features/game/timers';
 
 /** Fuel Up's helpers (Yazan 2026-12-02). */
 export const FUEL_HELPERS: HelperId[] = ['reveal', 'undo', 'extra'];
 /** one pour on screen */
-const POUR_MS = 950;
+/** screenshot builds: ?pour=8 plays pours 8 times slower (to see one) */
+const POUR_MS = 950 * (process.env.EXPO_PUBLIC_SHOTS === '1' && typeof location !== 'undefined' ? Number(new URLSearchParams(location.search).get('pour')) || 1 : 1);
 
 export type FuelPlayProps = GamePlayProps<FuelLevel> & {
   hideHelpers?: boolean;
@@ -44,6 +51,7 @@ type Done = { before: Tubes; mine: boolean; charged: boolean; path: number };
  * costs a heart (also the one that finishes the board). Helpers and the teammate's pours are not counted.
  */
 export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOutOfHearts, locked, boardFx, onSolved, onBusy, onAction, assistTick, hideHelpers, guide, onBlocked, onTubes, freeMoves }: FuelPlayProps) {
+  const timers = useTimers([level]);
   const { t, heavyFont, isRTL, lang } = useI18n();
   const cheers = useCheer('fuel');
   const { wallet, spendHelper, addHelper } = useWallet();
@@ -69,10 +77,19 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
   const heartsRef = useRef(hearts);
   heartsRef.current = hearts;
   const pending = useRef<{ mine: boolean; charged: boolean } | null>(null);
+  // Free play's new things (Yazan 2026-12-13): hidden lower layers, a frozen capsule until any capsule is full
+  const frozen = level.frozen ?? -1;
+  const freshHidden = (ts: Tubes) => ts.map((tb) => tb.length - (topOf(tb)?.k ?? 0));
+  const [hidden, setHidden] = useState<number[] | null>(() => (level.hidden ? freshHidden(level.tubes) : null));
+  const hiddenRef = useRef(hidden);
+  hiddenRef.current = hidden;
   const shown = anim ? anim.after : tubes;
   const doneColours = fullColours(shown);
   const solved = solvedRef.current;
 
+  // first-time tips for the new things (hidden fuel, the frozen rocket)
+  const tips = useNewThings('fuel', !!guide);
+  useEffect(() => { const id = setTimeout(() => tips.show(fuelTipsOf(level)), 500); return () => clearTimeout(id); }, [level]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { onBusy?.(!!sheet); }, [sheet]); // eslint-disable-line react-hooks/exhaustive-deps
   // screenshot builds only: lets the shot script play the board
   if (process.env.EXPO_PUBLIC_SHOTS === '1') (globalThis as { __nrFuel?: unknown }).__nrFuel = { level, tubes: () => tubesRef.current, tap: (i: number) => tap(i), pour: (a: number, b: number) => startPour(a, b, { mine: true }), stuck: () => setSheet({ kind: 'stuck' }) };
@@ -80,7 +97,7 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
   const showToast = (text: string, ms = 1600) => {
     const id = Date.now();
     setToast({ id, text });
-    setTimeout(() => setToast((tt) => (tt && tt.id === id ? null : tt)), ms);
+    timers.after(() => setToast((tt) => (tt && tt.id === id ? null : tt)), ms);
   };
 
   /**
@@ -89,15 +106,23 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
    */
   const commit = (next: Tubes) => {
     const was = runCount(tubesRef.current);
+    // the frozen rocket thaws the first time any capsule is full (Yazan 2026-12-14 sounds)
+    if (isFrozen(tubesRef.current, frozen, frozen) && !isFrozen(next, frozen, frozen)) play('iceMelt');
     tubesRef.current = next;
     setTubes(next);
+    if (hiddenRef.current) {
+      const h = hiddenAfter(next, hiddenRef.current);
+      if (h.some((x, i) => x < (hiddenRef.current?.[i] ?? 0))) play('fuelReveal');
+      hiddenRef.current = h;
+      setHidden(h);
+    }
     onTubes?.(next);
     const now = runCount(next);
     for (let i = now; i < was; i++) onAction?.({ kind: 'place' });
     for (let i = was; i < now; i++) onAction?.({ kind: 'unplace' });
     if (isSolved(next) && !solvedRef.current) {
       solvedRef.current = true;
-      play('win');
+      play('levelDone');
       buzz('success');
       if (!freeMoves && moves.current.extra === 0) showToast(t('slPerfect'), 1400);
       onSolved({ mistakes: moves.current.extra });
@@ -107,7 +132,7 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
   /** Starts a pour (the board shows it, then it lands). */
   const startPour = (a: number, b: number, who: { mine: boolean }) => {
     const ts = tubesRef.current;
-    const m = pourAmount(ts, a, b);
+    const m = pourAmount(ts, a, b, frozen);
     if (!m || animRef.current || solvedRef.current) return false;
     // the made solution: still on it?
     const step = solRef.current[onPath.current];
@@ -138,8 +163,11 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
     if (!an) return;
     animRef.current = null;
     setAnim(null);
+    const q = queued.current;
+    queued.current = null;
+    if (q !== null) timers.after(() => tapRef.current(q), 50); // after the new board has drawn (tap reads its state)
     const fills = isFull(an.after[an.b]) && !isFull(an.before[an.b]);
-    if (fills) { play('pour'); buzz('medium'); cheers.good(); }
+    if (fills) { play('pour'); play('lineDone', 0.6); buzz('medium'); cheers.good(); }
     commit(an.after);
     const pend = pending.current;
     pending.current = null;
@@ -151,18 +179,25 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
       if (heartsRef.current <= 0) { onOutOfHearts(); return; }
     }
     // no pour left and not solved: never leave the player frozen (Undo one pour or start over)
-    if (!solvedRef.current && !canPour(tubesRef.current) && !guide) setSheet({ kind: 'stuck' });
+    if (!solvedRef.current && !canPour(tubesRef.current, frozen) && !guide) setSheet({ kind: 'stuck' });
   };
 
   // a heart back (ad) on a board with no pour left: offer Undo / Restart then
   useEffect(() => {
-    if (hearts > 0 && !sheet && !animRef.current && !solvedRef.current && !guide && !canPour(tubesRef.current)) setSheet({ kind: 'stuck' });
+    if (hearts > 0 && !sheet && !animRef.current && !solvedRef.current && !guide && !canPour(tubesRef.current, frozen)) setSheet({ kind: 'stuck' });
   }, [hearts]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------- tapping ----------
+  // a tap made while a pour is still running is kept (only the last one) and played when the pour ends, instead of being
+  // lost (Yazan 2026-12-13: some taps needed a second tap)
+  const queued = useRef<number | null>(null);
+  const tapRef = useRef<(i: number) => void>(() => {});
   const tap = (i: number) => {
+    if (animRef.current && !locked && !sheet && !solvedRef.current) { queued.current = i; return; }
     if (locked || sheet || solvedRef.current || animRef.current) return;
     const ts = tubesRef.current;
+    // the frozen capsule says no until a capsule is full
+    if (isFrozen(ts, i, frozen)) { setShake({ i, at: Date.now() }); buzz('light'); play('woodKnock'); showToast(t('fuFrozen'), 1800); return; }
     if (selected === null) {
       if (!ts[i].length || isFull(ts[i])) { buzz('light'); return; }
       if (guide?.pour && guide.pour[0] !== i) { onBlocked?.(); return; }
@@ -174,7 +209,7 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
     }
     if (selected === i) { setSelected(null); return; }
     if (guide?.pour && guide.pour[1] !== i) { onBlocked?.(); return; }
-    if (!pourAmount(ts, selected, i)) {
+    if (!pourAmount(ts, selected, i, frozen)) {
       // no: the capsule shakes; tapping another fuelled capsule picks that one instead
       setShake({ i, at: Date.now() });
       buzz('light');
@@ -184,7 +219,9 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
     if (startPour(selected, i, { mine: true })) onAction?.({ kind: 'slide' });
   };
   // a rival effect (or anything that locks the board): the picked capsule goes back down
+  tapRef.current = tap;
   useEffect(() => { if (locked || sheet) setSelected(null); }, [locked, sheet]);
+  useEffect(() => { if (locked || sheet) queued.current = null; }, [locked, sheet]);
 
   // ---------- helpers ----------
   /** The next good pour from here: the made solution while you follow it, else a quick search. */
@@ -192,9 +229,9 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
     const ts = tubesRef.current;
     if (onPath.current >= 0) {
       const st = solRef.current[onPath.current];
-      if (st && pourAmount(ts, st[0], st[1])) return st;
+      if (st && pourAmount(ts, st[0], st[1], frozen)) return st;
     }
-    const path = solveFrom(ts, n);
+    const path = solveFrom(ts, n, 60000, frozen);
     return path && path.length ? path[0] : null;
   };
   /** Runs a helper; false when it has nothing to do (then it is not used up). */
@@ -242,6 +279,7 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
     history.current = history.current.map((d) => ({ ...d, before: [...d.before, []] }));
     tubesRef.current = next;
     setTubes(next);
+    if (hiddenRef.current) { const h = [...hiddenRef.current, 0]; hiddenRef.current = h; setHidden(h); }
     return true;
   };
 
@@ -279,10 +317,12 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
         at += len;
         return out;
       });
-      if (!canPour(next) || isSolved(next)) continue;
-      const way = solveFrom(next, n, 30000);
+      if (!canPour(next, frozen) || isSolved(next)) continue;
+      const way = solveFrom(next, n, 30000, frozen);
       if (!way) continue;
       history.current = [];
+      // mixed again: what was seen is new, only the tops show
+      if (hiddenRef.current) { const h = freshHidden(next); hiddenRef.current = h; setHidden(h); }
       solRef.current = way;
       onPath.current = 0;
       play('helper');
@@ -351,16 +391,19 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
   return (
     <>
       {/* face row: a face lights up (in its colour) when its colour fills a capsule */}
-      <View style={{ position: 'absolute', top: y0, left: (W - rowW) / 2, width: rowW, height: rowH, borderRadius: rowH / 2, backgroundColor: C.cream, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'center', gap: 5 * k, boxShadow: `0px ${3 * k}px ${10 * k}px ${C.shadow}` }}>
+      <View style={{ position: 'absolute', top: y0, left: (W - rowW) / 2, width: rowW, height: rowH, borderRadius: rowH / 2, backgroundColor: C.cream, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'center', gap: 5 * k, boxShadow: `0px ${3 * k}px 0px ${C.shadow}` }}>
         {level.faces.map((f, j) =>
           doneColours.includes(j) && !anim ? (
-            <Animated.View key={`f${j}`} entering={ZoomIn.springify().damping(10)} style={{ width: slot, height: slot, borderRadius: slot, backgroundColor: mix(level.colors[j], 0.55), alignItems: 'center', justifyContent: 'center', boxShadow: `0px 0px 0px ${2 * k}px #FFFFFF, 0px 0px ${8 * k}px ${level.colors[j]}` }}>
-              <Image source={FACES[f]} style={{ width: slot * 0.92, height: slot * 0.92 }} contentFit="contain" transition={0} />
-            </Animated.View>
+            <StampPop key={`f${j}`} size={slot} delay={250} sparks={4} ring>
+              <View style={{ width: slot, height: slot, borderRadius: slot, backgroundColor: level.colors[j], alignItems: 'center', justifyContent: 'center', boxShadow: `0px 0px 0px ${2 * k}px #FFFFFF, 0px 0px ${8 * k}px ${level.colors[j]}` }}>
+                <Image source={FACES[f]} style={{ width: slot * 0.92, height: slot * 0.92 }} contentFit="contain" transition={0} />
+              </View>
+            </StampPop>
           ) : (
             <View key={`d${j}`} style={{ width: slot * 0.82, height: slot * 0.82, marginHorizontal: slot * 0.09, borderRadius: slot, backgroundColor: '#E8D3B6' }} />
           ),
         )}
+        {level.faces.length && doneColours.length >= level.faces.length && !anim ? <RowGlow key={`g${level.number}`} radius={rowH / 2} delay={500} /> : null}
       </View>
 
       {/* board */}
@@ -370,9 +413,11 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
             k={k}
             size={boardSize}
             level={level}
-            tubes={tubes}
+            tubes={maskTubes(tubes, hidden, n)}
             selected={selected}
-            anim={anim}
+            anim={anim && hidden ? { ...anim, before: maskTubes(anim.before, hidden, n), after: maskTubes(anim.after, hiddenAfter(anim.after, hidden), n) } : anim}
+            mystery={hidden ? n : -1}
+            frozen={isFrozen(tubes, frozen, frozen) ? frozen : -1}
             onAnimEnd={onAnimEnd}
             glow={glowTubes}
             shake={shake}
@@ -380,9 +425,9 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
             onTap={tap}
           />
         </BoardFx>
-        <CheerPop cheer={cheers.cheer} k={k} top={boardSize * 0.4} />
+        <CheerPop cheers={cheers} k={k} top={boardSize * 0.4} />
         {toast ? (
-          <Animated.View key={toast.id} entering={FadeIn.duration(150)} exiting={FadeOut.duration(200)} pointerEvents="none" style={{ position: 'absolute', zIndex: 8, bottom: boardSize - 10 * k, alignSelf: 'center', maxWidth: boardSize - 16 * k, backgroundColor: C.brownMid, borderRadius: 14 * k, paddingHorizontal: 14 * k, paddingVertical: 5 * k }}>
+          <Animated.View key={toast.id} entering={appear()} exiting={disappear()} pointerEvents="none" style={{ position: 'absolute', zIndex: 8, bottom: boardSize - 10 * k, alignSelf: 'center', maxWidth: boardSize - 16 * k, backgroundColor: C.brownMid, borderRadius: 14 * k, paddingHorizontal: 14 * k, paddingVertical: 5 * k }}>
             <Text numberOfLines={2} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: C.cream, textAlign: 'center' }}>{toast.text}</Text>
           </Animated.View>
         ) : null}
@@ -423,6 +468,7 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
         </Sheet>
       ) : null}
       {sheet?.kind === 'ad' ? <AdBreak k={k} onDone={(ok) => (ok ? sheet.then() : setSheet(null))} /> : null}
+      <NewThingBanner k={k} tips={tips} things={FUEL_TIPS} />
     </>
   );
 }

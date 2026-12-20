@@ -29,5 +29,7 @@ export const STAR_LINKS: GameDef<StarLevel> = {
   Tutorial: StarTutorial,
   doneKey: 'linksDone',
   CardArt: StarCardArt,
+  cardArt: require('../../../assets/images/cards/star-links.webp'),
   cardBg: require('../../../assets/images/star-links-card.webp'),
+  cardTint: '#ECAC83',
 };

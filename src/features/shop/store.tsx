@@ -29,7 +29,7 @@ const NONE: Owned = { ids: [], unlimited: false };
 export function ShopProvider({ children }: { children: ReactNode }) {
   const [owned, setOwned] = useState<Owned>(NONE);
   const [prices, setPrices] = useState<Record<string, string>>({});
-  const { ready, unlockChar, unlockLook } = usePlayer();
+  const { ready, player, unlockChar, unlockLook } = usePlayer();
   const got = useRef(false);
   // admin test switch: shows the Unlimited Sparks view on this phone without a purchase (nothing is bought)
   const [adminUnlimited, setAdminUnlimited] = useState(!!adminFlags().unlimited);
@@ -55,7 +55,14 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     }
   }, [owned, ready]); // eslint-disable-line react-hooks/exhaustive-deps
   const price = useCallback((p: Product) => prices[p.id] ?? p.fallback, [prices]);
-  const has = useCallback((p: Product) => (p.kind === 'sub' ? owned.unlimited || adminUnlimited : owned.ids.includes(p.id)), [owned, adminUnlimited]);
+  // owned = bought, or already the player's any other way (admin page, a restored save), so the Shop never offers
+  // what the player already has (Yazan 2026-12-06)
+  const has = useCallback((p: Product) => {
+    if (p.kind === 'sub') return owned.unlimited || adminUnlimited;
+    if (owned.ids.includes(p.id)) return true;
+    if (p.kind === 'char') return player.owned.includes(p.char);
+    return !!player.chars[p.char]?.looks?.includes(p.look);
+  }, [owned, adminUnlimited, player]);
   const buy = useCallback((p: Product) => storeBuy(p.id, p.kind === 'sub'), []);
   const restore = useCallback(async () => { const o = await storeRestore(); if (o) take(o); return o; }, [take]);
   const value = useMemo(() => ({ owned, unlimited: owned.unlimited || adminUnlimited, price, has, buy, restore, live: billingLive }), [owned, adminUnlimited, price, has, buy, restore]);

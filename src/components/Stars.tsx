@@ -1,17 +1,25 @@
-import { View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import { Image } from 'expo-image';
+import { useI18n } from '@/i18n';
 
-const STAR = 'M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.3 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8z';
+/**
+ * Power stars (filled up to `n` of 5). Dec 20 (Characters page: 5 vector stars per character = 75 native drawing
+ * views, each built and drawn on its own): the row is now ONE ready-made picture per star count, same shapes and
+ * colours (assets/images/ui/stars-N.png, made from the old star path), so a row costs one image view.
+ */
+const ROWS = [
+  require('../../assets/images/ui/stars-0.png'),
+  require('../../assets/images/ui/stars-1.png'),
+  require('../../assets/images/ui/stars-2.png'),
+  require('../../assets/images/ui/stars-3.png'),
+  require('../../assets/images/ui/stars-4.png'),
+  require('../../assets/images/ui/stars-5.png'),
+];
+// the picture: 5 stars of 96 px with 9 px gaps (516 x 96)
+const RATIO = 516 / 96;
 
-/** Power stars (filled up to `n` of 5). */
 export function Stars({ n, size, k }: { n: number; size: number; k: number }) {
-  return (
-    <View style={{ flexDirection: 'row', gap: 1 * k }} accessibilityLabel={`${n} / 5`}>
-      {[1, 2, 3, 4, 5].map((i) => (
-        <Svg key={i} width={size * k} height={size * k} viewBox="0 0 24 24">
-          <Path d={STAR} fill={i <= n ? '#F2B53A' : '#E2CDB0'} stroke={i <= n ? '#B88B26' : 'none'} strokeWidth={1.2} strokeLinejoin="round" />
-        </Svg>
-      ))}
-    </View>
-  );
+  const h = size * k;
+  // in Arabic the stars fill from the right, like the bars (the phone no longer flips anything by itself)
+  const { isRTL } = useI18n();
+  return <Image source={ROWS[Math.max(0, Math.min(5, Math.round(n)))]} style={{ width: h * RATIO, height: h, transform: isRTL ? [{ scaleX: -1 }] : undefined }} contentFit="contain" transition={0} accessibilityLabel={`${n} / 5`} />;
 }

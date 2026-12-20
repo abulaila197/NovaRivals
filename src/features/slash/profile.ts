@@ -1,7 +1,7 @@
 import type { BoardProfile, Step } from '@/features/games/types';
 import type { SlashLevel } from './levels';
 import { Script, type Throw } from './script';
-import { AVG, comboBonus, CORE_MS, FIRE_S, PTS, SWARM_COUNT, SWARM_S } from './tune';
+import { AVG, comboBonus, CORE_MS, CRIT, FIRE_S, FRENZY_COUNT, FRENZY_S, PTS, RUSH_X, SWARM_COUNT, SWARM_S } from './tune';
 
 /**
  * Meteor Slash's adapter for the rival system (Yazan 2026-12-02: its own formula). A board's steps are its target
@@ -13,16 +13,16 @@ import { AVG, comboBonus, CORE_MS, FIRE_S, PTS, SWARM_COUNT, SWARM_S } from './t
  */
 type Gain = { t: number; pts: number };
 
-function play(lv: SlashLevel, perfect: boolean): Gain[] {
-  const sc = new Script(lv.seed, lv.free ? { kind: 'free' } : { kind: 'match', n: lv.n });
-  // enough meteors for the slowest run: grows until the target is reached
+function play(lv: SlashLevel, perfect: boolean, until?: number): Gain[] {
+  const sc = new Script(lv.seed, lv.free ? { kind: 'free' } : { kind: 'match', n: lv.n, secs: lv.secs });
+  // enough meteors for the slowest run: grows until the target is reached (or only up to `until` seconds)
   const gains: Gain[] = [];
-  let horizon = 60;
+  let horizon = until ?? 60;
   let got = 0;
   let done = 0;
   let fireUntil = -1;
   let fireP = 0;
-  while (got < lv.target * 1.05 && horizon < 1200) {
+  for (let pass = 0; until !== undefined ? pass < 1 : got < lv.target * 1.05 && horizon < 1200; pass++) {
     const list = sc.upTo(horizon);
     for (; done < list.length && list[done].t <= horizon; done++) {
       const m: Throw = list[done];
@@ -32,12 +32,13 @@ function play(lv: SlashLevel, perfect: boolean): Gain[] {
       const x2 = at < fireUntil ? 1 + fireP : 1;
       let pts = 0;
       switch (m.kind) {
-        case 'rock': case 'mini': pts = hit * PTS.rock; break;
+        case 'rock': case 'mini': pts = hit * (PTS.rock + (perfect ? 1 : AVG.crit) * CRIT.p * CRIT.pts); break;
         case 'gold': pts = hit * PTS.gold; break;
         case 'twin': pts = hit * (PTS.twin + 2 * PTS.mini * (perfect ? 1 : AVG.hit(D))); break;
         case 'iron': pts = (perfect ? 1 : AVG.iron) * PTS.iron; break;
         case 'ice': pts = hit; break;
         case 'fire': pts = hit; fireUntil = at + FIRE_S; fireP = hit; break;
+        case 'frenzy': pts = hit; for (let i = 0; i < FRENZY_COUNT; i++) gains.push({ t: at + 0.7 + (i * FRENZY_S) / FRENZY_COUNT, pts: hit * (perfect ? 1 : AVG.frenzy) }); break;
         case 'swarm': pts = hit; for (let i = 0; i < SWARM_COUNT; i++) gains.push({ t: at + 0.6 + (i * SWARM_S) / SWARM_COUNT, pts: hit * (perfect ? 1 : AVG.swarm) }); break;
         case 'core': { const hits = perfect ? 16 : AVG.coreHits; for (let i = 0; i < hits; i++) gains.push({ t: at + (i * CORE_MS) / 1000 / hits, pts: x2 }); pts = PTS.coreBurst; gains.push({ t: at + CORE_MS / 1000, pts: pts * x2 }); pts = 0; break; }
         default: pts = 0;
@@ -56,7 +57,9 @@ function play(lv: SlashLevel, perfect: boolean): Gain[] {
     waves.set(m.wave, w);
   }
   for (const w of waves.values()) gains.push({ t: w.t + (perfect ? 0.5 : AVG.cutAfter + 0.3), pts: (perfect ? 1 : AVG.combo(w.D)) * comboBonus(w.n) });
-  return gains.sort((a, b) => a.t - b.t);
+  // the final rush doubles every point
+  for (const g of gains) if (g.t >= sc.rushFrom) g.pts *= RUSH_X;
+  return gains.sort((a, b) => a.t - b.t).filter((g) => until === undefined || g.t <= until);
 }
 
 /** when each point of the target is reached */
@@ -77,9 +80,15 @@ function pointTimes(gains: Gain[], target: number) {
   return out;
 }
 
+/** An average player's points on a timed board (its seed and level) after `secs` seconds: a match round's target. */
+export function avgPointsAt(seed: number, n: number, secs: number) {
+  const gains = play({ number: n, n, faces: [], seed, target: 1, secs }, false, secs);
+  return Math.max(10, Math.round(gains.reduce((a, g) => a + g.pts, 0)));
+}
+
 const cache = new Map<string, BoardProfile>();
 export function slashProfile(lv: SlashLevel): BoardProfile {
-  const id = `${lv.seed}.${lv.n}.${lv.target}.${lv.free ? 1 : 0}`;
+  const id = `${lv.seed}.${lv.n}.${lv.target}.${lv.free ? 1 : 0}.${lv.secs ?? 0}`;
   const hit = cache.get(id);
   if (hit) return hit;
   const avg = pointTimes(play(lv, false), lv.target);

@@ -1,5 +1,8 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
+import { Image } from 'expo-image';
+// the bolt as a ready-made picture (Dec 20: every page's top bar had one more vector view)
+const BOLT = require('../../assets/images/ui/bolt.png');
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
 import { F } from '@/theme/fonts';
@@ -32,15 +35,13 @@ export function SparksPill({ k }: { k: number }) {
           paddingVertical: 3 * k,
           paddingLeft: (isRTL ? 14 : 5) * k,
           paddingRight: (isRTL ? 5 : 14) * k,
-          boxShadow: `0px ${2 * k}px ${8 * k}px ${C.shadow}`,
+          boxShadow: `0px ${2 * k}px 0px ${C.shadow}`,
           transform: [{ scale: pressed ? 0.96 : 1 }],
         },
       ]}
     >
       <View style={[s.bolt, { width: 30 * k, height: 30 * k, borderRadius: 15 * k }]}>
-        <Svg width={16 * k} height={18 * k} viewBox="0 0 16 18">
-          <Path d="M9 0 1 10h6l-1 8 9-11H9z" fill={C.spark} />
-        </Svg>
+        <Image source={BOLT} style={{ width: 16 * k, height: 18 * k }} contentFit="contain" transition={0} />
       </View>
       {/* numbers always read left to right */}
       {unlimited ? (

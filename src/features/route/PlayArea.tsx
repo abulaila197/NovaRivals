@@ -1,7 +1,11 @@
+import { FACES } from '@/features/characters/faces';
 import { Image } from 'expo-image';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Text, View } from 'react-native';
-import Animated, { Easing, FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withRepeat, withTiming, ZoomIn } from 'react-native-reanimated';
+import { View } from 'react-native';
+import { Text } from '@/components/AppText';
+import { HolyHalf } from '@/features/rivals/stays';
+import { appear, disappear } from '@/theme/motion';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { CHAR_BY_ID } from '@/features/characters/data';
 import { HelperButton } from '@/features/game/helpers';
@@ -12,13 +16,16 @@ import type { GamePlayProps } from '@/features/games/types';
 import { BoardFx, type EffectId } from '@/features/rivals/effects';
 import { buzz, play } from '@/features/sound';
 import { CHAR_COLOR, lighten } from '@/features/star/levels';
+import { NewThingBanner, useNewThings } from '@/features/games/NewThing';
 import { useI18n } from '@/i18n';
 import type { StringKey } from '@/i18n/strings';
 import { C } from '@/theme/colors';
+import { ROUTE_TIPS, routeTipsOf } from "./tips";
 import { Board, boardPad, type BoardMarks } from './Board';
 import { goodPrefix, HEX_STAY, startHex, WIND_MS, type Hex } from './hex';
 import type { RouteLevel } from './levels';
 import { canStep, dirOf, isDone, nb, reachedOf, rng } from './model';
+import { useTimers } from '@/features/game/timers';
 
 /** Crew Route's helpers (Yazan 2026-12-03): Reveal (draws the next leg), Fix (back to the last right character), Scan. */
 export const ROUTE_HELPERS: HelperId[] = ['reveal', 'fix', 'scan'];
@@ -47,6 +54,7 @@ type SheetT = null | { kind: 'helperAd'; h: HelperId } | { kind: 'ad'; then: () 
  */
 export function RoutePlayArea(props: RoutePlayProps) {
   const { k, W, top, height, level, setHearts, onOutOfHearts, locked, boardFx, onSolved, onBusy, onAction, assistTick, hideHelpers, guide, onBlocked, freeMoves, onLine } = props;
+  const timers = useTimers([level]);
   const { t, heavyFont, isRTL, lang } = useI18n();
   const { wallet, spendHelper, addHelper } = useWallet();
   const { route, rules, faces } = level;
@@ -79,14 +87,17 @@ export function RoutePlayArea(props: RoutePlayProps) {
   const now = () => Date.now();
   const active = (id?: EffectId) => { const h = hexRef.current; return !!h && h.until > now() && (!id || h.id === id); };
 
+  // new-thing tips (games/NewThing.tsx): each new tile explained once, the first board it is on
+  const tips = useNewThings('route', !!guide);
+  useEffect(() => { const id = setTimeout(() => tips.show(routeTipsOf(rules)), 500); return () => clearTimeout(id); }, [level]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { onBusy?.(!!sheet); }, [sheet]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const showToast = (text: string, ms = 1500) => {
     const id = Date.now() + Math.random();
     setToast({ id, text });
-    setTimeout(() => setToast((x) => (x && x.id === id ? null : x)), ms);
+    timers.after(() => setToast((x) => (x && x.id === id ? null : x)), ms);
   };
-  const flashCells = (cells: number[]) => { setFlash(cells); setTimeout(() => setFlash((f) => (f === cells ? [] : f)), FLASH_MS); };
+  const flashCells = (cells: number[]) => { setFlash(cells); timers.after(() => setFlash((f) => (f === cells ? [] : f)), FLASH_MS); };
 
   /** every change of the line goes through here: characters reached are counted, the win checked */
   const commit = (next: number[]) => {
@@ -103,12 +114,12 @@ export function RoutePlayArea(props: RoutePlayProps) {
     if (isDone(rules, next)) {
       solvedRef.current = true;
       dragging.current = false;
-      play('win');
+      play('levelDone');
       buzz('success');
       setHex(null);
       setWave(Date.now());
       if (!freeMoves && mistakes.current === 0) showToast(t('slPerfect'), 1400);
-      setTimeout(() => onSolved({ mistakes: mistakes.current }), 900);
+      timers.after(() => onSolved({ mistakes: mistakes.current }), 900);
     }
   };
 
@@ -125,6 +136,9 @@ export function RoutePlayArea(props: RoutePlayProps) {
   };
 
   // ---------- drawing ----------
+  // a wall's knock, once per touch (a drag along a wall asks many times)
+  const knockAt = useRef(0);
+  const knock = () => { const now = Date.now(); if (now - knockAt.current > 400) play('woodKnock'); knockAt.current = now; };
   const blocked = (cell: number, key?: StringKey) => {
     setShake({ cell, at: Date.now() });
     buzz('light');
@@ -184,7 +198,7 @@ export function RoutePlayArea(props: RoutePlayProps) {
     }
     const h = active() ? hexRef.current! : null;
     const d = dirOf(n, head, b);
-    if (rules.wall[head * 4 + d]) { blocked(b, 'rtWall'); return false; }
+    if (rules.wall[head * 4 + d]) { knock(); blocked(b, 'rtWall'); return false; }
     if (!canStep(rules, head, b)) { blocked(b, 'rtOneway'); return false; }
     if (h?.tape?.some(([c, s]) => (c === head && s === d) || (c === b && nb(n, b, s) === head))) { blocked(b, 'rtTape'); return false; }
     if (h?.row !== undefined && h.id === 'groundPound' && Math.floor(b / n) === h.row) { blocked(b, 'rtRow'); return false; }
@@ -278,7 +292,7 @@ export function RoutePlayArea(props: RoutePlayProps) {
     if (!fresh.length) return;
     trapped.forEach((c) => paidTrap.current.add(c));
     setScan(trapped);
-    setTimeout(() => setScan((x) => (x.length && x.every((c) => trapped.includes(c)) ? [] : x)), SCAN_MS);
+    timers.after(() => setScan((x) => (x.length && x.every((c) => trapped.includes(c)) ? [] : x)), SCAN_MS);
     setShake({ cell: fresh[0], at: Date.now() });
     showToast(t('rtTrapped'), 1500);
     cheers.bad();
@@ -349,7 +363,7 @@ export function RoutePlayArea(props: RoutePlayProps) {
     if (!all.length) { showToast(t('rtScanNone')); return false; }
     play('helper');
     setScan(all);
-    setTimeout(() => setScan([]), SCAN_MS);
+    timers.after(() => setScan([]), SCAN_MS);
     return true;
   };
   const pressHelper = (h: HelperId) => {
@@ -456,7 +470,7 @@ export function RoutePlayArea(props: RoutePlayProps) {
   return (
     <>
       {/* face row: the order to visit; reached = colour, the next one = gold ring, Bibo's fog hides it */}
-      <View style={{ position: 'absolute', top: y0, left: (W - rowW) / 2, width: rowW, height: rowH, borderRadius: rowH / 2, backgroundColor: C.cream, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'center', boxShadow: `0px ${3 * k}px ${10 * k}px ${C.shadow}` }}>
+      <View style={{ position: 'absolute', top: y0, left: (W - rowW) / 2, width: rowW, height: rowH, borderRadius: rowH / 2, backgroundColor: C.cream, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'center', boxShadow: `0px ${3 * k}px 0px ${C.shadow}` }}>
         {faces.map((f, j) => (
           <View key={`r${j}`} style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center' }}>
             {j && arrowW ? (
@@ -469,8 +483,8 @@ export function RoutePlayArea(props: RoutePlayProps) {
                 <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: slot * 0.5, lineHeight: slot * 0.62, color: '#B9A07F' }}>?</Text>
               </View>
             ) : j < reached ? (
-              <Animated.View entering={ZoomIn.springify().damping(10)} style={{ width: slot, height: slot, marginHorizontal: 1.5 * k, borderRadius: slot, backgroundColor: lighten(CHAR_COLOR[f], 0.55), alignItems: 'center', justifyContent: 'center' }}>
-                <Image source={CHAR_BY_ID[f].stamp} style={{ width: slot * 0.96, height: slot * 0.96 }} contentFit="contain" transition={0} />
+              <Animated.View entering={appear()} style={{ width: slot, height: slot, marginHorizontal: 1.5 * k, borderRadius: slot, backgroundColor: CHAR_COLOR[f], alignItems: 'center', justifyContent: 'center' }}>
+                <Image source={FACES[f]} style={{ width: slot * 0.86, height: slot * 0.86 }} contentFit="contain" transition={0} />
               </Animated.View>
             ) : j === reached ? (
               <NextFace k={k} slot={slot} face={f} />
@@ -503,12 +517,12 @@ export function RoutePlayArea(props: RoutePlayProps) {
             onMove={onMove}
             onUp={onUp}
           />
-          {hexOn?.id === 'featherStorm' ? <Feathers k={k} S={boardSize} half={hexOn.half ?? 'top'} /> : null}
+          {hexOn?.id === 'featherStorm' ? <HolyHalf k={k} S={boardSize} half={hexOn.half ?? 'top'} /> : null}
           {hexOn?.id === 'starryNight' || hexOn?.id === 'snowDrift' ? <HexChip k={k} S={boardSize} char={hexOn.id === 'starryNight' ? 'vex' : 'nimbus'} text={t(hexOn.id === 'starryNight' ? 'rtMirrorOn' : 'rtWindOn')} font={heavyFont} isRTL={isRTL} lang={lang} /> : null}
         </BoardFx>
-        <CheerPop cheer={cheers.cheer} k={k} top={boardSize * 0.4} />
+        <CheerPop cheers={cheers} k={k} top={boardSize * 0.4} />
         {toast ? (
-          <Animated.View key={toast.id} entering={FadeIn.duration(150)} exiting={FadeOut.duration(200)} pointerEvents="none" style={{ position: 'absolute', zIndex: 8, top: -10 * k, alignSelf: 'center', maxWidth: boardSize - 16 * k, backgroundColor: C.brownMid, borderRadius: 14 * k, paddingHorizontal: 14 * k, paddingVertical: 5 * k }}>
+          <Animated.View key={toast.id} entering={appear()} exiting={disappear()} pointerEvents="none" style={{ position: 'absolute', zIndex: 8, top: -10 * k, alignSelf: 'center', maxWidth: boardSize - 16 * k, backgroundColor: C.brownMid, borderRadius: 14 * k, paddingHorizontal: 14 * k, paddingVertical: 5 * k }}>
             <Text numberOfLines={2} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: C.cream, textAlign: 'center' }}>{toast.text}</Text>
           </Animated.View>
         ) : null}
@@ -523,6 +537,7 @@ export function RoutePlayArea(props: RoutePlayProps) {
         </View>
       )}
 
+      <NewThingBanner k={k} tips={tips} things={ROUTE_TIPS} />
       {sheet?.kind === 'helperAd' ? (
         <Sheet k={k} onClose={() => setSheet(null)}>
           <SheetTitle k={k}>{t(sheet.h)}</SheetTitle>
@@ -563,26 +578,10 @@ function HexChip({ k, S, char, text, font, isRTL, lang }: { k: number; S: number
   useEffect(() => { p.value = withRepeat(withTiming(1, { duration: 600, easing: Easing.inOut(Easing.sin) }), -1, true); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const st = useAnimatedStyle(() => ({ opacity: 0.8 + p.value * 0.2, transform: [{ translateX: (p.value - 0.5) * 6 * k }] }));
   return (
-    <Animated.View entering={ZoomIn.springify().damping(12)} pointerEvents="none" style={[{ position: 'absolute', bottom: -16 * k, alignSelf: 'center', left: S * 0.12, right: S * 0.12, height: 34 * k, borderRadius: 17 * k, backgroundColor: char === 'vex' ? '#6B4A2A' : '#2E6F9E', flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'center', gap: 6 * k, borderWidth: 2 * k, borderColor: '#FFFFFF' }, st]}>
+    <Animated.View entering={appear()} pointerEvents="none" style={[{ position: 'absolute', bottom: -16 * k, alignSelf: 'center', left: S * 0.12, right: S * 0.12, height: 34 * k, borderRadius: 17 * k, backgroundColor: char === 'vex' ? '#6B4A2A' : '#2E6F9E', flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'center', gap: 6 * k, borderWidth: 2 * k, borderColor: '#FFFFFF' }, st]}>
       <Image source={CHAR_BY_ID[char].stamp} style={{ width: 26 * k, height: 26 * k }} contentFit="contain" />
-      <Text numberOfLines={1} style={{ fontFamily: font, fontSize: 14 * k, lineHeight: (lang === 'ar' ? 24 : 19) * k, color: '#FFFFFF' }}>{text}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: font, fontSize: 14 * k, lineHeight: (lang === 'ar' ? 24 : 19) * k, color: '#FFFFFF' }}>{text}</Text>
     </Animated.View>
   );
 }
 
-/** Halo's feathers that stay: half the board under a soft drift of white feathers */
-function Feathers({ k, S, half }: { k: number; S: number; half: 'top' | 'left' }) {
-  const w = half === 'left' ? S / 2 : S;
-  const h = half === 'top' ? S / 2 : S;
-  const r = rng(7);
-  return (
-    <Animated.View entering={FadeIn.duration(250)} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: w, height: h, borderTopLeftRadius: 22 * k, borderTopRightRadius: half === 'top' ? 22 * k : 0, borderBottomLeftRadius: half === 'left' ? 22 * k : 0, backgroundColor: 'rgba(255,250,244,0.92)', overflow: 'hidden' }}>
-      <Svg width={w} height={h}>
-        {Array.from({ length: 22 }, (_, j) => {
-          const x = r() * w, y = r() * h, s = (10 + r() * 14) * k, a = r() * 360;
-          return <Path key={j} d={`M0 ${-s} C${s * 0.5} ${-s * 0.4} ${s * 0.4} ${s * 0.5} 0 ${s} C${-s * 0.4} ${s * 0.5} ${-s * 0.5} ${-s * 0.4} 0 ${-s}Z`} fill="#F1E6F7" stroke="#D9C7E8" strokeWidth={1.2} transform={`translate(${x} ${y}) rotate(${a})`} />;
-        })}
-      </Svg>
-    </Animated.View>
-  );
-}

@@ -1,8 +1,10 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
+import { appear } from '@/theme/motion';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bulb } from '@/features/fuel/Tutorial';
 import { GameHeader, useTopY } from '@/features/game/GameHeader';
@@ -15,6 +17,7 @@ import { useFrame } from '@/theme/scale';
 import type { CrystalLevel } from './levels';
 import { CrystalPlayArea } from './PlayArea';
 import type { Board } from './rules';
+import { useTimers } from '@/features/game/timers';
 
 const BACKDROP = require('../../../assets/images/backdrop.webp');
 
@@ -37,6 +40,7 @@ const FINISH = STEPS.length - 1;
 
 /** Crystal Rush's How to play: a match, a Rocket made and fired, your power, then the goal. */
 export function CrystalTutorial({ onDone, onBack }: { onDone: () => void; onBack?: () => void }) {
+  const timers = useTimers([]);
   const { k, W, H } = useFrame();
   const insets = useSafeAreaInsets();
   const { t, heavyFont, isRTL, lang } = useI18n();
@@ -54,7 +58,7 @@ export function CrystalTutorial({ onDone, onBack }: { onDone: () => void; onBack
   }, [nudge]);
   const onResult = (_: unknown, b: Board) => {
     if (step === 1) setRocket(b.cells.findIndex((c) => c.p?.sp === 'rh' || c.p?.sp === 'rv'));
-    if (step < FINISH) setTimeout(next, 200);
+    if (step < FINISH) timers.after(next, 200);
   };
   const guide = useMemo(() => {
     if (step >= FINISH) return null;
@@ -79,7 +83,7 @@ export function CrystalTutorial({ onDone, onBack }: { onDone: () => void; onBack
           </RoundButton>
         }
       />
-      <Animated.View key={step} entering={FadeInDown.springify().damping(14)} style={{ position: 'absolute', top: coachTop, left: 18 * k, right: 18 * k, minHeight: 90 * k, backgroundColor: '#FFFFFF', borderRadius: 18 * k, padding: 12 * k, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 * k, boxShadow: `0px ${4 * k}px ${12 * k}px rgba(58,30,16,0.16)` }}>
+      <Animated.View key={step} entering={appear()} style={{ position: 'absolute', top: coachTop, left: 18 * k, right: 18 * k, minHeight: 90 * k, backgroundColor: '#FFFFFF', borderRadius: 18 * k, padding: 12 * k, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 * k, boxShadow: `0px ${4 * k}px 0px rgba(58,30,16,0.112)` }}>
         <Bulb k={k} />
         <Text style={{ flex: 1, fontFamily: heavyFont, fontSize: 15.5 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: nudge ? '#C0573F' : C.brownDark, textAlign: isRTL ? 'right' : 'left' }}>{t(nudge ? 'crTutNo' : cur.text)}</Text>
       </Animated.View>
@@ -98,7 +102,7 @@ export function CrystalTutorial({ onDone, onBack }: { onDone: () => void; onBack
         guide={guide}
         onBlocked={blocked}
         onResult={onResult}
-        onSolved={() => setTimeout(onDone, 900)}
+        onSolved={() => timers.after(onDone, 900)}
       />
     </View>
   );

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, View } from 'react-native';
+import { LTR } from '@/features/start/ltr';
+import { Text, TextInput } from '@/components/AppText';
 import Svg, { Circle, Rect } from 'react-native-svg';
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
@@ -19,7 +21,7 @@ export function NameSheet({ k, open, initial, onSave, onClose }: { k: number; op
   const name = v.trim();
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: 'rgba(58,30,16,0.45)', alignItems: 'center', justifyContent: 'center', padding: 20 * k }}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: 'rgba(58,30,16,0.45)', alignItems: 'center', justifyContent: 'center', padding: 20 * k, ...LTR }}>
         <View style={{ width: '100%', maxWidth: 360 * k, backgroundColor: C.cream, borderRadius: 24 * k, padding: 20 * k, gap: 14 * k, boxShadow: `0px ${6 * k}px 0px #E2CDB0, 0px ${14 * k}px ${30 * k}px rgba(58,30,16,0.3)` }}>
           <Text style={{ fontFamily: titleFont, fontSize: 22 * k, lineHeight: 30 * k, color: C.brownDark, textAlign: 'center', includeFontPadding: false }}>{t('nameTitle')}</Text>
           <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', gap: 10 * k, alignItems: 'center' }}>

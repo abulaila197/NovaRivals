@@ -1,7 +1,8 @@
 import { Image } from 'expo-image';
 import * as Sharing from 'expo-sharing';
 import { useRef, useState } from 'react';
-import { Platform, Share, Text, View } from 'react-native';
+import { Platform, Share, View } from 'react-native';
+import { Text } from '@/components/AppText';
 import { captureRef } from 'react-native-view-shot';
 import { FACES } from '@/features/characters/faces';
 import { useYou } from '@/features/versus/you';
@@ -24,11 +25,11 @@ export function PhotoCard({ photo, char, name }: { photo: PhotoDef; char: keyof 
         <Image source={LOGO} style={{ width: 74, height: 71 }} contentFit="contain" transition={0} />
       </View>
       <View style={{ position: 'absolute', left: 18, right: 18, bottom: 46, backgroundColor: 'rgba(255,248,236,0.94)', borderRadius: 18, paddingVertical: 8, paddingHorizontal: 12, alignItems: 'center', gap: 2 }}>
-        <Text numberOfLines={1} style={{ fontFamily: titleFont, fontSize: 24, lineHeight: ar ? 40 : 30, color: C.brownDark }}>{photo.name[lang]}</Text>
-        {album ? <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 14, lineHeight: ar ? 24 : 19, color: C.brownSoft }}>{album.name[lang]}</Text> : null}
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: titleFont, fontSize: 24, lineHeight: ar ? 40 : 30, color: C.brownDark }}>{photo.name[lang]}</Text>
+        {album ? <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 14, lineHeight: ar ? 24 : 19, color: C.brownSoft }}>{album.name[lang]}</Text> : null}
         <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8, marginTop: 2 }}>
           <Image source={FACES[char]} style={{ width: 34, height: 34 }} contentFit="contain" transition={0} />
-          <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 16, lineHeight: ar ? 28 : 22, color: C.brownDark }}>{name}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 16, lineHeight: ar ? 28 : 22, color: C.brownDark }}>{name}</Text>
         </View>
       </View>
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 32, backgroundColor: C.brownMid, alignItems: 'center', justifyContent: 'center' }}>

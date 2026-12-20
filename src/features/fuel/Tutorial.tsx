@@ -1,8 +1,10 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import Animated, { Easing, FadeInDown, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
+import { appear } from '@/theme/motion';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { GameHeader, useTopY } from '@/features/game/GameHeader';
@@ -15,6 +17,7 @@ import { C } from '@/theme/colors';
 import { useFrame } from '@/theme/scale';
 import { parseLevel, type FuelLevel, type Pour } from './levels';
 import { FuelPlayArea } from './PlayArea';
+import { useTimers } from '@/features/game/timers';
 
 const BACKDROP = require('../../../assets/images/backdrop.webp');
 
@@ -35,6 +38,7 @@ const FINISH = STEPS.length - 1;
 
 /** Fuel Up's How to play: pick and pour, same colour or empty only, a helper, then finish the board. */
 export function FuelTutorial({ onDone, onBack }: { onDone: () => void; onBack?: () => void }) {
+  const timers = useTimers([]);
   const { k, W, H } = useFrame();
   const insets = useSafeAreaInsets();
   const { t, heavyFont, isRTL, lang } = useI18n();
@@ -52,7 +56,7 @@ export function FuelTutorial({ onDone, onBack }: { onDone: () => void; onBack?: 
   }, [nudge]);
   // a guided pour is done when it lands
   const onTubes = () => {
-    if (cur.wait === 'pour') setTimeout(next, 250);
+    if (cur.wait === 'pour') timers.after(next, 250);
   };
   const guide = cur.wait === 'solved' ? null : { pour: cur.pour, helper: cur.helper };
   const coachTop = topY + 86 * k;
@@ -72,7 +76,7 @@ export function FuelTutorial({ onDone, onBack }: { onDone: () => void; onBack?: 
         }
       />
       {/* coach card: what to do now */}
-      <Animated.View key={step} entering={FadeInDown.springify().damping(14)} style={{ position: 'absolute', top: coachTop, left: 18 * k, right: 18 * k, minHeight: 90 * k, backgroundColor: '#FFFFFF', borderRadius: 18 * k, padding: 12 * k, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 * k, boxShadow: `0px ${4 * k}px ${12 * k}px rgba(58,30,16,0.16)` }}>
+      <Animated.View key={step} entering={appear()} style={{ position: 'absolute', top: coachTop, left: 18 * k, right: 18 * k, minHeight: 90 * k, backgroundColor: '#FFFFFF', borderRadius: 18 * k, padding: 12 * k, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 * k, boxShadow: `0px ${4 * k}px 0px rgba(58,30,16,0.112)` }}>
         <Bulb k={k} />
         <Text style={{ flex: 1, fontFamily: heavyFont, fontSize: 15.5 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: nudge ? '#C0573F' : C.brownDark, textAlign: isRTL ? 'right' : 'left' }}>{t(nudge ? 'fuTutNo' : cur.text)}</Text>
       </Animated.View>
@@ -90,7 +94,7 @@ export function FuelTutorial({ onDone, onBack }: { onDone: () => void; onBack?: 
         guide={guide}
         onBlocked={blocked}
         onTubes={onTubes}
-        onSolved={() => setTimeout(onDone, 900)}
+        onSolved={() => timers.after(onDone, 900)}
         onAction={(a) => { if (cur.wait === 'helper' && a.kind === 'helper') next(); }}
       />
     </View>

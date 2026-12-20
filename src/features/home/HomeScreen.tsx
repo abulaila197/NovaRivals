@@ -1,14 +1,25 @@
+import { LogoRings, LogoSweep } from './LogoSweep';
+import { MODE_ROUTE, openMode } from '@/features/loading/ModeLoading';
 import { Socials } from './Socials';
+import { MenuLayers, openMenu, type MenuName } from '@/features/menu/layers';
+import { CharactersGrid } from '@/features/characters/CharactersGrid';
+import { AlbumsScreen } from '@/features/albums/AlbumsScreen';
+import { AdminScreen } from '@/features/admin/AdminScreen';
+import { ShopScreen } from '@/features/shop/ShopScreen';
+import { QuestsScreen } from '@/features/quests/QuestsScreen';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import Animated, { Easing, FadeInDown, FadeOut, interpolate, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
+import { appear, disappear } from '@/theme/motion';
+import Animated, { Easing, interpolate, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ModeButton } from '@/components/ModeButton';
 import { SettingsButton } from '@/components/SettingsButton';
 import { SparksPill } from '@/components/SparksPill';
+import { LevelBadge, LevelSheet } from '@/features/level/LevelBadge';
 import { LangButton } from '@/components/LangButton';
 import { STAMP_W, StampButton } from '@/components/StampButton';
 import { CHAR_BY_ID } from '@/features/characters/data';
@@ -28,7 +39,6 @@ import { EASE, IntroFx, T, useProgress, useReduceMotion } from './intro';
 
 const BACKDROP = require('../../../assets/images/backdrop.webp');
 const LOGO = require('../../../assets/images/logo-shadow.webp');
-const LOGO_PLAIN = require('../../../assets/images/logo.webp');
 const STAMPS = {
   characters: require('../../../assets/stamps/bibo-shadow.webp'),
   quests: require('../../../assets/stamps/quests-shadow.webp'),
@@ -38,10 +48,10 @@ const STAMPS = {
 
 /** Where each side stamp leads. */
 const OPEN: Partial<Record<keyof typeof STAMPS, () => void>> = {
-  characters: () => router.push('/characters'),
-  albums: () => router.push('/albums'),
-  quests: () => router.push('/quests'),
-  shop: () => router.push('/shop'),
+  characters: () => openMenu('characters', '/characters'),
+  albums: () => openMenu('albums', '/albums'),
+  quests: () => openMenu('quests', '/quests'),
+  shop: () => openMenu('shop', '/shop'),
 };
 
 
@@ -49,6 +59,16 @@ const OPEN: Partial<Record<keyof typeof STAMPS, () => void>> = {
 const LOGO_AR = 806 / 837; // logo with its baked shadow (16 dp padding around a 148 dp logo)
 /** The logo is this much bigger in the middle of the screen during the intro than at its home spot. */
 const INTRO_SCALE = 260 / 148;
+
+/** the menu pages Home keeps built (features/menu/layers): fixed render functions, so a page never redraws because
+ *  a layer opened or closed */
+const PAGES: Record<MenuName, () => ReactNode> = {
+  characters: () => <CharactersGrid />,
+  albums: () => <AlbumsScreen />,
+  shop: () => <ShopScreen />,
+  quests: () => <QuestsScreen />,
+  admin: () => <AdminScreen />,
+};
 
 const MODES: { key: ModeKey; label: StringKey }[] = [
   { key: 'free', label: 'modeFree' },
@@ -64,6 +84,8 @@ const MODES: { key: ModeKey; label: StringKey }[] = [
  * corners and side stamps sit at the edges, logo and hero grow with the height, the mode buttons stay stacked but wider.
  */
 export function HomeScreen() {
+  // a kept menu page fully over Home: Home is hidden under it, so the phone does not draw both
+  const [covered, setCovered] = useState(false);
   const { k, colW, colX, spareH } = useFrame();
   const { t, isRTL, heavyFont, lang } = useI18n();
   const insets = useSafeAreaInsets();
@@ -80,18 +102,19 @@ export function HomeScreen() {
   }, [bootDone, reduce]);
   const slam = useProgress(run, T.slam, T.slamDur, EASE.slam, skip);
   const shake = useProgress(run, T.shake, 320, Easing.linear, skip);
-  const shine = useProgress(run, T.shine, 620, EASE.inOut, skip);
+  const shine = useProgress(run, T.shine, 1100, Easing.linear, skip);
   const glide = useProgress(run, T.glide, T.glideDur, EASE.inOut, skip);
   const uiTop = useProgress(run, T.ui, 420, EASE.out, skip);
   const uiHero = useProgress(run, T.ui + 80, 560, EASE.out, skip);
-  const uiSide = useProgress(run, T.ui + 180, 480, EASE.back, skip);
-  const uiM0 = useProgress(run, T.ui + 240, 460, EASE.back, skip);
-  const uiM1 = useProgress(run, T.ui + 310, 460, EASE.back, skip);
-  const uiM2 = useProgress(run, T.ui + 380, 460, EASE.back, skip);
-  const uiM3 = useProgress(run, T.ui + 450, 460, EASE.back, skip);
+  const uiSide = useProgress(run, T.ui + 180, 480, EASE.out, skip);
+  const uiM0 = useProgress(run, T.ui + 240, 460, EASE.out, skip);
+  const uiM1 = useProgress(run, T.ui + 310, 460, EASE.out, skip);
+  const uiM2 = useProgress(run, T.ui + 380, 460, EASE.out, skip);
+  const uiM3 = useProgress(run, T.ui + 450, 460, EASE.out, skip);
   const uiModes = [uiM0, uiM1, uiM2, uiM3];
   const [done, setDone] = useState(false);
   const [settings, setSettings] = useState(false);
+  const [levelOpen, setLevelOpen] = useState(false);
   useEffect(() => {
     if (skip) setDone(true);
     if (!run) return;
@@ -151,15 +174,11 @@ export function HomeScreen() {
       { translateY: interpolate(shake.value, [0, 0.2, 0.4, 0.6, 0.8, 1], [0, 4, -3, 2, -1, 0]) * k },
     ],
   }));
-  // the shine: a window that sweeps across, holding a white copy of the logo that stays in place
-  const bandW = logoW * 0.3;
-  const shineX = (v: number) => -bandW + v * (logoW + bandW);
-  const bandSt = useAnimatedStyle(() => ({ opacity: shine.value > 0 && shine.value < 1 ? 1 : 0, transform: [{ translateX: shineX(shine.value) }] }));
-  const bandInnerSt = useAnimatedStyle(() => ({ transform: [{ translateX: -shineX(shine.value) }] }));
-  const topSt = useAnimatedStyle(() => ({ opacity: uiTop.value, transform: [{ translateY: (uiTop.value - 1) * 14 * k }] }));
-  const heroSt = useAnimatedStyle(() => ({ opacity: uiHero.value, transform: [{ translateY: (1 - uiHero.value) * 40 * k }, { scale: 0.96 + 0.04 * uiHero.value }] }));
-  const startSideSt = useAnimatedStyle(() => ({ opacity: Math.min(1, uiSide.value), transform: [{ translateX: (uiSide.value - 1) * 30 * k }] }));
-  const endSideSt = useAnimatedStyle(() => ({ opacity: Math.min(1, uiSide.value), transform: [{ translateX: (1 - uiSide.value) * 30 * k }] }));
+  // the logo light (Yazan 2026-12-20): a sweep kept inside the logo + 2 small rings behind it (LogoSweep.tsx)
+  const topSt = useAnimatedStyle(() => ({ opacity: uiTop.value }));
+  const heroSt = useAnimatedStyle(() => ({ opacity: uiHero.value }));
+  const startSideSt = useAnimatedStyle(() => ({ opacity: Math.min(1, uiSide.value) }));
+  const endSideSt = useAnimatedStyle(() => ({ opacity: Math.min(1, uiSide.value) }));
 
   const { waiting } = useAlbums();
   const { claimable } = useQuests();
@@ -177,6 +196,7 @@ export function HomeScreen() {
 
   return (
     <View style={s.root}>
+      <View style={[StyleSheet.absoluteFill, covered ? { opacity: 0 } : null]} pointerEvents={covered ? 'none' : 'box-none'}>
       <Animated.View style={[{ position: 'absolute', top: -8 * k, bottom: -8 * k, left: -8 * k, right: -8 * k }, shakeSt]}>
         <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
       </Animated.View>
@@ -190,21 +210,17 @@ export function HomeScreen() {
         ) : null}
 
         {/* logo */}
-        <Animated.View style={[{ position: 'absolute', top: logoTop, left: (colW - logoW) / 2, width: logoW, height: logoH, zIndex: 20 }, logoSt]}>
+        <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: logoTop, left: (colW - logoW) / 2, width: logoW, height: logoH, zIndex: 20 }, logoSt]}>
+          {done ? null : <LogoRings p={shine} w={logoW} h={logoH} k={k} />}
           <Image source={LOGO} style={{ width: logoW, height: logoH }} contentFit="contain" transition={0} accessibilityLabel="Nova Rivals" />
-          {done ? null : (
-            <Animated.View style={[{ position: 'absolute', top: 0, left: 0, width: bandW, height: logoH, overflow: 'hidden' }, bandSt]}>
-              <Animated.View style={[{ width: logoW, height: logoH, padding: 16 * k }, bandInnerSt]}>
-                <Image source={LOGO_PLAIN} style={{ flex: 1, opacity: 0.5 }} tintColor="#FFFBEF" contentFit="contain" transition={0} />
-              </Animated.View>
-            </Animated.View>
-          )}
+          {done ? null : <LogoSweep p={shine} w={logoW} h={logoH} />}
         </Animated.View>
 
         {/* top row: Sparks + settings */}
         <Animated.View style={[s.topRow, { top: topY, left: 18 * k, right: 18 * k, flexDirection: isRTL ? 'row-reverse' : 'row' }, topSt]}>
           <SparksPill k={k} />
           <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', gap: 10 * k }}>
+            <LevelBadge k={k} onPress={() => setLevelOpen(true)} />
             <LangButton k={k} />
             <SettingsButton k={k} onPress={() => setSettings(true)} />
           </View>
@@ -225,9 +241,9 @@ export function HomeScreen() {
         {/* mode buttons */}
         <View style={[s.modes, { bottom: bottomY, left: (colW - btnW) / 2, width: btnW, gap: 10 * k }]}>
           {lockNote ? (
-            <Animated.View key={lockNote} entering={FadeInDown.duration(180)} exiting={FadeOut.duration(200)} style={{ position: 'absolute', bottom: '100%', left: 0, right: 0, alignItems: 'center', marginBottom: 10 * k }}>
+            <Animated.View key={lockNote} entering={appear()} exiting={disappear()} style={{ position: 'absolute', bottom: '100%', left: 0, right: 0, alignItems: 'center', marginBottom: 10 * k }}>
               <View style={{ backgroundColor: 'rgba(58,30,16,0.88)', borderRadius: 14 * k, paddingHorizontal: 14 * k, paddingVertical: 6 * k }}>
-                <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: (lang === 'ar' ? 24 : 20) * k, color: '#FFF8EC' }}>{t('modesLocked')}</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: (lang === 'ar' ? 24 : 20) * k, color: '#FFF8EC' }}>{t('modesLocked')}</Text>
               </View>
             </Animated.View>
           ) : null}
@@ -235,21 +251,25 @@ export function HomeScreen() {
             const locked = m.key !== 'free' && !modesOpen;
             return (
               <ModeRise key={m.key} p={uiModes[i]} k={k}>
-                <ModeButton k={k} h={52} mode={m.key} label={t(m.label)} locked={locked} onPress={() => { if (locked) { play('wrong'); setLockNote(Date.now()); } else router.push(`/loading/${m.key}`); }} />
+                <ModeButton k={k} h={52} mode={m.key} label={t(m.label)} locked={locked} onPress={() => { if (locked) { play('wrong'); setLockNote(Date.now()); } else openMode(m.key, () => router.push(MODE_ROUTE[m.key] as never)); }} />
               </ModeRise>
             );
           })}
         </View>
         <Socials k={k} bottom={socialsY} />
       </View>
-      {run && !done ? <IntroFx k={k} cx={colX + colW / 2} cy={crossY} run={run} /> : null}
+      {/* mounted under the splash (it warms its drawing there), plays when the intro runs */}
+      {!done ? <IntroFx k={k} cx={colX + colW / 2} cy={crossY} run={run} /> : null}
       {settings ? <SettingsSheet k={k} onClose={() => setSettings(false)} /> : null}
+      {levelOpen ? <LevelSheet k={k} onClose={() => setLevelOpen(false)} /> : null}
+      </View>
+      <MenuLayers pages={PAGES} onCover={setCovered} />
     </View>
   );
 }
 
 function ModeRise({ p, k, children }: { p: SharedValue<number>; k: number; children: ReactNode }) {
-  const st = useAnimatedStyle(() => ({ opacity: Math.min(1, p.value), transform: [{ translateY: (1 - p.value) * 36 * k }] }));
+  const st = useAnimatedStyle(() => ({ opacity: Math.min(1, p.value) }));
   return <Animated.View style={st}>{children}</Animated.View>;
 }
 

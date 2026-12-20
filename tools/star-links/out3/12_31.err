@@ -1,0 +1,7 @@
+12 60s {"grown":48,"fixed":0,"unique":2,"solved":2,"sat":1040,"satMs":58459,"solveMs":913}
+12 120s {"grown":96,"fixed":4,"unique":9,"solved":4,"sat":1962,"satMs":114243,"solveMs":4347}
+12 180s {"grown":158,"fixed":7,"unique":13,"solved":6,"sat":3276,"satMs":172450,"solveMs":5698}
+12 240s {"grown":222,"fixed":9,"unique":16,"solved":6,"sat":4617,"satMs":230622,"solveMs":6690}
+12 300s {"grown":277,"fixed":12,"unique":25,"solved":9,"sat":5663,"satMs":287080,"solveMs":9801}
+12 360s {"grown":321,"fixed":13,"unique":28,"solved":10,"sat":6571,"satMs":345439,"solveMs":10562}
+12 420s {"grown":376,"fixed":17,"unique":33,"solved":12,"sat":7758,"satMs":403735,"solveMs":12072}

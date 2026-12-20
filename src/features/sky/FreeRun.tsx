@@ -1,12 +1,18 @@
+import { GOAL_UNIT, RUN_PER, runXp } from '@/features/level/xp';
+import { useTaughtDone } from '@/features/first/taught';
+import { takeIntroLine } from '@/features/first/introLine';
 import { track } from '@/features/quests/bus';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import Animated, { ZoomIn } from 'react-native-reanimated';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
+import { appear } from '@/theme/motion';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { GameHeader, HEARTS, useTopY } from '@/features/game/GameHeader';
+import { GameHeader, useTopY } from '@/features/game/GameHeader';
 import { useSparks } from '@/features/game/sparks';
-import { AdBadge, AdBreak, BigButton, BoxSheet, HeartIcon, Sheet, SheetTitle } from '@/features/game/ui';
+import { AdBadge, AdBreak, BigButton, BoxSheet, Sheet, SheetTitle } from '@/features/game/ui';
+import { BackToGames } from '@/features/game/ui';
 import { rollBox, useWallet, type BoxPrize } from '@/features/game/wallet';
 import { freePieces, RUN_PIECE_MIN } from '@/features/albums/data';
 import { DropsRow } from '@/features/albums/DropsRow';
@@ -17,7 +23,10 @@ import { recordSolve } from '@/features/rivals/brain';
 import { cutInLine, say } from '@/features/rivals/chats';
 import { effectMs, effectOf, makeRivals, type Rival } from '@/features/rivals/rival';
 import { play } from '@/features/sound';
-import { CutIn, OpeningChat } from '@/features/versus/Chat';
+import { OpeningChat } from '@/features/versus/Chat';
+import { useRivalFx } from '@/features/versus/director';
+import { LiveView, useLive } from '@/features/engine/live';
+import { FxClockContext } from '@/features/rivals/fxClock';
 import { SolveTimer } from '@/features/rivals/solveTime';
 import { useYou } from '@/features/versus/you';
 import { parseChallenge } from '@/features/social/links';
@@ -26,27 +35,28 @@ import { GAMES } from '@/features/games/registry';
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
 import { useFrame } from '@/theme/scale';
-import { Engine, type EngineEvent } from './engine';
+import { type EngineEvent } from './engine';
 import { Field } from './Field';
 import { SKY_FORMULA } from './formula';
 import { freeRunLevel } from './levels';
 import { skyProfile } from './profile';
-import { HelperRow, SKY_HELPERS, SkyToast, soundOf, useSkyEngine, useSkyHelpers } from './PlayArea';
+import { HelperRow, SKY_HELPERS, SkyToast, soundOf, useSkyHelpers, useSkyHost } from './PlayArea';
 import { SkyTutorial } from './Tutorial';
 
 /** the game's own first character breaks into the first climb, this many seconds in (like level 1 of the other games) */
 const FIRST_CUT_IN_S = 22;
 
-/** Free play: an endless climb (Yazan 2026-12-02: no levels, your floor + best floor; a fall costs 1 of 3 hearts and
- * 5 floors; out of hearts, one ad continue per climb). The tower gets harder as you go up (tune.ts dFree). */
+/** Free play: an endless climb (Yazan 2026-12-02: no levels, your floor + best floor). No hearts (Yazan 2026-12-06):
+ * a fall ends the climb, with one ad continue per climb (back 5 floors). The tower gets harder as you go up (tune.ts dFree). */
 export function SkyFreePlay() {
   const { taught, setTaught, score: best, level } = useGameProgress('sky-tower');
+  const taughtDone = useTaughtDone(setTaught);
   if (level === null) return <View style={{ flex: 1, backgroundColor: '#F3E5CC' }} />;
-  if (!taught) return <SkyTutorial onDone={setTaught} />;
+  if (!taught) return <SkyTutorial onDone={taughtDone} />;
   return <FreeRun best={best} />;
 }
 
-type Over = null | { kind: 'out' } | { kind: 'ad' } | { kind: 'end' } | { kind: 'box'; prize: BoxPrize; drops: Drop[] };
+type Over = null | { kind: 'fell' } | { kind: 'ad' } | { kind: 'end' } | { kind: 'box'; prize: BoxPrize; drops: Drop[] };
 
 function FreeRun({ best }: { best: number }) {
   const { k, W, H } = useFrame();
@@ -57,22 +67,22 @@ function FreeRun({ best }: { best: number }) {
   const params = useLocalSearchParams();
   const ch = useMemo(() => { const c = parseChallenge(params); return c && c.g === 'sky-tower' && 's' in c ? c : null; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const kit = useShareKit();
-  const { level: runs, advance, addScore, score: savedBest } = useGameProgress('sky-tower');
-  const { countGame, claimBox } = useWallet();
+  const { level: runs, advance, addScore, score: savedBest, addPts } = useGameProgress('sky-tower');
+  const { goalFor, claimBox } = useWallet();
   const { grant } = useAlbums();
   // puzzle pieces this run gave (a run counts as a finish from RUN_PIECE_MIN points, so quitting at once gives nothing)
   const [drops, setDrops] = useState<Drop[]>([]);
   const [run, setRun] = useState(0);
   // a challenge plays the friend's run (same seed) every time; otherwise each run is new
   const seed = useMemo(() => (ch ? ch.s : (Date.now() ^ (run * 0x9e3779b9)) >>> 0), [run]); // eslint-disable-line react-hooks/exhaustive-deps
-  const engine = useSkyEngine(() => new Engine(seed, { kind: 'free' }), [run]);
+  const engine = useSkyHost(() => ({ seed, opts: { kind: 'free' } }), [run]);
   // the rival system learns your speed from Free play too: the time you reached your last new floor
   const timer = useRef(new SolveTimer(SKY_FORMULA.speed));
   const lastPoint = useRef(0);
   useEffect(() => { timer.current.reset(); lastPoint.current = 0; }, [run]);
-  const [score, setScore] = useState(0);
-  const [hearts, setHearts] = useState(HEARTS);
-  const heartsRef = useRef(HEARTS);
+  // the floor changes many times a climb: only its own text redraws (engine/live)
+  const scoreL = useLive(0);
+  const score = scoreL.v;
   const [over, setOver] = useState<Over>(null);
   const continued = useRef(false);
   const [paused, setPaused] = useState(false);
@@ -85,10 +95,14 @@ function FreeRun({ best }: { best: number }) {
   // the first climb: the game's first character (Nimbus) breaks in with its effect and one line, then leaves
   const firstRun = (runs ?? 0) === 0 && run === 0;
   const caster = useMemo<Rival | null>(() => (firstRun ? makeRivals(1, { first: you.char !== 'nimbus' ? 'nimbus' : undefined, not: [you.char], usedNames: [you.name.en, you.name.ar] })[0] : null), []); // eslint-disable-line react-hooks/exhaustive-deps
-  const [cast, setCast] = useState<{ at: number; line: string } | null>(null);
-  const [fx, setFx] = useState<{ at: number; ms: number; end: number } | null>(null);
   const [talk, setTalk] = useState<string | null>(null);
   const gc = useGameClock(paused || !!over);
+  // the cut-in, then the effect, on the UI thread; a pause holds them where they are (director.tsx)
+  const fxd = useRivalFx(k, [caster ? { side: caster, fromEnd: true } : null], paused || !!over);
+  const cast = fxd.cutting;
+  const fx = fxd.fx;
+  // a run that ends stops any cut-in or effect where it is, so nothing carries on into the next run (Yazan 2026-12-08)
+  useEffect(() => { if (over) { fxd.clear(); setTalk(null); } }, [over]); // eslint-disable-line react-hooks/exhaustive-deps
   const cutDone = useRef(false);
   useEffect(() => {
     if (!caster) return;
@@ -96,14 +110,10 @@ function FreeRun({ best }: { best: number }) {
       if (cutDone.current) return;
       cutDone.current = true;
       const ms = effectMs(caster, you);
-      setCast({ at: Date.now(), line: say(caster, 'taunt', lang) });
-      gc.after(1500, () => { setCast(null); setFx({ at: Date.now(), ms, end: gc.now() + ms }); });
-      gc.after(1500 + ms, () => { setFx(null); setTalk(cutInLine('sky-tower', caster, lang, 0)); });
+      fxd.cast({ side: caster, fromEnd: true }, say(caster, 'taunt', lang), { id: effectOf(caster), ms }, { onFx: () => setTalk(takeIntroLine() ? t('introLine') : cutInLine('sky-tower', caster, lang, 0)) });
     });
     return () => gc.clear();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  // back from a pause: the effect plays on for the time it had left
-  useEffect(() => { if (!paused) setFx((x) => (x ? { ...x, at: Date.now(), ms: Math.max(300, x.end - gc.now()) } : x)); }, [paused]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const endRun = () => {
     const final = engine.best;
@@ -114,22 +124,23 @@ function FreeRun({ best }: { best: number }) {
       recordSolve({ id: 'sky-tower', formula: SKY_FORMULA }, learn, skyProfile(lv));
     }
     if (final > savedBest) addScore(final - savedBest);
+    // a new best run gets its own jingle (Yazan 2026-12-14 sounds)
+    if (final > savedBest && savedBest > 0) play('newBest');
     advance();
     setDrops(final >= RUN_PIECE_MIN ? grant(freePieces()) : []);
-    track({ t: 'free', game: 'sky-tower' });
-    if (countGame('sky-tower')) { const prize = rollBox(SKY_HELPERS); setOver({ kind: 'box', prize, drops: grant(prize.pieces) }); return; }
+    track({ t: 'free', game: 'sky-tower', xp: runXp(final, RUN_PER['sky-tower']) });
+    if (ch && final > ch.p) track({ t: 'chWin' });
+    const total = addPts(final);
+    if (goalFor('sky-tower', total.before, total.after, GOAL_UNIT['sky-tower'])) { const prize = rollBox(SKY_HELPERS); setOver({ kind: 'box', prize, drops: grant(prize.pieces) }); return; }
     setOver({ kind: 'end' });
   };
   const onEvents = (ev: EngineEvent[]) => {
+    helpers.seen(ev);
     soundOf(ev);
     for (const e of ev) {
-      if (e.type === 'floor') { setScore(e.best); lastPoint.current = engine.t; timer.current.act(engine.t); }
+      if (e.type === 'floor') { scoreL.set(e.best); lastPoint.current = engine.t; timer.current.act(engine.t); }
       else if (e.type === 'fall') {
-        helpers.say(t('skyFell'));
-        const h = Math.max(0, heartsRef.current - 1);
-        heartsRef.current = h;
-        setHearts(h);
-        if (h <= 0) { if (continued.current) endRun(); else setOver({ kind: 'out' }); }
+        if (continued.current) endRun(); else setOver({ kind: 'fell' });
       }
     }
   };
@@ -137,15 +148,13 @@ function FreeRun({ best }: { best: number }) {
   const { pay } = useSparks();
   const again = () => pay(() => {
     continued.current = false;
-    heartsRef.current = HEARTS;
-    setHearts(HEARTS);
-    setScore(0);
+    scoreL.set(0);
     startBest.current = Math.max(startBest.current, engine.best);
     setOver(null);
     setRun((r) => r + 1);
   });
 
-  const running = !paused && !over && !helpers.sheet && !cast && !talk;
+  const running = !paused && !over && !helpers.busy && !cast && !talk;
   // a rival effect locks your helpers and power (it changes the climb itself)
   const canUse = running && !fx;
   const zoneTop = topY + 58 * k;
@@ -155,10 +164,10 @@ function FreeRun({ best }: { best: number }) {
   const newBest = score > startBest.current && startBest.current > 0;
 
   return (
+    <FxClockContext.Provider value={fxd.clock}>
     <View style={s.root}>
       <Field
-        key={run}
-        engine={engine}
+        host={engine}
         W={W}
         H={H}
         oy={zoneTop}
@@ -166,39 +175,42 @@ function FreeRun({ best }: { best: number }) {
         char={you.char}
         running={running}
         canSteer={running}
-        fx={caster && fx ? { id: effectOf(caster), ms: fx.ms, at: fx.at } : null}
+        fx={fx}
         onEvents={onEvents}
       >
         {/* your floor and best, top left */}
         <View pointerEvents="none" style={{ position: 'absolute', top: zoneTop + 2 * k, [isRTL ? 'right' : 'left']: 18 * k, alignItems: isRTL ? 'flex-end' : 'flex-start' }}>
-          <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 40 * k, lineHeight: 46 * k, color: C.brownDark, textShadowColor: 'rgba(255,248,236,0.9)', textShadowOffset: { width: 0, height: 2 * k }, textShadowRadius: 3 * k }}>{score.toLocaleString('en-US')}</Text>
-          <Text style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: (lang === 'ar' ? 24 : 18) * k, color: C.brownSoft }}>{`${t('best')} ${bestNow.toLocaleString('en-US')}`}</Text>
+          <LiveView live={scoreL}>{(sc) => (
+            <>
+              <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 40 * k, lineHeight: 46 * k, color: '#FFFFFF', textShadowColor: 'rgba(58,30,16,0.85)', textShadowOffset: { width: 0, height: 2 * k }, textShadowRadius: 4 * k }}>{sc.toLocaleString('en-US')}</Text>
+              <Text style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: (lang === 'ar' ? 24 : 18) * k, color: '#FFFFFF', textShadowColor: 'rgba(58,30,16,0.8)', textShadowOffset: { width: 0, height: 1 * k }, textShadowRadius: 3 * k }}>{`${t('best')} ${Math.max(startBest.current, sc).toLocaleString('en-US')}`}</Text>
+            </>
+          )}</LiveView>
         </View>
         <SkyToast k={k} W={W} y={zoneTop + 64 * k} toast={helpers.toast} />
         <HelperRow k={k} y={H - bottomPad - helpH} h={helpH} isRTL={isRTL} counts={helpers.wallet.helpers} label={(h) => t(h)} onPress={(h) => { if (canUse) helpers.press(h); else if (fx) helpers.say(t('skyPowerWait')); }} />
         {helpers.sheetEl(k)}
       </Field>
-      <GameHeader k={k} title={t('skyTower')} hearts={hearts} onBack={() => { setAskQuit(true); setPaused(true); }} onPause={() => { if (!over) setPaused(true); }} />
+      <GameHeader k={k} title={t('skyTower')} onBack={() => { setAskQuit(true); setPaused(true); }} onPause={() => { if (!over) setPaused(true); }} />
 
-      {cast && caster ? <CutIn key={cast.at} k={k} W={W} side={caster} fromEnd line={cast.line} y={zoneTop + 110 * k} /> : null}
-      {talk && caster ? <OpeningChat k={k} W={W} H={H} rival={caster} say={talk} y={zoneTop + 110 * k} onDone={() => setTalk(null)} /> : null}
+      {fxd.stage}
+      {talk && caster ? <OpeningChat force={talk === t('introLine')} k={k} W={W} H={H} rival={caster} say={talk} onDone={() => setTalk(null)} /> : null}
 
-      {over?.kind === 'out' ? (
+      {over?.kind === 'fell' ? (
         <Sheet k={k}>
-          <SheetTitle k={k}>{t('outOfHearts')}</SheetTitle>
-          <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 * k }}>
-            {Array.from({ length: HEARTS }, (_, i) => <HeartIcon key={i} k={k} on={false} size={34} />)}
-          </View>
-          <BigButton k={k} tone="yellow" label={t('msKeepGoing')} icon={<AdBadge k={k} />} onPress={() => setOver({ kind: 'ad' })} />
+          <SheetTitle k={k}>{t('skyFellTitle')}</SheetTitle>
+          <Text style={{ textAlign: 'center', fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: C.brownSoft }}>{t('skyOneMore')}</Text>
+          <BigButton k={k} tone="yellow" label={t('skyKeepClimbing')} icon={<AdBadge k={k} />} onPress={() => setOver({ kind: 'ad' })} />
           <BigButton k={k} tone="cream" label={t('msRunOver')} onPress={endRun} />
+          <BackToGames k={k} />
         </Sheet>
       ) : null}
-      {/* one ad continue per run: all 3 hearts back */}
-      {over?.kind === 'ad' ? <AdBreak k={k} onDone={(ok) => { if (!ok) { setOver({ kind: 'out' }); return; } continued.current = true; play('heart'); heartsRef.current = HEARTS; setHearts(HEARTS); setOver(null); }} /> : null}
+      {/* one ad continue per climb: on from 5 floors back (the engine already put you there) */}
+      {over?.kind === 'ad' ? <AdBreak k={k} onDone={(ok) => { if (!ok) { setOver({ kind: 'fell' }); return; } continued.current = true; play('heart'); helpers.say(t('skyFell')); setOver(null); }} /> : null}
       {over?.kind === 'end' ? (
         <Sheet k={k}>
           <SheetTitle k={k}>{ch ? (score > ch.p ? t('chWin') : t('chLoseScore').replace('{name}', ch.name)) : newBest ? t('msNewBest') : t('msRunOver')}</SheetTitle>
-          <Animated.View entering={ZoomIn.springify().damping(10)} style={{ alignItems: 'center' }}>
+          <Animated.View entering={appear()} style={{ alignItems: 'center' }}>
             <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 54 * k, lineHeight: 62 * k, color: newBest ? '#E08A1E' : C.brownDark }}>{score.toLocaleString('en-US')}</Text>
             <Text style={{ fontFamily: heavyFont, fontSize: 16 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: C.brownSoft }}>{`${t('best')} ${bestNow.toLocaleString('en-US')}`}</Text>
           </Animated.View>
@@ -209,14 +221,15 @@ function FreeRun({ best }: { best: number }) {
             onShare={() => kit.shareCard({ game: GAMES['sky-tower'], line: t('best') + ' ' + bestNow.toLocaleString('en-US'), big: score.toLocaleString('en-US') })}
             onChallenge={() => kit.shareChallenge({ g: 'sky-tower', name: kit.you.name[lang], s: seed, p: score }, GAMES['sky-tower'])}
           />
-          <BigButton k={k} tone="cream" label={t('close')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+          <BackToGames k={k} />
         </Sheet>
       ) : null}
-      {over?.kind === 'box' ? <BoxSheet k={k} prize={over.prize} drops={over.drops} onCollect={() => { claimBox(over.prize); setOver({ kind: 'end' }); }} /> : null}
+      {over?.kind === 'box' ? <BoxSheet k={k} prize={over.prize} drops={over.drops} more={SKY_HELPERS} onCollect={() => { claimBox(over.prize); setOver({ kind: 'end' }); }} /> : null}
       {ch && !over ? <ChallengePill k={k} y={topY + 60 * k} text={t('chTargetScore').replace('{name}', ch.name).replace('{score}', ch.p.toLocaleString('en-US'))} /> : null}
       {kit.host}
       {paused ? <PauseSheet k={k} howTo={SkyTutorial} askQuit={askQuit} onContinue={() => { setPaused(false); setAskQuit(false); }} onRestart={() => { setPaused(false); again(); }} onQuit={() => (router.canGoBack() ? router.back() : router.replace('/'))} /> : null}
     </View>
+    </FxClockContext.Provider>
   );
 }
 

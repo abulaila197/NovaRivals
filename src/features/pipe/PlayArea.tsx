@@ -1,8 +1,10 @@
 import { Image } from 'expo-image';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Text, View } from 'react-native';
-import Animated, { FadeIn, FadeOut, ZoomIn } from 'react-native-reanimated';
-import Svg, { Path } from 'react-native-svg';
+import { View } from 'react-native';
+import { Text } from '@/components/AppText';
+import { HolyHalf } from '@/features/rivals/stays';
+import { appear, disappear } from '@/theme/motion';
+import Animated from 'react-native-reanimated';
 import { CHAR_BY_ID, type CharId } from '@/features/characters/data';
 import { FACES } from '@/features/characters/faces';
 import { PowerBanner, PowerButton } from '@/features/crystal/PlayArea';
@@ -15,14 +17,17 @@ import { BoardFx, type EffectId } from '@/features/rivals/effects';
 import { barSeconds } from '@/features/rivals/rival';
 import { buzz, play } from '@/features/sound';
 import { useYou } from '@/features/versus/you';
+import { NewThingBanner, useNewThings } from '@/features/games/NewThing';
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
+import { GRID_TIPS, gridTipsOf } from './tips';
 import { Board, boardPad, type TileView } from './Board';
 import { PIPE_FORMULA } from './formula';
 import type { PipeLevel } from './levels';
 import { isRight, isSolved, powerOf, rng, tapsToSolve } from './model';
 import { wrongOrder } from './profile';
 import { BANNER_MS, frontier, GHOST_S, HEX_STAY, MARK_S, METER_FULL, POWER_KEY, POWER_OF, runPower, startHex, wingsAt, type Hex } from './powers';
+import { useTimers } from '@/features/game/timers';
 
 /** Power Grid's helpers (Yazan 2026-12-02): Reveal (turns 1 tile right), Undo (your last tap), Scan (wrong tiles flash). */
 export const PIPE_HELPERS: HelperId[] = ['reveal', 'undo', 'scan'];
@@ -33,7 +38,8 @@ export type PipePlayProps = GamePlayProps<PipeLevel> & {
   hideHelpers?: boolean;
   /** Tutorial guide: only this tile turns (it glows), only long-press on `lock`, only this helper, or only the power */
   guide?: { tap?: number; lock?: number; helper?: HelperId; power?: boolean } | null;
-  onBlocked?: () => void;
+  /** a tap the guide doesn't want; `hold` = it was the right tile, but this step wants a long-press */
+  onBlocked?: (hold?: boolean) => void;
   /** tutorial: taps are not counted and cost no hearts */
   freeMoves?: boolean;
   /** tutorial / demo: the power meter starts full; demo: whose power it is */
@@ -55,6 +61,7 @@ type Done = { i: number; dir: number; counted: boolean; charged: boolean };
  */
 export function PipePlayArea(props: PipePlayProps) {
   const { k, W, top, height, level, hearts, setHearts, onOutOfHearts, locked, boardFx, onSolved, onBusy, onAction, assistTick, hideHelpers, guide, onBlocked, freeMoves, meterFull, powerChar, mate, onTurns, noPower } = props;
+  const timers = useTimers([level]);
   const { t, heavyFont, titleFont, isRTL, lang } = useI18n();
   const cheers = useCheer('pipe');
   const { wallet, spendHelper, addHelper } = useWallet();
@@ -111,12 +118,15 @@ export function PipePlayArea(props: PipePlayProps) {
   const now = () => Date.now();
   const frozen = freezeUntil > now();
 
+  // new-thing tips (games/NewThing.tsx): each new tile explained once, the first board it is on
+  const tips = useNewThings('grid', !!guide);
+  useEffect(() => { const id = setTimeout(() => tips.show(gridTipsOf(g)), 500); return () => clearTimeout(id); }, [level]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { onBusy?.(!!sheet || frozen); }, [sheet, frozen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const showToast = (text: string, ms = 1500) => {
     const id = Date.now() + Math.random();
     setToast({ id, text });
-    setTimeout(() => setToast((x) => (x && x.id === id ? null : x)), ms);
+    timers.after(() => setToast((x) => (x && x.id === id ? null : x)), ms);
   };
   const bump = (set: typeof setFlash, cells: number[]) => set((m) => { const n = { ...m }; for (const c of cells) n[c] = (n[c] ?? 0) + 1; return n; });
   const ctx = () => ({ g, o: oOf(turnsRef.current), locked: locksRef.current, rand });
@@ -139,13 +149,13 @@ export function PipePlayArea(props: PipePlayProps) {
     }
     if (!solvedRef.current && isSolved(g, o)) {
       solvedRef.current = true;
-      play('win');
+      play('levelDone');
       buzz('success');
       setHex(null);
       setLocks(new Set());
       setWave(Date.now());
       if (!freeMoves && taps.current.extra === 0) showToast(t('slPerfect'), 1400);
-      setTimeout(() => onSolved({ mistakes: taps.current.extra }), 700);
+      timers.after(() => onSolved({ mistakes: taps.current.extra }), 700);
     }
   };
   /** turns tiles to their solved look (helpers, powers, the teammate), one after another */
@@ -153,14 +163,14 @@ export function PipePlayArea(props: PipePlayProps) {
     const list = cells.filter((i) => g.kind[i] === 'pipe');
     if (!list.length) { then?.(); return; }
     list.forEach((i, j) => {
-      setTimeout(() => {
+      timers.after(() => {
         if (solvedRef.current) return;
         const tr = [...turnsRef.current];
         tr[i] += tapsToSolve(g, ((tr[i] % 4) + 4) % 4, i);
         setLocks((s) => { if (!s.has(i)) return s; const n = new Set(s); n.delete(i); return n; });
         bump(setFlash, [i]);
         setFixed((f) => [...f, i]);
-        setTimeout(() => setFixed((f) => f.filter((x) => x !== i)), 1400);
+        timers.after(() => setFixed((f) => f.filter((x) => x !== i)), 1400);
         commit(tr);
         if (j === list.length - 1) then?.();
       }, j * stagger);
@@ -175,8 +185,8 @@ export function PipePlayArea(props: PipePlayProps) {
   const tap = (i: number) => {
     if (locked || sheet || solvedRef.current || actionBusy.current) return;
     if (aim > 0) { applyWings(i); return; }
-    if (guide && guide.tap !== i) { onBlocked?.(); return; }
-    if (g.kind[i] !== 'pipe') { blockedTap(i); return; }
+    if (guide && guide.tap !== i) { onBlocked?.(guide.lock === i); return; }
+    if (g.kind[i] !== 'pipe') { play('woodKnock'); blockedTap(i); return; }
     const h = hexRef.current && hexRef.current.until > now() ? hexRef.current : null;
     if (h?.row !== undefined && Math.floor(i / g.n) === h.row) { blockedTap(i, 'pgWall'); return; }
     if (locksRef.current.has(i)) { blockedTap(i, 'pgLocked'); return; }
@@ -266,7 +276,7 @@ export function PipePlayArea(props: PipePlayProps) {
     if (!w.length) return false;
     play('helper');
     setScan(w);
-    setTimeout(() => setScan([]), SCAN_MS);
+    timers.after(() => setScan([]), SCAN_MS);
     return true;
   };
   const pressHelper = (h: HelperId) => {
@@ -296,16 +306,16 @@ export function PipePlayArea(props: PipePlayProps) {
     setBanner({ id: Date.now(), char });
     play('helper');
     buzz('medium');
-    setTimeout(() => {
+    timers.after(() => {
       setBanner(null);
       after?.();
       const res = runPower(POWER_OF[char], ctx(), level.pods);
       const done = () => { actionBusy.current = false; };
-      if (res.marks) { setMarks(res.marks); setTimeout(() => setMarks([]), MARK_S * 1000); }
-      if (res.ghost) { setGhost(res.ghost); setTimeout(() => setGhost([]), GHOST_S * 1000); }
+      if (res.marks) { setMarks(res.marks); timers.after(() => setMarks([]), MARK_S * 1000); }
+      if (res.ghost) { setGhost(res.ghost); timers.after(() => setGhost([]), GHOST_S * 1000); }
       if (res.shield) { shield.current = true; showToast(t('pgShieldOn'), 1500); }
       if (res.freeTaps) { setFreeTaps((x) => x + res.freeTaps!); showToast(t('pgFreeTaps'), 1500); }
-      if (res.freezeS) { const until = now() + res.freezeS * 1000; setFreezeUntil(until); setTimeout(() => setFreezeUntil(0), res.freezeS * 1000); showToast(t('pgTimeStop'), 1500); }
+      if (res.freezeS) { const until = now() + res.freezeS * 1000; setFreezeUntil(until); timers.after(() => setFreezeUntil(0), res.freezeS * 1000); showToast(t('pgTimeStop'), 1500); }
       if (res.aim) { setAim(res.aim); showToast(t('pgAimWings'), 1800); }
       fixTiles(res.fix, 80, done);
       if (!res.fix.length) done();
@@ -434,11 +444,11 @@ export function PipePlayArea(props: PipePlayProps) {
   return (
     <>
       {/* pod row: each crew pod's face lights up when power reaches it; the taps left on the end */}
-      <View style={{ position: 'absolute', top: y0, left: (W - rowW) / 2, width: rowW, height: rowH, borderRadius: rowH / 2, backgroundColor: C.cream, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', paddingHorizontal: 10 * k, boxShadow: `0px ${3 * k}px ${10 * k}px ${C.shadow}` }}>
+      <View style={{ position: 'absolute', top: y0, left: (W - rowW) / 2, width: rowW, height: rowH, borderRadius: rowH / 2, backgroundColor: C.cream, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', paddingHorizontal: 10 * k, boxShadow: `0px ${3 * k}px 0px ${C.shadow}` }}>
         <View style={{ flex: 1, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'center', gap: 4 * k }}>
           {level.pods.map((p, j) =>
             on[p] && !noGlow ? (
-              <Animated.View key={`f${j}`} entering={ZoomIn.springify().damping(10)} style={{ width: slot, height: slot, borderRadius: slot, backgroundColor: '#FFE7A8', alignItems: 'center', justifyContent: 'center', boxShadow: `0px 0px 0px ${2 * k}px #FFFFFF, 0px 0px ${8 * k}px #FFB400` }}>
+              <Animated.View key={`f${j}`} entering={appear()} style={{ width: slot, height: slot, borderRadius: slot, backgroundColor: '#FFE7A8', alignItems: 'center', justifyContent: 'center', boxShadow: `0px 0px 0px ${2 * k}px #FFFFFF, 0px 0px ${8 * k}px #FFB400` }}>
                 <Image source={FACES[level.faces[j]]} style={{ width: slot * 0.92, height: slot * 0.92 }} contentFit="contain" transition={0} />
               </Animated.View>
             ) : (
@@ -461,12 +471,12 @@ export function PipePlayArea(props: PipePlayProps) {
             <Board k={k} size={boardSize} n={g.n} wrap={g.wrap} tiles={tiles} wallRow={hexOn?.row ?? null} onTap={tap} onLong={longPress} />
           </View>
           {hexOn?.id === 'blackout' ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: boardSize, height: boardSize, borderRadius: 22 * k, backgroundColor: 'rgba(10,8,30,0.62)' }} /> : null}
-          {hexOn?.id === 'featherStorm' ? <Feathers k={k} S={boardSize} half={hexOn.half ?? 'top'} /> : null}
+          {hexOn?.id === 'featherStorm' ? <HolyHalf k={k} S={boardSize} half={hexOn.half ?? 'top'} /> : null}
           {banner ? <PowerBanner key={banner.id} k={k} size={boardSize} char={banner.char} name={`${CHAR_BY_ID[banner.char].name[lang]}: ${t(POWER_KEY[POWER_OF[banner.char]])}`} font={titleFont} isRTL={isRTL} /> : null}
         </BoardFx>
-        <CheerPop cheer={cheers.cheer} k={k} top={boardSize * 0.4} />
+        <CheerPop cheers={cheers} k={k} top={boardSize * 0.4} />
         {toast ? (
-          <Animated.View key={toast.id} entering={FadeIn.duration(150)} exiting={FadeOut.duration(200)} pointerEvents="none" style={{ position: 'absolute', zIndex: 8, top: -8 * k, alignSelf: 'center', maxWidth: boardSize - 16 * k, backgroundColor: C.brownMid, borderRadius: 14 * k, paddingHorizontal: 14 * k, paddingVertical: 5 * k }}>
+          <Animated.View key={toast.id} entering={appear()} exiting={disappear()} pointerEvents="none" style={{ position: 'absolute', zIndex: 8, top: -8 * k, alignSelf: 'center', maxWidth: boardSize - 16 * k, backgroundColor: C.brownMid, borderRadius: 14 * k, paddingHorizontal: 14 * k, paddingVertical: 5 * k }}>
             <Text numberOfLines={2} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: C.cream, textAlign: 'center' }}>{toast.text}</Text>
           </Animated.View>
         ) : null}
@@ -482,6 +492,7 @@ export function PipePlayArea(props: PipePlayProps) {
         </View>
       )}
 
+      <NewThingBanner k={k} tips={tips} things={GRID_TIPS} />
       {sheet?.kind === 'helperAd' ? (
         <Sheet k={k} onClose={() => setSheet(null)}>
           <SheetTitle k={k}>{t(sheet.h)}</SheetTitle>
@@ -504,19 +515,3 @@ export function PipePlayArea(props: PipePlayProps) {
   );
 }
 
-/** Halo's feathers that stay: half the board under a soft drift of white feathers */
-function Feathers({ k, S, half }: { k: number; S: number; half: 'top' | 'left' }) {
-  const w = half === 'left' ? S / 2 : S;
-  const h = half === 'top' ? S / 2 : S;
-  const r = rng(7);
-  return (
-    <Animated.View entering={FadeIn.duration(250)} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: w, height: h, borderTopLeftRadius: 22 * k, borderTopRightRadius: half === 'top' ? 22 * k : 0, borderBottomLeftRadius: half === 'left' ? 22 * k : 0, backgroundColor: 'rgba(255,250,244,0.9)', overflow: 'hidden' }}>
-      <Svg width={w} height={h}>
-        {Array.from({ length: 22 }, (_, j) => {
-          const x = r() * w, y = r() * h, s = (10 + r() * 14) * k, a = r() * 360;
-          return <Path key={j} d={`M0 ${-s} C${s * 0.5} ${-s * 0.4} ${s * 0.4} ${s * 0.5} 0 ${s} C${-s * 0.4} ${s * 0.5} ${-s * 0.5} ${-s * 0.4} 0 ${-s}Z`} fill="#F1E6F7" stroke="#D9C7E8" strokeWidth={1.2} transform={`translate(${x} ${y}) rotate(${a})`} />;
-        })}
-      </Svg>
-    </Animated.View>
-  );
-}

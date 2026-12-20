@@ -1,20 +1,29 @@
 import { Image } from 'expo-image';
 import { useEffect, useRef, useState } from 'react';
 import { BoardFx, type BoardEffect } from '@/features/rivals/effects';
-import { Text, View } from 'react-native';
-import Animated, { FadeIn, FadeOut, ZoomIn } from 'react-native-reanimated';
+import { View } from 'react-native';
+import { Text } from '@/components/AppText';
+import { appear, disappear } from '@/theme/motion';
+import Animated from 'react-native-reanimated';
 import { FACES } from '@/features/characters/faces';
 import { AdBadge, AdBreak, BigButton, HELPER_ART, Sheet, SheetTitle } from '@/features/game/ui';
 import { HELPERS, useWallet, type HelperId } from '@/features/game/wallet';
 import { buzz, play } from '@/features/sound';
 import { CheerPop, useCheer } from '@/features/games/cheers';
 import { useI18n } from '@/i18n';
+import { CHAR_BY_ID } from '@/features/characters/data';
 import type { StringKey } from '@/i18n/strings';
 import { C } from '@/theme/colors';
 import { GuideGlow, HelperButton, HintRing } from '@/features/game/helpers';
+import { RowGlow, StampPop } from '@/features/game/StampPop';
 import { Board, type Mistake } from './Board';
-import type { Level } from './levels';
+import { BombBlast, BombLayer } from './Bombs';
+import type { Bomb, Level } from './levels';
+import { EraseFx } from './EraseFx';
 import { scan, wrongXs, type Cell, type Mark, type ScanKind } from './logic';
+import { useTimers } from '@/features/game/timers';
+import { NewThingBanner, useNewThings } from '@/features/games/NewThing';
+import { MOON_TIPS, moonTipsOf } from './tips';
 
 const blank = (n: number): Mark[][] => Array.from({ length: n }, () => new Array<Mark>(n).fill(0));
 
@@ -67,17 +76,22 @@ const SCAN_TEXT: Record<ScanKind, StringKey> = {
 };
 
 export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, boardFx, hint, onSolved, onOutOfHearts, onBusy, onAction, hideHelpers, assistTick, guide, onBlocked, onMarks }: PlayProps) {
+  const timers = useTimers([level]);
   const { t, heavyFont, isRTL, lang } = useI18n();
   const cheers = useCheer('moon');
   const { wallet, spendHelper, addHelper } = useWallet();
   const { n, reg, sol } = level;
   const [marks, setMarks] = useState<Mark[][]>(() => blank(n));
+  /** bombs that went off, each showing its blast for a moment */
+  const [blasts, setBlasts] = useState<Bomb[]>([]);
   const [order, setOrder] = useState<number[]>([]);
   const [mistake, setMistake] = useState<Mistake | null>(null);
   const [sheet, setSheet] = useState<HelperSheet>(null);
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
   /** Scan helper: the tiles its rule comes from glow, and a tile to place on pulses, while the reason shows. */
   const [scanFx, setScanFx] = useState<{ id: number; from: Cell[]; place?: Cell } | null>(null);
+  /** Fix helper: the eraser rubbing out the wrong X it removed. */
+  const [eraseFx, setEraseFx] = useState<{ id: number; cell: Cell } | null>(null);
   const marksRef = useRef(marks);
   marksRef.current = marks;
   const orderRef = useRef(order);
@@ -88,6 +102,8 @@ export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, 
   const mistakeId = useRef(0);
   const solved = order.length === n;
 
+  const tips = useNewThings('moon', !!guide);
+  useEffect(() => { const id = setTimeout(() => tips.show(moonTipsOf(level)), 500); return () => clearTimeout(id); }, [level]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { onBusy?.(!!sheet); }, [sheet]); // eslint-disable-line react-hooks/exhaustive-deps
   // screenshot builds only: lets the shot script solve the board
   if (process.env.EXPO_PUBLIC_SHOTS === '1') (globalThis as { __nrBoard?: unknown }).__nrBoard = { n, sol };
@@ -95,7 +111,7 @@ export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, 
   const showToast = (text: string, ms = 1600) => {
     const id = Date.now();
     setToast({ id, text });
-    setTimeout(() => setToast((tt) => (tt && tt.id === id ? null : tt)), ms);
+    timers.after(() => setToast((tt) => (tt && tt.id === id ? null : tt)), ms);
   };
   /** Board changes go through here so quick events in a row never overwrite each other. */
   const edit = (f: (m: Mark[][]) => void) => {
@@ -112,7 +128,7 @@ export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, 
     orderRef.current = next;
     setOrder(next);
     if (next.length === n) {
-      play('win');
+      play('levelDone');
       buzz('success');
       // same as the other games: a board with no heart lost says so (not in How to play)
       if (!guide && mistakes.current === 0) showToast(t('slPerfect'), 1400);
@@ -138,7 +154,7 @@ export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, 
   const onPaint = (all: Cell[], to: 0 | 1) => {
     const cells = guide ? all.filter(([r, c]) => xAllowed(r, c, to)) : all;
     if (!cells.length) { onBlocked?.(); return; }
-    edit((m) => { for (const [r, c] of cells) if (m[r][c] !== 2) m[r][c] = to; });
+    edit((m) => { for (const [r, c] of cells) if (m[r][c] < 2) m[r][c] = to; });
     play(to ? 'mark' : 'tap');
     onAction?.({ kind: 'slide' });
   };
@@ -162,12 +178,28 @@ export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, 
     const left = heartsRef.current - 1;
     setHearts(left);
     onAction?.({ kind: 'wrong', cell: [r, c] });
-    setTimeout(() => {
+    timers.after(() => {
       setMistake(null);
-      edit((m) => { if (m[r][c] !== 2) m[r][c] = 1; });
+      edit((m) => { if (m[r][c] < 2) m[r][c] = 1; });
       if (left <= 0) onOutOfHearts();
     }, 820);
   };
+
+  /** A timed bomb went off: a blast on its tile and a heart lost, like a wrong camp (no X added). */
+  const onBoom = (b: Bomb) => {
+    play('boom');
+    buzz('error');
+    cheers.bad();
+    mistakes.current += 1;
+    setBlasts((x) => [...x, b]);
+    timers.after(() => setBlasts((x) => x.filter((y) => y !== b)), 560);
+    const left = heartsRef.current - 1;
+    heartsRef.current = left;
+    setHearts(left);
+    onAction?.({ kind: 'wrong', cell: [Math.floor(b.cell / n), b.cell % n] });
+    if (left <= 0) timers.after(onOutOfHearts, 600);
+  };
+  const onDefuse = () => { play('iceMelt'); };
 
   /** Runs a helper; false when it has nothing to do (then it is not used up). */
   const runHelper = (h: HelperId): boolean => {
@@ -185,6 +217,9 @@ export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, 
       if (!wrong.length) { showToast(t('noWrongX')); return false; }
       const [r, c] = wrong[Math.floor(Math.random() * wrong.length)];
       edit((mm) => { mm[r][c] = 0; });
+      const id = Date.now();
+      setEraseFx({ id, cell: [r, c] });
+      timers.after(() => setEraseFx((f) => (f && f.id === id ? null : f)), 1400);
       play('helper');
       return true;
     }
@@ -198,15 +233,15 @@ export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, 
       const spot = open[Math.floor(Math.random() * open.length)];
       const id = Date.now();
       setScanFx({ id, from: [], place: spot });
-      setTimeout(() => setScanFx((f) => (f && f.id === id ? null : f)), 2600);
-      showToast(t('scanMaybe'), 2600);
+      timers.after(() => setScanFx((f) => (f && f.id === id ? null : f)), 2600);
+      showToast(t('scanMaybe').replace('{name}', CHAR_BY_ID[level.faces[reg[spot[0]][spot[1]]]]?.name[lang] ?? ''), 2600);
       play('helper');
       return true;
     }
     if (res.xs.length) edit((mm) => { for (const [r, c] of res.xs) mm[r][c] = 1; });
     const id = Date.now();
     setScanFx({ id, from: res.from, place: res.place });
-    setTimeout(() => setScanFx((f) => (f && f.id === id ? null : f)), 2600);
+    timers.after(() => setScanFx((f) => (f && f.id === id ? null : f)), 2600);
     showToast(t(SCAN_TEXT[res.kind]), 2600);
     play('helper');
     return true;
@@ -258,16 +293,17 @@ export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, 
   return (
     <>
       {/* stamp row: fills with a face for each correct stamp */}
-      <View style={{ position: 'absolute', top: y0, left: (W - rowW) / 2, width: rowW, height: rowH, borderRadius: rowH / 2, backgroundColor: C.cream, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'center', gap: 5 * k, boxShadow: `0px ${3 * k}px ${10 * k}px ${C.shadow}` }}>
+      <View style={{ position: 'absolute', top: y0, left: (W - rowW) / 2, width: rowW, height: rowH, borderRadius: rowH / 2, backgroundColor: C.cream, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'center', gap: 5 * k, boxShadow: `0px ${3 * k}px 0px ${C.shadow}` }}>
         {Array.from({ length: n }, (_, i) =>
           i < order.length ? (
-            <Animated.View key={`f${i}-${order[i]}`} entering={ZoomIn.springify().damping(10)} style={{ width: slot, height: slot }}>
+            <StampPop key={`f${i}-${order[i]}`} size={slot} delay={250} sparks={4} ring>
               <Image source={FACES[level.faces[order[i]]]} style={{ width: slot, height: slot }} contentFit="contain" transition={0} />
-            </Animated.View>
+            </StampPop>
           ) : (
             <View key={`d${i}`} style={{ width: slot * 0.82, height: slot * 0.82, marginHorizontal: slot * 0.09, borderRadius: slot, backgroundColor: '#E8D3B6' }} />
           ),
         )}
+        {order.length >= n ? <RowGlow key={`g${level.number}`} radius={rowH / 2} delay={500} /> : null}
       </View>
 
       {/* board */}
@@ -275,18 +311,23 @@ export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, 
         <BoardFx fx={boardFx ?? null} S={boardSize} radius={22 * k} grid={{ n, pad, tile, gap }} colorAt={colorAt}>
           <Board k={k} size={boardSize} n={n} reg={reg} colors={level.colors} faces={level.faces} marks={marks} mistake={mistake} locked={locked || !!sheet || solved || hearts <= 0} onToggle={onToggle} onPlace={onPlace} onPaint={onPaint} />
         </BoardFx>
+        {level.bombs?.length ? (
+          <BombLayer key={level.number} bombs={level.bombs} n={n} pad={pad} tile={tile} gap={gap} running={!locked && !sheet && !solved && hearts > 0} defused={order} onBoom={onBoom} onDefuse={onDefuse} />
+        ) : null}
+        {blasts.map((b) => <BombBlast key={b.cell} x={pad + (b.cell % n) * (tile + gap)} y={pad + Math.floor(b.cell / n) * (tile + gap)} size={tile} />)}
         {guide?.xs ? guide.xs.filter(([r, c]) => marks[r][c] === 0).map(([r, c]) => (
           <GuideGlow key={`t${r}-${c}`} k={k} x={pad + c * (tile + gap)} y={pad + r * (tile + gap)} size={tile} />
         )) : null}
         {guide?.place && marks[guide.place[0]][guide.place[1]] !== 2 ? <HintRing k={k} x={pad + guide.place[1] * (tile + gap)} y={pad + guide.place[0] * (tile + gap)} size={tile} /> : null}
         {scanFx ? scanFx.from.map(([r, c]) => (
-          <Animated.View key={`g${scanFx.id}-${r}-${c}`} entering={FadeIn.duration(180)} exiting={FadeOut.duration(250)} pointerEvents="none" style={{ position: 'absolute', zIndex: 4, left: pad + c * (tile + gap), top: pad + r * (tile + gap), width: tile, height: tile, borderRadius: tile * 0.22, borderWidth: 2.5 * k, borderColor: '#FFFFFF', backgroundColor: 'rgba(255,255,255,0.28)', boxShadow: `0px 0px ${8 * k}px rgba(255,255,255,0.9)` }} />
+          <Animated.View key={`g${scanFx.id}-${r}-${c}`} entering={appear()} exiting={disappear()} pointerEvents="none" style={{ position: 'absolute', zIndex: 4, left: pad + c * (tile + gap), top: pad + r * (tile + gap), width: tile, height: tile, borderRadius: tile * 0.22, borderWidth: 2.5 * k, borderColor: '#FFFFFF', backgroundColor: 'rgba(255,255,255,0.28)', boxShadow: `0px 0px ${8 * k}px rgba(255,255,255,0.9)` }} />
         )) : null}
+        {eraseFx ? <EraseFx key={eraseFx.id} k={k} x={pad + eraseFx.cell[1] * (tile + gap)} y={pad + eraseFx.cell[0] * (tile + gap)} size={tile} /> : null}
         {scanFx?.place ? <HintRing key={`p${scanFx.id}`} k={k} x={pad + scanFx.place[1] * (tile + gap)} y={pad + scanFx.place[0] * (tile + gap)} size={tile} /> : null}
         {hint ? <HintRing k={k} x={pad + hint.c * (tile + gap)} y={pad + hint.r * (tile + gap)} size={tile} /> : null}
-        <CheerPop cheer={cheers.cheer} k={k} top={boardSize * 0.4} />
+        <CheerPop cheers={cheers} k={k} top={boardSize * 0.4} />
         {toast ? (
-          <Animated.View key={toast.id} entering={FadeIn.duration(150)} exiting={FadeOut.duration(200)} pointerEvents="none" style={{ position: 'absolute', zIndex: 8, bottom: boardSize - 10 * k, alignSelf: 'center', maxWidth: boardSize - 16 * k, backgroundColor: C.brownMid, borderRadius: 14 * k, paddingHorizontal: 14 * k, paddingVertical: 5 * k }}>
+          <Animated.View key={toast.id} entering={appear()} exiting={disappear()} pointerEvents="none" style={{ position: 'absolute', zIndex: 8, bottom: boardSize - 10 * k, alignSelf: 'center', maxWidth: boardSize - 16 * k, backgroundColor: C.brownMid, borderRadius: 14 * k, paddingHorizontal: 14 * k, paddingVertical: 5 * k }}>
             <Text numberOfLines={2} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: C.cream, textAlign: 'center' }}>{toast.text}</Text>
           </Animated.View>
         ) : null}
@@ -319,6 +360,7 @@ export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, 
         </Sheet>
       ) : null}
       {sheet?.kind === 'ad' ? <AdBreak k={k} onDone={(ok) => (ok ? sheet.then() : setSheet(null))} /> : null}
+      <NewThingBanner k={k} tips={tips} things={MOON_TIPS} />
     </>
   );
 }

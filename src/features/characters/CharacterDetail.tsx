@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
 import { Image } from 'expo-image';
-import { useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Defs, Ellipse, Path, RadialGradient, Stop } from 'react-native-svg';
+import { useEffect, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
 
 import { Stars } from '@/components/Stars';
 import { TopBar } from '@/components/TopBar';
@@ -17,6 +17,13 @@ import { usePlayer } from './store';
 import { MissionSheet } from '@/features/quests/MissionSheet';
 
 const BACKDROP = require('../../../assets/images/backdrop.webp');
+// small icons as ready-made pictures (Dec 20: each vector shape was its own native view, built on every open/switch)
+const SPOT = require('../../../assets/images/ui/spot.png');
+const NO_WEAPON = require('../../../assets/images/ui/no-weapon.png');
+const SHIELD = require('../../../assets/images/ui/shield.png');
+const CHECK_WHITE = require('../../../assets/images/ui/check-white.png');
+const PENCIL = require('../../../assets/images/ui/pencil.png');
+const CHECK_GREEN = require('../../../assets/images/ui/check-green.png');
 type Tab = 'skins' | 'weapons';
 
 /**
@@ -33,6 +40,13 @@ export function CharacterDetail({ id }: { id: CharId }) {
   const [naming, setNaming] = useState(false);
   const [info, setInfo] = useState<{ kind: 'skin' | 'weapon' | 'char'; look: string; paid: boolean } | null>(null);
   const skinScroll = useRef<ScrollView>(null);
+  // the page is reused for every character (kept Characters page): a new character starts fresh
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    setTab('skins'); setNaming(false); setInfo(null);
+    if (isRTL) skinScroll.current?.scrollToEnd({ animated: false }); else skinScroll.current?.scrollTo({ x: 0, animated: false });
+  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!c) return null;
 
   const owned = player.owned.includes(id);
@@ -89,22 +103,19 @@ export function CharacterDetail({ id }: { id: CharId }) {
             }}
           >
             {it.id === 'none' ? (
-              <Svg width={44 * k} height={54 * k} viewBox="0 0 24 24" fill="none" stroke={C.brownMid} strokeWidth={2.4} strokeLinecap="round">
-                <Circle cx={12} cy={12} r={8.5} />
-                <Path d="M6 18L18 6" />
-              </Svg>
+              <Image source={NO_WEAPON} style={{ width: 44 * k, height: 54 * k }} contentFit="contain" transition={0} />
             ) : (
               <Image source={it.src} style={{ width: 54 * k, height: 54 * k, opacity: usable ? 1 : 0.55 }} contentFit="contain" transition={0} />
             )}
-            <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: (it.label[lang].length > 14 ? 9.5 : it.label[lang].length > 12 ? 10.5 : 12) * k, lineHeight: 16 * k, color: C.brownMid, includeFontPadding: false }}>{it.label[lang]}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: (it.label[lang].length > 14 ? 9.5 : it.label[lang].length > 12 ? 10.5 : 12) * k, lineHeight: 16 * k, color: C.brownMid, includeFontPadding: false }}>{it.label[lang]}</Text>
             {usable ? null : it.unlock === 'paid' ? <PriceTag k={k} text={t('shop')} /> : it.unlock === 'mission' ? <PriceTag k={k} text={t('mission')} green /> : null}
             {/* bonus: skins = faster effect-bar refill, weapons = shield against rival effects */}
             {it.bonus > 0 ? (
               <View style={{ position: 'absolute', top: 6 * k, [isRTL ? 'right' : 'left']: 6 * k, flexDirection: row, alignItems: 'center', gap: 2 * k, backgroundColor: kind === 'skin' ? '#F6D470' : '#7FC3E8', borderRadius: 7 * k, paddingHorizontal: 4 * k }}>
                 {kind === 'weapon' ? (
-                  <Svg width={9 * k} height={9 * k} viewBox="0 0 24 24" fill={C.brownDark}><Path d="M12 2l8 3v6c0 5-3.4 9.3-8 11-4.6-1.7-8-6-8-11V5z" /></Svg>
+                  <Image source={SHIELD} style={{ width: 9 * k, height: 9 * k }} contentFit="contain" transition={0} />
                 ) : null}
-                <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 9.5 * k, lineHeight: 14 * k, color: C.brownDark, includeFontPadding: false }}>{kind === 'skin' ? `+${it.bonus}%` : `${it.bonus}%`}</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 9.5 * k, lineHeight: 14 * k, color: C.brownDark, includeFontPadding: false }}>{kind === 'skin' ? `+${it.bonus}%` : `${it.bonus}%`}</Text>
               </View>
             ) : null}
             {!usable ? (
@@ -114,7 +125,7 @@ export function CharacterDetail({ id }: { id: CharId }) {
             ) : null}
             {on && owned ? (
               <View style={{ position: 'absolute', top: -7 * k, [isRTL ? 'left' : 'right']: -7 * k, width: 22 * k, height: 22 * k, borderRadius: 11 * k, backgroundColor: '#76B761', borderWidth: 2 * k, borderColor: C.cream, alignItems: 'center', justifyContent: 'center' }}>
-                <Svg width={11 * k} height={11 * k} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round"><Path d="M5 12l5 5 9-10" /></Svg>
+                <Image source={CHECK_WHITE} style={{ width: 11 * k, height: 11 * k }} contentFit="contain" transition={0} />
               </View>
             ) : null}
           </Pressable>
@@ -135,21 +146,15 @@ export function CharacterDetail({ id }: { id: CharId }) {
     );
   };
 
+  const skinRow = tiles(skins, 'skin');
+  const weaponRow = tiles(weapons, 'weapon');
   return (
     <View style={s.root}>
       <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
 
       {/* soft spotlight under the feet */}
       <View pointerEvents="none" style={{ position: 'absolute', top: feetY - 22 * k, left: W / 2 - 120 * k, width: 240 * k, height: 44 * k }}>
-        <Svg width="100%" height="100%" viewBox="0 0 240 44">
-          <Defs>
-            <RadialGradient id="spot" cx="120" cy="22" rx="120" ry="22" gradientUnits="userSpaceOnUse">
-              <Stop offset="0" stopColor="#FFF8E6" stopOpacity={0.95} />
-              <Stop offset="1" stopColor="#FFF8E6" stopOpacity={0} />
-            </RadialGradient>
-          </Defs>
-          <Ellipse cx={120} cy={22} rx={120} ry={22} fill="url(#spot)" />
-        </Svg>
+        <Image source={SPOT} style={{ width: '100%', height: '100%' }} contentFit="fill" transition={0} />
       </View>
 
       {showWeapon ? (
@@ -173,14 +178,11 @@ export function CharacterDetail({ id }: { id: CharId }) {
           accessibilityLabel={owned ? `${t('rename')} ${name}` : name}
           disabled={!owned}
           onPress={() => setNaming(true)}
-          style={{ flexDirection: row, alignItems: 'center', gap: 8 * k, backgroundColor: C.cream, borderRadius: 16 * k, paddingHorizontal: 16 * k, paddingVertical: 2 * k, boxShadow: `0px ${3 * k}px 0px #E2CDB0, 0px ${6 * k}px ${12 * k}px rgba(90,52,32,0.12)` }}
+          style={{ flexDirection: row, alignItems: 'center', gap: 8 * k, backgroundColor: C.cream, borderRadius: 16 * k, paddingHorizontal: 16 * k, paddingVertical: 2 * k, boxShadow: `0px ${3 * k}px 0px #E2CDB0` }}
         >
-          <Text numberOfLines={1} style={{ fontFamily: titleFont, fontSize: 24 * k, lineHeight: 34 * k, color: C.brownDark, letterSpacing: lang === 'ar' ? 0 : 0.3 * k, includeFontPadding: false }}>{name}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: titleFont, fontSize: 24 * k, lineHeight: 34 * k, color: C.brownDark, letterSpacing: lang === 'ar' ? 0 : 0.3 * k, includeFontPadding: false }}>{name}</Text>
           {owned ? (
-            <Svg width={16 * k} height={16 * k} viewBox="0 0 24 24" fill="none" stroke={C.brownSoft} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
-              <Path d="M12 20h9" />
-              <Path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
-            </Svg>
+            <Image source={PENCIL} style={{ width: 16 * k, height: 16 * k }} contentFit="contain" transition={0} />
           ) : (
             <LockBadge k={k} size={22} />
           )}
@@ -197,20 +199,20 @@ export function CharacterDetail({ id }: { id: CharId }) {
         {owned ? (
           <View style={{ flexDirection: row, gap: 8 * k, alignItems: 'center' }}>
             <View style={[s.chip, { flexDirection: row, gap: 6 * k, borderRadius: 12 * k, paddingHorizontal: 12 * k, paddingVertical: 3 * k }]}>
-              <Text numberOfLines={1} style={{ fontFamily: bodyFont, fontSize: 13 * k, lineHeight: 20 * k, color: C.brownSoft }}>{t('score')}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: bodyFont, fontSize: 13 * k, lineHeight: 20 * k, color: C.brownSoft }}>{t('score')}</Text>
               {/* the chip grows with the number, never wraps (Yazan 2026-11-27) */}
-              <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: 20 * k, color: C.brown, flexShrink: 0 }}>{st.score.toLocaleString('en-US')}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: 20 * k, color: C.brown, flexShrink: 0 }}>{st.score.toLocaleString('en-US')}</Text>
             </View>
             {/* pick the character shown big on the home screen */}
             {player.firstGame && (player.main ?? 'bibo') === id ? (
               <View style={[s.chip, { flexDirection: row, gap: 4 * k, borderRadius: 12 * k, paddingHorizontal: 12 * k, paddingVertical: 3 * k }]}>
-                <Svg width={14 * k} height={14 * k} viewBox="0 0 24 24" fill="none" stroke="#4F8A40" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"><Path d="M5 12.5l4.5 4.5L19 7.5" /></Svg>
-                <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: 20 * k, color: '#4F8A40' }}>{t('onHome')}</Text>
+                <Image source={CHECK_GREEN} style={{ width: 14 * k, height: 14 * k }} contentFit="contain" transition={0} />
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: 20 * k, color: '#4F8A40' }}>{t('onHome')}</Text>
               </View>
             ) : (
               <Pressable accessibilityRole="button" onPress={() => setMain(id)}
                 style={{ borderRadius: 12 * k, paddingHorizontal: 12 * k, paddingVertical: 3 * k, backgroundColor: C.brown, boxShadow: `0px ${2 * k}px 0px ${C.brownDark}` }}>
-                <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: 20 * k, color: C.cream }}>{t('useOnHome')}</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: 20 * k, color: C.cream }}>{t('useOnHome')}</Text>
               </Pressable>
             )}
           </View>
@@ -219,9 +221,15 @@ export function CharacterDetail({ id }: { id: CharId }) {
             style={({ pressed }) => ({ height: 36 * k, borderRadius: 12 * k, paddingHorizontal: 22 * k, backgroundColor: '#E46F73', alignItems: 'center', justifyContent: 'center', boxShadow: pressed ? `0px ${1 * k}px 0px #B04C53` : `0px ${3 * k}px 0px #B04C53`, transform: [{ translateY: pressed ? 2 * k : 0 }] })}>
             <Text style={{ fontFamily: heavyFont, fontSize: 16 * k, color: '#fff' }}>{t('shop')}</Text>
           </Pressable>
+        ) : c.unlock.kind === 'start' ? (
+          // Bibo, before the first How to play (Yazan 2026-12-20, first/taught.ts): his one mission
+          <View style={{ alignItems: 'center', gap: 6 * k }}>
+            <Text numberOfLines={2} style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: (lang === 'ar' ? 24 : 20) * k, color: C.brownMid, textAlign: 'center' }}>{t('biboMission')}</Text>
+            <ProgressBar k={k} value={0} width={120} />
+          </View>
         ) : (
           <Pressable accessibilityRole="button" onPress={() => setInfo({ kind: 'char', look: '', paid: false })} style={{ alignItems: 'center', gap: 6 * k }}>
-            <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: 20 * k, color: C.brownMid }}>{t('lockedMission')}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: 20 * k, color: C.brownMid }}>{t('lockedMission')}</Text>
             <ProgressBar k={k} value={(player.progress[id] ?? 0) / (c.unlock.kind === 'mission' ? c.unlock.steps : 1)} width={120} />
           </Pressable>
         )}
@@ -232,13 +240,17 @@ export function CharacterDetail({ id }: { id: CharId }) {
         {(['skins', 'weapons'] as Tab[]).map((x) => (
           <Pressable key={x} accessibilityRole="tab" accessibilityState={{ selected: tab === x }} onPress={() => setTab(x)}
             style={{ flex: 1, alignItems: 'center', paddingVertical: 5 * k, borderRadius: 12 * k, backgroundColor: tab === x ? C.brownMid : 'transparent' }}>
-            <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: 22 * k, color: tab === x ? C.cream : C.brownSoft, includeFontPadding: false }}>{t(x)}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: 22 * k, color: tab === x ? C.cream : C.brownSoft, includeFontPadding: false }}>{t(x)}</Text>
           </Pressable>
         ))}
       </View>
 
-      <View style={{ position: 'absolute', top: 602 * k + midY, left: side, width: contentW }}>
-        {tab === 'skins' ? tiles(skins, 'skin') : tiles(weapons, 'weapon')}
+      {/* both rows stay built; the tabs only show one and hide the other (Dec 20: switching rebuilt every tile) */}
+      <View pointerEvents={tab === 'skins' ? undefined : 'none'} style={{ position: 'absolute', top: 602 * k + midY, left: side, width: contentW, opacity: tab === 'skins' ? 1 : 0 }}>
+        {skinRow}
+      </View>
+      <View pointerEvents={tab === 'weapons' ? undefined : 'none'} style={{ position: 'absolute', top: 602 * k + midY, left: side, width: contentW, opacity: tab === 'weapons' ? 1 : 0 }}>
+        {weaponRow}
       </View>
 
       <TopBar k={k} title={name} />

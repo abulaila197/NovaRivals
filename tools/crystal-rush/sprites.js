@@ -1,4 +1,6 @@
 // node tools/crystal-rush/sprites.js -> assets/images/crystal/*.webp (needs playwright + python3 PIL)
+// NOTE (2026-12-06): the pieces (g*, nova, pod, pod-glass, crate*, ice*) now come from flow_bake.py (Flow art).
+// Run this first, then python3 tools/crystal-rush/flow_bake.py, so the Flow pieces win.
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');

@@ -1,0 +1,7 @@
+13 60s {"grown":21,"fixed":1,"unique":1,"solved":0,"sat":451,"satMs":58950,"solveMs":565}
+13 120s {"grown":45,"fixed":1,"unique":2,"solved":0,"sat":945,"satMs":114500,"solveMs":1438}
+13 181s {"grown":72,"fixed":3,"unique":6,"solved":0,"sat":1508,"satMs":175638,"solveMs":3619}
+13 241s {"grown":88,"fixed":4,"unique":7,"solved":0,"sat":1857,"satMs":234392,"solveMs":4137}
+13 301s {"grown":100,"fixed":4,"unique":7,"solved":0,"sat":2150,"satMs":294673,"solveMs":4137}
+13 361s {"grown":110,"fixed":5,"unique":8,"solved":0,"sat":2387,"satMs":353765,"solveMs":4639}
+13 421s {"grown":126,"fixed":6,"unique":9,"solved":0,"sat":2720,"satMs":412831,"solveMs":5412}

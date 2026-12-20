@@ -1,155 +1,113 @@
-import MaskedView from '@react-native-masked-view/masked-view';
-import { Asset } from 'expo-asset';
-import { useFonts } from 'expo-font';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
-import { useEffect, type ReactNode } from 'react';
-import { Platform, Text, useWindowDimensions, View, type TextStyle } from 'react-native';
-import Animated, { Easing, FadeIn, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { useLocalSearchParams } from 'expo-router';
+import { createContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Text } from '@/components/AppText';
+import { disappear } from '@/theme/motion';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { GAME_LIST } from '@/features/games/registry';
 import { useI18n } from '@/i18n';
-import type { StringKey } from '@/i18n/strings';
 import type { ModeKey } from '@/theme/colors';
 import { useFrame } from '@/theme/scale';
-
-/** Mode loading pages (Yazan 2026-12-02): a full scene per mode for 2 s between Home and the mode. */
-export const LOADING_MS = 2000;
-
-type Grad = { colors: [string, string, ...string[]]; locations?: [number, number, ...number[]]; across?: boolean };
-type Look = {
-  /** the title's font per language, size in design px, and its fill (one colour or a gradient) */
-  font: { en: string; ar: string };
-  size: { en: number; ar: number };
-  fill: string | Grad;
-  /** EN only: the last word in this colour (Free Play) */
-  word2?: string;
-  stroke?: string;
-  /** a solid copy just below the title, then a soft glow */
-  drop: { y: number; color: string };
-  glow: string;
-  tilt?: { en: string; ar?: string };
-  skew?: string;
-  kicker: string;
-  bar: { track: string; edge: string; fill: Grad };
-};
-
-/** Each page's own title look (Yazan 2026-12-02: like MedNova's loading pages, no line under the title). */
-const PAGES: Record<ModeKey, { art: number; label: StringKey; route: '/free' | '/league' | '/tournament' | '/coop'; look: Look }> = {
-  // a cosy attic: handwritten, warm cream, a little tilted
-  free: {
-    art: require('../../../assets/images/loading/free-play.webp'), label: 'loadFree', route: '/free',
-    look: {
-      font: { en: 'CaveatBrush_400Regular', ar: 'Marhey_700Bold' }, size: { en: 64, ar: 52 },
-      fill: '#FFF1D6', word2: '#FFB15C', drop: { y: 3, color: '#9A4F1E' }, glow: 'rgba(80,35,10,0.55)', tilt: { en: '-3deg' },
-      kicker: '#FCE9C8', bar: { track: 'rgba(255,241,214,0.3)', edge: '#FFF1D6', fill: { colors: ['#FFB15C', '#FFB15C'] } },
-    },
-  },
-  // a summit in space: gold trophy letters with a purple edge
-  league: {
-    art: require('../../../assets/images/loading/league.webp'), label: 'modeLeague', route: '/league',
-    look: {
-      font: { en: 'LuckiestGuy_400Regular', ar: 'Lalezar_400Regular' }, size: { en: 66, ar: 56 },
-      fill: { colors: ['#FFF4B8', '#F5C542', '#C98A12'], locations: [0.1, 0.5, 0.9] }, stroke: '#3B1F6B',
-      drop: { y: 4, color: '#2A1450' }, glow: 'rgba(245,197,66,0.6)',
-      kicker: '#E9D9FF', bar: { track: 'rgba(59,31,107,0.6)', edge: '#F5C542', fill: { colors: ['#C98A12', '#FFE27A'], across: true } },
-    },
-  },
-  // the arena: comic fight letters split in the two spotlight colours
-  tournament: {
-    art: require('../../../assets/images/loading/tournament.webp'), label: 'modeTournament', route: '/tournament',
-    look: {
-      font: { en: 'Bangers_400Regular', ar: 'Rakkas_400Regular' }, size: { en: 58, ar: 64 },
-      fill: { colors: ['#E45BC8', '#E45BC8', '#FF9A3D', '#FF9A3D'], locations: [0, 0.48, 0.52, 1], across: true }, stroke: '#1A1230',
-      drop: { y: 4, color: '#1A1230' }, glow: 'rgba(228,91,200,0.5)', skew: '-8deg',
-      kicker: '#F3D9F0', bar: { track: 'rgba(26,18,48,0.7)', edge: '#FFFFFF', fill: { colors: ['#E45BC8', '#FF9A3D'], across: true } },
-    },
-  },
-  // dawn sky: soft rounded letters, mint to rose-gold
-  race: {
-    art: require('../../../assets/images/loading/coop.webp'), label: 'modeRace', route: '/coop',
-    look: {
-      font: { en: 'Fredoka_700Bold', ar: 'Lemonada_700Bold' }, size: { en: 68, ar: 58 },
-      fill: { colors: ['#8FF0D6', '#FFFFFF', '#F7B9A0'], across: true }, drop: { y: 3, color: '#2E6E66' }, glow: 'rgba(143,240,214,0.6)',
-      kicker: '#E8FFF8', bar: { track: 'rgba(255,255,255,0.3)', edge: '#FFFFFF', fill: { colors: ['#6FE0C4', '#F7B9A0'], across: true } },
-    },
-  },
-};
-/** The longest the page waits for the next screen's pictures after its 2 s (a slow phone never gets stuck here). */
-const MAX_WAIT_MS = 600;
+import { tapLog } from '@/lib/tapLog';
 
 /**
- * Gets the mode screen ready while the loading page shows, so nothing on it pops in after the change (Yazan
- * 2026-12-02: the game cards flashed in late): the game card pictures go into the picture cache, and on web the
- * browser also decodes them and loads the app's fonts, which it otherwise does only on first use.
+ * Mode loading pages (Yazan 2026-12-02): a full scene per mode between Home and the mode. Since Dec 20 a real loading
+ * page: the bar follows the mode page being built underneath (its game cards, reported by GameGrid: buildStep), it
+ * stays at least MIN_MS so it never flashes and leaves as soon as the page is built, never later than MAX_MS.
  */
-function preloadModeArt(): Promise<unknown> {
-  const mods = GAME_LIST.map((g) => g.cardBg).filter((m): m is number => typeof m === 'number');
-  return Asset.loadAsync(mods)
-    .then((assets): Promise<unknown> => {
-      const uris = assets.map((a) => a.localUri ?? a.uri);
-      if (Platform.OS !== 'web') return Image.prefetch(uris, 'memory-disk');
-      const pics = uris.map((u) => { const im = new window.Image(); im.src = u; return im.decode().catch(() => undefined); });
-      const fonts: Promise<unknown>[] = [];
-      document.fonts?.forEach((f) => { fonts.push(f.load().catch(() => undefined)); });
-      return Promise.all([...pics, ...fonts]);
-    })
-    .catch(() => undefined);
-}
+const MIN_MS = 1000;
+const MAX_MS = 4000;
+/** after the last card, two frames and a moment so the finished page has drawn under the cover before it fades */
+const SETTLE_MS = 150;
 
-export const isModeKey = (m: unknown): m is ModeKey => typeof m === 'string' && m in PAGES;
-
-// each page loads only its own two fonts
-const FONTS: Record<string, number> = {
-  CaveatBrush_400Regular: require('@expo-google-fonts/caveat-brush/400Regular/CaveatBrush_400Regular.ttf'),
-  Marhey_700Bold: require('@expo-google-fonts/marhey/700Bold/Marhey_700Bold.ttf'),
-  LuckiestGuy_400Regular: require('@expo-google-fonts/luckiest-guy/400Regular/LuckiestGuy_400Regular.ttf'),
-  Lalezar_400Regular: require('@expo-google-fonts/lalezar/400Regular/Lalezar_400Regular.ttf'),
-  Bangers_400Regular: require('@expo-google-fonts/bangers/400Regular/Bangers_400Regular.ttf'),
-  Rakkas_400Regular: require('@expo-google-fonts/rakkas/400Regular/Rakkas_400Regular.ttf'),
-  Fredoka_700Bold: require('@expo-google-fonts/fredoka/700Bold/Fredoka_700Bold.ttf'),
-  Lemonada_700Bold: require('@expo-google-fonts/lemonada/700Bold/Lemonada_700Bold.ttf'),
+type Look = {
+  kicker: string;
+  bar: { track: string; edge: string; fill: [string, string] };
 };
 
-const cssGrad = (g: Grad) => `linear-gradient(${g.across ? '90deg' : '180deg'}, ${g.colors.map((c, i) => `${c}${g.locations ? ` ${g.locations[i] * 100}%` : ''}`).join(', ')})`;
+/**
+ * Each page's own title (Yazan 2026-12-02: like MedNova's loading pages). Since 2026-12-13 (pages open lighter) the
+ * title is one picture per language: its font, gradient, edge, drop and glow were 10 text layers and a font load each
+ * time the page opened. The look and the bake live in tools/loading-titles. Sizes: the picture in design px (k = 1).
+ */
+type Title = { src: number; w: number; h: number };
+const T = (src: number, w: number, h: number): Title => ({ src, w: w / 3, h: h / 3 });
+const PAGES: Record<ModeKey, { art: number; title: { en: Title; ar: Title }; line: { en: number; ar: number }; look: Look }> = {
+  free: {
+    art: require('../../../assets/images/loading/free-play.webp'),
+    title: { en: T(require('../../../assets/images/loading/titles/free-en.webp'), 751, 284), ar: T(require('../../../assets/images/loading/titles/free-ar.webp'), 599, 305) },
+    line: { en: 64 * 1.12, ar: 52 * 1.45 },
+    look: { kicker: '#FCE9C8', bar: { track: 'rgba(255,241,214,0.3)', edge: '#FFF1D6', fill: ['#FFB15C', '#FFB15C'] } },
+  },
+  league: {
+    art: require('../../../assets/images/loading/league.webp'),
+    title: { en: T(require('../../../assets/images/loading/titles/league-en.webp'), 802, 265), ar: T(require('../../../assets/images/loading/titles/league-ar.webp'), 504, 287) },
+    line: { en: 66 * 1.12, ar: 56 * 1.45 },
+    look: { kicker: '#E9D9FF', bar: { track: 'rgba(59,31,107,0.6)', edge: '#F5C542', fill: ['#C98A12', '#FFE27A'] } },
+  },
+  tournament: {
+    art: require('../../../assets/images/loading/tournament.webp'),
+    title: { en: T(require('../../../assets/images/loading/titles/tournament-en.webp'), 904, 253), ar: T(require('../../../assets/images/loading/titles/tournament-ar.webp'), 563, 288) },
+    line: { en: 58 * 1.12, ar: 64 * 1.45 },
+    look: { kicker: '#F3D9F0', bar: { track: 'rgba(26,18,48,0.7)', edge: '#FFFFFF', fill: ['#E45BC8', '#FF9A3D'] } },
+  },
+  race: {
+    art: require('../../../assets/images/loading/coop.webp'),
+    title: { en: T(require('../../../assets/images/loading/titles/race-en.webp'), 670, 308), ar: T(require('../../../assets/images/loading/titles/race-ar.webp'), 742, 326) },
+    line: { en: 68 * 1.12, ar: 58 * 1.45 },
+    look: { kicker: '#E8FFF8', bar: { track: 'rgba(255,255,255,0.3)', edge: '#FFFFFF', fill: ['#6FE0C4', '#F7B9A0'] } },
+  },
+};
 
-/** Text filled with a gradient (a mask on phones, the CSS text clip on web). */
-function GradText({ g, style, children }: { g: Grad; style: TextStyle; children: ReactNode }) {
-  if (Platform.OS === 'web') {
-    return <Text style={[style, { color: 'transparent', backgroundImage: cssGrad(g), backgroundClip: 'text', WebkitBackgroundClip: 'text' } as TextStyle]}>{children}</Text>;
-  }
+/** the loading pages' pictures in one language (the splash reads them ahead: start/preload.ts) */
+export const LOADING_PICTURES = (lang: 'en' | 'ar') => Object.values(PAGES).flatMap((p) => [p.art, p.title[lang].src]);
+
+/**
+ * The way into a mode (Yazan 2026-12-14: a grey page flashed between Home and the loading page). The loading page is
+ * drawn ABOVE the whole app (RootCover in _layout), not inside the mode page, so Home stays on screen until the loading
+ * page is complete: it is laid over Home invisible, its art and title report they are on screen (read ahead at the
+ * splash, so a frame or two; 300 ms at most), it shows complete in one frame, and only then is the mode page opened
+ * under it. There is never a frame without a full page. The 2 s count from that frame; then the cover fades away as the
+ * mode page (built underneath meanwhile) fades in.
+ */
+type Phase = 'prep' | 'shown' | 'fading';
+type Cover = { id: number; mode: ModeKey; phase: Phase; go: () => void } | null;
+let cover: Cover = null;
+let coverIds = 0;
+const coverSubs = new Set<() => void>();
+const setCoverState = (c: Cover) => { cover = c; coverSubs.forEach((f) => f()); };
+/** the mode page under the cover reports its build: `done` of `total` cards on screen */
+let build = { done: 0, total: 0 };
+const buildSubs = new Set<(b: typeof build) => void>();
+export function buildStep(done: number, total: number) {
+  build = { done, total };
+  buildSubs.forEach((f) => f(build));
+}
+const useCover = () => useSyncExternalStore((f) => { coverSubs.add(f); return () => { coverSubs.delete(f); }; }, () => cover);
+
+/** Home's mode buttons: lay the loading page over Home, then open the mode page under it. */
+export function openMode(mode: ModeKey, go: () => void) {
+  if (cover) return; // a second tap while the way in is under way does nothing
+  tapLog(`loading ${mode}: cover over Home`);
+  setCoverState({ id: ++coverIds, mode, phase: 'prep', go });
+}
+
+/** the cover over the whole app; mounted once in _layout */
+export function RootCover() {
+  const c = useCover();
+  if (!c) return null;
   return (
-    <MaskedView maskElement={<Text style={style}>{children}</Text>}>
-      <LinearGradient colors={g.colors} locations={g.locations} start={{ x: 0, y: 0 }} end={g.across ? { x: 1, y: 0 } : { x: 0, y: 1 }}>
-        <Text style={[style, { opacity: 0 }]}>{children}</Text>
-      </LinearGradient>
-    </MaskedView>
+    <Animated.View key={c.id} exiting={disappear()} pointerEvents={c.phase === 'fading' ? 'none' : 'auto'} style={[StyleSheet.absoluteFill, { zIndex: 1000, elevation: 1000 }]}>
+      <ModeLoading c={c} />
+    </Animated.View>
   );
 }
 
-function Title({ text, look, k, ar }: { text: string; look: Look; k: number; ar: boolean }) {
-  const size = look.size[ar ? 'ar' : 'en'] * k;
-  const base: TextStyle = { fontFamily: look.font[ar ? 'ar' : 'en'], fontSize: size, lineHeight: size * (ar ? 1.45 : 1.12), textAlign: 'center', includeFontPadding: false, letterSpacing: ar ? 0 : 1, paddingHorizontal: size * 0.12 };
-  const words = !ar && look.word2 ? text.split(' ') : null;
-  const solid = (color: string, second?: string) =>
-    words && second ? <Text style={[base, { color }]}>{words.slice(0, -1).join(' ')} <Text style={{ color: second }}>{words[words.length - 1]}</Text></Text> : <Text style={[base, { color }]}>{text}</Text>;
-  const sw = 2 * k;
-  const ring = look.stroke ? [[-sw, 0], [sw, 0], [0, -sw], [0, sw], [-sw, -sw], [sw, sw], [-sw, sw], [sw, -sw]] : [];
-  const layer = (dx: number, dy: number, node: ReactNode, key: string) => <View key={key} pointerEvents="none" style={{ position: 'absolute', left: dx, right: -dx, top: dy, alignItems: 'center' }}>{node}</View>;
-  const transform = [...(look.tilt?.[ar ? 'ar' : 'en'] ? [{ rotate: look.tilt[ar ? 'ar' : 'en']! }] : []), ...(look.skew && !ar ? [{ skewX: look.skew }] : [])];
-  return (
-    <View style={{ alignSelf: 'stretch', alignItems: 'center', transform }}>
-      {/* glow + solid drop below, then the edge, then the fill */}
-      {layer(0, look.drop.y * k, <Text style={[base, { color: look.drop.color, textShadowColor: look.glow, textShadowRadius: 16 * k, textShadowOffset: { width: 0, height: 0 } }]}>{text}</Text>, 'drop')}
-      {ring.map(([dx, dy], i) => layer(dx, dy, <Text style={[base, { color: look.stroke }]}>{text}</Text>, `s${i}`))}
-      {typeof look.fill === 'string' ? solid(look.fill, look.word2) : <GradText g={look.fill} style={base}>{text}</GradText>}
-    </View>
-  );
-}
-
-export function ModeLoading({ mode }: { mode: ModeKey }) {
+function ModeLoading({ c }: { c: NonNullable<Cover> }) {
+  const { mode } = c;
   const page = PAGES[mode];
   const look = page.look;
   const { k } = useFrame();
@@ -157,44 +115,110 @@ export function ModeLoading({ mode }: { mode: ModeKey }) {
   const insets = useSafeAreaInsets();
   const { t, lang, heavyFont } = useI18n();
   const ar = lang === 'ar';
-  const fam = look.font[ar ? 'ar' : 'en'];
-  const [fontReady, fontErr] = useFonts({ [fam]: FONTS[fam] });
-  // the art settles from a slight zoom, the line fills over the 2 s, then the mode fades in over it
-  const zoom = useSharedValue(1.06);
+  // the line follows the mode page's build (buildStep), animated on the UI thread
   const fill = useSharedValue(0);
+  const [got, setGot] = useState(0);
+  const [ready, setReady] = useState(false);
+  const shown = () => setGot((n) => n + 1);
+  useEffect(() => { const id = setTimeout(() => setReady(true), 300); return () => clearTimeout(id); }, []);
+  useEffect(() => { if (got >= 2) setReady(true); }, [got]);
   useEffect(() => {
-    zoom.value = withTiming(1, { duration: 900, easing: Easing.out(Easing.cubic) });
-    fill.value = withTiming(1, { duration: LOADING_MS, easing: Easing.linear });
-    // open the mode once the 2 s are up and its pictures are ready (or after MAX_WAIT_MS more at the latest)
-    let alive = true;
-    const ready = preloadModeArt();
-    const id = setTimeout(() => {
-      Promise.race([ready, new Promise((r) => setTimeout(r, MAX_WAIT_MS))]).then(() => { if (alive) router.replace(page.route); });
-    }, LOADING_MS);
-    return () => { alive = false; clearTimeout(id); };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const artSt = useAnimatedStyle(() => ({ transform: [{ scale: zoom.value }] }));
+    if (!ready) return;
+    tapLog(`loading ${mode}: page complete over Home${got >= 2 ? '' : ' (pictures late)'}`);
+    setCoverState({ ...c, phase: 'shown' });
+    const t0 = Date.now();
+    build = { done: 0, total: 0 };
+    let ended = false;
+    let wait: ReturnType<typeof setTimeout> | undefined;
+    const end = (why: string) => {
+      if (ended || cover?.id !== c.id) return;
+      ended = true;
+      tapLog(`loading ${mode}: cover fades after ${Date.now() - t0} ms (${why}), taps pass`);
+      fill.value = withTiming(1, { duration: 120 });
+      setCoverState({ ...c, phase: 'fading' });
+      requestAnimationFrame(() => { if (cover?.id === c.id) setCoverState(null); });
+    };
+    // the bar: a small start for the page itself, then each card built underneath
+    fill.value = withTiming(0.12, { duration: 250 });
+    const onBuild = (b: typeof build) => {
+      if (!b.total) return;
+      fill.value = withTiming(0.12 + 0.88 * (b.done / b.total), { duration: 160, easing: Easing.out(Easing.quad) });
+      if (b.done >= b.total && !wait) {
+        wait = setTimeout(() => end('page built'), Math.max(SETTLE_MS, MIN_MS - (Date.now() - t0)));
+      }
+    };
+    buildSubs.add(onBuild);
+    // the mode page opens under the cover once the complete cover has been drawn
+    let raf = requestAnimationFrame(() => { raf = requestAnimationFrame(() => c.go()); });
+    const max = setTimeout(() => end('time cap'), MAX_MS);
+    return () => { buildSubs.delete(onBuild); cancelAnimationFrame(raf); clearTimeout(max); if (wait) clearTimeout(wait); };
+  }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
   const barSt = useAnimatedStyle(() => ({ width: `${fill.value * 100}%` }));
   const barW = Math.min(W * 0.56, 240 * k);
+  const title = page.title[ar ? 'ar' : 'en'];
+  const line = page.line[ar ? 'ar' : 'en'];
+  // never wider than the screen (32 px margins)
+  const tk = Math.min(k, (W - 32 * k) / title.w);
+  // invisible over Home (nothing of it, not even its backdrop) until complete
   return (
-    <View style={{ flex: 1, backgroundColor: '#1B1A2E', overflow: 'hidden' }}>
-      <Animated.View entering={FadeIn.duration(400)} style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }, artSt]}>
-        <Image source={page.art} style={{ width: '100%', height: '100%' }} contentFit="cover" contentPosition="center" />
-      </Animated.View>
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: '#1B1A2E', overflow: 'hidden', opacity: ready ? 1 : 0 }]}>
+      <Image source={page.art} style={{ width: '100%', height: '100%' }} contentFit="cover" contentPosition="center" transition={0} onDisplay={shown} />
       <View style={{ position: 'absolute', top: insets.top + 40 * k, left: 16 * k, right: 16 * k, alignItems: 'center' }}>
-        {fontReady || fontErr ? (
-          <Animated.View entering={FadeIn.delay(150).duration(400)} style={{ alignSelf: 'stretch', alignItems: 'center' }}>
-            <Text style={{ fontFamily: heavyFont, fontSize: (ar ? 13 : 12) * k, lineHeight: (ar ? 22 : 18) * k, letterSpacing: ar ? 0 : 4 * k, color: look.kicker, textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 4 * k, textShadowOffset: { width: 0, height: 1 } }}>{t('appKicker')}</Text>
-            <Title text={t(page.label)} look={look} k={k} ar={ar} />
-          </Animated.View>
-        ) : null}
+        <View style={{ alignSelf: 'stretch', alignItems: 'center' }}>
+          <Text style={{ fontFamily: heavyFont, fontSize: (ar ? 13 : 12) * k, lineHeight: (ar ? 22 : 18) * k, letterSpacing: ar ? 0 : 4 * k, color: look.kicker, textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 4 * k, textShadowOffset: { width: 0, height: 1 } }}>{t('appKicker')}</Text>
+          {/* the title picture keeps the place of its line: its glow spills over evenly above and below */}
+          <Image source={title.src} style={{ width: title.w * tk, height: title.h * tk, marginVertical: ((line - title.h) / 2) * tk }} contentFit="contain" transition={0} onDisplay={shown} />
+        </View>
         {/* the line loader sits under the title (Yazan 2026-12-02); in Arabic it fills from the right */}
         <View style={{ marginTop: 22 * k, width: barW, height: 9 * k, borderRadius: 5 * k, backgroundColor: look.bar.track, borderWidth: 1.5 * k, borderColor: look.bar.edge, overflow: 'hidden', alignItems: ar ? 'flex-end' : 'flex-start' }}>
           <Animated.View style={[{ height: '100%', borderRadius: 5 * k, overflow: 'hidden' }, barSt]}>
-            <LinearGradient colors={look.bar.fill.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ width: barW, height: '100%', position: 'absolute', [ar ? 'right' : 'left']: 0 }} />
+            <LinearGradient colors={look.bar.fill} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ width: barW, height: '100%', position: 'absolute', [ar ? 'right' : 'left']: 0 }} />
           </Animated.View>
         </View>
       </View>
     </View>
   );
 }
+
+/**
+ * A mode page opened from Home (`?intro=1`) builds under the cover (RootCover): invisible there, and it fades in as the
+ * cover fades out, so its header can never show before the games (Yazan 2026-12-06). Opened any other way (no cover
+ * under way) it just shows.
+ */
+export function ModeIntro({ mode, children }: { mode: ModeKey; children: ReactNode }) {
+  const { intro } = useLocalSearchParams<{ intro?: string }>();
+  const c = useCover();
+  const [mine] = useState(() => (intro === '1' && cover?.mode === mode ? cover.id : 0));
+  const covered = !!mine && c?.id === mine && c.phase !== 'fading';
+  const show = useSharedValue(covered ? 0 : 1);
+  // Dec 20 (dark empty screen after Back to games / after the home button): the fade lived only in a UI-thread value
+  // that starts at 0. When Android rebuilt the page (unfreezing after a game, coming back from the background) the
+  // view took that 0 again and the page stayed hidden over its navy back wall. Once the fade is over the page is a
+  // plain view with no animated opacity at all, so no rebuild can hide it.
+  const [settled, setSettled] = useState(!covered);
+  useEffect(() => {
+    if (covered) return;
+    show.value = withTiming(1, { duration: 220, easing: Easing.out(Easing.cubic) });
+    const id = setTimeout(() => setSettled(true), 260);
+    return () => clearTimeout(id);
+  }, [covered]); // eslint-disable-line react-hooks/exhaustive-deps
+  // leaving the page (Back) while its cover is up takes the cover away too
+  useEffect(() => () => { if (mine && cover?.id === mine) setCoverState(null); }, [mine]);
+  const pageSt = useAnimatedStyle(() => ({ opacity: show.value }));
+  // same tree before and after (no remount of the page): only the style changes
+  return (
+    <View style={{ flex: 1, backgroundColor: settled ? '#F3E5CC' : '#1B1A2E' }}>
+      <Animated.View style={[{ flex: 1 }, settled ? { opacity: 1 } : pageSt]}><UnderCover.Provider value={covered}>{children}</UnderCover.Provider></Animated.View>
+    </View>
+  );
+}
+
+/**
+ * True while a mode page builds under its loading page: its game cards then mount one at a time (GameGrid), so the
+ * build is many small steps instead of one long one (Yazan 2026-12-08: a 250 ms stutter halfway through the loading
+ * page was all 8 cards mounting in one go).
+ */
+export const UnderCover = createContext(false);
+
+/** Where each Home mode button goes: the mode page, opened under its loading page. */
+export const MODE_ROUTE: Record<ModeKey, string> = { free: '/free?intro=1', league: '/league?intro=1', tournament: '/tournament?intro=1', race: '/coop?intro=1' };

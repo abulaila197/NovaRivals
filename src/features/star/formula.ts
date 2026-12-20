@@ -48,5 +48,6 @@ export const STAR_FORMULA: RivalFormula = {
     band: 0.6, bandMin: -0.15, bandMax: 0.2, bandOff: 0.85,
   },
   bar: { baseS: 32, onPlace: 0.06, onMistake: 0.04, late: 0.7, waitS: 6, gapS: 12, endS: 3 },
-  coop: { clear: [0.92, 0.88, 0.83, 0.79, 0.75], sizes: [7, 8, 9, 10, 11], helpBase: 16, helpPerStar: 1.5, keepLast: 2, minLimitS: 15 },
+  // 2026-12-06 new boards (hard = fewer, longer trails): phased team like Moon, helpBase 16 -> 22
+  coop: { clear: [0.92, 0.88, 0.83, 0.79, 0.75], sizes: [7, 8, 9, 10, 11], helpBase: 22, helpPerStar: 1.5, keepLast: 2, minLimitS: 15, phased: true },
 };

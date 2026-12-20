@@ -1,8 +1,10 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
+import { appear } from '@/theme/motion';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bulb } from '@/features/fuel/Tutorial';
 import { GameHeader, useTopY } from '@/features/game/GameHeader';
@@ -17,6 +19,7 @@ import { freeTaps, type PipeLevel } from './levels';
 import { makeGrid, podsOf, scramble, tapsToSolve, type Grid } from './model';
 import { PipePlayArea } from './PlayArea';
 import { frontier } from './powers';
+import { useTimers } from '@/features/game/timers';
 
 const BACKDROP = require('../../../assets/images/backdrop.webp');
 
@@ -55,6 +58,7 @@ const FINISH = STEPS.length - 1;
 
 /** Power Grid's How to play: turn a tile, light a pod, lock a tile, a helper, then finish the board. */
 export function PipeTutorial({ onDone, onBack }: { onDone: () => void; onBack?: () => void }) {
+  const timers = useTimers([]);
   const { k, W, H } = useFrame();
   const insets = useSafeAreaInsets();
   const { t, heavyFont, isRTL, lang } = useI18n();
@@ -64,9 +68,15 @@ export function PipeTutorial({ onDone, onBack }: { onDone: () => void; onBack?: 
   const stepRef = useRef(0);
   stepRef.current = step;
   const [nudge, setNudge] = useState(0);
+  // Dec 20: a tap on the glowing tile at the lock step used to count as wrong (the step looked stuck): now a hint
+  const [hold, setHold] = useState(false);
   const cur = STEPS[Math.min(step, FINISH)];
   const next = () => { play('tap'); setStep((x) => Math.min(x + 1, FINISH)); };
-  const blocked = () => { play('wrong'); buzz('light'); setNudge(Date.now()); };
+  const blocked = (h?: boolean) => {
+    setHold(!!h);
+    if (h) play('tap'); else { play('wrong'); buzz('light'); }
+    setNudge(Date.now());
+  };
   useEffect(() => {
     if (!nudge) return;
     const id = setTimeout(() => setNudge(0), 1600);
@@ -77,7 +87,7 @@ export function PipeTutorial({ onDone, onBack }: { onDone: () => void; onBack?: 
   const onTurns = (o: number[]) => {
     const s = STEPS[stepRef.current];
     const i = tileOf(s);
-    if (s.wait === 'tap' && i !== undefined && tapsToSolve(teach.level.grid, o[i], i) === 0) setTimeout(next, 300);
+    if (s.wait === 'tap' && i !== undefined && tapsToSolve(teach.level.grid, o[i], i) === 0) timers.after(next, 300);
   };
   const guide = cur.wait === 'solved' ? null : cur.wait === 'lock' ? { lock: tileOf(cur) } : cur.wait === 'helper' ? { helper: cur.helper } : { tap: tileOf(cur) };
   const coachTop = topY + 86 * k;
@@ -96,9 +106,9 @@ export function PipeTutorial({ onDone, onBack }: { onDone: () => void; onBack?: 
           </RoundButton>
         }
       />
-      <Animated.View key={step} entering={FadeInDown.springify().damping(14)} style={{ position: 'absolute', top: coachTop, left: 18 * k, right: 18 * k, minHeight: 90 * k, backgroundColor: '#FFFFFF', borderRadius: 18 * k, padding: 12 * k, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 * k, boxShadow: `0px ${4 * k}px ${12 * k}px rgba(58,30,16,0.16)` }}>
+      <Animated.View key={step} entering={appear()} style={{ position: 'absolute', top: coachTop, left: 18 * k, right: 18 * k, minHeight: 90 * k, backgroundColor: '#FFFFFF', borderRadius: 18 * k, padding: 12 * k, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 * k, boxShadow: `0px ${4 * k}px 0px rgba(58,30,16,0.112)` }}>
         <Bulb k={k} />
-        <Text style={{ flex: 1, fontFamily: heavyFont, fontSize: 15.5 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: nudge ? '#C0573F' : C.brownDark, textAlign: isRTL ? 'right' : 'left' }}>{t(nudge ? 'pgTutNo' : cur.text)}</Text>
+        <Text style={{ flex: 1, fontFamily: heavyFont, fontSize: 15.5 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: nudge && !hold ? '#C0573F' : C.brownDark, textAlign: isRTL ? 'right' : 'left' }}>{t(nudge ? (hold ? 'pgTutHold' : 'pgTutNo') : cur.text)}</Text>
       </Animated.View>
       <PipePlayArea
         key="tut"
@@ -114,7 +124,7 @@ export function PipeTutorial({ onDone, onBack }: { onDone: () => void; onBack?: 
         guide={guide}
         onBlocked={blocked}
         onTurns={onTurns}
-        onSolved={() => setTimeout(onDone, 900)}
+        onSolved={() => timers.after(onDone, 900)}
         onAction={(a) => {
           if (cur.wait === 'helper' && a.kind === 'helper') next();
           if (cur.wait === 'lock' && a.kind === 'x') next();

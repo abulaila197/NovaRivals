@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
-import Animated, { ZoomIn } from 'react-native-reanimated';
+import { View } from 'react-native';
+import { Text } from '@/components/AppText';
+import { appear } from '@/theme/motion';
+import Animated from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { play } from '@/features/sound';
 import { useI18n } from '@/i18n';
@@ -27,12 +29,12 @@ export function RankPill({ k, rank, from, size = 1 }: { k: number; rank: number;
   const down = from !== undefined && rank > from;
   const z = k * size;
   return (
-    <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', alignSelf: 'center', gap: 6 * z, backgroundColor: '#FFFFFF', borderRadius: 16 * z, paddingHorizontal: 12 * z, paddingVertical: 3 * z, boxShadow: `0px ${2 * z}px ${8 * z}px ${C.shadow}` }}>
+    <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', alignSelf: 'center', gap: 6 * z, backgroundColor: '#FFFFFF', borderRadius: 16 * z, paddingHorizontal: 12 * z, paddingVertical: 3 * z, boxShadow: `0px ${2 * z}px 0px ${C.shadow}` }}>
       <Svg width={18 * z} height={18 * z} viewBox="0 0 24 24"><Path d="M4 20h16M7 20V11h3v9M11 20V6h3v14M15 20v-6h3v6" stroke={C.brownMid} strokeWidth={2.2} fill="none" strokeLinecap="round" strokeLinejoin="round" /></Svg>
       <Text style={{ fontFamily: heavyFont, fontSize: 14 * z, lineHeight: (lang === 'ar' ? 24 : 20) * z, color: C.brownSoft }}>{t('rank')}</Text>
       <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 20 * z, lineHeight: 26 * z, color: C.brownDark }}>{fmt(shown, lang)}</Text>
       {up || down ? (
-        <Animated.Text entering={ZoomIn.delay(900).springify()} style={{ fontFamily: 'Baloo2_800ExtraBold', fontSize: 14 * z, color: up ? '#4F9A3A' : '#C0573F' }}>
+        <Animated.Text maxFontSizeMultiplier={1} entering={appear(900)} style={{ fontFamily: 'Baloo2_800ExtraBold', fontSize: 14 * z, color: up ? '#4F9A3A' : '#C0573F' }}>
           {up ? `▲${(from as number) - rank}` : `▼${rank - (from as number)}`}
         </Animated.Text>
       ) : null}

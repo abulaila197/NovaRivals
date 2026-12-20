@@ -1,4 +1,5 @@
 import { CHAR_BY_ID, type CharId } from '@/features/characters/data';
+import { THUMBS } from './thumbs';
 import { STRINGS } from '@/i18n/strings';
 
 /**
@@ -12,6 +13,9 @@ export type PhotoDef = {
   /** the photo's title: a character, a game, or the rivals it shows */
   name: Name;
   src: number;
+  /** small copy (tiles, board and pieces on screen) and pre-blurred copy (locked tile): tools/album_thumbs.py */
+  thumb: number;
+  blur: number;
   /** jigsaw grid: columns x rows */
   cols: number;
   rows: number;
@@ -22,7 +26,7 @@ export type AlbumDef = { id: string; name: Name; photos: PhotoDef[] };
 export const PHOTO_AR = 768 / 1376;
 
 const charName = (c: CharId): Name => CHAR_BY_ID[c].name;
-const game = (key: 'moonCamp' | 'meteorSlash' | 'powerGrid' | 'skyTower' | 'starLinks' | 'crystalRush' | 'fuelUp' | 'crewRoute'): Name => ({ en: STRINGS.en[key], ar: STRINGS.ar[key] });
+const game = (key: 'moonCamp' | 'meteorSlash' | 'powerGrid' | 'skyTower' | 'starLinks' | 'crystalRush' | 'fuelUp' | 'crewRoute' | 'jetHop'): Name => ({ en: STRINGS.en[key], ar: STRINGS.ar[key] });
 
 /**
  * Piece counts and their grids. On a 9:16 photo every piece stays close to square (width / height 0.84 to 1.26),
@@ -35,9 +39,20 @@ const sizes = (...counts: number[]): [number, number][] => counts.map((n) => GRI
 
 /** [id, title, picture]; grids are handed out in order from the album's size list */
 type Entry = [string, Name, number];
-const album = (id: string, name: Name, grids: [number, number][], entries: Entry[]): AlbumDef => {
+const album = (id: string, name: Name, grids: [number, number][], entries: Entry[], order?: (photos: PhotoDef[]) => PhotoDef[]): AlbumDef => {
   if (grids.length !== entries.length) throw new Error(`album ${id}: ${entries.length} photos but ${grids.length} sizes`);
-  return { id, name, photos: entries.map(([pid, title, src], i) => ({ id: `${id}-${pid}`, name: title, src, cols: grids[i][0], rows: grids[i][1] })) };
+  const photos = entries.map(([pid, title, src], i): PhotoDef => ({ id: `${id}-${pid}`, name: title, src, ...THUMBS[`${id}/${pid}`], cols: grids[i][0], rows: grids[i][1] }));
+  return { id, name, photos: order ? order(photos) : photos };
+};
+
+/**
+ * The Crew's order on screen (Dec 20, Yazan): calm and action photos take turns, Bibo, Bibo in action, Linky, Linky in
+ * action... Each photo keeps the grid it had in the old order (calm 15, then action 15), so photos already started
+ * never change their piece count.
+ */
+const calmThenAction = (photos: PhotoDef[]) => {
+  const half = photos.length / 2;
+  return photos.slice(0, half).flatMap((calm, i) => [calm, photos[half + i]]);
 };
 
 /**
@@ -45,7 +60,8 @@ const album = (id: string, name: Name, grids: [number, number][], entries: Entry
  * in size photo by photo, 60 pieces at most.
  */
 export const ALBUMS: AlbumDef[] = [
-  // Characters screen order; all 15 calm photos first, then all 15 action photos (Yazan 2026-12-03). 8 -> 60 pieces.
+  // Characters screen order; sizes as when all 15 calm photos came first, then all 15 action photos (Yazan
+  // 2026-12-03), 8 -> 60 pieces; shown calm and action in turn (calmThenAction).
   album(
     'crew',
     { en: 'The Crew', ar: 'الطاقم' },
@@ -82,12 +98,13 @@ export const ALBUMS: AlbumDef[] = [
       ['sovereign-action', charName('sovereign'), require('../../../assets/albums/crew/sovereign-action.webp')],
       ['halo-action', charName('halo'), require('../../../assets/albums/crew/halo-action.webp')],
     ],
+    calmThenAction,
   ),
   // Games page order. 24 -> 60 pieces.
   album(
     'worlds',
     { en: 'Game worlds', ar: 'عوالم الألعاب' },
-    sizes(24, 28, 32, 36, 40, 45, 54, 60),
+    sizes(24, 28, 32, 36, 40, 45, 54, 60, 60),
     [
       ['moon-camp', game('moonCamp'), require('../../../assets/albums/worlds/moon-camp.webp')],
       ['meteor-slash', game('meteorSlash'), require('../../../assets/albums/worlds/meteor-slash.webp')],
@@ -97,6 +114,8 @@ export const ALBUMS: AlbumDef[] = [
       ['crystal-rush', game('crystalRush'), require('../../../assets/albums/worlds/crystal-rush.webp')],
       ['fuel-up', game('fuelUp'), require('../../../assets/albums/worlds/fuel-up.webp')],
       ['crew-route', game('crewRoute'), require('../../../assets/albums/worlds/crew-route.webp')],
+      // added last so the photos already in players' albums keep their piece counts
+      ['jet-hop', game('jetHop'), require('../../../assets/albums/worlds/jet-hop.webp')],
     ],
   ),
   // Photos with close colours kept apart, the whole crew last; short scene titles, not character names (Yazan 2026-12-03). 36 -> 60 pieces.

@@ -1,6 +1,8 @@
 import { Image } from 'expo-image';
-import { Text, View } from 'react-native';
-import Animated, { ZoomIn } from 'react-native-reanimated';
+import { View } from 'react-native';
+import { Text } from '@/components/AppText';
+import { appear } from '@/theme/motion';
+import Animated from 'react-native-reanimated';
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
 import { tierTitle, type ModeId, type Tier } from './tiers';
@@ -25,8 +27,8 @@ export function Medal({ k, tier, size = 52, dim }: { k: number; tier: Tier; size
 export function Unlocked({ k, text }: { k: number; text: string }) {
   const { heavyFont, lang } = useI18n();
   return (
-    <Animated.View entering={ZoomIn.delay(600).springify().damping(9)} style={{ backgroundColor: '#FFD23F', borderRadius: 16 * k, paddingHorizontal: 16 * k, paddingVertical: 6 * k, boxShadow: `0px ${4 * k}px 0px #B88B26` }}>
-      <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 17 * k, lineHeight: (lang === 'ar' ? 28 : 22) * k, color: '#3A1E10' }}>{text}</Text>
+    <Animated.View entering={appear(600)} style={{ backgroundColor: '#FFD23F', borderRadius: 16 * k, paddingHorizontal: 16 * k, paddingVertical: 6 * k, boxShadow: `0px ${4 * k}px 0px #B88B26` }}>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 17 * k, lineHeight: (lang === 'ar' ? 28 : 22) * k, color: '#3A1E10' }}>{text}</Text>
     </Animated.View>
   );
 }
@@ -37,7 +39,7 @@ export function TierCaption({ k, mode, tier }: { k: number; mode: ModeId; tier: 
   return (
     <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'center', gap: 6 * k, height: 26 * k }}>
       <Medal k={k} tier={tier} size={22} />
-      <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 17 * k, lineHeight: (lang === 'ar' ? 28 : 22) * k, color: C.brownSoft }}>{tierTitle(mode, tier, lang)}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 17 * k, lineHeight: (lang === 'ar' ? 28 : 22) * k, color: C.brownSoft }}>{tierTitle(mode, tier, lang)}</Text>
     </View>
   );
 }

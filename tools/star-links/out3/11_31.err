@@ -1,0 +1,5 @@
+11 60s {"grown":131,"fixed":17,"unique":24,"solved":11,"sat":2321,"satMs":54788,"solveMs":4226}
+11 120s {"grown":303,"fixed":34,"unique":54,"solved":33,"sat":5186,"satMs":109288,"solveMs":8664}
+11 180s {"grown":447,"fixed":47,"unique":76,"solved":41,"sat":7849,"satMs":163863,"solveMs":13072}
+11 240s {"grown":595,"fixed":63,"unique":103,"solved":54,"sat":10467,"satMs":216718,"solveMs":19200}
+11 {"grown":724,"fixed":79,"unique":130,"solved":70,"sat":12760,"satMs":259997,"solveMs":23304}

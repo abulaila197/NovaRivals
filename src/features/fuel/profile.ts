@@ -16,6 +16,8 @@ const CHOICE_S = 0.35;
 const MAX_CHOICES = 8;
 /** a pour into an empty capsule: planning ahead */
 const INTO_EMPTY_S = 1.0;
+/** a hard board (2026-12-06): every pour also needs a look ahead, or the player walks into a trap and has to undo */
+const TRAP_S = 1.2;
 /** first look at the board */
 const LOOK_S = 3;
 const LOOK_PER_COLOUR_S = 0.4;
@@ -50,13 +52,13 @@ export function fuelProfile(lv: FuelLevel): BoardProfile {
   const steps: Step[] = [];
   let T0 = LOOK_S + LOOK_PER_COLOUR_S * lv.n;
   for (const [a, b] of lv.sol) {
-    const s = HAND_S + CHOICE_S * Math.min(choices(ts), MAX_CHOICES) + (ts[b].length ? 0 : INTO_EMPTY_S);
+    const s = HAND_S + CHOICE_S * Math.min(choices(ts), MAX_CHOICES) + (ts[b].length ? 0 : INTO_EMPTY_S) + (lv.hard ? TRAP_S : 0);
     T0 += s;
     const was = runCount(ts);
     ts = pour(ts, a, b);
     steps.push({ w: s, place: runCount(ts) < was });
   }
-  const out: BoardProfile = { T0, size: lv.n, steps, hardest: HAND_S + CHOICE_S * MAX_CHOICES + INTO_EMPTY_S, minS: HAND_S * lv.sol.length };
+  const out: BoardProfile = { T0, size: lv.n, steps, hardest: HAND_S + CHOICE_S * MAX_CHOICES + INTO_EMPTY_S + TRAP_S, minS: HAND_S * lv.sol.length };
   cache.set(id, out);
   return out;
 }

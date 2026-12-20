@@ -14,9 +14,10 @@ import * as starLv from '@/features/star/levels';
 import type { BoardProfile } from '@/features/games/types';
 import { lostProgress, coopHelpEvery, coopLimit, gauss, matchChance, recordMatch, recordSolve, rivalTime, roundChance, setBrain, youModel } from '@/features/rivals/brain';
 import { makeRivals } from '@/features/rivals/rival';
+import { HARD_BY_COOP_GAME, HARD_BY_TIER } from '@/features/modes/pool';
 
 const STAR = process.env.GAME === 'star';
-const LV: { getLevel: (i: number) => any; boardOfSize: (n: number, s: number) => any; LEVEL_COUNT: number } = STAR ? starLv : moonLv;
+const LV: { getLevel: (i: number) => any; boardOfSize: (n: number, s: number, hard?: number) => any; LEVEL_COUNT: number } = STAR ? starLv : moonLv;
 const g = STAR
   ? { id: 'star-links' as const, formula: STAR_FORMULA, profile: starProfile as (l: any) => BoardProfile, pieces: (l: any) => l.ends.length as number }
   : { id: 'moon-camp' as const, formula: MOON_FORMULA, profile: boardProfile as (l: any) => BoardProfile, pieces: (l: any) => l.n as number };
@@ -61,7 +62,7 @@ function playMatch(p: Player, target: number, sizes: number[], stars: number, ti
   const pr = roundChance(P);
   let w = 0, l = 0, round = 0;
   while (w < 2 && l < 2) {
-    const lv = LV.boardOfSize(sizes[round], Math.random() * 1000);
+    const lv = LV.boardOfSize(sizes[round], Math.random() * 1000, HARD_BY_TIER[tierIdx]);
     const prof = g.profile(lv);
     const total = rivalTime(g as any, r, prof, pr, round);
     const you = playTime(p, prof);
@@ -118,7 +119,7 @@ for (const p of PLAYERS) {
     const mate = makeRivals(1)[0];
     const every = coopHelpEvery(g as any, mate);
     f.coop.sizes.forEach((n, i) => {
-      const lv = LV.boardOfSize(n, Math.random() * 1000);
+      const lv = LV.boardOfSize(n, Math.random() * 1000, HARD_BY_COOP_GAME[i]);
       const prof = g.profile(lv);
       const pieces = g.pieces(lv);
       const limit = coopLimit(g as any, prof, pieces, every, f.coop.clear[i]);

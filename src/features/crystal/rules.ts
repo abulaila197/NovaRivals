@@ -13,8 +13,13 @@ import type { CharId } from '@/features/characters/data';
  *   then flies to a goal), L / T = Meteor (3x3 blast, falls, 3x3 again), 5 in a line = Supernova (swap it with a
  *   colour: every piece of that colour)
  * - two specials swapped together = a combo (combo() below); a special hit by a blast goes off too
- * - ice sits under a piece: clearing that piece breaks one layer; a crate fills a cell: a match next to it or a blast on
- *   it breaks one layer; pods (trapped characters) can't be matched or blasted, they are freed at the bottom
+ * - frozen crystals (Yazan 2026-12-06): ice holds the crystal in it (1-3 layers). It can't be swapped or fall; a match
+ *   using it, a match next to it or a blast on it breaks one layer, and the crystal stays until the last layer goes
+ * - a crate fills a cell: a match next to it or a blast on it breaks one layer; pods (trapped characters) can't be
+ *   matched or blasted, they are freed at the bottom
+ * - space goo fills a cell; a match next to it or a blast clears it; after a move that clears no goo, it spreads onto
+ *   a crystal next to it. Countdown meteors count down one per move: clear one (a blast, or a match next to it)
+ *   before it reaches 0. Wormholes: a piece that falls into the purple one comes out of its teal one
  * - new pieces drop from the top in a fixed order per board (its seed), so a board plays the same way every time
  */
 
@@ -23,9 +28,11 @@ export const COLORS = 6;
 export const GEM_HEX = ['#E5484D', '#F28A2E', '#F2C230', '#3FA65A', '#3E6FD8', '#8E5BD6'];
 
 export type Sp = '' | 'rh' | 'rv' | 'meteor' | 'drone' | 'nova';
-export type Piece = { id: number; kind: 'gem' | 'pod'; c: number; sp: Sp; char?: CharId; primed?: boolean };
-export type Cell = { p: Piece | null; ice: number; crate: number; hole: boolean };
-export type GoalKind = 'color' | 'ice' | 'crate' | 'pod';
+/** kind 'count' = a countdown meteor (n = moves left) */
+export type Piece = { id: number; kind: 'gem' | 'pod' | 'count'; c: number; sp: Sp; char?: CharId; primed?: boolean; n?: number };
+/** ice: layers left (ice0: at the start); goo: space goo fills the cell; worm: a wormhole pair's in or out end */
+export type Cell = { p: Piece | null; ice: number; ice0: number; crate: number; hole: boolean; goo: boolean; worm: '' | 'in' | 'out' };
+export type GoalKind = 'color' | 'ice' | 'crate' | 'pod' | 'goo' | 'count';
 export type Goal = { kind: GoalKind; c?: number; n: number };
 
 /** A board as made (levels.ts): its shape, blockers, goals and seed. `grid` = a fixed start (tutorial / tests). */
@@ -42,6 +49,12 @@ export type BoardSpec = {
   goals: Goal[];
   /** rescue pods: how many to free in all, and which characters */
   pods?: { total: number; chars: CharId[] };
+  /** space goo cells (rows of '1') */
+  goo?: string[];
+  /** countdown meteors: how many in all, how many on the board at the start, the moves each starts with */
+  counts?: { total: number; start: number; value: number };
+  /** wormholes: [in cell, out cell] pairs (cell = row * cols + col) */
+  worms?: [number, number][];
   seed: number;
   /** fixed start: rows of digits 0-5 (colour), '.' random; specials as letters h v m d n */
   grid?: string[];
@@ -57,14 +70,17 @@ export type Ev =
   | { t: number; type: 'blast'; cell: number; r: number; c: number }
   | { t: number; type: 'drone'; from: number; to: number; d: number; carry: Sp; c: number }
   | { t: number; type: 'bolt'; from: number; to: number; c: number }
-  | { t: number; type: 'ice'; cell: number; left: number }
+  | { t: number; type: 'ice'; cell: number; left: number; id?: number }
+  | { t: number; type: 'goo'; cell: number; on: boolean; id?: number }
+  | { t: number; type: 'count'; id: number; cell: number; n: number }
+  | { t: number; type: 'countBoom'; id: number; cell: number }
   | { t: number; type: 'crate'; cell: number; left: number }
   | { t: number; type: 'fall'; id: number; path: number[]; startRow: number; d: number; spawn?: Piece }
   | { t: number; type: 'podOut'; id: number; cell: number; char?: CharId }
   | { t: number; type: 'goal'; gi: number; left: number; from: number; c: number; kind: GoalKind; char?: CharId }
   | { t: number; type: 'cheer'; n: number }
   | { t: number; type: 'shuffle'; moves: { id: number; from: number; to: number }[]; d: number }
-  | { t: number; type: 'sound'; name: 'tap' | 'place' | 'boom' | 'slice' | 'helper' | 'win' | 'wrong' | 'mark' | 'heart' }
+  | { t: number; type: 'sound'; name: 'tap' | 'place' | 'boom' | 'slice' | 'helper' | 'win' | 'wrong' | 'mark' | 'heart' | 'crLine' | 'crBomb' | `crPop${0 | 1 | 2 | 3 | 4 | 5}` }
   | { t: number; type: 'fx'; name: string; cell?: number; cells?: number[]; d?: number; c?: number; dir?: number }
   | { t: number; type: 'meter'; n: number };
 
@@ -81,6 +97,8 @@ export type Result = {
   made: number;
   fired: number;
   cascades: number;
+  /** a countdown meteor reached 0 on this move (the caller takes a heart; the board sets it back to COUNT_RESET) */
+  lost: boolean;
 };
 
 // ---------- motion timings (the engine plays exactly these) ----------
@@ -99,6 +117,8 @@ export const T = {
   primedWait: 0.12,
   shuffle: 0.6,
 };
+/** a countdown meteor that reaches 0 starts again from this */
+export const COUNT_RESET = 5;
 export const fallDur = (cells: number) => T.fallBase + T.fallCell * Math.sqrt(Math.max(1, cells)) * 2.2;
 
 // ---------- seeded random ----------
@@ -132,8 +152,8 @@ export class Board {
   podChars: CharId[] = [];
   podTurn = 0;
   spec: BoardSpec;
-  /** a Supernova shows this face (the player's main character, Yazan 2026-12-02) */
-  novaChar: CharId | undefined;
+  countsLeftToSpawn = 0;
+  worms: [number, number][] = [];
 
   constructor(spec: BoardSpec, init = true) {
     this.spec = spec;
@@ -146,22 +166,27 @@ export class Board {
     this.cells = [];
     for (let r = 0; r < this.rows; r++) for (let c = 0; c < this.cols; c++) {
       const hole = spec.mask?.[r]?.[c] === '#';
-      const ice = hole ? 0 : Number(spec.ice?.[r]?.[c] ?? 0) || 0;
+      const ice = hole ? 0 : Math.min(3, Number(spec.ice?.[r]?.[c] ?? 0) || 0);
       const crate = hole ? 0 : Number(spec.crates?.[r]?.[c] ?? 0) || 0;
-      this.cells.push({ p: null, ice, crate, hole });
+      const goo = !hole && !crate && !ice && spec.goo?.[r]?.[c] === '1';
+      this.cells.push({ p: null, ice, ice0: ice, crate, hole, goo, worm: '' });
     }
     if (spec.pods) { this.podsLeftToSpawn = spec.pods.total; this.podChars = spec.pods.chars; }
+    if (spec.counts) this.countsLeftToSpawn = spec.counts.total;
+    this.worms = (spec.worms ?? []).filter(([a, z]) => !this.cells[a]?.hole && !this.cells[z]?.hole);
+    for (const [a, z] of this.worms) { this.cells[a].worm = 'in'; this.cells[z].worm = 'out'; }
     if (init) this.fillStart();
   }
 
   clone(): Board {
     const b = new Board(this.spec, false);
-    b.cells = this.cells.map((x) => ({ p: x.p ? { ...x.p } : null, ice: x.ice, crate: x.crate, hole: x.hole }));
+    b.cells = this.cells.map((x) => ({ ...x, p: x.p ? { ...x.p } : null }));
     b.left = [...this.left];
     b.nextId = this.nextId;
     b.podsLeftToSpawn = this.podsLeftToSpawn;
     b.podTurn = this.podTurn;
-    b.novaChar = this.novaChar;
+    b.countsLeftToSpawn = this.countsLeftToSpawn;
+    b.worms = this.worms;
     // the copy draws the same next pieces
     const st = this.rngDraws;
     b.rng = mulberry(this.spec.seed);
@@ -176,7 +201,9 @@ export class Board {
   rc(i: number): [number, number] { return [Math.floor(i / this.cols), i % this.cols]; }
   inside(r: number, c: number) { return r >= 0 && c >= 0 && r < this.rows && c < this.cols; }
   /** a cell a piece can stand on */
-  open(i: number) { const x = this.cells[i]; return !!x && !x.hole && !x.crate; }
+  open(i: number) { const x = this.cells[i]; return !!x && !x.hole && !x.crate && !x.goo; }
+  /** a frozen crystal: held in its ice (can't be swapped, can't fall) */
+  locked(i: number) { return (this.cells[i]?.ice ?? 0) > 0; }
   colorAt(i: number) { const p = this.cells[i]?.p; return p && p.kind === 'gem' && p.sp !== 'nova' ? p.c : -1; }
   done() { return this.left.every((n) => n <= 0); }
 
@@ -216,8 +243,19 @@ export class Board {
           this.cells[at].p = this.newPod();
         }
       }
+      // countdown meteors at the start (rows 1-3, never frozen)
+      if (this.spec.counts && !g) {
+        this.countsLeftToSpawn = this.spec.counts.total;
+        const spots: number[] = [];
+        for (let i = 0; i < this.cells.length; i++) { const [r] = this.rc(i); if (r >= 1 && r <= 3 && this.open(i) && !this.locked(i) && this.cells[i].p?.kind === 'gem') spots.push(i); }
+        for (let j = 0; j < this.spec.counts.start && spots.length; j++) this.cells[spots.splice(Math.floor(this.rand() * spots.length), 1)[0]].p = this.newCount();
+      }
       if (g || (this.findGroups().length === 0 && this.anyMove())) return;
     }
+  }
+  newCount(): Piece {
+    this.countsLeftToSpawn -= 1;
+    return { id: this.nextId++, kind: 'count', c: -3, sp: '', n: this.spec.counts?.value ?? 10 };
   }
   private newPod(): Piece {
     this.podsLeftToSpawn -= 1;
@@ -314,7 +352,7 @@ export class Board {
 
   // ---------- moves ----------
   canSwapCells(a: number, b: number) {
-    if (a === b || !this.open(a) || !this.open(b)) return false;
+    if (a === b || !this.open(a) || !this.open(b) || this.locked(a) || this.locked(b)) return false;
     const [ra, ca] = this.rc(a), [rb, cb] = this.rc(b);
     return Math.abs(ra - rb) + Math.abs(ca - cb) === 1 && !!this.cells[a].p && !!this.cells[b].p;
   }
@@ -367,7 +405,60 @@ export class Board {
 
   // ---------- actions ----------
   /** A move: a swap, or [i, i] = a tapped special. */
-  act(a: number, b: number): Result { return a === b ? this.tapFire(a) : this.swap(a, b); }
+  act(a: number, b: number, tick = true): Result {
+    const res = a === b ? this.tapFire(a) : this.swap(a, b);
+    if (res.ok && tick) this.endMove(res);
+    return res;
+  }
+  /**
+   * After a real move: space goo spreads if this move cleared none, and every countdown meteor counts down one
+   * (one that reaches 0 sets res.lost and starts again from COUNT_RESET).
+   */
+  endMove(res: Result) {
+    let t = res.end;
+    const cleared = res.events.some((e) => e.type === 'goo' && !e.on);
+    if (!cleared && this.cells.some((x) => x.goo)) {
+      const spots: [number, number][] = [];
+      for (let i = 0; i < this.cells.length; i++) {
+        if (!this.cells[i].goo) continue;
+        for (const j of this.near(i)) {
+          const x = this.cells[j], p = x.p;
+          if (p && p.kind === 'gem' && !p.sp && !x.ice && !x.crate) spots.push([i, j]);
+        }
+      }
+      if (spots.length) {
+        const [, j] = spots[Math.floor(this.rand() * spots.length)];
+        const p = this.cells[j].p!;
+        this.cells[j].p = null;
+        this.cells[j].goo = true;
+        res.events.push({ t, type: 'goo', cell: j, on: true, id: p.id });
+        t += 0.35;
+      }
+    }
+    for (let i = 0; i < this.cells.length; i++) {
+      const p = this.cells[i].p;
+      if (p?.kind !== 'count') continue;
+      p.n = (p.n ?? COUNT_RESET) - 1;
+      if (p.n <= 0) {
+        res.lost = true;
+        p.n = COUNT_RESET;
+        res.events.push({ t, type: 'countBoom', id: p.id, cell: i });
+        res.events.push({ t, type: 'sound', name: 'heart' });
+        t = Math.max(t, res.end + 0.5);
+      }
+      res.events.push({ t, type: 'count', id: p.id, cell: i, n: p.n });
+    }
+    // the goo may have taken the last move
+    if (!this.done() && !this.anyMove()) t = this.shuffle(res, t);
+    res.end = Math.max(res.end, t);
+  }
+  /** the 4 cells next to i (inside the board) */
+  near(i: number) {
+    const [r, c] = this.rc(i);
+    const out: number[] = [];
+    for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (this.inside(r + dr, c + dc)) out.push(this.idx(r + dr, c + dc));
+    return out;
+  }
   /** Tapping a special fires it where it stands (a move, as in Royal Match). */
   tapFire(cell: number): Result {
     const res = newResult();
@@ -427,7 +518,7 @@ export class Board {
   smash(cell: number): Result {
     const res = newResult();
     const x = this.cells[cell];
-    if (!x || x.hole || (!x.p && !x.crate) || x.p?.kind === 'pod') return res;
+    if (!x || x.hole || (!x.p && !x.crate && !x.goo) || x.p?.kind === 'pod') return res;
     res.ok = true;
     res.events.push({ t: 0, type: 'fx', name: 'hammer', cell, d: 0.35 });
     this.run(res, 0.3, (w) => w.hit(cell, 0.3, false));
@@ -437,7 +528,7 @@ export class Board {
   freeSwap(a: number, b: number): Result {
     const res = newResult();
     const pa = this.cells[a]?.p, pb = this.cells[b]?.p;
-    if (!pa || !pb || a === b) return res;
+    if (!pa || !pb || a === b || this.locked(a) || this.locked(b)) return res;
     res.ok = true;
     const [ra, ca] = this.rc(a), [rb, cb] = this.rc(b);
     const d = 0.18 + 0.04 * Math.hypot(ra - rb, ca - cb);
@@ -466,6 +557,7 @@ export class Board {
   run(res: Result, t0: number, seed: ((w: Wave) => void) | null, opt: { prefer?: number[]; dir?: 'h' | 'v' } = {}) {
     let t = t0;
     let first = true;
+    let popStep = 0;
     for (let guard = 0; guard < 60; guard++) {
       const w = new Wave(this, res, t);
       if (first && seed) seed(w);
@@ -475,11 +567,16 @@ export class Board {
         let at = g.at;
         if (first && opt.prefer) for (const p of opt.prefer) if (g.cells.includes(p)) { at = p; break; }
         let make = g.make;
+        // a frozen crystal stays where it is: the special goes in a free cell of the group (none free: no special)
+        if (make && this.locked(at)) {
+          const free = g.cells.filter((x) => !this.locked(x));
+          if (free.length) at = free[Math.floor(free.length / 2)]; else make = '';
+        }
         if ((make === 'rh' || make === 'rv') && first && opt.dir) make = opt.dir === 'h' ? 'rh' : 'rv';
         if (make) {
           // the others slide into the new special's cell, then it turns into it
           const old = this.cells[at].p!;
-          for (const x of g.cells) if (x !== at) {
+          for (const x of g.cells) if (x !== at && !this.locked(x)) {
             const p = this.cells[x].p!;
             res.events.push({ t, type: 'gather', id: p.id, from: x, to: at, d: T.gather });
           }
@@ -502,8 +599,11 @@ export class Board {
         if (first && !seed) break;
         if (!first) break;
       }
+      const at = t;
       const end = w.resolve();
       t = end;
+      // each wave of matches pops one step higher (Yazan 2026-12-14 sounds)
+      if (w.anyMatch) { res.events.push({ t: at, type: 'sound', name: `crPop${Math.min(5, popStep) as 0 | 1 | 2 | 3 | 4 | 5}` }); popStep++; }
       if (!first && w.anyMatch) res.cascades += 1;
       if (res.cascades >= 2 && w.anyMatch) res.events.push({ t, type: 'cheer', n: res.cascades });
       // falls + pods out
@@ -539,7 +639,7 @@ export class Board {
       const other = pa.sp === 'nova' ? pb : pa;
       const col = other.c;
       // every crystal of that colour turns into the other special, then they all go off one after another
-      const cells = this.cellsOfColour(col);
+      const cells = this.cellsOfColour(col).filter((x) => !this.locked(x));
       cells.forEach((x, j) => {
         const p = this.cells[x].p!;
         const sp: Sp = rocketLike(other.sp) ? (this.rand() < 0.5 ? 'rh' : 'rv') : other.sp;
@@ -622,7 +722,7 @@ export class Board {
     const [r, c] = this.rc(at);
     const reach = dir === 'h' ? Math.max(c, this.cols - 1 - c) : Math.max(r, this.rows - 1 - r);
     w.res.events.push({ t, type: 'rocket', cell: at, dir, c: col, reach });
-    w.res.events.push({ t, type: 'sound', name: 'slice' });
+    w.res.events.push({ t, type: 'sound', name: 'crLine' });
     if (dir === 'h') for (let x = 0; x < this.cols; x++) { if (x !== c) w.hit(this.idx(r, x), t + Math.abs(x - c) * T.rocketCell, false); }
     else for (let y = 0; y < this.rows; y++) { if (y !== r) w.hit(this.idx(y, c), t + Math.abs(y - r) * T.rocketCell, false); }
   }
@@ -630,7 +730,7 @@ export class Board {
   blast(w: Wave, at: number, rad: number, t: number, col: number, plus = false) {
     const [r0, c0] = this.rc(at);
     w.res.events.push({ t, type: 'blast', cell: at, r: plus ? 0.6 : rad + 0.5, c: col });
-    w.res.events.push({ t, type: 'sound', name: 'boom' });
+    w.res.events.push({ t, type: 'sound', name: plus ? 'boom' : 'crBomb' });
     if (plus) {
       for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (this.inside(r0 + dr, c0 + dc)) w.hit(this.idx(r0 + dr, c0 + dc), t + 0.04, false);
       return;
@@ -670,8 +770,11 @@ export class Board {
         const g = this.goals[gi];
         if (g.kind === 'crate' && x.crate) s = Math.max(s, 5);
         if (g.kind === 'ice' && x.ice && x.p) s = Math.max(s, 4);
+        if (g.kind === 'goo' && x.goo) s = Math.max(s, 5);
         if (g.kind === 'color' && x.p?.kind === 'gem' && x.p.c === g.c && !x.p.sp) s = Math.max(s, 3);
       }
+      // a countdown meteor about to go off comes first
+      if (x.p?.kind === 'count') s = Math.max(s, (x.p.n ?? COUNT_RESET) <= 3 ? 6 : 3.5);
       if (!s && x.p?.kind === 'gem' && !x.p.sp) s = 1;
       if (!s) return -1;
       return s + this.rc(i)[0] * 0.01 + this.rand() * 0.005;
@@ -698,10 +801,10 @@ export class Board {
       const spawnCount = new Array(this.cols).fill(0);
       for (let step = 0; step < 200; step++) {
         let moved = false;
-        // straight down, bottom first
-        for (let r = this.rows - 2; r >= 0; r--) for (let c = 0; c < this.cols; c++) {
-          const i = this.idx(r, c), j = this.idx(r + 1, c);
-          if (!this.cells[i].p || !this.open(i) || !this.open(j) || this.cells[j].p) continue;
+        // straight down (or through a wormhole), bottom first; frozen crystals stay
+        for (let r = this.rows - 1; r >= 0; r--) for (let c = 0; c < this.cols; c++) {
+          const i = this.idx(r, c), j = this.below(i);
+          if (j < 0 || !this.cells[i].p || !this.open(i) || this.locked(i) || !this.open(j) || this.cells[j].p) continue;
           const p = this.cells[i].p!;
           this.cells[j].p = p; this.cells[i].p = null;
           track(p, i, j);
@@ -710,7 +813,7 @@ export class Board {
         // new pieces drop in at the top of each column
         for (let c = 0; c < this.cols; c++) {
           const i = this.idx(0, c);
-          if (!this.open(i) || this.cells[i].p) continue;
+          if (!this.open(i) || this.cells[i].p || this.cells[i].worm === 'out') continue;
           const p = this.spawnPiece();
           this.cells[i].p = p;
           spawnCount[c] += 1;
@@ -722,18 +825,34 @@ export class Board {
         for (let r = this.rows - 1; r >= 1 && !moved; r--) for (let c = 0; c < this.cols && !moved; c++) {
           const j = this.idx(r, c);
           if (!this.open(j) || this.cells[j].p) continue;
-          if (this.canFillFromAbove(r, c)) continue;
+          if (this.canFillFromAbove(j)) continue;
           for (const dc of [-1, 1]) {
             const cc = c + dc;
             if (!this.inside(r - 1, cc)) continue;
             const i = this.idx(r - 1, cc);
             const p = this.cells[i].p;
-            if (!p || !this.open(i)) continue;
+            if (!p || !this.open(i) || this.locked(i)) continue;
             // only a piece that is not about to fall straight down itself
             const below = this.idx(r, cc);
             if (this.open(below) && !this.cells[below].p) continue;
             this.cells[j].p = p; this.cells[i].p = null;
             track(p, i, j);
+            moved = true;
+            break;
+          }
+        }
+        if (moved) continue;
+        // a cell nothing can drop into (under a wide gap): a piece next to it slides over, if its own cell refills
+        for (let j = 0; j < this.cells.length && !moved; j++) {
+          if (!this.open(j) || this.cells[j].p || this.canFillFromAbove(j) || this.diagFeed(j)) continue;
+          const [r, c] = this.rc(j);
+          for (const dc of [1, -1]) {
+            if (!this.inside(r, c + dc)) continue;
+            const k = this.idx(r, c + dc);
+            const p = this.cells[k].p;
+            if (!p || !this.open(k) || this.locked(k) || !(this.canFillFromAbove(k) || this.diagFeed(k))) continue;
+            this.cells[j].p = p; this.cells[k].p = null;
+            track(p, k, j);
             moved = true;
             break;
           }
@@ -769,12 +888,32 @@ export class Board {
     }
     return t;
   }
-  private canFillFromAbove(r: number, c: number) {
-    for (let y = r - 1; y >= 0; y--) {
-      const i = this.idx(y, c);
-      if (!this.open(i)) return false;
-      if (this.cells[i].p) return true;
-      if (y === 0) return true;
+  /** where a piece in cell i falls next: the cell under it, or a wormhole's other end (-1: nowhere) */
+  below(i: number) {
+    if (this.cells[i].worm === 'in') { const w = this.worms.find(([a]) => a === i); if (w) return w[1]; }
+    const [r, c] = this.rc(i);
+    return r + 1 < this.rows ? this.idx(r + 1, c) : -1;
+  }
+  /** can cell j be filled diagonally (an open, unfrozen cell above-left or above-right)? */
+  private diagFeed(j: number) {
+    const [r, c] = this.rc(j);
+    if (r === 0) return false;
+    for (const dc of [-1, 1]) { if (!this.inside(r - 1, c + dc)) continue; const i = this.idx(r - 1, c + dc); if (this.open(i) && !this.locked(i)) return true; }
+    return false;
+  }
+  /** where cell i is fed from: the cell over it, or a wormhole's in end (-1: the top, new pieces) */
+  private above(i: number) {
+    if (this.cells[i].worm === 'out') { const w = this.worms.find(([, z]) => z === i); if (w) return w[0]; }
+    const [r, c] = this.rc(i);
+    return r > 0 ? this.idx(r - 1, c) : -1;
+  }
+  /** will cell j be filled from straight above (or through its wormhole)? */
+  private canFillFromAbove(j: number) {
+    let at = j;
+    for (let k = this.above(j), guard = 0; k >= 0 && guard < 40; at = k, k = this.above(k), guard++) {
+      // (a wormhole's in end drops its pieces elsewhere, not into the cell under it)
+      if (!this.open(k) || this.locked(k) || this.below(k) !== at) return false;
+      if (this.cells[k].p) return true;
     }
     return true;
   }
@@ -790,13 +929,19 @@ export class Board {
       for (const x of this.cells) if (x.p?.kind === 'pod') on++;
       if (on < 2 && this.rand() < 0.08) return this.newPod();
     }
+    // a countdown meteor now and then while some are still to come (at most 2 on the board)
+    if (this.countsLeftToSpawn > 0) {
+      let on = 0;
+      for (const x of this.cells) if (x.p?.kind === 'count') on++;
+      if (on < 2 && this.rand() < (on ? 0.03 : 0.06)) return this.newCount();
+    }
     return this.newGem(Math.floor(this.rand() * this.colors));
   }
 
   /** A free shuffle when no swap is left: crystals swap places (specials and pods stay). */
   shuffle(res: Result, t: number): number {
     const cells: number[] = [];
-    for (let i = 0; i < this.cells.length; i++) { const p = this.cells[i].p; if (p && p.kind === 'gem' && !p.sp) cells.push(i); }
+    for (let i = 0; i < this.cells.length; i++) { const p = this.cells[i].p; if (p && p.kind === 'gem' && !p.sp && !this.locked(i)) cells.push(i); }
     const before = cells.map((i) => this.cells[i].p!);
     for (let tries = 0; tries < 80; tries++) {
       const order = [...before];
@@ -816,7 +961,7 @@ export class Board {
   }
 }
 
-export function newResult(): Result { return { ok: false, events: [], end: 0, gains: [], popped: 0, made: 0, fired: 0, cascades: 0 }; }
+export function newResult(): Result { return { ok: false, events: [], end: 0, gains: [], popped: 0, made: 0, fired: 0, cascades: 0, lost: false }; }
 
 /**
  * One wave of hits: matched cells, blasts, specials going off (each at its own time), blockers breaking, goals
@@ -829,7 +974,7 @@ export class Wave {
   hits = new Map<number, Hit>();
   claimed = new Set<number>();
   morphs: { cell: number; piece: Piece; t: number; from: Piece }[] = [];
-  /** cells next to a match (crates there take one hit) */
+  /** cells next to a match (crates, goo, frozen crystals and countdown meteors there take one hit) */
   nearMatch = new Map<number, number>();
   acts: { cell: number; t: number; p: Piece }[] = [];
   anyMatch = false;
@@ -843,22 +988,15 @@ export class Wave {
     this.anyMatch = true;
     for (const x of cells) {
       this.hit(x, t, true);
-      const [r, c] = this.b.rc(x);
-      for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const rr = r + dr, cc = c + dc;
-        if (!this.b.inside(rr, cc)) continue;
-        const j = this.b.idx(rr, cc);
-        if (this.b.cells[j].crate && !this.nearMatch.has(j)) this.nearMatch.set(j, t);
-      }
+      this.touchNear(x, t);
     }
-    if (keepCell >= 0) {
-      const [r, c] = this.b.rc(keepCell);
-      for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const rr = r + dr, cc = c + dc;
-        if (!this.b.inside(rr, cc)) continue;
-        const j = this.b.idx(rr, cc);
-        if (this.b.cells[j].crate && !this.nearMatch.has(j)) this.nearMatch.set(j, t);
-      }
+    if (keepCell >= 0) this.touchNear(keepCell, t);
+  }
+  /** the cells next to a matched cell that a match breaks: crates, goo, frozen crystals, countdown meteors */
+  private touchNear(x: number, t: number) {
+    for (const j of this.b.near(x)) {
+      const c = this.b.cells[j];
+      if ((c.crate || c.goo || c.ice || c.p?.kind === 'count') && !this.nearMatch.has(j)) this.nearMatch.set(j, t);
     }
   }
   /** a cell is hit at time t (a match, a blast, a rocket, a power) */
@@ -883,7 +1021,6 @@ export class Wave {
     this.res.events.push({ t, type: 'pop', id: p.id, cell, c: p.c, sp: p.sp, big: !quiet });
     this.b.cells[cell].p = null;
     this.countColour(p, cell, t);
-    this.breakIce(cell, t);
   }
   /** a special going off at t (from cell, which it may have left) */
   activate(cell: number, t: number, p: Piece) {
@@ -947,34 +1084,28 @@ export class Wave {
     for (const h of this.hits.values()) {
       const x = b.cells[h.cell];
       end = Math.max(end, h.t + T.pop);
-      if (x.crate) {
-        x.crate -= 1;
-        this.res.events.push({ t: h.t, type: 'crate', cell: h.cell, left: x.crate });
-        this.goalLayer('crate', h.cell, h.t, -3);
-        continue;
-      }
+      if (this.blocker(h.cell, h.t)) continue;
       // a special made here this wave stays
       if (morphed.has(h.cell)) continue;
       const p = x.p;
-      if (!p) { this.breakIce(h.cell, h.t); continue; }
-      if (p.kind === 'pod') continue;
+      if (!p || p.kind === 'pod') continue;
+      // a frozen crystal: one layer breaks, the crystal stays
+      if (x.ice) { this.breakIce(h.cell, h.t, p.id); continue; }
+      if (p.kind === 'count') { this.popCount(h.cell, h.t); continue; }
       // a Meteor after its first blast stays for its second one
       if (p.primed && !this.finalPrimed.has(p.id)) continue;
       x.p = null;
       this.res.events.push({ t: h.t, type: 'pop', id: p.id, cell: h.cell, c: p.c, sp: p.sp });
       this.res.popped += 1;
       this.countColour(p, h.cell, h.t);
-      this.breakIce(h.cell, h.t);
     }
-    // crates next to a match (not hit already)
+    // blockers next to a match (not hit already)
     for (const [cell, t] of this.nearMatch) {
-      if (this.hits.has(cell)) continue;
+      if (this.hits.has(cell) || morphed.has(cell)) continue;
       const x = b.cells[cell];
-      if (!x.crate) continue;
-      x.crate -= 1;
-      this.res.events.push({ t, type: 'crate', cell, left: x.crate });
-      this.goalLayer('crate', cell, t, -3);
-      end = Math.max(end, t + T.pop);
+      if (this.blocker(cell, t)) { end = Math.max(end, t + T.pop); continue; }
+      if (x.ice && x.p) { this.breakIce(cell, t, x.p.id); end = Math.max(end, t + T.pop); continue; }
+      if (x.p?.kind === 'count') { this.popCount(cell, t); end = Math.max(end, t + T.pop); }
     }
     if (this.res.popped) this.res.events.push({ t: this.t, type: 'meter', n: this.res.popped });
     return end + 0.02;
@@ -982,13 +1113,40 @@ export class Wave {
   /** primed Meteors on their second blast (removed this wave) */
   private finalPrimed = new Set<number>();
 
-  private breakIce(cell: number, t: number) {
+  /** a crate loses a layer, or goo is cleared (true: the cell held one) */
+  private blocker(cell: number, t: number) {
+    const x = this.b.cells[cell];
+    if (x.crate) {
+      x.crate -= 1;
+      this.res.events.push({ t, type: 'crate', cell, left: x.crate });
+      this.goalLayer('crate', cell, t, -3);
+      return true;
+    }
+    if (x.goo) {
+      x.goo = false;
+      this.res.events.push({ t, type: 'goo', cell, on: false });
+      this.goalLayer('goo', cell, t, -5);
+      return true;
+    }
+    return false;
+  }
+  /** a countdown meteor cleared */
+  private popCount(cell: number, t: number) {
+    const x = this.b.cells[cell];
+    const p = x.p!;
+    x.p = null;
+    this.res.events.push({ t, type: 'pop', id: p.id, cell, c: p.c, sp: '', big: true });
+    this.res.popped += 1;
+    this.goalLayer('count', cell, t, -6);
+  }
+  /** a frozen crystal's ice loses one layer (once a wave); the crystal stays in place */
+  private breakIce(cell: number, t: number, id?: number) {
     const x = this.b.cells[cell];
     if (!x.ice) return;
     if (this.iceDone.has(cell)) return;
     this.iceDone.add(cell);
     x.ice -= 1;
-    this.res.events.push({ t, type: 'ice', cell, left: x.ice });
+    this.res.events.push({ t, type: 'ice', cell, left: x.ice, id });
     this.goalLayer('ice', cell, t, -4);
   }
   private iceDone = new Set<number>();

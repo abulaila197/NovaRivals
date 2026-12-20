@@ -1,7 +1,9 @@
 import { Image } from 'expo-image';
 import { memo, useEffect } from 'react';
 import { Pressable, View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming, ZoomIn } from 'react-native-reanimated';
+import { BrickStrip, GearMark, PaintMark } from '@/features/rivals/stays';
+import { appear } from '@/theme/motion';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, G, Line, Path, Rect } from 'react-native-svg';
 import { CHAR_BY_ID, type CharId } from '@/features/characters/data';
 import { bits } from './model';
@@ -35,7 +37,7 @@ export type TileView = {
   core?: boolean;
   pod?: CharId | null;
   locked?: boolean;
-  /** marks on top: rust (Sprocket), tape (Kit), ice (Argo), bubble (Bloop) */
+  /** marks on top: a stuck gear (Sprocket), paint (Kit), ice (Argo), bubble (Bloop) */
   rust?: boolean;
   tape?: boolean;
   ice?: boolean;
@@ -71,7 +73,7 @@ export function Board({ k, size, n, wrap, tiles, wallRow, onTap, onLong }: Props
   const inner = size - pad * 2;
   const T = inner / n;
   return (
-    <View style={{ width: size, height: size, borderRadius: 22 * k, backgroundColor: '#FFFFFF', boxShadow: `0px ${6 * k}px ${18 * k}px rgba(90,52,32,0.16)`, ...NO_SELECT }}>
+    <View style={{ width: size, height: size, borderRadius: 22 * k, backgroundColor: '#FFFFFF', boxShadow: `0px ${6 * k}px 0px rgba(90,52,32,0.112)`, ...NO_SELECT }}>
       <View style={{ position: 'absolute', left: pad, top: pad, width: inner, height: inner, borderRadius: 14 * k, backgroundColor: GRID_BG, overflow: 'hidden' }}>
         <Svg width={inner} height={inner} style={{ position: 'absolute', left: 0, top: 0 }}>
           {Array.from({ length: n - 1 }, (_, j) => (
@@ -84,7 +86,7 @@ export function Board({ k, size, n, wrap, tiles, wallRow, onTap, onLong }: Props
         {tiles.map((v, i) => (
           <Tile key={i} i={i} T={T} x={(i % n) * T} y={Math.floor(i / n) * T} v={v} onTap={onTap} onLong={onLong} />
         ))}
-        {wallRow !== null && wallRow !== undefined ? <Wall k={k} y={wallRow * T} w={inner} h={T} /> : null}
+        {wallRow !== null && wallRow !== undefined ? <BrickStrip y={wallRow * T} w={inner} h={T} /> : null}
       </View>
       {/* a wrapping board: a dashed gold line round the grid says pipes come back in on the other side */}
       {wrap ? (
@@ -171,7 +173,7 @@ const Tile = memo(function Tile({ i, T, x, y, v, onTap, onLong }: { i: number; T
         {v.core ? <Core T={T} /> : null}
         {v.pod ? (
           v.on ? (
-            <Animated.View key="on" entering={ZoomIn.springify().damping(9)} style={[box, { alignItems: 'center', justifyContent: 'center' }]} pointerEvents="none">
+            <Animated.View key="on" entering={appear()} style={[box, { alignItems: 'center', justifyContent: 'center' }]} pointerEvents="none">
               <Image source={CHAR_BY_ID[v.pod].stamp} style={{ width: T * 0.84, height: T * 0.84 }} contentFit="contain" transition={0} />
             </Animated.View>
           ) : (
@@ -180,9 +182,9 @@ const Tile = memo(function Tile({ i, T, x, y, v, onTap, onLong }: { i: number; T
             </View>
           )
         ) : null}
-        {v.rust ? <Rust T={T} /> : null}
+        {v.rust ? <GearMark T={T} /> : null}
         {v.ice ? <Ice T={T} /> : null}
-        {v.tape ? <Tape T={T} /> : null}
+        {v.tape ? <PaintMark T={T} j={i} /> : null}
         {v.bubble ? <Bubble T={T} /> : null}
         {v.locked ? <LockBadge T={T} /> : null}
       </Animated.View>
@@ -203,7 +205,7 @@ function Core({ T }: { T: number }) {
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: T, height: T, alignItems: 'center', justifyContent: 'center' }}>
       <Animated.View style={[{ position: 'absolute', width: d * 1.22, height: d * 1.22, borderRadius: d, backgroundColor: '#FFD25A' }, halo]} />
-      <View style={{ width: d, height: d, borderRadius: d, backgroundColor: GOLD, borderWidth: Math.max(2, T * 0.06), borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', boxShadow: `0px 2px 6px rgba(184,122,0,0.45)` }}>
+      <View style={{ width: d, height: d, borderRadius: d, backgroundColor: GOLD, borderWidth: Math.max(2, T * 0.06), borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', boxShadow: `0px 2px 0px rgba(184,122,0,0.315)` }}>
         <Animated.View style={st}>
           <Svg width={d * 0.68} height={d * 0.68} viewBox="-10 -10 20 20"><Path d={starPath(9, 4)} fill="#FFFFFF" /></Svg>
         </Animated.View>
@@ -222,7 +224,7 @@ export function starPath(R: number, r: number) {
 }
 
 /** a bridge: the N-S line runs under, the W-E line crosses over it on a little deck */
-function Bridge({ T, bv, bh }: { T: number; bv: boolean; bh: boolean }) {
+export function Bridge({ T, bv, bh }: { T: number; bv: boolean; bh: boolean }) {
   return (
     <Svg width={T} height={T} viewBox="0 0 100 100" style={{ position: 'absolute', left: 0, top: 0 }} pointerEvents="none">
       <PipeArt mask={5} on={bv} />
@@ -234,7 +236,7 @@ function Bridge({ T, bv, bh }: { T: number; bv: boolean; bh: boolean }) {
   );
 }
 
-function Rock({ T }: { T: number }) {
+export function Rock({ T }: { T: number }) {
   return (
     <Svg width={T} height={T} viewBox="0 0 100 100" style={{ position: 'absolute', left: 0, top: 0 }}>
       <Path d="M18 70 L26 38 L44 22 L66 26 L82 44 L84 70 L70 82 L34 84 Z" fill="#9C8670" />
@@ -245,37 +247,11 @@ function Rock({ T }: { T: number }) {
     </Svg>
   );
 }
-function Rust({ T }: { T: number }) {
-  const wob = useSharedValue(0);
-  useEffect(() => { wob.value = withRepeat(withTiming(1, { duration: 700 }), -1, true); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const st = useAnimatedStyle(() => ({ opacity: 0.75 + wob.value * 0.2 }));
-  return (
-    <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 0 }, st]}>
-      <Svg width={T} height={T} viewBox="0 0 100 100">
-        <Path d="M30 20 Q44 10 56 22 Q70 18 72 34 Q86 44 74 58 Q80 76 60 76 Q50 90 36 78 Q18 80 22 62 Q8 50 22 40 Q16 24 30 20Z" fill="#B5651D" opacity={0.55} />
-        <Circle cx={40} cy={40} r={6} fill="#8E4A14" opacity={0.7} />
-        <Circle cx={62} cy={58} r={5} fill="#8E4A14" opacity={0.7} />
-        <Circle cx={56} cy={32} r={3.5} fill="#D88A3A" />
-        <Circle cx={36} cy={64} r={3} fill="#D88A3A" />
-      </Svg>
-    </Animated.View>
-  );
-}
 function Ice({ T }: { T: number }) {
   return (
     <Svg width={T} height={T} viewBox="0 0 100 100" style={{ position: 'absolute', left: 0, top: 0 }} pointerEvents="none">
       <Rect x={4} y={4} width={92} height={92} rx={14} fill="#BDE9FF" opacity={0.72} stroke="#FFFFFF" strokeWidth={4} />
       <Path d="M20 30 L40 18 M60 82 L84 64 M70 20 L84 34" stroke="#FFFFFF" strokeWidth={5} strokeLinecap="round" opacity={0.9} />
-    </Svg>
-  );
-}
-function Tape({ T }: { T: number }) {
-  return (
-    <Svg width={T} height={T} viewBox="0 0 100 100" style={{ position: 'absolute', left: 0, top: 0 }} pointerEvents="none">
-      <G rotation={-35} origin="50, 50">
-        <Rect x={-20} y={38} width={140} height={24} fill="#F7C948" />
-        {Array.from({ length: 8 }, (_, j) => <Path key={j} d={`M${-20 + j * 20} 62 L${-8 + j * 20} 38 L${2 + j * 20} 38 L${-10 + j * 20} 62Z`} fill="#3A1E10" />)}
-      </G>
     </Svg>
   );
 }
@@ -319,17 +295,6 @@ function Ring({ T, kind, taps }: { T: number; kind: 'scan' | 'hint' | 'guide' | 
           </Svg>
         </View>
       ) : null}
-    </Animated.View>
-  );
-}
-/** Bulwark's wall: a row of stone blocks you cannot tap through */
-function Wall({ k, y, w, h }: { k: number; y: number; w: number; h: number }) {
-  const n = Math.max(3, Math.round(w / (h * 1.3)));
-  return (
-    <Animated.View entering={ZoomIn.springify().damping(12)} style={{ position: 'absolute', left: 0, top: y, width: w, height: h, flexDirection: 'row', backgroundColor: 'rgba(90,52,32,0.35)' }}>
-      {Array.from({ length: n }, (_, j) => (
-        <View key={j} style={{ flex: 1, margin: 2 * k, borderRadius: 6 * k, backgroundColor: '#A08A74', borderBottomWidth: 4 * k, borderColor: '#7B6650' }} />
-      ))}
     </Animated.View>
   );
 }

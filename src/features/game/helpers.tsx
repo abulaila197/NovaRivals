@@ -1,6 +1,7 @@
 import { Image } from 'expo-image';
 import { useEffect } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from '@/components/AppText';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { HELPER_ART, RED } from '@/features/game/ui';
@@ -34,7 +35,7 @@ export function HelperButton({ k, h, count, label, isRTL, onPress, pulse, dim }:
     <Pressable accessibilityRole="button" accessibilityLabel={tutorial ? label : `${label} ${count}`} onPress={onPress} style={({ pressed }) => ({ opacity: dim ? 0.4 : 1, transform: [{ scale: pressed ? 0.94 : 1 }] })}>
       <Animated.View style={st}>
         <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: -5 * k, top: -5 * k, width: size + 10 * k, height: size + 10 * k, borderRadius: 21 * k, borderWidth: 3.5 * k, borderColor: '#FFB400', boxShadow: `0px 0px ${12 * k}px rgba(255,180,0,0.9)` }, ring]} />
-        <View style={{ width: size, height: size, borderRadius: 17 * k, backgroundColor: C.cream, alignItems: 'center', justifyContent: 'center', boxShadow: `0px ${3 * k}px ${10 * k}px ${C.shadow}` }}>
+        <View style={{ width: size, height: size, borderRadius: 17 * k, backgroundColor: C.cream, alignItems: 'center', justifyContent: 'center', boxShadow: `0px ${3 * k}px 0px ${C.shadow}` }}>
           <Image source={HELPER_ART[h]} style={{ width: size * 0.8, height: size * 0.8 }} contentFit="contain" transition={0} />
         </View>
       </Animated.View>

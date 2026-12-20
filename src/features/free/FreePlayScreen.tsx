@@ -1,7 +1,10 @@
+import { tapLog } from '@/lib/tapLog';
+import { ModeIntro } from '@/features/loading/ModeLoading';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useSparks } from '@/features/game/sparks';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TopBar } from '@/components/TopBar';
 import { GameCard, GameGrid } from '@/features/modes/GameCard';
@@ -24,13 +27,15 @@ export function FreePlayScreen() {
   const insets = useSafeAreaInsets();
   const top = Math.max(34 * k, insets.top + 6 * k) + 72 * k;
   return (
-    <View style={s.root}>
-      <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
-      <TopBar k={k} title={t('modeFree')} band />
-      <ScrollView contentContainerStyle={{ paddingTop: top, paddingBottom: 40 * k, alignItems: 'center', gap: 18 * k }}>
-        <GameGrid>{GAME_LIST.map((g) => <FreeCard key={g.id} k={k} game={g} label={t(g.freeLabel ?? 'score')} />)}</GameGrid>
-      </ScrollView>
-    </View>
+    <ModeIntro mode="free">
+      <View style={s.root}>
+        <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
+        <TopBar k={k} title={t('modeFree')} band />
+        <ScrollView decelerationRate="fast" contentContainerStyle={{ paddingTop: top, paddingBottom: 40 * k, alignItems: 'center', gap: 18 * k }}>
+          <GameGrid>{GAME_LIST.map((g) => <FreeCard key={g.id} k={k} game={g} label={t(g.freeLabel ?? 'score')} />)}</GameGrid>
+        </ScrollView>
+      </View>
+    </ModeIntro>
   );
 }
 
@@ -39,7 +44,7 @@ function FreeCard({ k, game, label }: { k: number; game: GameDef<any>; label: st
   const { score } = useGameProgress(game.id);
   const { W } = useFrame();
   const { pay } = useSparks();
-  return <GameCard game={game} side={<ScorePill k={cardScale(k, W)} label={label} value={score} />} onPress={() => pay(() => router.push(game.route as never))} />;
+  return <GameCard game={game} side={<ScorePill k={cardScale(k, W)} label={label} value={score} />} onPress={() => pay(() => { tapLog(`push ${game.route}`); router.push(game.route as never); })} />;
 }
 
 function ScorePill({ k, label, value }: { k: number; label: string; value: number }) {

@@ -17,7 +17,9 @@ const RULE_W: Record<ScanKind | 'guess', number> = {
   sectorRow: 1.4, sectorCol: 1.4, rowSector: 1.4, colSector: 1.4,
   touchSector: 1.9, touchRow: 1.9, touchCol: 1.9,
   group: 2.4,
-  guess: 3,
+  // no rule fits (the hard 'try a tile' boards since 2026-12-06): trying a tile and following it through takes a
+  // person much longer than one rule
+  guess: 5,
 };
 /** Seconds one weight-1 step takes an average player. Tuned so a 5x5 board is about 30 s, an 8x8
  * about 1.5 min and a 10x10 about 2 min (to be tuned again from real play). */
@@ -45,7 +47,7 @@ export function boardProfile(lv: Level): BoardProfile {
       steps.push({ w: RULE_W[r.kind], place: false });
       hardest = Math.max(hardest, RULE_W[r.kind]);
     } else {
-      // no rule found: a person tries a tile (the checker never needs this, but stay safe)
+      // no rule found (grade-5 boards): a person tries tiles until one works
       const row = sol.findIndex((c, y) => marks[y][c] !== 2);
       marks[row][sol[row]] = 2;
       placed += 1;

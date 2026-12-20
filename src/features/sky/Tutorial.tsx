@@ -1,7 +1,9 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import Animated, { Easing, FadeInDown, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
+import { appear } from '@/theme/motion';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bulb } from '@/features/fuel/Tutorial';
@@ -12,28 +14,35 @@ import { useYou } from '@/features/versus/you';
 import { useI18n } from '@/i18n';
 import type { StringKey } from '@/i18n/strings';
 import { C } from '@/theme/colors';
+import { HowToTips } from '@/features/games/NewThing';
+import { SKY_REGULAR, SKY_TIPS } from './tips';
 import { useFrame } from '@/theme/scale';
-import { Engine, type EngineEvent } from './engine';
+import { type EngineEvent } from './engine';
+import { SkyHost } from './host';
 import { Field } from './Field';
 import { soundOf } from './PlayArea';
 
 const LESSONS: StringKey[] = ['skyTut1', 'skyTut2', 'skyTut3', 'skyTut4'];
 
 /** Sky Tower's How to play: hands-on, on a calm tower. Drag right, drag left, swipe into a wall, then climb to
- * floor 15 with the screen rising (no hearts: a fall just puts you back). */
+ * 15 more floors with the screen rising (no hearts: a fall just puts you back). */
 export function SkyTutorial({ onDone, onBack }: { onDone: () => void; onBack?: () => void }) {
   const { k, W, H } = useFrame();
   const insets = useSafeAreaInsets();
   const { t, heavyFont, isRTL, lang } = useI18n();
   const topY = useTopY(k);
   const you = useYou();
-  const engine = useMemo(() => { const e = new Engine(7, { kind: 'tutorial' }); e.noRise = true; return e; }, []);
+  const engine = useMemo(() => new SkyHost({ seed: 7, opts: { kind: 'tutorial' }, noRise: true }), []);
   const [step, setStep] = useState(0);
   const held = useRef(0);
   const stepRef = useRef(0);
   stepRef.current = step;
   const finished = step >= LESSONS.length;
-  const next = () => { play('place'); held.current = 0; setStep((x) => { const n = x + 1; if (n === 3) engine.noRise = false; return n; }); };
+  // screenshot builds only: jump to the end of the lessons
+  if (process.env.EXPO_PUBLIC_SHOTS === '1') (globalThis as { __tut?: unknown }).__tut = { finish: () => setStep(LESSONS.length) };
+  // lesson 4 counts 15 floors from where it starts (Yazan 2026-12-06: climbing past 15 during lessons 1-3 left it stuck)
+  const climbFrom = useRef(0);
+  const next = () => { play('place'); held.current = 0; setStep((x) => { const n = x + 1; if (n === 3) { engine.set({ noRise: false }); climbFrom.current = engine.best; } return n; }); };
 
   // lessons 1 and 2 pass after about half a second of dragging the right way (checked on a timer, not on game events)
   useEffect(() => {
@@ -41,6 +50,7 @@ export function SkyTutorial({ onDone, onBack }: { onDone: () => void; onBack?: (
       const s0 = stepRef.current;
       const want = s0 === 0 ? 1 : s0 === 1 ? -1 : 0;
       if (want && engine.dragging && engine.vx * want > 120) { held.current += 1; if (held.current >= 8) next(); }
+      if (s0 === 3 && engine.best >= climbFrom.current + 15) next();
     }, 60);
     return () => clearInterval(id);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -50,7 +60,6 @@ export function SkyTutorial({ onDone, onBack }: { onDone: () => void; onBack?: (
     const s = stepRef.current;
     for (const e of ev) {
       if (s === 2 && e.type === 'wall') next();
-      if (s === 3 && e.type === 'goal') next();
     }
   };
 
@@ -59,9 +68,9 @@ export function SkyTutorial({ onDone, onBack }: { onDone: () => void; onBack?: (
   const text: StringKey = finished ? 'skyTutGo' : LESSONS[step];
   return (
     <View style={s.root}>
-      <Field engine={engine} W={W} H={H} oy={coachTop + 100 * k} k={k} char={you.char} running={!finished} canSteer={!finished} onEvents={onEvents}>
+      <Field host={engine} W={W} H={H} oy={coachTop + 100 * k} k={k} char={you.char} running={!finished} canSteer={!finished} onEvents={onEvents}>
         {step < 3 ? <DragHint k={k} W={W} H={H} dir={step === 0 ? 1 : step === 1 ? -1 : 0} fast={step === 2} /> : null}
-        <Animated.View key={step} entering={FadeInDown.springify().damping(14)} style={{ position: 'absolute', top: coachTop, left: 18 * k, right: 18 * k, minHeight: 84 * k, backgroundColor: '#FFFFFF', borderRadius: 18 * k, padding: 12 * k, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 * k, boxShadow: `0px ${4 * k}px ${12 * k}px rgba(58,30,16,0.16)` }}>
+        <Animated.View key={step} entering={appear()} style={{ position: 'absolute', top: coachTop, left: 18 * k, right: 18 * k, minHeight: 84 * k, backgroundColor: '#FFFFFF', borderRadius: 18 * k, padding: 12 * k, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 * k, boxShadow: `0px ${4 * k}px 0px rgba(58,30,16,0.112)` }}>
           <Bulb k={k} />
           <Text style={{ flex: 1, fontFamily: heavyFont, fontSize: 15.5 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: C.brownDark, textAlign: isRTL ? 'right' : 'left' }}>{t(text)}</Text>
           {!finished ? <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 15 * k, color: C.brownSoft }}>{`${step + 1}/${LESSONS.length}`}</Text> : null}
@@ -82,6 +91,8 @@ export function SkyTutorial({ onDone, onBack }: { onDone: () => void; onBack?: (
           </RoundButton>
         }
       />
+      {/* the regular things this game has from the start, as pop-ups once the lessons are done (Yazan 2026-12-14) */}
+      <HowToTips k={k} run={finished} ids={SKY_REGULAR} things={SKY_TIPS} />
     </View>
   );
 }

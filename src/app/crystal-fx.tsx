@@ -2,7 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Image } from 'expo-image';
 import { Redirect } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
 import { CHARACTERS, type CharId } from '@/features/characters/data';
 import { FACES } from '@/features/characters/faces';
 import { bestMove } from '@/features/crystal/bot';
@@ -190,7 +191,7 @@ function Preview() {
   return (
     <View style={s.root}>
       <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
-      <View style={{ position: 'absolute', top: 18 * k, left: 12 * k, right: 12 * k, minHeight: 56 * k, borderRadius: 18 * k, backgroundColor: '#FFFFFF', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12 * k, gap: 8 * k, boxShadow: `0px ${3 * k}px ${10 * k}px rgba(58,30,16,0.15)` }}>
+      <View style={{ position: 'absolute', top: 18 * k, left: 12 * k, right: 12 * k, minHeight: 56 * k, borderRadius: 18 * k, backgroundColor: '#FFFFFF', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12 * k, gap: 8 * k, boxShadow: `0px ${3 * k}px 0px rgba(58,30,16,0.105)` }}>
         {sc?.char ? <Image source={FACES[sc.char]} style={{ width: 40 * k, height: 40 * k }} contentFit="contain" /> : null}
         <Text style={{ flex: 1, fontFamily: 'LilitaOne_400Regular', fontSize: 17 * k, lineHeight: 23 * k, color: C.brownDark }}>{sc ? sc.title : i === -2 ? 'Crystal Rush: all motions' : 'Crystal Rush'}</Text>
       </View>

@@ -53,6 +53,14 @@ export type GamePlayProps<L extends BaseLevel> = {
   mate?: CharId;
   /** Free play: no power button (powers are for rival modes only, Yazan 2026-12-03) */
   noPower?: boolean;
+  /**
+   * a timed match round (GameDef.timed): the match's clock and the rival's points, read when they change (10 times a
+   * second) without re-drawing the board (Yazan 2026-12-07: smooth games). The board ends the round at 0 with onTimeUp.
+   */
+  feed?: MatchFeed;
+  /** a timed match round: the clock ran out, with your final points */
+  /** `out`: the board ended your round early (Meteor Slash: no hearts left); the rival still plays to the end of its clock */
+  onTimeUp?: (score: number, out?: boolean) => void;
 };
 
 /**
@@ -74,7 +82,9 @@ export type GameDef<L extends BaseLevel = BaseLevel> = {
   levelCount: number;
   getLevel: (index: number) => L;
   /** a board of size n for rival modes, turned/recoloured so it does not look like the free-play one */
-  boardOfSize: (n: number, salt: number) => L;
+  /** a board of size n for rival modes; `hard` (0..1, games with graded boards) = the chance it is one of the hard
+   * boards (Yazan 2026-12-06: more hard boards in higher leagues) */
+  boardOfSize: (n: number, salt: number, hard?: number) => L;
   profile: (l: L) => BoardProfile;
   /** pieces on a board (faces / trails): what the chase and Co-op count */
   pieces: (l: L) => number;
@@ -87,10 +97,23 @@ export type GameDef<L extends BaseLevel = BaseLevel> = {
   /** title of the free-play win sheet */
   doneKey: StringKey;
   /** the little board drawn on the game's card, and the card's background art */
+  /** the little board drawn in code: only the source of `cardArt` (tools/card-art bakes it), never drawn on a page */
   CardArt: ComponentType<{ k: number; size: number }>;
+  /** the card's art as one picture (Yazan 2026-12-13: pages open lighter), with room around it for its tilt and
+   * shadow: the art itself is the middle 1/1.3 of the picture */
+  cardArt: number;
   cardBg: number;
+  /** the card picture's average colour, shown for the moment before the picture is drawn (never a dark flash) */
+  cardTint: string;
+  /** optional: match rounds last this many seconds and the most points wins (Meteor Slash, Yazan 2026-12-06); the
+   * match runs the clock (timeLeft), the board ends the round with onTimeUp; the rival's points = the target x its share of its plan */
+  timed?: number;
   /** optional: the play area fills the whole screen behind the header and strip (Meteor Slash); modes draw it first */
   fullScreen?: boolean;
   /** optional: the Free play card shows this label beside the saved score (Meteor Slash: best score) */
   freeLabel?: StringKey;
 };
+
+/** A match's live numbers for the board: subscribe() calls back on every clock tick. timeLeft() is null when the
+ * round is not running. */
+export type MatchFeed = { subscribe: (fn: () => void) => () => void; timeLeft: () => number | null; rivalScore: () => number };

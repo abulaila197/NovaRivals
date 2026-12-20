@@ -1,7 +1,9 @@
 import { Image } from 'expo-image';
 import { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import Animated, { Easing, FadeIn, FadeInDown, useAnimatedStyle, useSharedValue, withDelay, withTiming, ZoomIn } from 'react-native-reanimated';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
+import { appear } from '@/theme/motion';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TopBar } from '@/components/TopBar';
 import { FACES } from '@/features/characters/faces';
@@ -70,7 +72,7 @@ export function LeagueScreen({ game, tier }: { game: GameDef<any>; tier: Tier })
     if (!pair) return null;
     return L.rivals[pair[0] === -1 ? pair[1] : pair[0]];
   }, [L]);
-  const boards = useMemo(() => (L ? matchBoards(game, tf.sizes, L.day) : []), [L?.day, view === 'match']); // eslint-disable-line react-hooks/exhaustive-deps
+  const boards = useMemo(() => (L ? matchBoards(game, tf.sizes, L.day, tierIndex(tier)) : []), [L?.day, view === 'match']); // eslint-disable-line react-hooks/exhaustive-deps
   const helloRival = useMemo(() => (L ? featuredRival(L.rivals, !!L.first, game.firstChar) : null), [L?.rivals]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // once the rank change has played, it is not played again
@@ -95,6 +97,7 @@ export function LeagueScreen({ game, tier }: { game: GameDef<any>; tier: Tier })
         levels={boards}
         talk={todayRival.char === helloRival?.char}
         ctx={{ target: tf.target, tierIdx: tierIndex(tier), stars: tf.stars, newMode: !modes.firsts.league && L.day === 0 }}
+        replayWithAd
         onQuit={() => setView('hub')}
         onDone={(r) => {
           track({ t: 'match', game: game.id, mode: 'league', tier, win: r.youWin, hits: r.hits, clean: r.clean, sweep: r.youWin && roundWins(r.rounds).rival === 0 });
@@ -115,7 +118,7 @@ export function LeagueScreen({ game, tier }: { game: GameDef<any>; tier: Tier })
       <TopBar k={k} title={t('league')} />
       <View style={{ position: 'absolute', top: top - 6 * k, left: (W - listW) / 2, width: listW }}>
         <TierCaption k={k} mode="league" tier={tier} />
-        <Text numberOfLines={1} style={{ fontFamily: titleFont, fontSize: 22 * k, lineHeight: (lang === 'ar' ? 36 : 28) * k, color: C.brownDark, textAlign: 'center', marginBottom: 8 * k }}>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: titleFont, fontSize: 22 * k, lineHeight: (lang === 'ar' ? 36 : 28) * k, color: C.brownDark, textAlign: 'center', marginBottom: 8 * k }}>
           {L.done ? t('leaderboard') : `${t('game')} ${L.day + 1}/7`}
         </Text>
         <View style={{ height: rowH * 8 + 7 * 6 * k }}>
@@ -175,12 +178,12 @@ function TableRowView({ k, w, h, gap, from, to, side, isYou, pts, wl, isRTL, you
   const st = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }, { scale: 1 + lift.value * 0.04 }], zIndex: lift.value > 0 ? 5 : 1 }));
   const dir = isRTL ? 'row-reverse' : 'row';
   return (
-    <Animated.View style={[{ position: 'absolute', left: 0, width: w, height: h, borderRadius: 16 * k, backgroundColor: isYou ? '#FFE7A8' : C.cream, flexDirection: dir, alignItems: 'center', paddingHorizontal: 12 * k, gap: 10 * k, boxShadow: `0px ${2 * k}px ${8 * k}px ${C.shadow}` }, st]}>
+    <Animated.View style={[{ position: 'absolute', left: 0, width: w, height: h, borderRadius: 16 * k, backgroundColor: isYou ? '#FFE7A8' : C.cream, flexDirection: dir, alignItems: 'center', paddingHorizontal: 12 * k, gap: 10 * k, boxShadow: `0px ${2 * k}px 0px ${C.shadow}` }, st]}>
       <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 20 * k, width: 26 * k, textAlign: 'center', color: to === 0 ? '#C99A1E' : C.brownSoft }}>{to + 1}</Text>
       <Image source={FACES[side.char]} style={{ width: 40 * k, height: 40 * k }} contentFit="contain" transition={0} />
-      <Text numberOfLines={1} style={{ flex: 1, fontFamily: heavyFont, fontSize: 17 * k, lineHeight: (lang === 'ar' ? 28 : 22) * k, color: C.brownDark, textAlign: isRTL ? 'right' : 'left' }}>{isYou ? youLabel : side.name[lang]}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ flex: 1, fontFamily: heavyFont, fontSize: 17 * k, lineHeight: (lang === 'ar' ? 28 : 22) * k, color: C.brownDark, textAlign: isRTL ? 'right' : 'left' }}>{isYou ? youLabel : side.name[lang]}</Text>
       {moved ? (
-        <Animated.Text entering={ZoomIn.delay(1150)} style={{ fontFamily: 'Baloo2_800ExtraBold', fontSize: 14 * k, color: to < from ? '#4F9A3A' : '#C0573F' }}>{to < from ? `▲${from - to}` : `▼${to - from}`}</Animated.Text>
+        <Animated.Text maxFontSizeMultiplier={1} entering={appear(1150)} style={{ fontFamily: 'Baloo2_800ExtraBold', fontSize: 14 * k, color: to < from ? '#4F9A3A' : '#C0573F' }}>{to < from ? `▲${from - to}` : `▼${to - from}`}</Animated.Text>
       ) : null}
       <Text style={{ fontFamily: 'Baloo2_700Bold', fontSize: 14 * k, color: C.brownSoft, width: 34 * k, textAlign: 'center' }}>{wl}</Text>
       <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 20 * k, color: C.brownDark, width: 34 * k, textAlign: 'center' }}>{pts}</Text>
@@ -195,18 +198,18 @@ function LeagueEnd({ k, W, H, L, place, unlocked, onClose, speaker }: { k: numbe
   const [line] = useState(() => say(speaker, place === 0 ? 'lose' : 'win', lang));
   useEffect(() => { play(place === 0 ? 'win' : 'heart'); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <Animated.View entering={FadeIn} style={{ position: 'absolute', top: 0, left: 0, width: W, height: H, backgroundColor: 'rgba(58,30,16,0.6)', alignItems: 'center', justifyContent: 'center', padding: 24 * k, gap: 18 * k, zIndex: 90 }}>
-      <Animated.Text entering={ZoomIn.springify().damping(8)} style={{ fontFamily: titleFont, fontSize: 40 * k, lineHeight: (lang === 'ar' ? 60 : 48) * k, color: '#FFD23F', textShadowColor: '#3A1E10', textShadowOffset: { width: 0, height: 3 }, textShadowRadius: 0 }}>
+    <Animated.View entering={appear()} style={{ position: 'absolute', top: 0, left: 0, width: W, height: H, backgroundColor: 'rgba(58,30,16,0.6)', alignItems: 'center', justifyContent: 'center', padding: 24 * k, gap: 18 * k, zIndex: 90 }}>
+      <Animated.Text maxFontSizeMultiplier={1} entering={appear()} style={{ fontFamily: titleFont, fontSize: 40 * k, lineHeight: (lang === 'ar' ? 60 : 48) * k, color: '#FFD23F', textShadowColor: '#3A1E10', textShadowOffset: { width: 0, height: 3 }, textShadowRadius: 0 }}>
         {place === 0 ? t('champion') : `#${place + 1}`}
       </Animated.Text>
       {chatOn ? (
-        <Animated.View entering={FadeInDown.delay(400)} style={{ alignItems: 'center', gap: 10 * k }}>
+        <Animated.View entering={appear(400)} style={{ alignItems: 'center', gap: 10 * k }}>
           <Image source={FACES[speaker.char]} style={{ width: 72 * k, height: 72 * k }} contentFit="contain" />
           <Bubble k={k} text={line} name={speaker.name[lang]} tail="none" maxW={W - 48 * k} />
         </Animated.View>
       ) : null}
       {unlocked ? <Unlocked k={k} text={`${unlocked} ${t('unlocked')}`} /> : null}
-      <Animated.View entering={FadeIn.delay(900)} style={{ alignSelf: 'stretch' }}>
+      <Animated.View entering={appear(900)} style={{ alignSelf: 'stretch' }}>
         <BigButton k={k} tone="yellow" label={t('continue')} onPress={onClose} />
       </Animated.View>
     </Animated.View>

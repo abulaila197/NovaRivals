@@ -1,12 +1,14 @@
 import type { BaseLevel } from '@/features/games/types';
-import { clamp, dFree, targetOf } from './tune';
+import { avgPointsAt } from './profile';
+import { clamp, dFree, ROUND_S, targetOf } from './tune';
 
 /**
  * A Meteor Slash board: a seed (the meteors that fly, script.ts) and its level n (1 to 9, how hard: dMatch in tune.ts).
- * Free play has no boards (an endless score run, Yazan 2026-12-02); matches and Co-op race to the board's target
- * score (Yazan 2026-12-02: a target SCORE, not a meteor count). The same seed gives you and the rival the same meteors.
+ * Free play has no boards (a 60 s score run). Matches are 45 s rounds, most points wins (Yazan 2026-12-06); `target`
+ * = an average player's points in that time (the rival system's steps). Co-op races to that target together. The same
+ * seed gives you and the rival the same meteors.
  */
-export type SlashLevel = BaseLevel & { seed: number; target: number; free?: boolean };
+export type SlashLevel = BaseLevel & { seed: number; target: number; free?: boolean; secs?: number };
 
 function hash(a: number, b: number) {
   let x = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x632be5ab, 0xc2b2ae35);
@@ -23,7 +25,8 @@ export function getLevel(index: number): SlashLevel {
 /** a board of level n for the rival modes; `salt` makes every round a fresh one */
 export function boardOfSize(n: number, salt: number): SlashLevel {
   const m = Math.max(1, Math.min(9, Math.round(n)));
-  return { number: m, n: m, faces: [], seed: hash(m * 1000 + 13, salt), target: targetOf(m) };
+  const seed = hash(m * 1000 + 13, salt);
+  return { number: m, n: m, faces: [], seed, target: avgPointsAt(seed, m, ROUND_S), secs: ROUND_S };
 }
 
 /**

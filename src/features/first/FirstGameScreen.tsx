@@ -1,8 +1,9 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { Easing, FadeIn, FadeInDown, useAnimatedStyle, useSharedValue, withRepeat, withTiming, ZoomIn } from 'react-native-reanimated';
+import { appear } from '@/theme/motion';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { CHAR_BY_ID } from '@/features/characters/data';
@@ -17,8 +18,8 @@ import { useFrame } from '@/theme/scale';
 const BACKDROP = require('../../../assets/images/backdrop.webp');
 
 /**
- * Your first character (Yazan 2026-11-28): after you solve Moon Camp level 1, Bibo jumps in, you name it
- * (finishFirstGame), and you go on playing Moon Camp.
+ * Your first character: right after your first How to play in any game, finished or skipped (Yazan 2026-12-20,
+ * first/taught.ts), Bibo jumps in, you name it (finishFirstGame), and you go back to the same game.
  */
 export function FirstGameScreen() {
   const { k, W, H } = useFrame();
@@ -37,10 +38,14 @@ export function FirstGameScreen() {
     return () => clearTimeout(id);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const raySt = useAnimatedStyle(() => ({ transform: [{ rotate: `${spin.value}deg` }] }));
+  // leaving by the phone's Back still gives Bibo (named later on Characters)
+  const finished = useRef(false);
+  useEffect(() => () => { if (!finished.current) finishFirstGame(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const done = (name?: string) => {
+    finished.current = true;
     finishFirstGame();
     if (name) update('bibo', { name });
-    router.replace('/moon-camp');
+    if (router.canGoBack()) router.back(); else router.replace('/');
   };
   return (
     <View style={s.root}>
@@ -50,11 +55,11 @@ export function FirstGameScreen() {
           {Array.from({ length: 14 }, (_, i) => <Path key={i} d="M50 50 L47 0 L53 0 Z" fill="#FFE7A8" opacity={0.7} transform={`rotate(${i * (360 / 14)} 50 50)`} />)}
         </Svg>
       </Animated.View>
-      <Animated.Text entering={FadeInDown.delay(200)} style={{ position: 'absolute', top: Math.max(60 * k, insets.top + 40 * k), left: 0, right: 0, textAlign: 'center', fontFamily: titleFont, fontSize: 32 * k, lineHeight: (lang === 'ar' ? 50 : 40) * k, color: C.brownDark }}>{t('newCharacter')}</Animated.Text>
-      <Animated.View entering={ZoomIn.delay(300).springify().damping(9)} style={{ position: 'absolute', left: (W - w) / 2, top: H * 0.42 - h / 2, width: w, height: h }}>
+      <Animated.Text maxFontSizeMultiplier={1} entering={appear(200)} style={{ position: 'absolute', top: Math.max(60 * k, insets.top + 40 * k), left: 0, right: 0, textAlign: 'center', fontFamily: titleFont, fontSize: 32 * k, lineHeight: (lang === 'ar' ? 50 : 40) * k, color: C.brownDark }}>{t('newCharacter')}</Animated.Text>
+      <Animated.View entering={appear(300)} style={{ position: 'absolute', left: (W - w) / 2, top: H * 0.42 - h / 2, width: w, height: h }}>
         <Image source={c.full} style={{ width: w, height: h }} contentFit="contain" />
       </Animated.View>
-      <Animated.Text entering={FadeIn.delay(700)} style={{ position: 'absolute', top: H * 0.42 + h / 2 + 8 * k, left: 0, right: 0, textAlign: 'center', fontFamily: titleFont, fontSize: 30 * k, lineHeight: (lang === 'ar' ? 46 : 38) * k, color: C.brownDark }}>{c.name[lang]}</Animated.Text>
+      <Animated.Text maxFontSizeMultiplier={1} entering={appear(700)} style={{ position: 'absolute', top: H * 0.42 + h / 2 + 8 * k, left: 0, right: 0, textAlign: 'center', fontFamily: titleFont, fontSize: 30 * k, lineHeight: (lang === 'ar' ? 46 : 38) * k, color: C.brownDark }}>{c.name[lang]}</Animated.Text>
       <View style={{ position: 'absolute', left: 24 * k, right: 24 * k, bottom: Math.max(28 * k, insets.bottom + 16 * k) }}>
         <BigButton k={k} tone="yellow" label={t('nameTitle')} onPress={() => setNaming(true)} />
       </View>

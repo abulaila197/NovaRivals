@@ -1,8 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Linking from 'expo-linking';
 import { useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
-import Animated, { FadeOut, ZoomIn } from 'react-native-reanimated';
+import { Pressable, View } from 'react-native';
+import { Text } from '@/components/AppText';
+import { appear, disappear } from '@/theme/motion';
+import Animated from 'react-native-reanimated';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { useWallet } from '@/features/game/wallet';
 import { play } from '@/features/sound';
@@ -85,7 +87,7 @@ export function Socials({ k, bottom }: { k: number; bottom: number }) {
             </Pressable>
             {gift ? <GiftBadge k={k} d={d} /> : null}
             {pop?.id === id ? (
-              <Animated.View key={pop.at} entering={ZoomIn.springify().damping(9)} exiting={FadeOut.duration(200)} pointerEvents="none" style={{ position: 'absolute', bottom: d + 6 * k, left: -30 * k, right: -30 * k, alignItems: 'center' }}>
+              <Animated.View key={pop.at} entering={appear()} exiting={disappear()} pointerEvents="none" style={{ position: 'absolute', bottom: d + 6 * k, left: -30 * k, right: -30 * k, alignItems: 'center' }}>
                 <SparkAmount k={k} n={FOLLOW_GIFT} size={16} />
               </Animated.View>
             ) : null}

@@ -3,7 +3,7 @@
     "name": "Nova Rivals",
     "slug": "nova-rivals",
     "scheme": "novarivals",
-    "version": "1.0.0",
+    "version": "1.0.3",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "backgroundColor": "#000000",
@@ -16,7 +16,6 @@
     },
     "android": {
       "package": "com.novagames.novarivals",
-      "edgeToEdgeEnabled": true,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-foreground.png",
         "backgroundImage": "./assets/images/adaptive-background.png",
@@ -24,10 +23,14 @@
       },
       "permissions": [
         "com.google.android.gms.permission.AD_ID",
+        "android.permission.MODIFY_AUDIO_SETTINGS"
+      ],
+      "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
-        "android.permission.MODIFY_AUDIO_SETTINGS",
-        "android.permission.FOREGROUND_SERVICE",
-        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
       ]
     },
     "web": {
@@ -38,7 +41,12 @@
     "plugins": [
       "expo-router",
       "expo-font",
-      "expo-localization",
+      [
+        "expo-localization",
+        {
+          "supportsRTL": false
+        }
+      ],
       [
         "expo-splash-screen",
         {
@@ -47,7 +55,6 @@
           "imageWidth": 1
         }
       ],
-      "expo-audio",
       "expo-sharing",
       [
         "react-native-google-mobile-ads",
@@ -57,7 +64,9 @@
           "delayAppMeasurementInit": true,
           "userTrackingUsageDescription": "This lets us show you ads that fit you better. Ads keep Nova Rivals free.",
           "skAdNetworkItems": [
-            "cstr6suwn9.skadnetwork"
+            "cstr6suwn9.skadnetwork",
+            "su67r6k2v3.skadnetwork",
+            "4dzt52r2t5.skadnetwork"
           ]
         }
       ],
@@ -66,7 +75,43 @@
         {
           "userTrackingPermission": "This lets us show you ads that fit you better. Ads keep Nova Rivals free."
         }
-      ]
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true,
+            "extraProguardRules": "-keep class com.novagames.novarivals.** { *; }\n-keep class expo.modules.** { *; }\n-keep class com.facebook.react.** { *; }\n-keep class com.facebook.hermes.** { *; }\n-keep class com.revenuecat.purchases.** { *; }\n-keep class com.google.android.gms.ads.** { *; }\n-keep class io.invertase.** { *; }\n-keep class com.swmansion.** { *; }\n-keep class com.th3rdwave.safeareacontext.** { *; }\n-keep class com.horcrux.svg.** { *; }\n-keep class fr.greweb.reactnativeviewshot.** { *; }\n-keep class com.reactnativecommunity.** { *; }\n-keep class com.ironsource.** { *; }\n-keep class com.unity3d.** { *; }\n-keep class com.unity3d.mediation.** { *; }\n-dontwarn com.ironsource.**\n-dontwarn com.unity3d.**\n-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod"
+          }
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#E08A1E"
+        }
+      ],
+      "./plugins/withLevelPlay",
+      [
+        "@sentry/react-native",
+        {
+          "url": "https://sentry.io/",
+          "organization": "nova-games",
+          "project": "nova-rivals"
+        }
+      ],
+      [
+        "react-native-audio-api",
+        {
+          "iosBackgroundMode": false,
+          "iosMicrophonePermission": "Nova Rivals does not use the microphone. Its sound engine includes recording code, so Apple asks for this note.",
+          "androidPermissions": [],
+          "androidForegroundService": false
+        }
+      ],
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": false
@@ -86,6 +131,9 @@
       "url": "https://u.expo.dev/bad6d2a7-2a37-4c47-af86-9f82a5eb9bc3",
       "checkAutomatically": "ON_LOAD",
       "fallbackToCacheTimeout": 0
+    },
+    "locales": {
+      "ar": "./locales/ar.json"
     }
   }
 }

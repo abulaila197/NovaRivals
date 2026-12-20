@@ -241,7 +241,7 @@ const POWERS: Record<PowerId, Fn> = {
       if (!m) break;
       res.events.push({ t, type: 'fx', name: 'mindPick', cells: [m[0], m[1]], d: 0.35 });
       t += 0.35;
-      const r = b.act(m[0], m[1]);
+      const r = b.act(m[0], m[1], false);
       for (const e of r.events) res.events.push({ ...e, t: e.t + t } as typeof e);
       for (const g of r.gains) res.gains.push(g + t);
       res.popped += r.popped; res.made += r.made; res.fired += r.fired; res.cascades += r.cascades;

@@ -1,8 +1,10 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, { Easing, FadeInDown, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
+import { appear } from '@/theme/motion';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { GameHeader, useTopY } from '@/features/game/GameHeader';
@@ -16,6 +18,7 @@ import { useFrame } from '@/theme/scale';
 import { parseLevel, type StarLevel } from './levels';
 import { isLinked, type Paths } from './model';
 import { StarPlayArea } from './PlayArea';
+import { useTimers } from '@/features/game/timers';
 
 const BACKDROP = require('../../../assets/images/backdrop.webp');
 
@@ -40,6 +43,7 @@ const FINISH = STEPS.length - 1;
 
 /** Star Links' How to play (Yazan 2026-11-28 plan point 8): link a pair, trails can't cross, a helper, fill every tile. */
 export function StarTutorial({ onDone, onBack }: { onDone: () => void; onBack?: () => void }) {
+  const timers = useTimers([]);
   const { k, W, H } = useFrame();
   const insets = useSafeAreaInsets();
   const { t, heavyFont, isRTL, lang } = useI18n();
@@ -56,7 +60,7 @@ export function StarTutorial({ onDone, onBack }: { onDone: () => void; onBack?: 
     return () => clearTimeout(id);
   }, [nudge]);
   const onPaths = (p: Paths) => {
-    if (cur.wait === 'link' && cur.k !== undefined && isLinked(level, p[cur.k], cur.k)) setTimeout(next, 300);
+    if (cur.wait === 'link' && cur.k !== undefined && isLinked(level, p[cur.k], cur.k)) timers.after(next, 300);
   };
   const guide = cur.wait === 'solved' ? null : { k: cur.k, helper: cur.helper };
   const coachTop = topY + 86 * k;
@@ -76,7 +80,7 @@ export function StarTutorial({ onDone, onBack }: { onDone: () => void; onBack?: 
         }
       />
       {/* coach card: what to do now */}
-      <Animated.View key={step} entering={FadeInDown.springify().damping(14)} style={{ position: 'absolute', top: coachTop, left: 18 * k, right: 18 * k, minHeight: 90 * k, backgroundColor: '#FFFFFF', borderRadius: 18 * k, padding: 12 * k, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 * k, boxShadow: `0px ${4 * k}px ${12 * k}px rgba(58,30,16,0.16)` }}>
+      <Animated.View key={step} entering={appear()} style={{ position: 'absolute', top: coachTop, left: 18 * k, right: 18 * k, minHeight: 90 * k, backgroundColor: '#FFFFFF', borderRadius: 18 * k, padding: 12 * k, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 * k, boxShadow: `0px ${4 * k}px 0px rgba(58,30,16,0.112)` }}>
         <Bulb k={k} />
         <Text style={{ flex: 1, fontFamily: heavyFont, fontSize: 15.5 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: nudge ? '#C0573F' : C.brownDark, textAlign: isRTL ? 'right' : 'left' }}>{t(nudge ? 'slTutNo' : cur.text)}</Text>
         {cur.wait === 'tap' ? (
@@ -98,7 +102,7 @@ export function StarTutorial({ onDone, onBack }: { onDone: () => void; onBack?: 
         guide={guide}
         onBlocked={blocked}
         onPaths={onPaths}
-        onSolved={() => setTimeout(onDone, 900)}
+        onSolved={() => timers.after(onDone, 900)}
         onAction={(a) => { if (cur.wait === 'helper' && a.kind === 'helper') next(); }}
       />
     </View>

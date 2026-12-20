@@ -1,12 +1,18 @@
 import type { CharId } from '@/features/characters/data';
 
 /**
- * 500 Moon Camp boards made offline (tools/moon-camp/): sizes 5x5 to 10x10 in a mixed order, each checked by two
- * different solvers to have exactly one solution, every cell in a sector, and no board repeated even when turned or
- * flipped. Each entry is "<n*n sector digits>|<solution column per row>".
+ * 500 Moon Camp boards made offline (tools/moon-camp/gen3.py + order3.py): sizes 5x5 to 10x10 in a mixed order, each
+ * checked by two different solvers to have exactly one solution, every cell in a sector, and no board repeated even
+ * when turned or flipped. Each entry is "<n*n sector digits>|<solution column per row>|<grade>": grade 1-3 = the
+ * simple rules, 4 = the group rule, 5 = needs trying a tile. 4 and 5 are the hard boards (Yazan 2026-12-06: at least
+ * half from level 21 on).
  */
+import { loopOf } from '@/features/games/loop';
 const RAW: string[] = require('../../../assets/levels/moon-camp.json');
 export const LEVEL_COUNT = RAW.length;
+/** grade of a board (1-5) by its 0-based index in the list */
+export const gradeOf = (i: number) => Number(RAW[((i % LEVEL_COUNT) + LEVEL_COUNT) % LEVEL_COUNT].split('|')[2] ?? 3);
+const isHard = (i: number) => gradeOf(i) >= 4;
 
 /** Sector colours (vivid tiles on the white board card). */
 export const SECTOR_COLORS = ['#3FBFB8', '#9A72D0', '#6FAE4F', '#F0A030', '#5FA3E0', '#E66E4A', '#A9713D', '#E38CC6', '#D4B52E', '#7F8EA8'];
@@ -25,7 +31,37 @@ export type Level = {
   colors: string[];
   /** character face for each sector */
   faces: CharId[];
+  /** Free play's timed bombs (Dec 20, from level 25): see bombsFor */
+  bombs?: Bomb[];
 };
+/**
+ * A timed bomb (Yazan 2026-12-20, in place of the boulders and the fog): it sits on a normal tile of one sector, never
+ * on the sector's camp (answer) tile, and counts down in seconds of play. Placing that sector's camp defuses it; if the
+ * time runs out first it goes off and takes a heart. `cell` = r*n+c, `sector` = the sector it belongs to.
+ */
+export type Bomb = { cell: number; sector: number; secs: number };
+export const BOMBS_FROM = 25;
+
+/**
+ * Bombs for a Free play board: 1 from level 25, 1 or 2 from 50, 1 to 3 from 100, each in its own sector (one with
+ * at least one tile besides its camp). Time: about 7 s per board row plus 8 s for the first; each next bomb gets
+ * 4 s per row more, so they go off one after another, not all at once.
+ */
+export function bombsFor(lv: Level, seed: number): Bomb[] {
+  const { n, reg, sol, number } = lv;
+  const r = rng(seed * 31 + 5);
+  const want = number < 50 ? 1 : number < 100 ? 1 + (r() < 0.5 ? 1 : 0) : 1 + Math.floor(r() * 3);
+  const isSol = (i: number) => sol[Math.floor(i / n)] === i % n;
+  const out: Bomb[] = [];
+  for (const g of shuffle(Array.from({ length: n }, (_, i) => i), r)) {
+    if (out.length >= want) break;
+    const cells = Array.from({ length: n * n }, (_, i) => i).filter((i) => reg[Math.floor(i / n)][i % n] === g && !isSol(i));
+    if (!cells.length) continue;
+    const i = out.length;
+    out.push({ cell: cells[Math.floor(r() * cells.length)], sector: g, secs: Math.round(n * 7 + 8 + i * n * 4) });
+  }
+  return out;
+}
 
 function rng(seed: number) {
   let a = seed >>> 0;
@@ -63,10 +99,16 @@ function transform(n: number, reg: number[][], sol: number[], t: number) {
  * flipped a different way and with new colours and faces, so it never looks the same (Yazan 2026-11-28).
  */
 export function getLevel(index: number): Level {
-  const i = ((index % LEVEL_COUNT) + LEVEL_COUNT) % LEVEL_COUNT;
-  const round = Math.floor(index / LEVEL_COUNT);
-  return parseLevel(RAW[i], index + 1, index * 7919 + 17, round % 8);
+  // past the 500: no teaching boards and no easy ones (grade 1-2) come round again (games/loop.ts)
+  const { i, round } = loopOf('moon-camp', index, LEVEL_COUNT, (j) => gradeOf(j) <= 2);
+  const lv = parseLevel(RAW[i], index + 1, index * 7919 + 17, round % 8);
+  // Free play only: rival boards keep the plain rules (the rival times were measured on them)
+  const number = index + 1;
+  if (number < BOMBS_FROM) return lv;
+  return { ...lv, bombs: bombsFor(lv, index) };
 }
+/** board i as a turned + recoloured copy (round 1..7), for rival games */
+const copyOf = (i: number, round: number) => parseLevel(RAW[i], i + LEVEL_COUNT * round + 1, (i + LEVEL_COUNT * round) * 7919 + 17, round % 8);
 
 /** Builds a Level from "<sector digits>|<solution>" with colours and faces picked by `seed`. */
 export function parseLevel(raw: string, number: number, seed: number, turn = 0, firstFaces?: CharId[]): Level {
@@ -82,15 +124,18 @@ export function parseLevel(raw: string, number: number, seed: number, turn = 0, 
   return { number, n, reg, sol, colors, faces };
 }
 
-/** Boards for rival games: picked from the 500 by size, as a turned + recoloured copy (so it does not look like the
- * free-play board). */
-const bySize: Record<number, number[]> = {};
+/** Boards for rival games: picked from the 500 by size (hard or normal), as a turned + recoloured copy (so it does
+ * not look like the free-play board). */
+const bySize: Record<number, { hard: number[]; normal: number[] }> = {};
 for (let i = 0; i < LEVEL_COUNT; i++) {
   const n = getLevel(i).n;
-  (bySize[n] ??= []).push(i);
+  const b = (bySize[n] ??= { hard: [], normal: [] });
+  (isHard(i) ? b.hard : b.normal).push(i);
 }
-export function boardOfSize(n: number, salt: number): Level {
-  const list = bySize[n] ?? bySize[7];
+export function boardOfSize(n: number, salt: number, hard?: number): Level {
+  const b = bySize[n] ?? bySize[7];
+  const want = hard === undefined ? null : Math.random() < hard;
+  const list = want === null ? [...b.hard, ...b.normal] : (want ? b.hard : b.normal).length ? (want ? b.hard : b.normal) : [...b.hard, ...b.normal];
   const i = list[Math.abs(Math.floor(salt * 7919 + Date.now() / 1000)) % list.length];
-  return getLevel(i + LEVEL_COUNT * (1 + (Math.abs(Math.floor(salt)) % 7)));
+  return copyOf(i, 1 + (Math.abs(Math.floor(salt)) % 7));
 }

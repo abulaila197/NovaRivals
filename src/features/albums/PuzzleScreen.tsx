@@ -1,9 +1,12 @@
+import { setMenuTab } from '@/features/menu/layers';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withSpring, withTiming, ZoomIn } from 'react-native-reanimated';
+import { appear } from '@/theme/motion';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -24,6 +27,9 @@ const BACKDROP = require('../../../assets/images/backdrop.webp');
 type Slot = { index: number; cx: number; cy: number };
 
 /** One piece in the tray: drag it onto the board; near its own spot it snaps in, anywhere else it flies back. */
+/** made once on the JS side: a gesture worklet must not call Easing.out itself */
+const EASE_BACK = Easing.out(Easing.cubic);
+
 function TrayPiece({ photo, slot, bs, rest, target, tol, lift, onPlace, onMiss }: {
   photo: PhotoDef; slot: Slot; bs: number; rest: number; target: { x: number; y: number }; tol: number; lift: number;
   onPlace: (i: number) => void; onMiss: () => void;
@@ -53,8 +59,8 @@ function TrayPiece({ photo, slot, bs, rest, target, tol, lift, onPlace, onMiss }
         x.value = withTiming(target.x - cx, { duration: 110 });
         y.value = withTiming(target.y - cy, { duration: 110 }, (done) => { if (done) scheduleOnRN(onPlace, index); });
       } else {
-        x.value = withSpring(0, { damping: 15 });
-        y.value = withSpring(0, { damping: 15 });
+        x.value = withTiming(0, { duration: 220, easing: EASE_BACK });
+        y.value = withTiming(0, { duration: 220, easing: EASE_BACK });
         sc.value = withTiming(rest, { duration: 180 });
         up.value = 0;
         scheduleOnRN(onMiss);
@@ -74,7 +80,7 @@ function TrayPiece({ photo, slot, bs, rest, target, tol, lift, onPlace, onMiss }
  * One photo's jigsaw (Yazan 2026-12-03): the board is blank with the empty spots outlined; the
  * pieces you won wait in the tray under it. Finishing the photo pays its Sparks once and it moves to the card holder.
  */
-export function PuzzleScreen({ photo }: { photo: PhotoDef }) {
+export function PuzzleScreen({ photo, fromLayer }: { photo: PhotoDef; fromLayer?: boolean }) {
   const { k, W, H } = useFrame();
   const insets = useSafeAreaInsets();
   const { t, lang, heavyFont, titleFont, isRTL } = useI18n();
@@ -86,8 +92,9 @@ export function PuzzleScreen({ photo }: { photo: PhotoDef }) {
   const done = save.done.includes(photo.id);
   const full = placed.length >= total;
   const waiting = got.filter((i) => !placed.includes(i));
-  const [sheet, setSheet] = useState<null | 'finish' | 'paid'>(null);
-  const [paid, setPaid] = useState(0);
+  // one pop-up when a photo is done: the photo and Collect (Dec 20, Yazan: the second one with Share / Card holder /
+  // Back is gone; those buttons are on the page itself)
+  const [sheet, setSheet] = useState<null | 'finish'>(null);
 
   // finishing the last piece opens the reward (once; a finished photo you come back to just shows the buttons)
   useEffect(() => {
@@ -142,38 +149,42 @@ export function PuzzleScreen({ photo }: { photo: PhotoDef }) {
 
   const onPlace = (i: number) => { place(photo.id, i); play('place'); buzz('light'); };
   const onMiss = () => play('wrong');
-  const toHolder = () => router.replace({ pathname: '/albums', params: { tab: 'holder' } });
+  // opened from the kept Albums page on Home: back to it, on its card holder tab; otherwise the Albums route
+  const toHolder = () => { if (fromLayer && router.canGoBack()) { setMenuTab('albums', 'holder'); router.back(); } else router.replace({ pathname: '/albums', params: { tab: 'holder' } }); };
+  // Back (Yazan 2026-12-13): to the page this photo was opened from (a game's win sheet or the album)
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/albums'));
 
   return (
     <View style={s.root}>
       <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
       <TopBar k={k} title={name} />
       <View style={{ position: 'absolute', top: pillY, left: 0, right: 0, alignItems: 'center' }}>
-        <View style={{ backgroundColor: C.cream, borderRadius: 16 * k, paddingHorizontal: 14 * k, minWidth: 74 * k, alignItems: 'center', boxShadow: `0px ${2 * k}px ${8 * k}px ${C.shadow}` }}>
+        <View style={{ backgroundColor: C.cream, borderRadius: 16 * k, paddingHorizontal: 14 * k, minWidth: 74 * k, alignItems: 'center', boxShadow: `0px ${2 * k}px 0px ${C.shadow}` }}>
           <Text style={{ fontFamily: titleFont, fontSize: 18 * k, lineHeight: (ar ? 30 : 26) * k, color: C.brownDark }}>{`${placed.length}/${total}`}</Text>
         </View>
       </View>
 
-      <View style={{ position: 'absolute', left: boardX - 6 * k, top: boardTop - 6 * k, width: boardW + 12 * k, height: boardH + 12 * k, borderRadius: 14 * k, backgroundColor: C.cream, boxShadow: `0px ${4 * k}px ${14 * k}px rgba(58,30,16,0.18)` }} />
+      <View style={{ position: 'absolute', left: boardX - 6 * k, top: boardTop - 6 * k, width: boardW + 12 * k, height: boardH + 12 * k, borderRadius: 14 * k, backgroundColor: C.cream, boxShadow: `0px ${4 * k}px 0px rgba(58,30,16,0.126)` }} />
       <View style={{ position: 'absolute', left: boardX, top: boardTop, width: boardW, height: boardH, borderRadius: 8 * k, overflow: 'hidden' }}>
         <Board photo={photo} width={boardW} placed={placed} />
       </View>
 
       {full ? (
-        <Animated.View entering={FadeIn.delay(200)} style={{ position: 'absolute', left: trayX, width: trayW, top: trayY + 20 * k, gap: 12 * k }}>
+        <Animated.View entering={appear(200)} style={{ position: 'absolute', left: trayX, width: trayW, top: trayY + 20 * k, gap: 12 * k }}>
           <BigButton k={k} tone="cream" label={t('share')} onPress={() => share(photo)} />
           <BigButton k={k} label={t('cardHolder')} onPress={toHolder} />
+          <BigButton k={k} tone="cream" label={t('back')} onPress={goBack} />
         </Animated.View>
       ) : (
         <>
           <View style={{ position: 'absolute', left: trayX, top: trayY, width: trayW, height: trayH, borderRadius: 22 * k, backgroundColor: 'rgba(255,248,236,0.9)', borderWidth: 2.5 * k, borderColor: '#D9BC94' }}>
             <View style={{ height: labelH, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14 * k }}>
-              <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (ar ? 26 : 21) * k, color: C.brownMid }}>{waiting.length ? t('dragPieces') : t('newPieces')}</Text>
-              {more > 0 ? <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: (ar ? 24 : 20) * k, color: C.brownSoft }}>{t('morePieces').replace('{n}', String(more))}</Text> : null}
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (ar ? 26 : 21) * k, color: C.brownMid }}>{waiting.length ? t('dragPieces') : t('newPieces')}</Text>
+              {more > 0 ? <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: (ar ? 24 : 20) * k, color: C.brownSoft }}>{t('morePieces').replace('{n}', String(more))}</Text> : null}
             </View>
             {waiting.length ? null : (
               <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 12 * k }}>
-                <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 16 * k, lineHeight: (ar ? 28 : 22) * k, color: C.brownSoft }}>{t('winForPieces')}</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 16 * k, lineHeight: (ar ? 28 : 22) * k, color: C.brownSoft }}>{t('winForPieces')}</Text>
               </View>
             )}
           </View>
@@ -186,21 +197,10 @@ export function PuzzleScreen({ photo }: { photo: PhotoDef }) {
       {sheet === 'finish' ? (
         <Sheet k={k}>
           <SheetTitle k={k}>{t('photoDone')}</SheetTitle>
-          <Animated.View entering={ZoomIn.delay(120).springify().damping(11)} style={{ alignSelf: 'center', padding: 5 * k, backgroundColor: '#FFFFFF', borderRadius: 12 * k, boxShadow: `0px ${4 * k}px ${12 * k}px ${C.shadow}` }}>
+          <Animated.View entering={appear(120)} style={{ alignSelf: 'center', padding: 5 * k, backgroundColor: '#FFFFFF', borderRadius: 12 * k, boxShadow: `0px ${4 * k}px 0px ${C.shadow}` }}>
             <Image source={photo.src} style={{ width: 132 * k, height: (132 * k) / PHOTO_AR, borderRadius: 8 * k }} contentFit="cover" transition={0} />
           </Animated.View>
-          <BigButton k={k} tone="yellow" label={`${t('collect')}  +${finishSparks(photo)}`} icon={<SparkBolt k={k} />} onPress={() => { const n = claim(photo.id); play('box'); setPaid(n); setSheet('paid'); }} />
-        </Sheet>
-      ) : null}
-      {sheet === 'paid' ? (
-        <Sheet k={k} onClose={() => setSheet(null)}>
-          <SheetTitle k={k}>{t('photoDone')}</SheetTitle>
-          <Animated.View entering={ZoomIn.springify().damping(10)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 * k }}>
-            <SparkBolt k={k} size={40} />
-            <Text style={{ fontFamily: titleFont, fontSize: 34 * k, lineHeight: 42 * k, color: C.brownDark }}>{`+${paid}`}</Text>
-          </Animated.View>
-          <BigButton k={k} tone="cream" label={t('share')} onPress={() => share(photo)} />
-          <BigButton k={k} label={t('cardHolder')} onPress={toHolder} />
+          <BigButton k={k} tone="yellow" label={`${t('collect')}  +${finishSparks(photo)}`} icon={<SparkBolt k={k} />} onPress={() => { claim(photo.id); play('box'); setSheet(null); }} />
         </Sheet>
       ) : null}
       {host}

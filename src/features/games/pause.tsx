@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ComponentType } from 'react';
-import { AppState, Text, View } from 'react-native';
+import { AppState, View } from 'react-native';
+import { Text } from '@/components/AppText';
 import { BigButton, Sheet, SheetTitle, SettingsSheet } from '@/features/game/ui';
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';

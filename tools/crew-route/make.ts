@@ -1,6 +1,6 @@
 /**
- * Crew Route's 500 boards (Yazan 2026-12-03): 5x5 up to 10x10, getting bigger slowly; walls from level 40, one-way
- * cells from level 150. Every board has exactly one answer (checked by the solver) and at most 14 characters (the cast
+ * Crew Route's 500 boards (Yazan 2026-12-03): 5x5 up to 10x10, getting bigger slowly; walls from level 12, one-way
+ * cells from level 35 (Yazan 2026-12-06: new things come earlier; were 40 and 150). Every board has exactly one answer (checked by the solver) and at most 14 characters (the cast
  * has 15). Writes assets/levels/crew-route.json. Run (Node 22): node --experimental-strip-types tools/crew-route/make.ts
  * [from] [to] [out] — the range lets several copies run at once; merge with tools/crew-route/merge.ts.
  */
@@ -28,8 +28,8 @@ for (let i = from; i < to; i++) {
   const r = rng(i * 7349 + 11);
   const n = sizeOf(i);
   const [wl, wh] = WALLS[n];
-  const walls = i >= 39 ? wl + Math.floor(r() * (wh - wl + 1)) : 0;
-  const oneway = i >= 149 && r() < 0.6 ? 1 + Math.floor(r() * (n >= 8 ? 3 : 2)) : 0;
+  const walls = i >= 11 ? wl + Math.floor(r() * (wh - wl + 1)) : 0;
+  const oneway = i >= 34 && r() < 0.6 ? 1 + Math.floor(r() * (n >= 8 ? 3 : 2)) : 0;
   const op: MakeOpts = { n, walls, oneway, minStops: n <= 5 ? 4 : 5, maxStops: n <= 5 ? 9 : n <= 6 ? 11 : 14, budget: 200000, timeMs: 20000 };
   let made = '';
   for (let s = 0; s < 400 && !made; s++) {

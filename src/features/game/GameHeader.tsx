@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '@/components/AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { useI18n } from '@/i18n';
@@ -59,7 +60,7 @@ export function GameHeader({ k, title, hearts, pill, onBack, right, onSettings, 
         ))}
       </View>
       <View pointerEvents="none" style={{ position: 'absolute', top: topY - 2 * k, left: 70 * k, right: 70 * k, alignItems: 'center', zIndex: 10 }}>
-        <Text numberOfLines={1} style={{ fontFamily: titleFont, fontSize: 30 * k, lineHeight: (lang === 'ar' ? 44 : 40) * k, color: C.brownDark, includeFontPadding: false }}>{title}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: titleFont, fontSize: 30 * k, lineHeight: (lang === 'ar' ? 44 : 40) * k, color: C.brownDark, includeFontPadding: false }}>{title}</Text>
         {hearts === undefined ? null : (
           <View style={{ flexDirection: 'row', gap: (pill ? 6 : 8) * k, marginTop: (lang === 'ar' ? 0 : 4) * k, transform: [{ translateX: pill ? ((isRTL ? -1 : 1) * (HUD_PILL_W + HUD_GAP) * k) / 2 : 0 }] }}>
             {Array.from({ length: HEARTS }, (_, i) => <HeartIcon key={i} k={k} on={i < hearts} size={pill ? 22 : 28} />)}

@@ -30,7 +30,9 @@ export const MOON_FORMULA: RivalFormula = {
     skipHelpers: ['reveal'],
     // lost rounds teach too (2026-12-02): without them only your quicker rounds teach and rivals drift too fast.
     // Pieces come unevenly here (few early, many late), so progress is read through the board's own steps.
-    learnLost: { minProg: 0.3, bySteps: true },
+    // minProg 0.3 -> 0.45 (2026-12-06, new hard boards): on group / try-a-tile boards the faces come very late, and a
+    // round lost early read you about 9% too slow; from 45% on it reads within 2%
+    learnLost: { minProg: 0.45, bySteps: true },
     fullSpread: true,
   },
   rivalTime: { spread1: 0.22, spreadPerStar: 0.03, round3: 2 / 3, min: 0.45, max: 2.5 },
@@ -41,7 +43,8 @@ export const MOON_FORMULA: RivalFormula = {
     band: 0.6, bandMin: -0.15, bandMax: 0.2, bandOff: 0.85,
   },
   bar: { baseS: 32, onPlace: 0.06, onMistake: 0.04, late: 0.7, waitS: 6, gapS: 12, endS: 3 },
-  coop: { clear: [0.92, 0.88, 0.83, 0.79, 0.75], sizes: [5, 6, 7, 8, 9], helpBase: 16, helpPerStar: 1.5, keepLast: 2, minLimitS: 15,
+  // helpBase 16 -> 22 (2026-12-06): on the hard boards a teammate's face saves more work, so it comes less often
+  coop: { clear: [0.92, 0.88, 0.83, 0.79, 0.75], sizes: [5, 6, 7, 8, 9], helpBase: 22, helpPerStar: 1.5, keepLast: 2, minLimitS: 15,
     // few faces per board: time the team as together, then you alone on the last faces (2026-12-02)
     phased: true },
 };

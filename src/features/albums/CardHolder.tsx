@@ -1,7 +1,9 @@
 import { Image } from 'expo-image';
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
-import Animated, { FadeIn, SlideInLeft, SlideInRight } from 'react-native-reanimated';
+import { Pressable, View } from 'react-native';
+import { Text } from '@/components/AppText';
+import { appear } from '@/theme/motion';
+import Animated from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { BigButton } from '@/features/game/ui';
 import { play } from '@/features/sound';
@@ -26,7 +28,7 @@ export function GlassCard({ photo, photoW }: { photo: PhotoDef; photoW: number }
   // outline of the saver with the thumb notch cut into the top edge
   const outline = `M${r} 0 H${(w - nw) / 2} C${(w - nw) / 2 + nw * 0.15} 0 ${(w - nw) / 2 + nw * 0.1} ${nd} ${w / 2} ${nd} C${(w + nw) / 2 - nw * 0.1} ${nd} ${(w + nw) / 2 - nw * 0.15} 0 ${(w + nw) / 2} 0 H${w - r} Q${w} 0 ${w} ${r} V${h - r} Q${w} ${h} ${w - r} ${h} H${r} Q0 ${h} 0 ${h - r} V${r} Q0 0 ${r} 0 Z`;
   return (
-    <View style={{ width: w, height: h, boxShadow: `0px ${w * 0.04}px ${w * 0.09}px rgba(58,30,16,0.28)`, borderRadius: r }}>
+    <View style={{ width: w, height: h, boxShadow: `0px ${w * 0.04}px 0px rgba(58,30,16,0.196)`, borderRadius: r }}>
       {/* the frosted body behind the photo */}
       <Svg width={w} height={h} style={{ position: 'absolute' }}>
         <Defs>
@@ -64,7 +66,7 @@ export function GlassCard({ photo, photoW }: { photo: PhotoDef; photoW: number }
 function Arrow({ k, dir, off, onPress, label }: { k: number; dir: 1 | -1; off: boolean; onPress: () => void; label: string }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={off} onPress={onPress}
-      style={({ pressed }) => ({ width: 54 * k, height: 54 * k, borderRadius: 27 * k, backgroundColor: C.cream, alignItems: 'center', justifyContent: 'center', opacity: off ? 0.35 : 1, boxShadow: `0px ${3 * k}px ${10 * k}px ${C.shadow}`, transform: [{ scale: pressed ? 0.92 : 1 }] })}>
+      style={({ pressed }) => ({ width: 54 * k, height: 54 * k, borderRadius: 27 * k, backgroundColor: C.cream, alignItems: 'center', justifyContent: 'center', opacity: off ? 0.35 : 1, boxShadow: `0px ${3 * k}px 0px ${C.shadow}`, transform: [{ scale: pressed ? 0.92 : 1 }] })}>
       <Svg width={24 * k} height={24 * k} viewBox="0 0 24 24" fill="none" stroke={C.brownMid} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
         <Path d={dir > 0 ? 'M9 5l7 7-7 7' : 'M15 5l-7 7 7 7'} />
       </Svg>
@@ -104,13 +106,13 @@ export function CardHolder({ k, W, top, height, photos }: { k: number; W: number
   return (
     <View style={{ position: 'absolute', top, left: 0, width: W, height, alignItems: 'center', gap: 12 * k }}>
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-        <Animated.View key={photo.id} entering={(dir > 0 ? SlideInRight : SlideInLeft).springify().damping(16)}>
+        <Animated.View key={photo.id} entering={appear()}>
           <GlassCard photo={photo} photoW={photoW} />
         </Animated.View>
       </View>
-      <Animated.View key={`n${photo.id}`} entering={FadeIn.duration(200)} style={{ alignItems: 'center' }}>
-        <Text numberOfLines={1} style={{ fontFamily: titleFont, fontSize: 26 * k, lineHeight: (ar ? 42 : 34) * k, color: C.brownDark }}>{photo.name[lang]}</Text>
-        {album ? <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: (ar ? 24 : 20) * k, color: C.brownSoft }}>{album.name[lang]}</Text> : null}
+      <Animated.View key={`n${photo.id}`} entering={appear()} style={{ alignItems: 'center' }}>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: titleFont, fontSize: 26 * k, lineHeight: (ar ? 42 : 34) * k, color: C.brownDark }}>{photo.name[lang]}</Text>
+        {album ? <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: (ar ? 24 : 20) * k, color: C.brownSoft }}>{album.name[lang]}</Text> : null}
       </Animated.View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 22 * k }}>
         <Arrow k={k} dir={-1} off={atStart} onPress={() => go(-1)} label={t(isRTL ? 'next' : 'back')} />

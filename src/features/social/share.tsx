@@ -1,7 +1,8 @@
 import { Image } from 'expo-image';
 import * as Sharing from 'expo-sharing';
 import { useRef, useState } from 'react';
-import { Platform, Share, Text, View } from 'react-native';
+import { Platform, Share, View } from 'react-native';
+import { Text } from '@/components/AppText';
 import Svg, { Path } from 'react-native-svg';
 import { captureRef } from 'react-native-view-shot';
 import type { CharId } from '@/features/characters/data';
@@ -12,6 +13,7 @@ import { useYou } from '@/features/versus/you';
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
 import { F } from '@/theme/fonts';
+import { track } from '@/features/quests/bus';
 import { challengeUrl, clockText, type Challenge } from './links';
 
 const LOGO = require('../../../assets/images/logo.webp');
@@ -32,13 +34,13 @@ export function ShareCard({ info, char, name }: { info: CardInfo; char: CharId; 
       </View>
       <View style={{ alignItems: 'center', marginTop: -26 }}>
         <View style={{ backgroundColor: C.brownMid, borderRadius: 18, paddingHorizontal: 18, paddingVertical: 4, borderWidth: 3, borderColor: C.cream }}>
-          <Text numberOfLines={1} style={{ fontFamily: titleFont, fontSize: 22, lineHeight: ar ? 36 : 30, color: '#FFFFFF' }}>{t(info.game.label)}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: titleFont, fontSize: 22, lineHeight: ar ? 36 : 30, color: '#FFFFFF' }}>{t(info.game.label)}</Text>
         </View>
         <Text style={{ fontFamily: heavyFont, fontSize: 15, lineHeight: ar ? 26 : 20, color: C.brownSoft, marginTop: 8 }}>{info.line}</Text>
         <Text style={{ fontFamily: F.title, fontSize: 58, lineHeight: 66, color: C.brownDark }}>{info.big}</Text>
         <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8, marginTop: 2 }}>
           <Image source={FACES[char]} style={{ width: 40, height: 40 }} contentFit="contain" transition={0} />
-          <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 18, lineHeight: ar ? 30 : 24, color: C.brownDark }}>{name}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 18, lineHeight: ar ? 30 : 24, color: C.brownDark }}>{name}</Text>
         </View>
         <Text style={{ fontFamily: titleFont, fontSize: 24, lineHeight: ar ? 40 : 32, color: '#E08A1E', marginTop: 6 }}>{t('shareBeat')}</Text>
       </View>
@@ -87,7 +89,10 @@ export function useShareKit() {
       .replace('{name}', c.name)
       .replace('{game}', t(game.label))
       .replace('{url}', url);
-    try { await Share.share(Platform.OS === 'ios' ? { message: msg } : { message: msg, title: t('challenge') }); } catch { /* closed */ }
+    try {
+      const r = await Share.share(Platform.OS === 'ios' ? { message: msg } : { message: msg, title: t('challenge') });
+      if (r.action === Share.sharedAction) track({ t: 'chSend' });
+    } catch { /* closed */ }
   };
 
   const host = card ? (
@@ -114,12 +119,12 @@ export function ShareRow({ k, onShare, onChallenge }: { k: number; onShare: () =
 
 /** a challenge's target, a small pill under the header */
 export function ChallengePill({ k, y, text }: { k: number; y: number; text: string }) {
-  const { heavyFont, lang } = useI18n();
+  const { heavyFont, lang, isRTL } = useI18n();
   return (
     <View pointerEvents="none" style={{ position: 'absolute', top: y, left: 0, right: 0, alignItems: 'center', zIndex: 6 }}>
-      <View style={{ backgroundColor: C.brownMid, borderRadius: 14 * k, paddingHorizontal: 14 * k, paddingVertical: 3 * k, flexDirection: 'row', alignItems: 'center', gap: 6 * k }}>
+      <View style={{ backgroundColor: C.brownMid, borderRadius: 14 * k, paddingHorizontal: 14 * k, paddingVertical: 3 * k, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 6 * k }}>
         <SwordsLight k={k} />
-        <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: '#FFE7B8' }}>{text}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: '#FFE7B8' }}>{text}</Text>
       </View>
     </View>
   );

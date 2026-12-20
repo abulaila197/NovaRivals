@@ -1,7 +1,12 @@
 import { Image } from 'expo-image';
+import { imageStats } from '@/features/engine/images';
 import { router } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Pressable, ScrollView, Share, View } from 'react-native';
+import { LAST_ERROR_KEY } from '@/features/game/GameGuard';
+import { clearTapLog, readTapLog } from '@/lib/tapLog';
+import { Text } from '@/components/AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TopBar } from '@/components/TopBar';
 import { CHARACTERS, type CharId } from '@/features/characters/data';
@@ -12,6 +17,9 @@ import { checkNow, setTestFirst, updateInfo, type UpdateInfo } from '@/lib/updat
 import { C } from '@/theme/colors';
 import { useFrame } from '@/theme/scale';
 import * as A from './actions';
+import { supportedRates } from '@/lib/frameRate';
+import { Staged } from '@/components/Staged';
+import { debugFlags, setDebugFlags, type DebugFlags } from './debug';
 import { adminFlags, onAdminFlags, setAdminFlags } from './gate';
 
 /**
@@ -28,6 +36,34 @@ export function AdminScreen() {
   return <AdminPage />;
 }
 
+/* Dec 20: these used to be made inside AdminPage, so React saw NEW component types on every change (a switch, the tap
+ * log, a note) and threw away and rebuilt every card. Made once here, a change only updates what changed. */
+const font = { fontFamily: 'Baloo2_800ExtraBold', color: C.brownDark } as const;
+function Btn({ k, label, onPress, tone = 'plain' }: { k: number; label: string; onPress: () => void; tone?: 'plain' | 'go' | 'red' }) {
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => ({
+      paddingHorizontal: 12 * k, paddingVertical: 8 * k, borderRadius: 12 * k, transform: [{ scale: pressed ? 0.96 : 1 }],
+      backgroundColor: tone === 'go' ? '#6BBF59' : tone === 'red' ? '#D9534F' : '#F3E0C2', borderWidth: 1.5, borderColor: 'rgba(58,30,16,0.12)',
+    })}>
+      <Text style={{ ...font, fontSize: 14 * k, color: tone === 'plain' ? C.brownDark : '#FFFFFF' }}>{label}</Text>
+    </Pressable>
+  );
+}
+function Row({ k, children }: { k: number; children: ReactNode }) {
+  return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 * k }}>{children}</View>;
+}
+function Card({ k, title, children }: { k: number; title: string; children: ReactNode }) {
+  return (
+    <View style={{ width: '100%', backgroundColor: C.cream, borderRadius: 20 * k, padding: 16 * k, gap: 10 * k, boxShadow: `0px ${3 * k}px 0px #E2CDB0` }}>
+      <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 20 * k, color: C.brownDark }}>{title}</Text>
+      {children}
+    </View>
+  );
+}
+function Small({ k, children }: { k: number; children: ReactNode }) {
+  return <Text style={{ ...font, fontFamily: 'Baloo2_700Bold', fontSize: 13 * k, color: C.brownSoft }}>{children}</Text>;
+}
+
 function AdminPage() {
   const { k } = useFrame();
   const { t } = useI18n();
@@ -35,11 +71,19 @@ function AdminPage() {
   const top = Math.max(34 * k, insets.top + 6 * k) + 64 * k;
   const [dirty, setDirty] = useState(false);
   const [note, setNote] = useState('');
+  const [taps, setTaps] = useState<string[]>([]);
+  useEffect(() => { readTapLog().then((r) => setTaps([...r])); }, []);
+  const [lastErr, setLastErr] = useState<{ game: string; at: string; msg: string; stack: string } | null>(null);
+  useEffect(() => { AsyncStorage.getItem(LAST_ERROR_KEY).then((v) => { if (v) setLastErr(JSON.parse(v)); }).catch(() => {}); }, []);
   const [owned, setOwned] = useState<CharId[]>([]);
   const [levels, setLevels] = useState<Partial<Record<GameId, number>>>({});
   const [upd, setUpd] = useState<UpdateInfo | null>(null);
   const [unlimited, setUnlimited] = useState(!!adminFlags().unlimited);
+  const [fps, setFps] = useState(!!adminFlags().fps);
+  const [hz, setHz] = useState<0 | 60 | 120>(adminFlags().gameHz ?? 60);
   const [sure, setSure] = useState(false);
+  const [dbg, setDbg] = useState<DebugFlags>(debugFlags());
+  const flip = (k: keyof DebugFlags, what: string) => { const v = !dbg[k]; setDebugFlags({ [k]: v }); setDbg({ ...dbg, [k]: v }); setNote(v ? `${what} Turn on the frame meter, play, press REC 30s, then share the report. Turns off by itself when the app restarts.` : 'Back to normal.'); };
 
   const load = async () => {
     setOwned((await A.readPlayer()).owned);
@@ -57,42 +101,25 @@ function AdminPage() {
     setNote(label);
   };
 
-  const font = { fontFamily: 'Baloo2_800ExtraBold', color: C.brownDark } as const;
-  const Btn = ({ label, onPress, tone = 'plain' }: { label: string; onPress: () => void; tone?: 'plain' | 'go' | 'red' }) => (
-    <Pressable onPress={onPress} style={({ pressed }) => ({
-      paddingHorizontal: 12 * k, paddingVertical: 8 * k, borderRadius: 12 * k, transform: [{ scale: pressed ? 0.96 : 1 }],
-      backgroundColor: tone === 'go' ? '#6BBF59' : tone === 'red' ? '#D9534F' : '#F3E0C2', borderWidth: 1.5, borderColor: 'rgba(58,30,16,0.12)',
-    })}>
-      <Text style={{ ...font, fontSize: 14 * k, color: tone === 'plain' ? C.brownDark : '#FFFFFF' }}>{label}</Text>
-    </Pressable>
-  );
-  const Row = ({ children }: { children: ReactNode }) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 * k }}>{children}</View>;
-  const Card = ({ title, children }: { title: string; children: ReactNode }) => (
-    <View style={{ width: '100%', backgroundColor: C.cream, borderRadius: 20 * k, padding: 16 * k, gap: 10 * k, boxShadow: `0px ${3 * k}px ${10 * k}px ${C.shadow}` }}>
-      <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 20 * k, color: C.brownDark }}>{title}</Text>
-      {children}
-    </View>
-  );
-  const Small = ({ children }: { children: ReactNode }) => <Text style={{ ...font, fontFamily: 'Baloo2_700Bold', fontSize: 13 * k, color: C.brownSoft }}>{children}</Text>;
-
   return (
     <View style={{ flex: 1, backgroundColor: '#F3E5CC' }}>
       <TopBar k={k} title="Admin" band />
       <ScrollView contentContainerStyle={{ paddingTop: top, paddingBottom: Math.max(110 * k, insets.bottom + 100 * k), paddingHorizontal: 16 * k, gap: 14 * k, alignSelf: 'center', width: '100%', maxWidth: 620 }}>
-        <Card title="Updates">
-          <Small>{upd ? `Channel: ${upd.channel}${upd.enabled ? '' : ' (no updates here)'}\nUpdate: ${upd.id ? upd.id.slice(0, 8) : 'built in'} · runtime ${upd.runtime ?? '-'}` : '...'}</Small>
-          <Row>
-            <Btn tone={upd?.testFirst ? 'go' : 'plain'} label={upd?.testFirst ? 'Get updates first: ON' : 'Get updates first: OFF'} onPress={async () => { await setTestFirst(!upd?.testFirst); setUpd(await updateInfo()); setNote('Update channel changed. Press Check now.'); }} />
-            <Btn label="Check now" onPress={async () => { const r = await checkNow(); setNote(r === 'none' ? 'Already up to date.' : r === 'off' ? 'Updates only work in store builds.' : r === 'error' ? 'Could not reach the update server.' : 'Updating...'); }} />
+        <Staged first={2}>
+        <Card k={k} title="Updates">
+          <Small k={k}>{upd ? `Channel: ${upd.channel}${upd.enabled ? '' : ' (no updates here)'}\nUpdate: ${upd.id ? upd.id.slice(0, 8) : 'built in'} · runtime ${upd.runtime ?? '-'}` : '...'}</Small>
+          <Row k={k}>
+            <Btn k={k} tone={upd?.testFirst ? 'go' : 'plain'} label={upd?.testFirst ? 'Get updates first: ON' : 'Get updates first: OFF'} onPress={async () => { await setTestFirst(!upd?.testFirst); setUpd(await updateInfo()); setNote('Update channel changed. Press Check now.'); }} />
+            <Btn k={k} label="Check now" onPress={async () => { const r = await checkNow(); setNote(r === 'none' ? 'Already up to date.' : r === 'off' ? 'Updates only work in store builds.' : r === 'error' ? 'Could not reach the update server.' : 'Updating...'); }} />
           </Row>
         </Card>
 
-        <Card title="Characters, skins and weapons">
-          <Row>
-            <Btn label="Unlock all" onPress={run('All characters, skins and weapons unlocked.', () => A.setCharacters(true))} />
-            <Btn label="Lock all (Bibo only)" onPress={run('Back to Bibo only.', () => A.setCharacters(false))} />
+        <Card k={k} title="Characters, skins and weapons">
+          <Row k={k}>
+            <Btn k={k} label="Unlock all" onPress={run('All characters, skins and weapons unlocked.', () => A.setCharacters(true))} />
+            <Btn k={k} label="Lock all (Bibo only)" onPress={run('Back to Bibo only.', () => A.setCharacters(false))} />
           </Row>
-          <Small>Tap a face to unlock or lock that character (with all its skins and weapons).</Small>
+          <Small k={k}>Tap a face to unlock or lock that character (with all its skins and weapons).</Small>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 * k }}>
             {CHARACTERS.map((c) => {
               const on = owned.includes(c.id);
@@ -106,75 +133,101 @@ function AdminPage() {
           </View>
         </Card>
 
-        <Card title="Sparks and helpers">
-          <Row>
-            {[0, 40, 120, 999].map((n) => <Btn key={n} label={`${n} Sparks`} onPress={run(`Sparks set to ${n}.`, () => A.setSparks(n))} />)}
-            <Btn label="+10 every helper" onPress={run('+10 of every helper.', () => A.addHelpers(10))} />
+        <Card k={k} title="Sparks and helpers">
+          <Row k={k}>
+            {[0, 40, 120, 999].map((n) => <Btn k={k} key={n} label={`${n} Sparks`} onPress={run(`Sparks set to ${n}.`, () => A.setSparks(n))} />)}
+            <Btn k={k} label="+10 every helper" onPress={run('+10 of every helper.', () => A.addHelpers(10))} />
           </Row>
-          <Row>
-            <Btn tone={unlimited ? 'go' : 'plain'} label={unlimited ? 'Unlimited Sparks test: ON' : 'Unlimited Sparks test: OFF'} onPress={() => { setAdminFlags({ unlimited: !unlimited }); setUnlimited(!unlimited); setNote('Shows the Unlimited Sparks view on this phone. Nothing is bought.'); }} />
+          <Row k={k}>
+            <Btn k={k} tone={fps ? 'go' : 'plain'} label={fps ? 'Frame meter: ON' : 'Frame meter: OFF'} onPress={() => { setAdminFlags({ fps: !fps }); setFps(!fps); setNote('Top corner: frames per second of the game (UI) and of the app (JS), and the worst frame of the last second.'); }} />
+            <Btn k={k} tone="plain" label={`Game frame rate: ${hz ? `${hz} Hz` : 'phone default'}`} onPress={() => { const next = hz === 60 ? 120 : hz === 120 ? 0 : 60; setAdminFlags({ gameHz: next }); setHz(next); setNote(`Android only, from the next game you open. Screen rates here: ${supportedRates().join(', ') || 'unknown (needs build 1.0.2)'}.`); }} />
+            <Btn k={k} tone="plain" label="Game pictures in memory" onPress={() => { const m = imageStats(); setNote(`Game drawing pictures held now: ${m.count} (${m.mb.toFixed(1)} MB). A game's pictures are freed 20 s after you leave it.`); }} />
+            <Btn k={k} tone={unlimited ? 'go' : 'plain'} label={unlimited ? 'Unlimited Sparks test: ON' : 'Unlimited Sparks test: OFF'} onPress={() => { setAdminFlags({ unlimited: !unlimited }); setUnlimited(!unlimited); setNote('Shows the Unlimited Sparks view on this phone. Nothing is bought.'); }} />
           </Row>
         </Card>
 
-        <Card title="Free play levels">
+        <Card k={k} title="Drop finder (one at a time, with REC 30s)">
+          <Row k={k}>
+            <Btn k={k} tone={dbg.noDraw ? 'go' : 'plain'} label={dbg.noDraw ? 'Game drawing: OFF' : 'Game drawing: on'} onPress={() => flip('noDraw', 'Sky Tower, Jet Hop and Meteor Slash keep running but the screen keeps its last picture.')} />
+            <Btn k={k} tone={dbg.noHud ? 'go' : 'plain'} label={dbg.noHud ? 'Score and words: OFF' : 'Score and words: on'} onPress={() => flip('noHud', 'Score numbers and pop-up words stop updating in all games.')} />
+            <Btn k={k} tone={dbg.noSound ? 'go' : 'plain'} label={dbg.noSound ? 'Sounds: OFF' : 'Sounds: on'} onPress={() => flip('noSound', 'The sound output is stopped.')} />
+          </Row>
+        </Card>
+
+        <Card k={k} title="Free play levels">
           {GAME_LIST.map((g) => {
             const lv = levels[g.id] ?? 0;
             return (
               <View key={g.id} style={{ gap: 6 * k }}>
                 <Text style={{ ...font, fontSize: 15 * k }}>{t(g.label)} · level {lv + 1}</Text>
-                <Row>
-                  <Btn label="Level 1" onPress={run(`${t(g.label)}: level 1.`, () => A.setLevel(g.id, 0))} />
-                  {[1, 10, 50, 100].map((n) => <Btn key={n} label={`+${n}`} onPress={run(`${t(g.label)}: level ${lv + 1 + n}.`, () => A.setLevel(g.id, lv + n))} />)}
+                <Row k={k}>
+                  <Btn k={k} label="Level 1" onPress={run(`${t(g.label)}: level 1.`, () => A.setLevel(g.id, 0))} />
+                  {[1, 10, 50, 100].map((n) => <Btn k={k} key={n} label={`+${n}`} onPress={run(`${t(g.label)}: level ${lv + 1 + n}.`, () => A.setLevel(g.id, lv + n))} />)}
                 </Row>
               </View>
             );
           })}
         </Card>
 
-        <Card title="League and Tournament (all games)">
-          <Row>
-            <Btn label="Bronze only" onPress={run('Only Bronze open.', () => A.setTiers(1))} />
-            <Btn label="Up to Gold" onPress={run('Bronze to Gold open.', () => A.setTiers(3))} />
-            <Btn label="Up to Diamond" onPress={run('Bronze to Diamond open.', () => A.setTiers(5))} />
-            <Btn label="All tiers" onPress={run('Every tier open.', () => A.setTiers(6))} />
+        <Card k={k} title="League and Tournament (all games)">
+          <Row k={k}>
+            <Btn k={k} label="Bronze only" onPress={run('Only Bronze open.', () => A.setTiers(1))} />
+            <Btn k={k} label="Up to Gold" onPress={run('Bronze to Gold open.', () => A.setTiers(3))} />
+            <Btn k={k} label="Up to Diamond" onPress={run('Bronze to Diamond open.', () => A.setTiers(5))} />
+            <Btn k={k} label="All tiers" onPress={run('Every tier open.', () => A.setTiers(6))} />
           </Row>
-          <Row>
-            <Btn label="Reset League + Tournament + Co-op" onPress={run('Rival modes reset.', () => A.removeKeys(['nr.modes.v3', 'nr.modes.v2']))} />
-          </Row>
-        </Card>
-
-        <Card title="Missions">
-          <Row>
-            <Btn label="Finish running missions" onPress={run('Running missions are done: claim them on the Quests page.', A.finishMissions)} />
-            <Btn label="Reset missions" onPress={run('Missions reset.', () => A.removeKeys(['nr.quests.v1']))} />
+          <Row k={k}>
+            <Btn k={k} label="Reset League + Tournament + Co-op" onPress={run('Rival modes reset.', () => A.removeKeys(['nr.modes.v3', 'nr.modes.v2']))} />
           </Row>
         </Card>
 
-        <Card title="Albums">
-          <Row>
-            <Btn label="+10 pieces" onPress={run('+10 album pieces.', () => A.addPieces(10))} />
-            <Btn label="+60 pieces" onPress={run('+60 album pieces.', () => A.addPieces(60))} />
-            <Btn label="Reset albums" onPress={run('Albums reset.', () => A.removeKeys(['nr.albums.v1']))} />
+        <Card k={k} title="Missions">
+          <Row k={k}>
+            <Btn k={k} label="Finish running missions" onPress={run('Running missions are done: claim them on the Quests page.', A.finishMissions)} />
+            <Btn k={k} label="Reset missions" onPress={run('Missions reset.', () => A.removeKeys(['nr.quests.v1']))} />
           </Row>
         </Card>
 
-        <Card title="Whole save">
-          <Small>Deletes all progress on this phone, like a new player. Language, sound and this admin page stay.</Small>
-          <Row>
+        <Card k={k} title="Albums">
+          <Row k={k}>
+            <Btn k={k} label="+10 pieces" onPress={run('+10 album pieces.', () => A.addPieces(10))} />
+            <Btn k={k} label="+60 pieces" onPress={run('+60 album pieces.', () => A.addPieces(60))} />
+            <Btn k={k} label="Reset albums" onPress={run('Albums reset.', () => A.removeKeys(['nr.albums.v1']))} />
+          </Row>
+        </Card>
+
+        <Card k={k} title="Last game error">
+          <Small k={k}>{lastErr ? `${lastErr.game} · ${lastErr.at}\n${lastErr.msg}\n\n${lastErr.stack.slice(0, 1200)}` : 'No game error saved on this phone.'}</Small>
+          {lastErr ? <Row k={k}><Btn k={k} label="Share it" onPress={() => { Share.share({ message: `${lastErr.game} ${lastErr.at}\n${lastErr.msg}\n${lastErr.stack}` }); }} /><Btn k={k} label="Clear" onPress={() => { AsyncStorage.removeItem(LAST_ERROR_KEY).catch(() => {}); setLastErr(null); }} /></Row> : null}
+        </Card>
+
+        <Card k={k} title="Tap log">
+          <Small k={k}>{taps.length ? `Last steps of opening games (newest last):\n${taps.slice(-14).join('\n')}` : 'Nothing yet. Open a game from Free play, then come back here.'}</Small>
+          <Row k={k}>
+            <Btn k={k} label="Share it" onPress={() => { readTapLog().then((r) => Share.share({ message: r.join('\n') || 'empty' })); }} />
+            <Btn k={k} label="Refresh" onPress={() => { readTapLog().then((r) => setTaps([...r])); }} />
+            <Btn k={k} label="Clear" onPress={() => { clearTapLog(); setTaps([]); }} />
+          </Row>
+        </Card>
+
+        <Card k={k} title="Whole save">
+          <Small k={k}>Deletes all progress on this phone, like a new player. Language, sound and this admin page stay.</Small>
+          <Row k={k}>
             {sure
-              ? <><Btn tone="red" label="Yes, delete everything" onPress={async () => { await A.resetAll(); await A.reloadApp(); }} /><Btn label="Cancel" onPress={() => setSure(false)} /></>
-              : <Btn tone="red" label="Reset whole save" onPress={() => setSure(true)} />}
+              ? <><Btn k={k} tone="red" label="Yes, delete everything" onPress={async () => { await A.resetAll(); await A.reloadApp(); }} /><Btn k={k} label="Cancel" onPress={() => setSure(false)} /></>
+              : <Btn k={k} tone="red" label="Reset whole save" onPress={() => setSure(true)} />}
           </Row>
-          <Row>
-            <Btn label="Close admin on this phone" onPress={() => { setAdminFlags({ open: false, unlimited: false }); router.replace('/'); }} />
+          <Row k={k}>
+            <Btn k={k} label="Close admin on this phone" onPress={() => { setAdminFlags({ open: false, unlimited: false }); router.replace('/'); }} />
           </Row>
         </Card>
+        </Staged>
       </ScrollView>
 
       {note || dirty ? (
         <View style={{ position: 'absolute', left: 12 * k, right: 12 * k, bottom: Math.max(14 * k, insets.bottom + 8 * k), backgroundColor: C.brownDark, borderRadius: 18 * k, padding: 12 * k, flexDirection: 'row', alignItems: 'center', gap: 10 * k }}>
           <Text style={{ ...font, flex: 1, fontSize: 13 * k, color: '#FFF3E0' }}>{note}</Text>
-          {dirty ? <Btn tone="go" label="Restart app" onPress={() => { A.reloadApp(); }} /> : null}
+          {dirty ? <Btn k={k} tone="go" label="Restart app" onPress={() => { A.reloadApp(); }} /> : null}
         </View>
       ) : null}
     </View>

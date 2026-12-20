@@ -1,8 +1,10 @@
+import { Staged } from '@/components/Staged';
 import { Image } from 'expo-image';
 import * as Linking from 'expo-linking';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { Stars } from '@/components/Stars';
@@ -42,6 +44,8 @@ export function ShopScreen() {
   const w = listWidth(k, W);
   const row = isRTL ? 'row-reverse' : 'row';
   const top = Math.max(34 * k, insets.top + 6 * k) + 62 * k;
+  // the tab bar: text line + its padding + the bar's padding
+  const barH = (lang === 'ar' ? 25 : 22) * k + 12 * k + 8 * k;
 
   const buy = async (p: Product) => {
     if (busy) return;
@@ -66,49 +70,62 @@ export function ShopScreen() {
   return (
     <View style={s.root}>
       <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
-      <ScrollView contentContainerStyle={{ paddingTop: top, paddingBottom: Math.max(30 * k, insets.bottom + 20 * k), alignItems: 'center' }}>
-        <View style={{ width: w, gap: 12 * k }}>
+      {/* Dec 20 (Yazan's REC: swapping Shop tabs dropped frames): each tab used to be built again on every switch.
+          All three now stay built, each in its own list under the tab bar; switching only shows one and hides the
+          others. The tab bar stays in place at the top. */}
+      <View style={{ position: 'absolute', top, left: 0, right: 0, alignItems: 'center', zIndex: 5 }}>
+        <View style={{ width: w }}>
           {/* tabs */}
           <View style={{ flexDirection: row, backgroundColor: '#EAD6B8', borderRadius: 16 * k, padding: 4 * k, gap: 4 * k }}>
             {TABS.map((x) => (
               <Pressable key={x} accessibilityRole="tab" accessibilityState={{ selected: tab === x }} onPress={() => { play('tap'); setTab(x); }}
                 style={{ flex: 1, alignItems: 'center', paddingVertical: 6 * k, borderRadius: 12 * k, backgroundColor: tab === x ? C.brownMid : 'transparent' }}>
-                <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 25 : 22) * k, color: tab === x ? C.cream : C.brownSoft, includeFontPadding: false }}>{t(x)}</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 25 : 22) * k, color: tab === x ? C.cream : C.brownSoft, includeFontPadding: false }}>{t(x)}</Text>
               </Pressable>
             ))}
           </View>
-
-          {tab === 'characters' ? CHAR_PRODUCTS.map((p) => p.kind === 'char' ? (
+        </View>
+      </View>
+      {TABS.map((x) => (
+        <ScrollView key={x} pointerEvents={tab === x ? undefined : 'none'} style={[StyleSheet.absoluteFill, { opacity: tab === x ? 1 : 0 }]}
+          contentContainerStyle={{ paddingTop: top + barH + 12 * k, paddingBottom: Math.max(30 * k, insets.bottom + 20 * k), alignItems: 'center' }}>
+          <View style={{ width: w, gap: 12 * k }}>
+            {x === 'characters' ? <>
+          {CHAR_PRODUCTS.map((p) => p.kind === 'char' ? (
             <Card key={p.id} k={k}>
               <View style={{ flexDirection: row, alignItems: 'center', gap: 14 * k }}>
                 <View style={{ width: 110 * k, height: 130 * k, borderRadius: 16 * k, backgroundColor: '#F6E9D2', alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' }}>
                   <Image source={CHAR_BY_ID[p.char].full} style={{ width: 104 * k, height: 124 * k }} contentFit="contain" contentPosition="bottom" transition={0} />
                 </View>
                 <View style={{ flex: 1, gap: 6 * k, alignItems: isRTL ? 'flex-end' : 'flex-start' }}>
-                  <Text numberOfLines={1} style={{ fontFamily: titleFont, fontSize: 26 * k, lineHeight: (lang === 'ar' ? 46 : 32) * k, color: C.brownDark }}>{CHAR_BY_ID[p.char].name[lang]}</Text>
+                  <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: titleFont, fontSize: 26 * k, lineHeight: (lang === 'ar' ? 46 : 32) * k, color: C.brownDark }}>{CHAR_BY_ID[p.char].name[lang]}</Text>
                   <Stars n={CHAR_BY_ID[p.char].stars} size={14} k={k} />
                   <Perk k={k} text={t('effectTime').replace('{n}', String(effectTimeBonus(p.char)))} />
                 </View>
               </View>
               {buyButton(p)}
             </Card>
-          ) : null) : null}
-
-          {tab === 'skins' ? (
-            <View style={{ flexDirection: row, flexWrap: 'wrap', gap: 12 * k }}>
-              {SKIN_PRODUCTS.map((p) => p.kind === 'skin' ? <SkinCard key={p.id} k={k} w={(w - 12 * k) / 2} p={p} buy={buyButton(p)} /> : null)}
+          ) : null)}
+            </> : null}
+            {x === 'skins' ? (
+                      <View style={{ flexDirection: row, flexWrap: 'wrap', gap: 12 * k }}>
+              {/* the first rows at once, then a row a frame (Dec 20 no-hitch plan) */}
+              <Staged first={4} per={2}>
+                {SKIN_PRODUCTS.map((p) => p.kind === 'skin' ? <SkinCard key={p.id} k={k} w={(w - 12 * k) / 2} p={p} buy={buyButton(p)} /> : null)}
+              </Staged>
             </View>
-          ) : null}
-
-          {tab === 'sparks' ? <SparksTab k={k} buy={buyButton(SUB_PRODUCT, t('perMonth').replace('{p}', shop.price(SUB_PRODUCT)))} /> : null}
-
+            ) : null}
+            {x === 'sparks' ? <>
+          <SparksTab k={k} buy={buyButton(SUB_PRODUCT, t('perMonth').replace('{p}', shop.price(SUB_PRODUCT)))} />
+            </> : null}
           <View style={{ alignItems: 'center', marginTop: 4 * k }}>
             <Pressable accessibilityRole="button" onPress={restore} style={{ paddingHorizontal: 14 * k, paddingVertical: 8 * k }}>
               <Text style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 25 : 21) * k, color: C.brownMid, textDecorationLine: 'underline' }}>{t('restore')}</Text>
             </Pressable>
           </View>
-        </View>
-      </ScrollView>
+          </View>
+        </ScrollView>
+      ))}
       <TopBar k={k} title={t('shop')} band />
       {busy ? <View style={[StyleSheet.absoluteFill, { zIndex: 90 }]} /> : null}
       {note ? (
@@ -122,14 +139,14 @@ export function ShopScreen() {
 }
 
 function Card({ k, children }: { k: number; children: React.ReactNode }) {
-  return <View style={{ backgroundColor: C.cream, borderRadius: 20 * k, padding: 14 * k, gap: 12 * k, boxShadow: `0px ${3 * k}px 0px #E2CDB0, 0px ${8 * k}px ${16 * k}px rgba(90,52,32,0.10)` }}>{children}</View>;
+  return <View style={{ backgroundColor: C.cream, borderRadius: 20 * k, padding: 14 * k, gap: 12 * k, boxShadow: `0px ${3 * k}px 0px #E2CDB0` }}>{children}</View>;
 }
 
 function Perk({ k, text }: { k: number; text: string }) {
   const { heavyFont, lang } = useI18n();
   return (
     <View style={{ backgroundColor: '#FFF1C9', borderRadius: 10 * k, paddingHorizontal: 8 * k, paddingVertical: 1 * k }}>
-      <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 13 * k, lineHeight: (lang === 'ar' ? 22 : 19) * k, color: C.brown }}>{text}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 13 * k, lineHeight: (lang === 'ar' ? 22 : 19) * k, color: C.brown }}>{text}</Text>
     </View>
   );
 }
@@ -151,17 +168,17 @@ function SkinCard({ k, w, p, buy }: { k: number; w: number; p: Extract<Product, 
   const c = CHAR_BY_ID[p.char];
   const ownsChar = player.owned.includes(p.char);
   return (
-    <View style={{ width: w, backgroundColor: C.cream, borderRadius: 20 * k, padding: 10 * k, gap: 8 * k, boxShadow: `0px ${3 * k}px 0px #E2CDB0, 0px ${8 * k}px ${16 * k}px rgba(90,52,32,0.10)` }}>
+    <View style={{ width: w, backgroundColor: C.cream, borderRadius: 20 * k, padding: 10 * k, gap: 8 * k, boxShadow: `0px ${3 * k}px 0px #E2CDB0` }}>
       <View style={{ height: 130 * k, borderRadius: 14 * k, backgroundColor: '#F6E9D2', alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' }}>
         {look ? <Image source={look.src} style={{ width: w - 28 * k, height: 124 * k }} contentFit="contain" contentPosition="bottom" transition={0} /> : null}
         <Image source={c.stamp} style={{ position: 'absolute', top: 6 * k, [isRTL ? 'right' : 'left']: 6 * k, width: 30 * k, height: 30 * k }} contentFit="contain" transition={0} />
       </View>
       <View style={{ gap: 4 * k, alignItems: isRTL ? 'flex-end' : 'flex-start' }}>
-        <Text numberOfLines={1} style={{ fontFamily: titleFont, fontSize: 18 * k, lineHeight: (lang === 'ar' ? 33 : 23) * k, color: C.brownDark }}>{look?.label[lang] ?? ''}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: titleFont, fontSize: 18 * k, lineHeight: (lang === 'ar' ? 33 : 23) * k, color: C.brownDark }}>{look?.label[lang] ?? ''}</Text>
         <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 4 * k }}>
           {/* a skin of a character still locked: it is worn once that character is unlocked */}
           {ownsChar ? null : <Svg width={12 * k} height={12 * k} viewBox="0 0 24 24"><Path d="M7 10V7a5 5 0 0 1 10 0v3h1a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zm2 0h6V7a3 3 0 0 0-6 0z" fill={C.brownSoft} /></Svg>}
-          <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 12.5 * k, lineHeight: (lang === 'ar' ? 21 : 17) * k, color: C.brownSoft }}>{c.name[lang]}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 12.5 * k, lineHeight: (lang === 'ar' ? 21 : 17) * k, color: C.brownSoft }}>{c.name[lang]}</Text>
         </View>
         <Perk k={k} text={t('skinBonus').replace('{n}', String(look?.bonus ?? 50))} />
       </View>

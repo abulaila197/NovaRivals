@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
-import { Text, View } from 'react-native';
-import Animated, { ZoomIn } from 'react-native-reanimated';
+import { View } from 'react-native';
+import { Text } from '@/components/AppText';
+import { appear } from '@/theme/motion';
+import Animated from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { play } from '@/features/sound';
 import { useI18n } from '@/i18n';
@@ -41,11 +43,11 @@ export function DropsRow({ k, drops, dark }: { k: number; drops: Drop[]; dark?: 
           art = <Piece photo={p} index={d.index} scale={scale} />;
         } else art = <PieceIcon size={box * 0.7} />;
         return (
-          <Animated.View key={i} entering={ZoomIn.delay(150 + i * 120).springify().damping(10)} style={{ alignItems: 'center', gap: 2 * k }}>
-            <View style={{ width: box, height: box, borderRadius: 16 * k, backgroundColor: '#FFFDF7', alignItems: 'center', justifyContent: 'center', boxShadow: `0px ${2 * k}px ${8 * k}px ${C.shadow}` }}>
+          <Animated.View key={i} entering={appear(150 + i * 120)} style={{ alignItems: 'center', gap: 2 * k }}>
+            <View style={{ width: box, height: box, borderRadius: 16 * k, backgroundColor: '#FFFDF7', alignItems: 'center', justifyContent: 'center', boxShadow: `0px ${2 * k}px 0px ${C.shadow}` }}>
               {art}
             </View>
-            <Text numberOfLines={1} style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: (lang === 'ar' ? 24 : 19) * k, color: dark ? '#FFE7B8' : C.brown }}>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: (lang === 'ar' ? 24 : 19) * k, color: dark ? '#FFE7B8' : C.brown }}>
               {d.kind === 'piece' ? t('piecePlus') : `${t('repeatPiece')} +${d.sparks}`}
             </Text>
           </Animated.View>

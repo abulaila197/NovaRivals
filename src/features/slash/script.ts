@@ -1,15 +1,16 @@
-import { CORE_EVERY, CORE_FIRST, CORE_FIRST_MATCH, D_MATCH_CLIMB, dFree, dMatch, doubleMineChance, gravity, mineChance, SPECIALS, waveGap, WAVES, type Special, type WaveKind } from './tune';
+import { CORE_EVERY, CORE_FIRST, CORE_FIRST_MATCH, D_MATCH_CLIMB, dFree, dMatch, doubleMineChance, gravity, mineChance, RUN_S, RUSH_GAP, RUSH_S, SPECIALS, waveGap, WAVES, type Special, type WaveKind } from './tune';
 
 /**
  * What flies on a Meteor Slash board, made from a seed (the game formula in tune.ts). The same seed always gives the
  * same meteors at the same times, so in a match you and the rival face exactly the same board, and the rival system
  * can work out an average player's time on it (profile.ts) before the round starts.
  */
-export type Kind = 'rock' | 'twin' | 'gold' | 'iron' | 'ice' | 'fire' | 'swarm' | 'heart' | 'core' | 'mine' | 'mini';
+export type Kind = 'rock' | 'twin' | 'gold' | 'iron' | 'ice' | 'fire' | 'swarm' | 'frenzy' | 'heart' | 'core' | 'mine' | 'mini';
 /** One meteor: launch time (s), position and speed as shares of the field (x of its width, y of its height). */
-export type Throw = { id: number; t: number; kind: Kind; col: number; shape: number; x: number; y: number; vx: number; vy: number; g: number; spin: number; wave: number; waveKind: WaveKind | 'core' };
+export type Throw = { id: number; t: number; kind: Kind; col: number; x: number; y: number; vx: number; vy: number; g: number; spin: number; wave: number; waveKind: WaveKind | 'core' };
 
 export function rng(seed: number) {
+  'worklet';
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -20,19 +21,27 @@ export function rng(seed: number) {
   };
 }
 
-export type ScriptMode = { kind: 'free' } | { kind: 'match'; n: number } | { kind: 'tutorial' };
+/** match `secs`: a timed round (most points wins); without it the board is a race to a target (Co-op) */
+export type ScriptMode = { kind: 'free' } | { kind: 'match'; n: number; secs?: number } | { kind: 'tutorial' };
 
 export class Script {
+  __workletClass = true;
   readonly list: Throw[] = [];
   private r: () => number;
   private cursor = 1.2;
   private wave = 0;
   private nextCore: number = CORE_FIRST;
   private last: Partial<Record<Special, number>> = {};
+  /** the final rush starts here (game seconds): waves come quicker. Free play's heart comet moves it later. */
+  rushFrom = Infinity;
   constructor(public seed: number, public mode: ScriptMode) {
     this.r = rng(seed);
     if (mode.kind === 'match') this.nextCore = CORE_FIRST_MATCH;
+    if (mode.kind === 'free') this.rushFrom = RUN_S - RUSH_S;
+    if (mode.kind === 'match' && mode.secs) this.rushFrom = mode.secs - RUSH_S;
   }
+  /** a run or round with hearts (Free play, timed match rounds; Co-op has none): only then a heart comet */
+  get hearts() { return this.mode.kind === 'free' || (this.mode.kind === 'match' && !!this.mode.secs); }
   /** difficulty at time t */
   D(t: number) {
     if (this.mode.kind === 'free') return dFree(t);
@@ -48,7 +57,7 @@ export class Script {
   private rand(a: number, b: number) { return a + (b - a) * this.r(); }
   private pick<T>(xs: T[]) { return xs[Math.floor(this.r() * xs.length)]; }
   private push(t: number, kind: Kind, x: number, y: number, vx: number, vy: number, g: number, waveKind: Throw['waveKind']) {
-    this.list.push({ id: this.list.length, t, kind, col: Math.floor(this.r() * 6), shape: this.r() < 0.5 ? 0 : 1, x, y, vx, vy, g, spin: this.rand(-2.6, 2.6), wave: this.wave, waveKind });
+    this.list.push({ id: this.list.length, t, kind, col: Math.floor(this.r() * 6), x, y, vx, vy, g, spin: this.rand(-2.6, 2.6), wave: this.wave, waveKind });
   }
   /** from below: x at launch, the height of the top of its arc, and a sideways drift so it lands back on screen */
   private up(t: number, kind: Kind, x: number, peak: number, g: number, wk: Throw['waveKind'], drift?: number) {
@@ -163,9 +172,9 @@ export class Script {
     // one rock of the wave may become a special
     if (!tut) {
       const rocks = this.list.slice(first).filter((m) => m.kind === 'rock');
-      for (const sp of ['heart', 'swarm', 'fire', 'ice', 'iron', 'twin', 'gold'] as Special[]) {
+      for (const sp of ['heart', 'frenzy', 'swarm', 'fire', 'ice', 'iron', 'twin', 'gold'] as Special[]) {
         const def = SPECIALS[sp];
-        if (!rocks.length || D < def.from || (def.freeOnly && this.mode.kind !== 'free')) continue;
+        if (!rocks.length || D < def.from || (def.hearts && !this.hearts)) continue;
         if (t0 - (this.last[sp] ?? -999) < def.cool) continue;
         if (this.r() >= def.p) continue;
         const m = this.pick(rocks);
@@ -176,6 +185,7 @@ export class Script {
       }
     }
     this.list.sort((a, b) => a.t - b.t || a.id - b.id);
-    this.cursor = t0 + span + waveGap(D) * this.rand(0.85, 1.15);
+    // the next wave is timed from this one's START (Yazan 2026-12-13: a steady flow, waves overlap in the air)
+    this.cursor = t0 + Math.max(span * 0.5, waveGap(D) * this.rand(0.85, 1.15) * (t0 >= this.rushFrom ? RUSH_GAP : 1));
   }
 }

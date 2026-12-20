@@ -1,3 +1,4 @@
+import { ModeIntro } from '@/features/loading/ModeLoading';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -25,13 +26,15 @@ export function ModeGamesScreen({ mode }: { mode: ListMode }) {
   const insets = useSafeAreaInsets();
   const top = Math.max(34 * k, insets.top + 6 * k) + 72 * k;
   return (
-    <View style={s.root}>
-      <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
-      <TopBar k={k} title={t(mode)} band />
-      <ScrollView contentContainerStyle={{ paddingTop: top, paddingBottom: 40 * k, alignItems: 'center', gap: 18 * k }}>
-        <GameGrid>{GAME_LIST.map((g) => <ModeGame key={g.id} k={k} mode={mode} game={g} />)}</GameGrid>
-      </ScrollView>
-    </View>
+    <ModeIntro mode={mode === 'coop' ? 'race' : mode}>
+      <View style={s.root}>
+        <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
+        <TopBar k={k} title={t(mode)} band />
+        <ScrollView decelerationRate="fast" contentContainerStyle={{ paddingTop: top, paddingBottom: 40 * k, alignItems: 'center', gap: 18 * k }}>
+          <GameGrid>{GAME_LIST.map((g) => <ModeGame key={g.id} k={k} mode={mode} game={g} />)}</GameGrid>
+        </ScrollView>
+      </View>
+    </ModeIntro>
   );
 }
 

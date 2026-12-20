@@ -1,7 +1,11 @@
 import { Image } from 'expo-image';
-import { useEffect, useRef, useState } from 'react';
-import { Text, View } from 'react-native';
-import Animated, { FadeIn, FadeOut, ZoomIn } from 'react-native-reanimated';
+import { memo, useEffect, useRef, useState } from 'react';
+import { Pressable, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+import { Text } from '@/components/AppText';
+import { appear, disappear } from '@/theme/motion';
+import Animated from 'react-native-reanimated';
+import { RowGlow, StampPop } from '@/features/game/StampPop';
 import { FACES } from '@/features/characters/faces';
 import { HelperButton } from '@/features/game/helpers';
 import { AdBadge, AdBreak, BigButton, HELPER_ART, Sheet, SheetTitle } from '@/features/game/ui';
@@ -14,10 +18,13 @@ import type { StringKey } from '@/i18n/strings';
 import { C } from '@/theme/colors';
 import { BoardFx } from '@/features/rivals/effects';
 import { Board, boardPad } from './Board';
-import { inner, nbrs, type StarLevel } from './levels';
+import { adjOf, type StarLevel } from './levels';
 import type { Rule } from './logic';
 import { solveOrder } from './order';
-import { compose, empty, endDrag, faceOwner, fixWrong, isCorrect, isLinked, isSolved, moveDrag, owners, placeAnswer, startDrag, type Drag, type Paths } from './model';
+import { compose, empty, emptyTiles, endDrag, faceOwner, fixWrong, isCorrect, isLinked, isSolved, moveDrag, owners, placeAnswer, startDrag, type Drag, type Paths } from './model';
+import { useTimers } from '@/features/game/timers';
+import { NewThingBanner, useNewThings } from '@/features/games/NewThing';
+import { STAR_TIPS, starTipsOf } from './tips';
 
 const mixHex = (a: string, b: string, t: number) => {
   const p = (h: string, i: number) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16);
@@ -53,6 +60,7 @@ type HelperSheet = null | { kind: 'helperAd'; h: HelperId } | { kind: 'ad'; then
  * Every move after the first K costs a heart; with no hearts left and the board not done, you are out of hearts.
  */
 export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOutOfHearts, locked, boardFx, onSolved, onBusy, onAction, assistTick, hideHelpers, guide, onBlocked, onPaths, initial, freeMoves }: StarPlayProps) {
+  const timers = useTimers([level]);
   const { t, heavyFont, isRTL, lang } = useI18n();
   const cheers = useCheer('star');
   const { wallet, spendHelper, addHelper } = useWallet();
@@ -65,6 +73,9 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
   const [scanFx, setScanFx] = useState<{ id: number; cells: number[] } | null>(null);
   const pathsRef = useRef(paths);
   pathsRef.current = paths;
+  // Undo (Yazan 2026-12-13): free, as often as you like, but one step only: it takes back your last drawn change and
+  // then waits for your next move. Helpers, Scan and the teammate are never undone (their change clears it).
+  const [undo, setUndo] = useState<Paths | null>(null);
   const dragRef = useRef<Drag | null>(null);
   const correctRef = useRef<boolean[]>(level.ends.map((_, j) => isCorrect(level, paths[j], j)));
   const solvedRef = useRef(false);
@@ -72,11 +83,13 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
   const moves = useRef({ n: 0, last: -1, extra: 0 });
   const heartsRef = useRef(hearts);
   heartsRef.current = hearts;
-  const shown = drag ? compose(drag) : paths;
+  const shown = drag ? compose(drag, level) : paths;
   const linked = shown.map((p, j) => isLinked(level, p, j));
   const allLinked = linked.every(Boolean);
   const solved = solvedRef.current;
 
+  const tips = useNewThings('star', !!guide);
+  useEffect(() => { const id = setTimeout(() => tips.show(starTipsOf(level)), 500); return () => clearTimeout(id); }, [level]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { onBusy?.(!!sheet); }, [sheet]); // eslint-disable-line react-hooks/exhaustive-deps
   // screenshot builds only: lets the shot script solve the board
   if (process.env.EXPO_PUBLIC_SHOTS === '1') (globalThis as { __nrStar?: unknown }).__nrStar = { level, set: (p: Paths) => commit(p) };
@@ -84,12 +97,13 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
   const showToast = (text: string, ms = 1600) => {
     const id = Date.now();
     setToast({ id, text });
-    setTimeout(() => setToast((tt) => (tt && tt.id === id ? null : tt)), ms);
+    timers.after(() => setToast((tt) => (tt && tt.id === id ? null : tt)), ms);
   };
 
   /** Every finished change goes through here: correct trails are counted (place / unplace), the win is checked. */
-  const commit = (next: Paths) => {
+  const commit = (next: Paths, undoTo: Paths | null = null) => {
     if (solvedRef.current) return;
+    setUndo(undoTo);
     pathsRef.current = next;
     setPaths(next);
     onPaths?.(next);
@@ -102,7 +116,7 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
     }
     if (isSolved(level, next)) {
       solvedRef.current = true;
-      play('win');
+      play('levelDone');
       buzz('success');
       if (!freeMoves && moves.current.extra === 0) showToast(t('slPerfect'), 1400);
       onSolved({ mistakes: moves.current.extra });
@@ -118,7 +132,6 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
     dragRef.current = d;
     setDrag(d);
     play('tap');
-    buzz('light');
   };
   const onMove = (cell: number) => {
     const d = dragRef.current;
@@ -128,8 +141,9 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
     dragRef.current = nd;
     setDrag(nd);
     const grew = nd.cur.length > d.cur.length;
-    if (grew && isLinked(level, nd.cur, nd.k)) { play('linkBlip'); buzz('medium'); cheers.good(); }
-    else { play('step'); buzz('light'); }
+    // vibration only when a pair links (and on the win), never on each tile (Yazan 2026-12-06: too much buzz)
+    if (grew && isLinked(level, nd.cur, nd.k)) { play('linkBlip'); play('lineDone', 0.6); buzz('medium'); cheers.good(); }
+    else play('step');
     onAction?.({ kind: 'draw' });
   };
   const onUp = () => {
@@ -138,7 +152,7 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
     dragRef.current = null;
     setDrag(null);
     const before = pathsRef.current;
-    const next = endDrag(d);
+    const next = endDrag(d, level);
     const changed = next.some((p, j) => p.length !== before[j].length || p.some((c, i) => c !== before[j][i]));
     const mv = moves.current;
     const newMove = !freeMoves && changed && d.k !== mv.last;
@@ -150,7 +164,7 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
       heartsRef.current -= 1;
       setHearts(heartsRef.current);
     }
-    commit(next);
+    commit(next, changed ? before : undo);
     if (charged && !solvedRef.current) {
       play('wrong');
       buzz('error');
@@ -161,6 +175,14 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
   };
   // a rival effect (or anything that locks the board) mid-drag: the trail stays where the finger was
   useEffect(() => { if ((locked || sheet) && dragRef.current) onUp(); }, [locked, sheet]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Undo: back to the trails before your last drawn change. Not a move and not a mistake (moves and hearts stay). */
+  const pressUndo = () => {
+    if (!undo || solvedRef.current || locked || sheet || dragRef.current) return;
+    play('tap');
+    buzz('light');
+    commit(undo);
+  };
 
   // ---------- helpers ----------
   /** Runs a helper; false when it has nothing to do (then it is not used up). */
@@ -189,20 +211,33 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
     play('helper');
     flash(res.cells);
     commit(res.paths);
-    showToast(t(SCAN_TEXT[res.rule]), 2600);
+    showToast(t(res.rule ? SCAN_TEXT[res.rule] : 'slScanNext'), 2600);
     return true;
   };
   const flash = (cells: number[]) => {
     const id = Date.now();
     setScanFx({ id, cells });
-    setTimeout(() => setScanFx((f) => (f && f.id === id ? null : f)), 1400);
+    timers.after(() => setScanFx((f) => (f && f.id === id ? null : f)), 1400);
   };
   /**
    * From what you have right (each trail's part from its face up to its first wrong tile), the earliest step in the
    * rule solver's order that continues one of your trails (or starts one from a face) is drawn on.
    */
-  const scanStep = (p: Paths): { paths: Paths; rule: Rule; cells: number[] } | null => {
+  const scanStep = (p: Paths): { paths: Paths; rule: Rule | null; cells: number[] } | null => {
     const good = fixWrong(level, p).paths;
+    const adj = adjOf(level);
+    // bridge boards have no rule order: the next few tiles of the trail closest to done
+    if (level.bridges?.length) {
+      const todo = level.ends.map((_, j) => j).filter((j) => !isCorrect(level, good[j], j));
+      if (!todo.length) return null;
+      todo.sort((a, b) => (level.paths[a].length - good[a].length) - (level.paths[b].length - good[b].length));
+      const j = todo[0];
+      const from = good[j].length ? good[j][0] : level.ends[j][0];
+      const ans = level.paths[j][0] === from ? level.paths[j] : [...level.paths[j]].reverse();
+      const have = Math.max(1, good[j].length);
+      const cur = ans.slice(0, Math.min(ans.length, have + 3));
+      return { paths: compose({ k: j, cur, snap: p.map((x, i) => (i === j ? [] : x)) }, level), rule: null, cells: cur.slice(have) };
+    }
     const known = new Map<number, number>();
     good.forEach((q, j) => { for (const c of q) known.set(c, j); });
     // the solver's order on this board (worked out offline), minus what you already have right
@@ -212,7 +247,7 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
       for (const [c, j] of st.cells) {
         const q = good[j];
         const heads = q.length ? [q[q.length - 1]] : level.ends[j];
-        const from = heads.find((hd) => nbrs(n, hd).includes(c));
+        const from = heads.find((hd) => adj[hd].includes(c));
         if (from === undefined || (fo.has(c) && fo.get(c) !== j)) continue;
         // continue that trail along this step's tiles of the same colour, in a chain
         const chain = [c];
@@ -220,14 +255,14 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
         for (let grew = true; grew; ) {
           grew = false;
           const last = chain[chain.length - 1];
-          for (const x of rest) if (nbrs(n, last).includes(x)) { chain.push(x); rest.delete(x); grew = true; break; }
+          for (const x of rest) if (adj[last].includes(x)) { chain.push(x); rest.delete(x); grew = true; break; }
         }
         const base = q.length ? q : [from];
         let cur = [...base, ...chain];
         // the last tile before the twin face: the trail is finished
         const tw = level.ends[j].find((e) => e !== cur[0]) as number;
-        if (level.paths[j].length === cur.length + 1 && nbrs(n, cur[cur.length - 1]).includes(tw)) cur = [...cur, tw];
-        const next = compose({ k: j, cur, snap: p.map((x, i) => (i === j ? [] : x)) });
+        if (level.paths[j].length === cur.length + 1 && adj[cur[cur.length - 1]].includes(tw)) cur = [...cur, tw];
+        const next = compose({ k: j, cur, snap: p.map((x, i) => (i === j ? [] : x)) }, level);
         return { paths: next, rule: st.rule, cells: chain };
       }
     }
@@ -281,7 +316,7 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
     if (c < 0 || r < 0 || c >= n || r >= n) return '#FFFFFF';
     const dx = (x - pad) / tile - c - 0.5, dy = (y - pad) / tile - r - 0.5;
     const f = faces.get(r * n + c);
-    if (f !== undefined) { const d = Math.hypot(dx, dy); if (d < 0.34) return inner(level.colors[f]); if (d < 0.46) return level.colors[f]; }
+    if (f !== undefined) { const d = Math.hypot(dx, dy); if (d < 0.46) return level.colors[f]; }
     const o = own[r * n + c];
     if (o < 0) return '#F6EBD7';
     return Math.min(Math.abs(dx), Math.abs(dy)) < 0.2 ? level.colors[o] : mixHex(level.colors[o], '#F6EBD7', 0.82);
@@ -290,18 +325,8 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
 
   return (
     <>
-      {/* face row: a pair's face lights up (in its colour) when the pair is linked */}
-      <View style={{ position: 'absolute', top: y0, left: (W - rowW) / 2, width: rowW, height: rowH, borderRadius: rowH / 2, backgroundColor: C.cream, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'center', gap: 5 * k, boxShadow: `0px ${3 * k}px ${10 * k}px ${C.shadow}` }}>
-        {level.faces.map((f, j) =>
-          linked[j] ? (
-            <Animated.View key={`f${j}`} entering={ZoomIn.springify().damping(10)} style={{ width: slot, height: slot, borderRadius: slot, backgroundColor: inner(level.colors[j]), alignItems: 'center', justifyContent: 'center', boxShadow: `0px 0px 0px ${2 * k}px #FFFFFF, 0px 0px ${8 * k}px ${level.colors[j]}` }}>
-              <Image source={FACES[f]} style={{ width: slot * 0.92, height: slot * 0.92 }} contentFit="contain" transition={0} />
-            </Animated.View>
-          ) : (
-            <View key={`d${j}`} style={{ width: slot * 0.82, height: slot * 0.82, marginHorizontal: slot * 0.09, borderRadius: slot, backgroundColor: '#E8D3B6' }} />
-          ),
-        )}
-      </View>
+      {/* face row: a pair's face pops in (in its colour) when the pair is linked; only redraws when that changes */}
+      <FaceRow k={k} level={level} linkedKey={linked.map((v) => (v ? 1 : 0)).join('')} top={y0} left={(W - rowW) / 2} rowW={rowW} rowH={rowH} slot={slot} isRTL={isRTL} />
 
       {/* board */}
       <View style={{ position: 'absolute', top: y0 + rowH + gapV, left: (W - boardSize) / 2 }}>
@@ -311,8 +336,9 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
           size={boardSize}
           level={level}
           paths={shown}
+          linked={linked}
           head={drag ? { k: drag.k, cell: drag.cur[drag.cur.length - 1] } : null}
-          pulseEmpty={allLinked && !drag && own.some((o) => o < 0) && !solved}
+          pulseEmpty={allLinked && !drag && emptyTiles(level, shown).length > 0 && !solved}
           locked={locked || !!sheet || solved}
           onDown={onDown}
           onMove={onMove}
@@ -323,11 +349,11 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
           <GlowRing key={`g${c}`} k={k} x={pad + (c % n) * tile} y={pad + Math.floor(c / n) * tile} size={tile} />
         ))}
         {scanFx ? scanFx.cells.map((c) => (
-          <Animated.View key={`s${scanFx.id}-${c}`} entering={FadeIn.duration(160)} exiting={FadeOut.duration(250)} pointerEvents="none" style={{ position: 'absolute', zIndex: 4, left: pad + (c % n) * tile, top: pad + Math.floor(c / n) * tile, width: tile, height: tile, borderRadius: tile * 0.22, borderWidth: 2.5 * k, borderColor: '#FFFFFF', backgroundColor: 'rgba(255,255,255,0.3)', boxShadow: `0px 0px ${8 * k}px rgba(255,255,255,0.9)` }} />
+          <Animated.View key={`s${scanFx.id}-${c}`} entering={appear()} exiting={disappear()} pointerEvents="none" style={{ position: 'absolute', zIndex: 4, left: pad + (c % n) * tile, top: pad + Math.floor(c / n) * tile, width: tile, height: tile, borderRadius: tile * 0.22, borderWidth: 2.5 * k, borderColor: '#FFFFFF', backgroundColor: 'rgba(255,255,255,0.3)', boxShadow: `0px 0px ${8 * k}px rgba(255,255,255,0.9)` }} />
         )) : null}
-        <CheerPop cheer={cheers.cheer} k={k} top={boardSize * 0.4} />
+        <CheerPop cheers={cheers} k={k} top={boardSize * 0.4} />
         {toast ? (
-          <Animated.View key={toast.id} entering={FadeIn.duration(150)} exiting={FadeOut.duration(200)} pointerEvents="none" style={{ position: 'absolute', zIndex: 8, bottom: boardSize - 10 * k, alignSelf: 'center', maxWidth: boardSize - 16 * k, backgroundColor: C.brownMid, borderRadius: 14 * k, paddingHorizontal: 14 * k, paddingVertical: 5 * k }}>
+          <Animated.View key={toast.id} entering={appear()} exiting={disappear()} pointerEvents="none" style={{ position: 'absolute', zIndex: 8, bottom: boardSize - 10 * k, alignSelf: 'center', maxWidth: boardSize - 16 * k, backgroundColor: C.brownMid, borderRadius: 14 * k, paddingHorizontal: 14 * k, paddingVertical: 5 * k }}>
             <Text numberOfLines={2} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: C.cream, textAlign: 'center' }}>{toast.text}</Text>
           </Animated.View>
         ) : null}
@@ -336,6 +362,7 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
       {/* helpers */}
       {hideHelpers ? null : (
         <View style={{ position: 'absolute', top: y0 + rowH + gapV * 2 + boardSize, left: 0, right: 0, height: helpH, flexDirection: isRTL ? 'row-reverse' : 'row', justifyContent: 'center', alignItems: 'center', gap: 24 * k }}>
+          {guide ? null : <UndoButton k={k} label={t('undo')} on={!!undo && !solved && !locked} onPress={pressUndo} />}
           {HELPERS.map((h) => (
             <HelperButton key={h} k={k} h={h} count={wallet.helpers[h]} label={t(h)} isRTL={isRTL} onPress={() => pressHelper(h)} pulse={guide?.helper === h} dim={!!guide && guide.helper !== h} />
           ))}
@@ -360,11 +387,47 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
         </Sheet>
       ) : null}
       {sheet?.kind === 'ad' ? <AdBreak k={k} onDone={(ok) => (ok ? sheet.then() : setSheet(null))} /> : null}
+      <NewThingBanner k={k} tips={tips} things={STAR_TIPS} />
     </>
+  );
+}
+
+/** Star Links' free Undo: same size as the helpers, no count (it is free), greyed while there is nothing to undo. */
+function UndoButton({ k, label, on, onPress }: { k: number; label: string; on: boolean; onPress: () => void }) {
+  const size = 53 * k;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !on }} disabled={!on} onPress={onPress} style={({ pressed }) => ({ opacity: on ? 1 : 0.4, transform: [{ scale: pressed ? 0.94 : 1 }] })}>
+      <View style={{ width: size, height: size, borderRadius: 17 * k, backgroundColor: C.cream, alignItems: 'center', justifyContent: 'center', boxShadow: `0px ${3 * k}px 0px ${C.shadow}` }}>
+        <Svg width={size * 0.56} height={size * 0.56} viewBox="0 0 24 24">
+          <Path d="M9 5 3.5 10.5 9 16" fill="none" stroke={C.brownDark} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+          <Path d="M4 10.5h9.5a6 6 0 0 1 0 12H10" fill="none" stroke={C.brownDark} strokeWidth={3} strokeLinecap="round" />
+        </Svg>
+      </View>
+    </Pressable>
   );
 }
 
 /** Tutorial: a ring around the faces of the trail to draw now. */
 function GlowRing({ k, x, y, size }: { k: number; x: number; y: number; size: number }) {
-  return <Animated.View entering={FadeIn} pointerEvents="none" style={{ position: 'absolute', zIndex: 5, left: x - 3 * k, top: y - 3 * k, width: size + 6 * k, height: size + 6 * k, borderRadius: size, borderWidth: 3.5 * k, borderColor: '#FFB400', boxShadow: `0px 0px ${12 * k}px rgba(255,180,0,0.9)` }} />;
+  return <Animated.View entering={appear()} pointerEvents="none" style={{ position: 'absolute', zIndex: 5, left: x - 3 * k, top: y - 3 * k, width: size + 6 * k, height: size + 6 * k, borderRadius: size, borderWidth: 3.5 * k, borderColor: '#FFB400', boxShadow: `0px 0px ${12 * k}px rgba(255,180,0,0.9)` }} />;
 }
+
+/** The face row over the board (memo: dragging a trail does not redraw it unless a pair links or unlinks). */
+const FaceRow = memo(function FaceRow({ k, level, linkedKey, top, left, rowW, rowH, slot, isRTL }: { k: number; level: StarLevel; linkedKey: string; top: number; left: number; rowW: number; rowH: number; slot: number; isRTL: boolean }) {
+  return (
+    <View style={{ position: 'absolute', top, left, width: rowW, height: rowH, borderRadius: rowH / 2, backgroundColor: C.cream, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'center', gap: 5 * k, boxShadow: `0px ${3 * k}px 0px ${C.shadow}` }}>
+      {level.faces.map((f, j) =>
+        linkedKey[j] === '1' ? (
+          <StampPop key={`f${j}`} size={slot} delay={250} sparks={4} ring>
+            <View style={{ width: slot, height: slot, borderRadius: slot, backgroundColor: level.colors[j], alignItems: 'center', justifyContent: 'center', boxShadow: `0px 0px 0px ${2 * k}px #FFFFFF` }}>
+              <Image source={FACES[f]} style={{ width: slot * 0.92, height: slot * 0.92 }} contentFit="contain" transition={0} />
+            </View>
+          </StampPop>
+        ) : (
+          <View key={`d${j}`} style={{ width: slot * 0.82, height: slot * 0.82, marginHorizontal: slot * 0.09, borderRadius: slot, backgroundColor: '#E8D3B6' }} />
+        ),
+      )}
+      {!linkedKey.includes('0') ? <RowGlow key={`g${level.number}`} radius={rowH / 2} delay={500} /> : null}
+    </View>
+  );
+});
