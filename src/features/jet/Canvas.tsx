@@ -171,19 +171,6 @@ function drawSky(c: SkCanvas, K: Kit, v: JetView, e: Engine) {
         col(p, th.dc, a * (soft ? K.stars[s + 3] * 0.7 : K.stars[s + 3]) * (0.7 + 0.3 * Math.sin(e.t * 2 + s)));
         c.drawCircle(xx, yy, r, p);
       }
-      if (th.deco === 'planets') {
-        const px = W * 0.3, py = H * 0.3;
-        col(p, '#F29BC0', a);
-        c.drawCircle(px, py, 30 * sc + 4, p);
-        const rg = K.thin;
-        rg.setStrokeWidth(4);
-        col(rg, '#FFD27A', a);
-        c.save();
-        c.rotate(-17, px, py);
-        c.drawOval(xywh(px - 50 * sc - 6, py - 11 * sc - 2, 100 * sc + 12, 22 * sc + 4), rg);
-        c.restore();
-        rg.setStrokeWidth(1.5);
-      }
     }
     // two hill layers in the theme's wall colours
     for (const [par, base, amp, cc, al] of [[0.12, 690, 24, th.wall, 0.28], [0.3, 760, 16, th.wl, 0.4]] as [number, number, number, string, number][]) {

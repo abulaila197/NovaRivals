@@ -39,9 +39,20 @@ const sizes = (...counts: number[]): [number, number][] => counts.map((n) => GRI
 
 /** [id, title, picture]; grids are handed out in order from the album's size list */
 type Entry = [string, Name, number];
-const album = (id: string, name: Name, grids: [number, number][], entries: Entry[]): AlbumDef => {
+const album = (id: string, name: Name, grids: [number, number][], entries: Entry[], order?: (photos: PhotoDef[]) => PhotoDef[]): AlbumDef => {
   if (grids.length !== entries.length) throw new Error(`album ${id}: ${entries.length} photos but ${grids.length} sizes`);
-  return { id, name, photos: entries.map(([pid, title, src], i) => ({ id: `${id}-${pid}`, name: title, src, ...THUMBS[`${id}/${pid}`], cols: grids[i][0], rows: grids[i][1] })) };
+  const photos = entries.map(([pid, title, src], i): PhotoDef => ({ id: `${id}-${pid}`, name: title, src, ...THUMBS[`${id}/${pid}`], cols: grids[i][0], rows: grids[i][1] }));
+  return { id, name, photos: order ? order(photos) : photos };
+};
+
+/**
+ * The Crew's order on screen (Dec 20, Yazan): calm and action photos take turns, Bibo, Bibo in action, Linky, Linky in
+ * action... Each photo keeps the grid it had in the old order (calm 15, then action 15), so photos already started
+ * never change their piece count.
+ */
+const calmThenAction = (photos: PhotoDef[]) => {
+  const half = photos.length / 2;
+  return photos.slice(0, half).flatMap((calm, i) => [calm, photos[half + i]]);
 };
 
 /**
@@ -49,7 +60,8 @@ const album = (id: string, name: Name, grids: [number, number][], entries: Entry
  * in size photo by photo, 60 pieces at most.
  */
 export const ALBUMS: AlbumDef[] = [
-  // Characters screen order; all 15 calm photos first, then all 15 action photos (Yazan 2026-12-03). 8 -> 60 pieces.
+  // Characters screen order; sizes as when all 15 calm photos came first, then all 15 action photos (Yazan
+  // 2026-12-03), 8 -> 60 pieces; shown calm and action in turn (calmThenAction).
   album(
     'crew',
     { en: 'The Crew', ar: 'الطاقم' },
@@ -86,6 +98,7 @@ export const ALBUMS: AlbumDef[] = [
       ['sovereign-action', charName('sovereign'), require('../../../assets/albums/crew/sovereign-action.webp')],
       ['halo-action', charName('halo'), require('../../../assets/albums/crew/halo-action.webp')],
     ],
+    calmThenAction,
   ),
   // Games page order. 24 -> 60 pieces.
   album(

@@ -31,43 +31,36 @@ export type Level = {
   colors: string[];
   /** character face for each sector */
   faces: CharId[];
-  /** Free play's new things (Yazan 2026-12-13): boulder cells (r*n+c, no face can go there, from level 25) */
-  boulders?: number[];
-  /** fog cells: their colour hides until a face is placed next to them (from level 50) */
-  fog?: number[];
+  /** Free play's timed bombs (Dec 20, from level 25): see bombsFor */
+  bombs?: Bomb[];
 };
-export const BOULDERS_FROM = 25;
-export const FOG_FROM = 50;
+/**
+ * A timed bomb (Yazan 2026-12-20, in place of the boulders and the fog): it sits on a normal tile of one sector, never
+ * on the sector's camp (answer) tile, and counts down in seconds of play. Placing that sector's camp defuses it; if the
+ * time runs out first it goes off and takes a heart. `cell` = r*n+c, `sector` = the sector it belongs to.
+ */
+export type Bomb = { cell: number; sector: number; secs: number };
+export const BOMBS_FROM = 25;
 
 /**
- * Boulders and fog for a board (never on a solution tile, so the one solution stays the same). Boulders: about 40% of n,
- * spread out (no two side by side), never the last open tiles of a sector besides its answer. Fog: about half of n.
+ * Bombs for a Free play board: 1 from level 25, 1 or 2 from 50, 1 to 3 from 100, each in its own sector (one with
+ * at least one tile besides its camp). Time: about 7 s per board row plus 8 s for the first; each next bomb gets
+ * 4 s per row more, so they go off one after another, not all at once.
  */
-export function newThingsFor(lv: Level, seed: number, boulders: boolean, fog: boolean) {
-  const { n, reg, sol } = lv;
+export function bombsFor(lv: Level, seed: number): Bomb[] {
+  const { n, reg, sol, number } = lv;
   const r = rng(seed * 31 + 5);
+  const want = number < 50 ? 1 : number < 100 ? 1 + (r() < 0.5 ? 1 : 0) : 1 + Math.floor(r() * 3);
   const isSol = (i: number) => sol[Math.floor(i / n)] === i % n;
-  const cells = shuffle(Array.from({ length: n * n }, (_, i) => i).filter((i) => !isSol(i)), r);
-  const size = new Array(n).fill(0);
-  for (let i = 0; i < n * n; i++) size[reg[Math.floor(i / n)][i % n]]++;
-  const b: number[] = [];
-  if (boulders) {
-    const want = Math.max(2, Math.round(n * 0.4));
-    for (const i of cells) {
-      if (b.length >= want) break;
-      const rr = Math.floor(i / n), cc = i % n, g = reg[rr][cc];
-      if (size[g] <= 2) continue;
-      if (b.some((j) => Math.abs(Math.floor(j / n) - rr) + Math.abs((j % n) - cc) <= 1)) continue;
-      b.push(i);
-      size[g]--;
-    }
+  const out: Bomb[] = [];
+  for (const g of shuffle(Array.from({ length: n }, (_, i) => i), r)) {
+    if (out.length >= want) break;
+    const cells = Array.from({ length: n * n }, (_, i) => i).filter((i) => reg[Math.floor(i / n)][i % n] === g && !isSol(i));
+    if (!cells.length) continue;
+    const i = out.length;
+    out.push({ cell: cells[Math.floor(r() * cells.length)], sector: g, secs: Math.round(n * 7 + 8 + i * n * 4) });
   }
-  const f: number[] = [];
-  if (fog) {
-    const want = Math.max(2, Math.round(n * 0.5));
-    for (const i of cells) { if (f.length >= want) break; if (!b.includes(i)) f.push(i); }
-  }
-  return { boulders: b, fog: f };
+  return out;
 }
 
 function rng(seed: number) {
@@ -111,8 +104,8 @@ export function getLevel(index: number): Level {
   const lv = parseLevel(RAW[i], index + 1, index * 7919 + 17, round % 8);
   // Free play only: rival boards keep the plain rules (the rival times were measured on them)
   const number = index + 1;
-  if (number < BOULDERS_FROM) return lv;
-  return { ...lv, ...newThingsFor(lv, index, true, number >= FOG_FROM) };
+  if (number < BOMBS_FROM) return lv;
+  return { ...lv, bombs: bombsFor(lv, index) };
 }
 /** board i as a turned + recoloured copy (round 1..7), for rival games */
 const copyOf = (i: number, round: number) => parseLevel(RAW[i], i + LEVEL_COUNT * round + 1, (i + LEVEL_COUNT * round) * 7919 + 17, round % 8);

@@ -44,8 +44,9 @@ export const MAX_VX = 480;
 /** relative drag: finger distance x this = character distance; the fastest a swipe can run you; how tightly you follow */
 /** the feet stay on the plank this long on each bounce, so every landing visibly touches the wood */
 export const LAND_HOLD = 0.05;
-export const DRAG_GAIN = 1.3;
-export const DRAG_MAX = 560;
+// Dec 20 (Yazan: slide a bit more): 1.3 -> 1.5, top drag speed raised to match (560 -> 645) so fast swipes aren't cut
+export const DRAG_GAIN = 1.5;
+export const DRAG_MAX = 645;
 export const DRAG_FOLLOW = 22;
 /** a wall keeps this share of your speed (Icy-style wall bounce) */
 export const WALL_KEEP = 0.94;
@@ -108,6 +109,8 @@ export function platW(D: number) {
 export const KINDS = {
   /** breaks when you land: you fall through (a decoy, never the only way up) */
   break: { p: (D: number) => { 'worklet'; return lerp(0.1, 0.26, D); } },
+  /** Free play since Dec 20 (Yazan: fewer breaking bars, same difficulty; see Opens.soft) */
+  breakSoft: { p: (D: number) => { 'worklet'; return lerp(0.06, 0.16, D); } },
   /** one bounce, then it is gone */
   once: { p: (D: number) => { 'worklet'; return lerp(0.06, 0.18, D); } },
   /** slides side to side */
@@ -120,13 +123,18 @@ export const KINDS = {
  * moving 60, empty floors 80, drones 100. Match towers are short (40 to 200 floors) and start at their level's
  * difficulty, so they keep the earlier floors.
  */
-export type Opens = { spring: number; break: number; once: number; move: number; gap: number; drone: number; ring: number; laser: number; wind: number; meteor: number };
+export type Opens = {
+  /** Free play's softer tower (Dec 20): fewer breaking decoys (beside planks 6-16% instead of 10-26%, on empty floors
+   * 35% instead of 60%), and to keep the same difficulty moving planks and empty floors come 5% more often. Matches
+   * keep the old tower, so the rival numbers (formula.ts) stay as simulated. */
+  soft: boolean;
+  spring: number; break: number; once: number; move: number; gap: number; drone: number; ring: number; laser: number; wind: number; meteor: number };
 /**
  * New things (Yazan 2026-12-13, Free play only): boost rings 40, laser gates 120, wind 160, falling meteors 220.
  * Match towers keep the old set, so the rival times (profile.ts, the simulations) stay true.
  */
-export const OPENS_FREE: Opens = { spring: 5, break: 20, once: 40, move: 60, gap: 80, drone: 100, ring: 40, laser: 120, wind: 160, meteor: 220 };
-export const OPENS_MATCH: Opens = { spring: 5, break: 10, once: 15, move: 20, gap: 25, drone: 30, ring: Infinity, laser: Infinity, wind: Infinity, meteor: Infinity };
+export const OPENS_FREE: Opens = { soft: true, spring: 5, break: 20, once: 40, move: 60, gap: 80, drone: 100, ring: 40, laser: 120, wind: 160, meteor: 220 };
+export const OPENS_MATCH: Opens = { soft: false, spring: 5, break: 10, once: 15, move: 20, gap: 25, drone: 30, ring: Infinity, laser: Infinity, wind: Infinity, meteor: Infinity };
 /** a boost ring: you fly through it and it throws you up (about 5 floors); one every few floors once open */
 export const RING_R = 17;
 export const RING_JUMP = 1850;

@@ -16,8 +16,9 @@ import type { StringKey } from '@/i18n/strings';
 import { C } from '@/theme/colors';
 import { GuideGlow, HelperButton, HintRing } from '@/features/game/helpers';
 import { RowGlow, StampPop } from '@/features/game/StampPop';
-import { Board, faceNear, type Mistake } from './Board';
-import type { Level } from './levels';
+import { Board, type Mistake } from './Board';
+import { BombBlast, BombLayer } from './Bombs';
+import type { Bomb, Level } from './levels';
 import { EraseFx } from './EraseFx';
 import { scan, wrongXs, type Cell, type Mark, type ScanKind } from './logic';
 import { useTimers } from '@/features/game/timers';
@@ -80,7 +81,9 @@ export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, 
   const cheers = useCheer('moon');
   const { wallet, spendHelper, addHelper } = useWallet();
   const { n, reg, sol } = level;
-  const [marks, setMarks] = useState<Mark[][]>(() => { const m = blank(n); for (const i of level.boulders ?? []) m[Math.floor(i / n)][i % n] = 3; return m; });
+  const [marks, setMarks] = useState<Mark[][]>(() => blank(n));
+  /** bombs that went off, each showing its blast for a moment */
+  const [blasts, setBlasts] = useState<Bomb[]>([]);
   const [order, setOrder] = useState<number[]>([]);
   const [mistake, setMistake] = useState<Mistake | null>(null);
   const [sheet, setSheet] = useState<HelperSheet>(null);
@@ -159,9 +162,6 @@ export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, 
     if (guide && !(guide.place && guide.place[0] === r && guide.place[1] === c)) { onBlocked?.(); return; }
     if (sol[r] === c) {
       play('place');
-      // fog around it clears (Yazan 2026-12-14 sounds)
-      const fog = level.fog ?? [];
-      if (fog.some((i) => { const fr = Math.floor(i / n), fc = i % n; return Math.abs(fr - r) <= 1 && Math.abs(fc - c) <= 1 && !faceNear(marksRef.current, fr, fc); })) play('fogClear');
       buzz('medium');
       cheers.good();
       placeCorrect(r, c);
@@ -184,6 +184,22 @@ export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, 
       if (left <= 0) onOutOfHearts();
     }, 820);
   };
+
+  /** A timed bomb went off: a blast on its tile and a heart lost, like a wrong camp (no X added). */
+  const onBoom = (b: Bomb) => {
+    play('boom');
+    buzz('error');
+    cheers.bad();
+    mistakes.current += 1;
+    setBlasts((x) => [...x, b]);
+    timers.after(() => setBlasts((x) => x.filter((y) => y !== b)), 560);
+    const left = heartsRef.current - 1;
+    heartsRef.current = left;
+    setHearts(left);
+    onAction?.({ kind: 'wrong', cell: [Math.floor(b.cell / n), b.cell % n] });
+    if (left <= 0) timers.after(onOutOfHearts, 600);
+  };
+  const onDefuse = () => { play('iceMelt'); };
 
   /** Runs a helper; false when it has nothing to do (then it is not used up). */
   const runHelper = (h: HelperId): boolean => {
@@ -293,8 +309,12 @@ export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, 
       {/* board */}
       <View style={{ position: 'absolute', top: y0 + rowH + gapV, left: (W - boardSize) / 2 }}>
         <BoardFx fx={boardFx ?? null} S={boardSize} radius={22 * k} grid={{ n, pad, tile, gap }} colorAt={colorAt}>
-          <Board k={k} size={boardSize} n={n} reg={reg} colors={level.colors} faces={level.faces} marks={marks} fog={level.fog} mistake={mistake} locked={locked || !!sheet || solved || hearts <= 0} onToggle={onToggle} onPlace={onPlace} onPaint={onPaint} />
+          <Board k={k} size={boardSize} n={n} reg={reg} colors={level.colors} faces={level.faces} marks={marks} mistake={mistake} locked={locked || !!sheet || solved || hearts <= 0} onToggle={onToggle} onPlace={onPlace} onPaint={onPaint} />
         </BoardFx>
+        {level.bombs?.length ? (
+          <BombLayer key={level.number} bombs={level.bombs} n={n} pad={pad} tile={tile} gap={gap} running={!locked && !sheet && !solved && hearts > 0} defused={order} onBoom={onBoom} onDefuse={onDefuse} />
+        ) : null}
+        {blasts.map((b) => <BombBlast key={b.cell} x={pad + (b.cell % n) * (tile + gap)} y={pad + Math.floor(b.cell / n) * (tile + gap)} size={tile} />)}
         {guide?.xs ? guide.xs.filter(([r, c]) => marks[r][c] === 0).map(([r, c]) => (
           <GuideGlow key={`t${r}-${c}`} k={k} x={pad + c * (tile + gap)} y={pad + r * (tile + gap)} size={tile} />
         )) : null}

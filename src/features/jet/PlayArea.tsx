@@ -37,7 +37,7 @@ export function soundOf(ev: JetEvent[]) {
   for (const e of ev) {
     // the new sounds (Yazan 2026-12-14) for the things that had a stand-in sound
     if (e.type === 'tap') play('jetPuff');
-    else if (e.type === 'gate') play('jetPass');
+    // passing a gate is silent (Dec 20, Yazan: no whoosh between gates)
     else if (e.type === 'ring') { play('jetBoost'); buzz('light'); }
     else if (e.type === 'theme') play('themeChime');
     else if (e.type === 'close') play('jetClose');

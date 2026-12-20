@@ -97,6 +97,7 @@ export function LeagueScreen({ game, tier }: { game: GameDef<any>; tier: Tier })
         levels={boards}
         talk={todayRival.char === helloRival?.char}
         ctx={{ target: tf.target, tierIdx: tierIndex(tier), stars: tf.stars, newMode: !modes.firsts.league && L.day === 0 }}
+        replayWithAd
         onQuit={() => setView('hub')}
         onDone={(r) => {
           track({ t: 'match', game: game.id, mode: 'league', tier, win: r.youWin, hits: r.hits, clean: r.clean, sweep: r.youWin && roundWins(r.rounds).rival === 0 });

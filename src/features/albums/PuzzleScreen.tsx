@@ -91,8 +91,9 @@ export function PuzzleScreen({ photo }: { photo: PhotoDef }) {
   const done = save.done.includes(photo.id);
   const full = placed.length >= total;
   const waiting = got.filter((i) => !placed.includes(i));
-  const [sheet, setSheet] = useState<null | 'finish' | 'paid'>(null);
-  const [paid, setPaid] = useState(0);
+  // one pop-up when a photo is done: the photo and Collect (Dec 20, Yazan: the second one with Share / Card holder /
+  // Back is gone; those buttons are on the page itself)
+  const [sheet, setSheet] = useState<null | 'finish'>(null);
 
   // finishing the last piece opens the reward (once; a finished photo you come back to just shows the buttons)
   useEffect(() => {
@@ -197,19 +198,7 @@ export function PuzzleScreen({ photo }: { photo: PhotoDef }) {
           <Animated.View entering={appear(120)} style={{ alignSelf: 'center', padding: 5 * k, backgroundColor: '#FFFFFF', borderRadius: 12 * k, boxShadow: `0px ${4 * k}px ${12 * k}px ${C.shadow}` }}>
             <Image source={photo.src} style={{ width: 132 * k, height: (132 * k) / PHOTO_AR, borderRadius: 8 * k }} contentFit="cover" transition={0} />
           </Animated.View>
-          <BigButton k={k} tone="yellow" label={`${t('collect')}  +${finishSparks(photo)}`} icon={<SparkBolt k={k} />} onPress={() => { const n = claim(photo.id); play('box'); setPaid(n); setSheet('paid'); }} />
-        </Sheet>
-      ) : null}
-      {sheet === 'paid' ? (
-        <Sheet k={k} onClose={() => setSheet(null)}>
-          <SheetTitle k={k}>{t('photoDone')}</SheetTitle>
-          <Animated.View entering={appear()} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 * k }}>
-            <SparkBolt k={k} size={40} />
-            <Text style={{ fontFamily: titleFont, fontSize: 34 * k, lineHeight: 42 * k, color: C.brownDark }}>{`+${paid}`}</Text>
-          </Animated.View>
-          <BigButton k={k} tone="cream" label={t('share')} onPress={() => share(photo)} />
-          <BigButton k={k} label={t('cardHolder')} onPress={toHolder} />
-          <BigButton k={k} tone="cream" label={t('back')} onPress={goBack} />
+          <BigButton k={k} tone="yellow" label={`${t('collect')}  +${finishSparks(photo)}`} icon={<SparkBolt k={k} />} onPress={() => { claim(photo.id); play('box'); setSheet(null); }} />
         </Sheet>
       ) : null}
       {host}

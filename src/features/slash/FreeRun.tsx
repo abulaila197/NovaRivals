@@ -1,4 +1,6 @@
 import { runXp } from '@/features/level/xp';
+import { useTaughtDone } from '@/features/first/taught';
+import { takeIntroLine } from '@/features/first/introLine';
 import { track } from '@/features/quests/bus';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -10,7 +12,7 @@ import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GameHeader, hudMidY, useTopY } from '@/features/game/GameHeader';
 import { useSparks } from '@/features/game/sparks';
-import { BigButton, BoxSheet, Sheet, SheetTitle } from '@/features/game/ui';
+import { AdBadge, AdBreak, BigButton, BoxSheet, HeartIcon, Sheet, SheetTitle } from '@/features/game/ui';
 import { BackToGames } from '@/features/game/ui';
 import { rollBox, useWallet, type BoxPrize } from '@/features/game/wallet';
 import { freePieces, RUN_PIECE_MIN } from '@/features/albums/data';
@@ -54,12 +56,13 @@ const FIRST_CUT_IN_S = 24;
  * heart comet gives one back, no hearts left ends the run; the last 15 s are the final rush). It gets harder as it goes. */
 export function SlashFreePlay() {
   const { taught, setTaught, score: best, level } = useGameProgress('meteor-slash');
+  const taughtDone = useTaughtDone(setTaught);
   if (level === null) return <View style={{ flex: 1, backgroundColor: '#F3E5CC' }} />;
-  if (!taught) return <SlashTutorial onDone={setTaught} />;
+  if (!taught) return <SlashTutorial onDone={taughtDone} />;
   return <FreeRun best={best} />;
 }
 
-type Over = null | { kind: 'end' } | { kind: 'box'; prize: BoxPrize; drops: Drop[] };
+type Over = null | { kind: 'end' } | { kind: 'box'; prize: BoxPrize; drops: Drop[] } | { kind: 'hearts' } | { kind: 'ad' };
 
 function FreeRun({ best }: { best: number }) {
   const { k, W, H } = useFrame();
@@ -122,7 +125,7 @@ function FreeRun({ best }: { best: number }) {
       if (cutDone.current) return;
       cutDone.current = true;
       const ms = effectMs(caster, you);
-      fxd.cast({ side: caster, fromEnd: true }, say(caster, 'taunt', lang), { id: effectOf(caster), ms }, { onFx: () => setTalk(cutInLine('meteor-slash', caster, lang, 0)) });
+      fxd.cast({ side: caster, fromEnd: true }, say(caster, 'taunt', lang), { id: effectOf(caster), ms }, { onFx: () => setTalk(takeIntroLine() ? t('introLine') : cutInLine('meteor-slash', caster, lang, 0)) });
     });
     return () => gc.clear();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -153,14 +156,23 @@ function FreeRun({ best }: { best: number }) {
       else if (e.type === 'blocked') helpers.setShield(false);
       else if (e.type === 'hearts') heartsL.set(e.n);
       else if (e.type === 'timeup' && !overRef.current) { overRef.current = true; setOutOfHearts(false); play('win'); endRun(); }
-      else if (e.type === 'out' && !overRef.current) { overRef.current = true; setOutOfHearts(true); play('roundLose'); endRun(); }
+      // out of hearts: once per run, an ad brings all 3 back (Yazan 2026-12-20); after that the run ends
+      else if (e.type === 'out' && !overRef.current) {
+        overRef.current = true;
+        play('roundLose');
+        if (!continued.current) setOver({ kind: 'hearts' });
+        else { setOutOfHearts(true); endRun(); }
+      }
     }
   };
   // a new run is a new game: it costs Sparks (Yazan 2026-12-03)
   const { pay } = useSparks();
   const overRef = useRef(false);
+  /** the run's one ad continue was used */
+  const continued = useRef(false);
   const again = () => pay(() => {
     overRef.current = false;
+    continued.current = false;
     leftL.set(RUN_S);
     scoreL.set(0);
     heartsL.set(HEARTS);
@@ -215,7 +227,7 @@ function FreeRun({ best }: { best: number }) {
       <GameHeader k={k} title={t('meteorSlash')} onBack={() => { setAskQuit(true); setPaused(true); }} onPause={() => { if (!over) setPaused(true); }} />
 
       {fxd.stage}
-      {talk && caster ? <OpeningChat k={k} W={W} H={H} rival={caster} say={talk} onDone={() => setTalk(null)} /> : null}
+      {talk && caster ? <OpeningChat force={talk === t('introLine')} k={k} W={W} H={H} rival={caster} say={talk} onDone={() => setTalk(null)} /> : null}
 
       {over?.kind === 'end' ? (
         <Sheet k={k}>
@@ -234,7 +246,28 @@ function FreeRun({ best }: { best: number }) {
           <BackToGames k={k} />
         </Sheet>
       ) : null}
-      {over?.kind === 'box' ? <BoxSheet k={k} prize={over.prize} drops={over.drops} onCollect={() => { claimBox(over.prize); setOver({ kind: 'end' }); }} /> : null}
+      {over?.kind === 'hearts' ? (
+        <Sheet k={k}>
+          <SheetTitle k={k}>{t('outOfHearts')}</SheetTitle>
+          <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 * k }}>{[0, 1, 2].map((i) => <HeartIcon key={i} k={k} on={false} size={34} />)}</View>
+          <Text style={{ textAlign: 'center', fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: C.brownSoft }}>{t('msRefillLine')}</Text>
+          <BigButton k={k} tone="yellow" label={t('msRefill')} icon={<AdBadge k={k} />} onPress={() => setOver({ kind: 'ad' })} />
+          <BigButton k={k} tone="cream" label={t('msRunOver')} onPress={() => { setOutOfHearts(true); endRun(); }} />
+          <BackToGames k={k} />
+        </Sheet>
+      ) : null}
+      {over?.kind === 'ad' ? (
+        <AdBreak k={k} onDone={(ok) => {
+          if (!ok) { setOver({ kind: 'hearts' }); return; }
+          continued.current = true;
+          overRef.current = false;
+          engine.exec((e) => { 'worklet'; e.refill(); });
+          heartsL.set(HEARTS);
+          play('heart');
+          setOver(null);
+        }} />
+      ) : null}
+      {over?.kind === 'box' ? <BoxSheet k={k} prize={over.prize} drops={over.drops} more={SLASH_HELPERS} onCollect={() => { claimBox(over.prize); setOver({ kind: 'end' }); }} /> : null}
       {ch && !over ? <ChallengePill k={k} y={topY + 60 * k} text={t('chTargetScore').replace('{name}', ch.name).replace('{score}', ch.p.toLocaleString('en-US'))} /> : null}
       {kit.host}
       {paused ? <PauseSheet k={k} howTo={SlashTutorial} askQuit={askQuit} onContinue={() => { setPaused(false); setAskQuit(false); }} onRestart={() => { setPaused(false); again(); }} onQuit={() => (router.canGoBack() ? router.back() : router.replace('/'))} /> : null}

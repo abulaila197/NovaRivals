@@ -218,22 +218,6 @@ function drawSky(c: SkCanvas, sh: Shapes, v: SkyView, cam: number) {
           col(p, th.dc, a * (soft ? sh.stars[s + 3] * 0.7 : sh.stars[s + 3]));
           c.drawCircle(sh.stars[s], yy, r, p);
         }
-        if (th.deco === 'planets') {
-          const px = W * 0.77, py = oy + span * 0.3;
-          c.save();
-          c.rotate(-17, px, py);
-          const ring = pt(sh, 2);
-          ring.setAntiAlias(true);
-          ring.setStyle(1);
-          ring.setStrokeWidth(5);
-          col(ring, '#FFD27A', a);
-          c.drawOval(xywh(px - 62, py - 14, 124, 28), ring);
-          c.restore();
-          col(p, '#F29BC0', a);
-          c.drawCircle(px, py, 38, p);
-          col(p, '#8AD0FF', a);
-          c.drawCircle(W * 0.23, oy + span * 0.75, 22, p);
-        }
       }
     }
   };

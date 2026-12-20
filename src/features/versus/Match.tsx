@@ -72,7 +72,7 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
   const timers = useTimers([]);
   const { k, W, H } = useFrame();
   const insets = useSafeAreaInsets();
-  const { t, lang, isRTL } = useI18n();
+  const { t, lang, isRTL, heavyFont } = useI18n();
   const topY = useTopY(k);
   const [phase, setPhase] = useState<'chat' | 'intro' | 'play' | 'end' | 'result'>(talk ? 'chat' : 'intro');
   const [round, setRound] = useState(0);
@@ -434,6 +434,7 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
       {sheet === 'lost' ? (
         <Sheet k={k}>
           <SheetTitle k={k}>{`${t('roundLost')} ${round + 1}`}</SheetTitle>
+          <Text style={{ textAlign: 'center', fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: C.brownSoft }}>{t('replayEasier')}</Text>
           <BigButton k={k} tone="yellow" label={t('replayRound')} icon={<AdBadge k={k} />} onPress={() => setSheet('replayAd')} />
           <BigButton k={k} tone="cream" label={t('continue')} onPress={() => { setSheet(null); nextRound(resultsRef.current); }} />
           <BackToGames k={k} onPress={forfeit} />

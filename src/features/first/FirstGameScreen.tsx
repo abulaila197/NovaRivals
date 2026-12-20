@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { appear } from '@/theme/motion';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
@@ -18,8 +18,8 @@ import { useFrame } from '@/theme/scale';
 const BACKDROP = require('../../../assets/images/backdrop.webp');
 
 /**
- * Your first character (Yazan 2026-11-28): after you solve Moon Camp level 1, Bibo jumps in, you name it
- * (finishFirstGame), and you go on playing Moon Camp.
+ * Your first character: right after your first How to play in any game, finished or skipped (Yazan 2026-12-20,
+ * first/taught.ts), Bibo jumps in, you name it (finishFirstGame), and you go back to the same game.
  */
 export function FirstGameScreen() {
   const { k, W, H } = useFrame();
@@ -38,10 +38,14 @@ export function FirstGameScreen() {
     return () => clearTimeout(id);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const raySt = useAnimatedStyle(() => ({ transform: [{ rotate: `${spin.value}deg` }] }));
+  // leaving by the phone's Back still gives Bibo (named later on Characters)
+  const finished = useRef(false);
+  useEffect(() => () => { if (!finished.current) finishFirstGame(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const done = (name?: string) => {
+    finished.current = true;
     finishFirstGame();
     if (name) update('bibo', { name });
-    router.replace('/moon-camp');
+    if (router.canGoBack()) router.back(); else router.replace('/');
   };
   return (
     <View style={s.root}>

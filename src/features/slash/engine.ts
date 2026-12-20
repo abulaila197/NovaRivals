@@ -188,6 +188,13 @@ export class Engine {
   get timeLeft() { return Math.max(0, this.endAt - this.rt); }
   /** turns hearts on (full) */
   useHearts(n = HEARTS) { this.hearts = n; }
+  /** the one ad continue of a Free play run (Yazan 2026-12-20): all hearts back, the run goes on from here */
+  refill() {
+    if (this.hearts === null) return;
+    this.hearts = HEARTS;
+    this.ended = false;
+    this.events.push({ type: 'hearts', n: this.hearts }, { type: 'heart' });
+  }
   /** starts the clock: `secs` from now */
   setClock(secs: number) {
     this.endAt = this.rt + secs;

@@ -33,6 +33,7 @@ import { EASE, IntroFx, T, useProgress, useReduceMotion } from './intro';
 const BACKDROP = require('../../../assets/images/backdrop.webp');
 const LOGO = require('../../../assets/images/logo-shadow.webp');
 const LOGO_PLAIN = require('../../../assets/images/logo.webp');
+const LOGO_GLOW = require('../../../assets/images/logo-glow.webp');
 const STAMPS = {
   characters: require('../../../assets/stamps/bibo-shadow.webp'),
   quests: require('../../../assets/stamps/quests-shadow.webp'),
@@ -84,7 +85,7 @@ export function HomeScreen() {
   }, [bootDone, reduce]);
   const slam = useProgress(run, T.slam, T.slamDur, EASE.slam, skip);
   const shake = useProgress(run, T.shake, 320, Easing.linear, skip);
-  const shine = useProgress(run, T.shine, 620, EASE.inOut, skip);
+  const shine = useProgress(run, T.shine, 1100, Easing.linear, skip);
   const glide = useProgress(run, T.glide, T.glideDur, EASE.inOut, skip);
   const uiTop = useProgress(run, T.ui, 420, EASE.out, skip);
   const uiHero = useProgress(run, T.ui + 80, 560, EASE.out, skip);
@@ -156,16 +157,15 @@ export function HomeScreen() {
       { translateY: interpolate(shake.value, [0, 0.2, 0.4, 0.6, 0.8, 1], [0, 4, -3, 2, -1, 0]) * k },
     ],
   }));
-  // the shine: a window that sweeps across, holding a white copy of the logo that stays in place
-  const bandW = logoW * 0.3;
-  // runs on the UI thread inside the animated styles below, so it must be a worklet (2026-12-04: without it the
-  // phone app closed at start; the web build runs everything on one thread and never showed it)
-  const shineX = (v: number) => {
+  // the golden glow (Yazan 2026-12-20, in place of the sweeping shine band, which split on flipped phones): a soft gold
+  // light (a baked picture, logo-glow.webp) blooms behind the logo and fades, with a faint gold wash over it. It only
+  // fades and grows from the logo's middle, so it lines up on every phone and in both directions.
+  const glowA = (v: number) => {
     'worklet';
-    return -bandW + v * (logoW + bandW);
+    return v > 0 && v < 1 ? Math.sin(v * Math.PI) : 0;
   };
-  const bandSt = useAnimatedStyle(() => ({ opacity: shine.value > 0 && shine.value < 1 ? 1 : 0, transform: [{ translateX: shineX(shine.value) }] }));
-  const bandInnerSt = useAnimatedStyle(() => ({ transform: [{ translateX: -shineX(shine.value) }] }));
+  const glowSt = useAnimatedStyle(() => ({ opacity: 0.85 * glowA(shine.value), transform: [{ scale: 1 + 0.06 * glowA(shine.value) }] }));
+  const washSt = useAnimatedStyle(() => ({ opacity: 0.14 * glowA(shine.value) }));
   const topSt = useAnimatedStyle(() => ({ opacity: uiTop.value }));
   const heroSt = useAnimatedStyle(() => ({ opacity: uiHero.value }));
   const startSideSt = useAnimatedStyle(() => ({ opacity: Math.min(1, uiSide.value) }));
@@ -201,12 +201,15 @@ export function HomeScreen() {
 
         {/* logo */}
         <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: logoTop, left: (colW - logoW) / 2, width: logoW, height: logoH, zIndex: 20 }, logoSt]}>
+          {done ? null : (
+            <Animated.View style={[{ position: 'absolute', top: 0, left: 0, width: logoW, height: logoH }, glowSt]}>
+              <Image source={LOGO_GLOW} style={{ width: logoW, height: logoH }} contentFit="contain" transition={0} />
+            </Animated.View>
+          )}
           <Image source={LOGO} style={{ width: logoW, height: logoH }} contentFit="contain" transition={0} accessibilityLabel="Nova Rivals" />
           {done ? null : (
-            <Animated.View style={[{ position: 'absolute', top: 0, left: 0, width: bandW, height: logoH, overflow: 'hidden' }, bandSt]}>
-              <Animated.View style={[{ width: logoW, height: logoH, padding: 16 * k }, bandInnerSt]}>
-                <Image source={LOGO_PLAIN} style={{ flex: 1, opacity: 0.5 }} tintColor="#FFFBEF" contentFit="contain" transition={0} />
-              </Animated.View>
+            <Animated.View style={[{ position: 'absolute', top: 0, left: 0, width: logoW, height: logoH, padding: logoW * (74 / 837) }, washSt]}>
+              <Image source={LOGO_PLAIN} style={{ flex: 1 }} tintColor="#FFE08A" contentFit="contain" transition={0} />
             </Animated.View>
           )}
         </Animated.View>

@@ -1,4 +1,6 @@
 import { runXp } from '@/features/level/xp';
+import { useTaughtDone } from '@/features/first/taught';
+import { takeIntroLine } from '@/features/first/introLine';
 import { track } from '@/features/quests/bus';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -51,8 +53,9 @@ const FIRST_CUT_IN_S = 18;
  * continue per flight (back in front of the last gate you passed, waiting for your tap); the next crash ends it. The course gets harder the further you fly (tune.ts dAt), with a new theme every 25 gates. */
 export function JetFreePlay() {
   const { taught, setTaught, score: best, level } = useGameProgress('jet-hop');
+  const taughtDone = useTaughtDone(setTaught);
   if (level === null) return <View style={{ flex: 1, backgroundColor: '#F3E5CC' }} />;
-  if (!taught) return <JetTutorial onDone={setTaught} />;
+  if (!taught) return <JetTutorial onDone={taughtDone} />;
   return <FreeRun best={best} />;
 }
 
@@ -109,7 +112,7 @@ function FreeRun({ best }: { best: number }) {
       if (cutDone.current) return;
       cutDone.current = true;
       const ms = effectMs(caster, you);
-      fxd.cast({ side: caster, fromEnd: true }, say(caster, 'taunt', lang), { id: effectOf(caster), ms }, { onFx: () => setTalk(cutInLine('jet-hop', caster, lang, 0)) });
+      fxd.cast({ side: caster, fromEnd: true }, say(caster, 'taunt', lang), { id: effectOf(caster), ms }, { onFx: () => setTalk(takeIntroLine() ? t('introLine') : cutInLine('jet-hop', caster, lang, 0)) });
     });
     return () => gc.clear();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -200,7 +203,7 @@ function FreeRun({ best }: { best: number }) {
       <GameHeader k={k} title={t('jetHop')} onBack={() => { setAskQuit(true); setPaused(true); }} onPause={() => { if (!over) setPaused(true); }} />
 
       {fxd.stage}
-      {talk && caster ? <OpeningChat k={k} W={W} H={H} rival={caster} say={talk} onDone={() => setTalk(null)} /> : null}
+      {talk && caster ? <OpeningChat force={talk === t('introLine')} k={k} W={W} H={H} rival={caster} say={talk} onDone={() => setTalk(null)} /> : null}
 
       {over?.kind === 'fell' ? (
         <Sheet k={k}>
@@ -230,7 +233,7 @@ function FreeRun({ best }: { best: number }) {
           <BackToGames k={k} />
         </Sheet>
       ) : null}
-      {over?.kind === 'box' ? <BoxSheet k={k} prize={over.prize} drops={over.drops} onCollect={() => { claimBox(over.prize); setOver({ kind: 'end' }); }} /> : null}
+      {over?.kind === 'box' ? <BoxSheet k={k} prize={over.prize} drops={over.drops} more={JET_HELPERS} onCollect={() => { claimBox(over.prize); setOver({ kind: 'end' }); }} /> : null}
       {ch && !over ? <ChallengePill k={k} y={topY + 60 * k} text={t('chTargetScore').replace('{name}', ch.name).replace('{score}', ch.p.toLocaleString('en-US'))} /> : null}
       {kit.host}
       {paused ? <PauseSheet k={k} howTo={JetTutorial} askQuit={askQuit} onContinue={() => { setPaused(false); setAskQuit(false); }} onRestart={() => { setPaused(false); again(); }} onQuit={() => (router.canGoBack() ? router.back() : router.replace('/'))} /> : null}

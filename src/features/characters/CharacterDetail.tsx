@@ -220,6 +220,12 @@ export function CharacterDetail({ id }: { id: CharId }) {
             style={({ pressed }) => ({ height: 36 * k, borderRadius: 12 * k, paddingHorizontal: 22 * k, backgroundColor: '#E46F73', alignItems: 'center', justifyContent: 'center', boxShadow: pressed ? `0px ${1 * k}px 0px #B04C53` : `0px ${3 * k}px 0px #B04C53`, transform: [{ translateY: pressed ? 2 * k : 0 }] })}>
             <Text style={{ fontFamily: heavyFont, fontSize: 16 * k, color: '#fff' }}>{t('shop')}</Text>
           </Pressable>
+        ) : c.unlock.kind === 'start' ? (
+          // Bibo, before the first How to play (Yazan 2026-12-20, first/taught.ts): his one mission
+          <View style={{ alignItems: 'center', gap: 6 * k }}>
+            <Text numberOfLines={2} style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: (lang === 'ar' ? 24 : 20) * k, color: C.brownMid, textAlign: 'center' }}>{t('biboMission')}</Text>
+            <ProgressBar k={k} value={0} width={120} />
+          </View>
         ) : (
           <Pressable accessibilityRole="button" onPress={() => setInfo({ kind: 'char', look: '', paid: false })} style={{ alignItems: 'center', gap: 6 * k }}>
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: 20 * k, color: C.brownMid }}>{t('lockedMission')}</Text>

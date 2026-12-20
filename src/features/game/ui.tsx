@@ -11,14 +11,14 @@ import { getPrefs, onPrefs, play, setPrefs, type Prefs } from '@/features/sound'
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
 import { DropsRow } from '@/features/albums/DropsRow';
-import type { Drop } from '@/features/albums/store';
+import { useAlbums, type Drop } from '@/features/albums/store';
 import { privacyChoicesNeeded, showPrivacyChoices, showRewarded } from '@/lib/ads';
 import { useShop } from '@/features/shop/store';
 import { shareInvite } from '@/features/social/invite';
 import { askNotify, notifyAvailable } from '@/lib/notify';
 import { SITE } from '@/features/social/links';
 import { ADMIN_TAPS, adminFlags, checkCode } from '@/features/admin/gate';
-import { ALL_HELPERS, type BoxPrize, type HelperId } from './wallet';
+import { ALL_HELPERS, rollBox, useWallet, type BoxPrize, type HelperId } from './wallet';
 
 export const HELPER_ART: Record<HelperId, number> = {
   reveal: require('../../../assets/helpers/reveal.webp'),
@@ -309,8 +309,21 @@ function RewardOut({ k, i, children }: { k: number; i: number; children: ReactNo
  * Reward box (Yazan 2026-12-02): the closed chest wiggles with a soft glow; a tap squashes it, it hops with the lock
  * shaking, pops open at the top of the hop with a sparkle burst, and the rewards fly out one by one.
  */
-export function BoxSheet({ k, prize, drops = [], onCollect }: { k: number; prize: BoxPrize; drops?: Drop[]; onCollect: () => void }) {
+export function BoxSheet({ k, prize: first, drops: firstDrops = [], onCollect, more }: {
+  k: number; prize: BoxPrize; drops?: Drop[];
+  /** the caller collects the first box (`prize`); a second box opened with an ad is collected here */
+  onCollect: () => void;
+  /** helpers a second box may give: shows "Open another box (ad)" once (Yazan 2026-12-20); left out = no second box */
+  more?: HelperId[];
+}) {
   const { t, heavyFont, isRTL } = useI18n();
+  const { claimBox } = useWallet();
+  const { grant } = useAlbums();
+  // the second box, once its ad was watched; `ad` = its ad is playing
+  const [extra, setExtra] = useState<{ prize: BoxPrize; drops: Drop[] } | null>(null);
+  const [ad, setAd] = useState(false);
+  const prize = extra?.prize ?? first;
+  const drops = extra?.drops ?? firstDrops;
   const [started, setStarted] = useState(false);
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState(false);
@@ -344,6 +357,21 @@ export function BoxSheet({ k, prize, drops = [], onCollect }: { k: number; prize
       burst.value = withTiming(1, { duration: 650, easing: Easing.out(Easing.cubic) });
     }, 320);
     setTimeout(() => setShown(true), 460);
+  };
+  // the first box is the caller's to collect; a second one is added here first
+  const collect = () => { if (extra) claimBox(extra.prize); onCollect(); };
+  // a second box: back to a closed, wiggling chest with a new prize (the first box's rewards are kept for Collect)
+  const another = () => {
+    if (!more) return;
+    const p = rollBox(more);
+    setExtra({ prize: p, drops: grant(p.pieces) });
+    setStarted(false);
+    setOpen(false);
+    setShown(false);
+    glow.value = 0;
+    burst.value = 0;
+    wig.value = withRepeat(withSequence(withTiming(-5, { duration: 90 }), withTiming(5, { duration: 90 }), withTiming(-3, { duration: 80 }), withTiming(0, { duration: 80 }), withDelay(900, withTiming(0, { duration: 1 }))), -1);
+    pulse.value = withRepeat(withTiming(1, { duration: 900, easing: Easing.inOut(Easing.quad) }), -1, true);
   };
   const items: { key: string; art?: number; n: number }[] = [
     ...ALL_HELPERS.filter((h) => (prize.helpers[h] ?? 0) > 0).map((h) => ({ key: h, art: HELPER_ART[h], n: prize.helpers[h] })),
@@ -380,7 +408,9 @@ export function BoxSheet({ k, prize, drops = [], onCollect }: { k: number; prize
         </View>
       ) : null}
       {shown && drops.length ? <Animated.View entering={appear(items.length * 120 + 150)}><DropsRow k={k} drops={drops} /></Animated.View> : null}
-      {shown ? <Animated.View entering={appear(items.length * 120 + 250)}><BigButton k={k} label={t('collect')} onPress={onCollect} /></Animated.View> : <BigButton k={k} tone="yellow" label={t('open')} onPress={doOpen} />}
+      {shown ? <Animated.View entering={appear(items.length * 120 + 250)}><BigButton k={k} label={t('collect')} onPress={collect} /></Animated.View> : <BigButton k={k} tone="yellow" label={t('open')} onPress={doOpen} />}
+      {shown && more && !extra ? <Animated.View entering={appear(items.length * 120 + 330)}><BigButton k={k} tone="yellow" label={t('openAnother')} icon={<AdBadge k={k} />} onPress={() => setAd(true)} /></Animated.View> : null}
+      {ad ? <AdBreak k={k} onDone={(ok) => { setAd(false); if (ok) another(); }} /> : null}
     </Sheet>
   );
 }

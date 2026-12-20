@@ -103,7 +103,7 @@ export class Tower {
       this.mid.set(i, x0 + w / 2);
     } else {
       const prevGap = this.gap.get(i - 1) ?? false;
-      const isGap = !prevGap && (i + 1) % 10 !== 0 && i >= this.opens.gap && i !== this.goal - 1 && r() < gapP(D);
+      const isGap = !prevGap && (i + 1) % 10 !== 0 && i >= this.opens.gap && i !== this.goal - 1 && r() < gapP(D) * (this.opens.soft ? 1.05 : 1);
       this.gap.set(i, isGap);
       const prevMid = this.mid.get(i - 1) ?? this.mid.get(i - 2) ?? (INNER_L + INNER_R) / 2;
       const w = clamp(platW(D) * (0.85 + r() * 0.3), 56, 170);
@@ -122,11 +122,11 @@ export class Tower {
       }
       if (isGap) {
         // no platform to stand on: sometimes a decoy that breaks
-        if (i >= this.opens.break && r() < 0.6) out.push(mk(x0, w, 'break'));
+        if (i >= this.opens.break && r() < (this.opens.soft ? 0.35 : 0.6)) out.push(mk(x0, w, 'break'));
       } else {
         let kind: PlatKind = 'plain';
         const roll = r();
-        const pm = i >= this.opens.move ? KINDS.move.p(D) : 0;
+        const pm = i >= this.opens.move ? KINDS.move.p(D) * (this.opens.soft ? 1.05 : 1) : 0;
         const po = i >= this.opens.once ? KINDS.once.p(D) : 0;
         const ps = i >= this.opens.spring ? KINDS.spring.p() : 0;
         if (roll < pm) kind = 'move';
@@ -143,7 +143,7 @@ export class Tower {
         out.push(mk(px, w, kind, amp, spd));
         this.mid.set(i, px + w / 2);
         // a breaking decoy beside it
-        if (i >= this.opens.break && r() < KINDS.break.p(D)) {
+        if (i >= this.opens.break && r() < (this.opens.soft ? KINDS.breakSoft.p(D) : KINDS.break.p(D))) {
           const bw = clamp(platW(D) * 0.9, 56, 140);
           const left = px - INNER_L - 10;
           const right = INNER_R - (px + w) - 10;

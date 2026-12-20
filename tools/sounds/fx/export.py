@@ -39,14 +39,14 @@ put('gateSlide',lv(slide(),0.075))
 put('skyCrack',lv(find('Breaking platform'))); put('skyPop',lv(find('One-bounce'))); put('skyBoing',lv(boing()))
 put('skyRing',lv(find('Boost ring'))); put('themeChime',lv(find('New theme'))); put('milestone',lv(find('Milestone')))
 # ---- Jet Hop ----
-put('jetPuff',lv(puff())); put('jetPass',lv(passw())); put('jetBoost',lv(find('Boost pickup'))); put('jetCheck',lv(find('Checkpoint'))); put('jetClose',lv(find('Close call')))
+put('jetPuff',lv(puff())); put('jetBoost',lv(find('Boost pickup'))); put('jetCheck',lv(find('Checkpoint'))); put('jetClose',lv(find('Close call')))
 # ---- Crystal Rush: one pop per cascade step ----
 for i,m in enumerate([72,74,76,79,81,84]): put(f'crPop{i}',lv(pop(m)))
 put('crLine',lv(find('Line blast'))); put('crBomb',lv(find('Bomb crystal')))
 # ---- Meteor Slash ----
 put('msIce',lv(find('Ice rock'))); put('msIron',lv(find('Iron rock'))); put('msGold',lv(find('Gold rock'))); put('msFire',lv(find('Fire rock'))); put('msCombo',lv(find('Several rocks')))
 # ---- board games ----
-put('lineDone',lv(find('Line / row'))); put('fogClear',lv(find('Fog clears'))); put('iceMelt',lv(find('Ice melts'))); put('fuelReveal',lv(find('Hidden fuel'))); put('woodKnock',lv(find('Wall / bridge')))
+put('lineDone',lv(find('Line / row'))); put('iceMelt',lv(find('Ice melts'))); put('fuelReveal',lv(find('Hidden fuel'))); put('woodKnock',lv(find('Wall / bridge')))
 # ---- all games ----
 put('levelDone',lv(find('Level complete'))); put('newBest',lv(find('New best')))
 for i,s in enumerate([0,2,4,5,7,9]): put(f'streak{i}',lv(chime(72+s,0.5,7)*0.6))

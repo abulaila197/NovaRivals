@@ -268,6 +268,10 @@ export function chainMission(id: CharId, stepIdx: number, used: Kind[], lastGame
   const seed = hash(`chain:${id}:${stepIdx}:${reroll}`);
   // every chain's 3rd step is "reach player level N" (later characters ask for a higher level); a swap gives a normal task
   if (stepIdx === 2 && reroll === 0) return { kind: 'level', n: 4 + CHAIN.indexOf(id) * 3, band, have: 0, seed };
+  // friends early (Yazan 2026-12-20): the first two chains' 2nd step is "share a challenge" (Linky) and "invite a
+  // friend" (Bloop), so new players meet both on their first day; a swap gives a normal task
+  if (stepIdx === 1 && reroll === 0 && id === CHAIN[0]) return { kind: 'chSend', n: 1, band, have: 0, seed };
+  if (stepIdx === 1 && reroll === 0 && id === CHAIN[1]) return { kind: 'invite', n: 1, band, have: 0, seed };
   // no task kind twice in one chain; if the band has nothing new left, only never the same as the step before
   const fresh = BANDS[band].some((x) => !used.includes(x.kind));
   return makeMission({ band, seed, avoid: fresh ? used : used.slice(-1), avoidGame: lastGame, grow });

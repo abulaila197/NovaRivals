@@ -1,4 +1,6 @@
 import { track } from '@/features/quests/bus';
+import { useTaughtDone } from '@/features/first/taught';
+import { takeIntroLine } from '@/features/first/introLine';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -8,7 +10,6 @@ import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { CharId } from '@/features/characters/data';
 import { FACES } from '@/features/characters/faces';
-import { usePlayer } from '@/features/characters/store';
 import { GameHeader, HEARTS, useTopY } from '@/features/game/GameHeader';
 import { AdBadge, AdBreak, BigButton, BoxSheet, HeartIcon, Sheet, SheetTitle } from '@/features/game/ui';
 import { BackToGames } from '@/features/game/ui';
@@ -57,10 +58,11 @@ type Overlay = null | { kind: 'rankDrop' } | { kind: 'hearts' } | { kind: 'ad' }
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function FreePlayGame({ game }: { game: GameDef<any> }) {
   const { level, advance, rank, setRank, addScore, taught, setTaught } = useGameProgress(game.id);
+  const taughtDone = useTaughtDone(setTaught);
   if (level === null) return <View style={{ flex: 1, backgroundColor: '#F3E5CC' }} />;
   // How to play shows the first time the game is opened, before level 1 (Yazan 2026-11-28)
   const Tutorial = game.Tutorial;
-  if (!taught) return <Tutorial onDone={setTaught} />;
+  if (!taught) return <Tutorial onDone={taughtDone} />;
   return <FreeGame key={game.id} game={game} level={level} advance={advance} rank={rank} setRank={setRank} addScore={addScore} />;
 }
 
@@ -96,14 +98,12 @@ function FreeGame({ game, level: savedLevel, advance, rank, setRank, addScore }:
   // after the first game a rival only drops in now and then: about 1 level in 100 (Yazan 2026-11-28). Free play has
   // no race: halfway through, the rival cuts in, plays its effect, says one line and leaves, like level 1.
   const ambush = useMemo<Rival | null>(() => (level > 0 && dropIn(level) ? makeRivals(1, { not: [you.char], usedNames: [you.name.en, you.name.ar] })[0] : null), [level]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Level 1 before the player has a character (Yazan 2026-11-28, Moon Camp = the app's first game): halfway through,
-  // the game's first character jumps in with its effect, then tells the player to finish 5 levels to open League,
-  // Tournament and Co-op. Solving it gives Bibo. In any other game, level 1 has the game's own first character cut in
-  // the same way, with a line from its own list.
-  const { player } = usePlayer();
-  const intro = game.id === 'moon-camp' && level === 0 && !player.firstGame;
-  const firstMeet = level === 0 && !intro;
-  const introRival = useMemo<Rival | null>(() => (intro || firstMeet ? makeRivals(1, { first: intro || you.char !== game.firstChar ? game.firstChar : undefined, not: intro ? ['bibo'] : [you.char], usedNames: [you.name.en, you.name.ar] })[0] : null), [intro, firstMeet]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Level 1 of every game: halfway through, the game's own first character cuts in with its effect, then says a line.
+  // The very first level 1 the player plays, in any game, it tells them to finish 5 levels to open League, Tournament
+  // and Co-op (first/introLine.ts, Yazan 2026-12-20); after that each game's level 1 says its own line. Bibo no longer
+  // comes from here (first/taught.ts: the first How to play gives him).
+  const firstMeet = level === 0;
+  const introRival = useMemo<Rival | null>(() => (firstMeet ? makeRivals(1, { first: you.char !== game.firstChar ? game.firstChar : undefined, not: [you.char], usedNames: [you.name.en, you.name.ar] })[0] : null), [firstMeet]); // eslint-disable-line react-hooks/exhaustive-deps
   const placed = useRef(0);
   const introFired = useRef(false);
   const [introTalk, setIntroTalk] = useState(false);
@@ -120,7 +120,7 @@ function FreeGame({ game, level: savedLevel, advance, rank, setRank, addScore }:
   const cutIn = () => {
     if (!caster) return;
     const ms = effectMs(caster, you);
-    setTalkLine(intro ? t('introLine') : cutInLine(game.id, caster, lang, level));
+    setTalkLine(level === 0 && !ambush && takeIntroLine() ? t('introLine') : cutInLine(game.id, caster, lang, level));
     // the cut-in, then the effect, on the UI thread; a pause holds them where they are (director.tsx)
     fxd.cast({ side: caster, fromEnd: true }, say(caster, 'taunt', lang), { id: effectOf(caster), ms }, { onFx: () => { if (!solvedRef.current) setIntroTalk(true); } });
   };
@@ -194,8 +194,6 @@ function FreeGame({ game, level: savedLevel, advance, rank, setRank, addScore }:
           solvedRef.current = true; fxd.clear(); setIntroTalk(false);
           // the win is saved at once, so leaving from the win sheet keeps it
           advance();
-          // level 1 of the first open: Bibo joins you (name it), then Moon Camp goes on at level 2
-          if (intro) { timers.after(() => { router.replace('/first'); }, 900); return; }
           track({ t: 'free', game: game.id, xp: mistakes === 0 ? 15 : 10 }); setDrops(grant(freePieces()));
           // a chest level opens its chest first (it must be collected), then the win sheet; leaving from the win sheet
           // can no longer lose the chest
@@ -212,7 +210,7 @@ function FreeGame({ game, level: savedLevel, advance, rank, setRank, addScore }:
         onOutOfHearts={() => setOverlay({ kind: 'hearts' })}
       /></GameGuard>
       {fxd.stage}
-      {introTalk && caster ? <OpeningChat force={intro} k={k} W={W} H={H} rival={caster} say={talkLine} onDone={() => setIntroTalk(false)} /> : null}
+      {introTalk && caster ? <OpeningChat force={talkLine === t('introLine')} k={k} W={W} H={H} rival={caster} say={talkLine} onDone={() => setIntroTalk(false)} /> : null}
       {overlay?.kind === 'hearts' ? (
         <Sheet k={k}>
           <SheetTitle k={k}>{t('outOfHearts')}</SheetTitle>
@@ -256,7 +254,7 @@ function FreeGame({ game, level: savedLevel, advance, rank, setRank, addScore }:
       ) : null}
       {paused ? <PauseSheet k={k} howTo={game.Tutorial} askQuit={askQuit} onContinue={() => { setPaused(false); setAskQuit(false); }} onRestart={restartFromPause} onQuit={() => (router.canGoBack() ? router.back() : router.replace('/'))} /> : null}
       {kit.host}
-      {overlay?.kind === 'box' ? <BoxSheet k={k} prize={overlay.prize} drops={overlay.drops} onCollect={() => { claimBox(overlay.prize); setOverlay({ kind: 'win' }); }} /> : null}
+      {overlay?.kind === 'box' ? <BoxSheet k={k} prize={overlay.prize} drops={overlay.drops} more={game.helpers} onCollect={() => { claimBox(overlay.prize); setOverlay({ kind: 'win' }); }} /> : null}
     </View>
     </FxClockContext.Provider>
   );
