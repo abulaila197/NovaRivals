@@ -1,7 +1,10 @@
 import { LogoRings, LogoSweep } from './LogoSweep';
 import { MODE_ROUTE, openMode } from '@/features/loading/ModeLoading';
 import { Socials } from './Socials';
-import { useKeepMenusReady } from './keepReady';
+import { MenuLayers, openMenu, type MenuName } from '@/features/menu/layers';
+import { CharactersGrid } from '@/features/characters/CharactersGrid';
+import { AlbumsScreen } from '@/features/albums/AlbumsScreen';
+import { AdminScreen } from '@/features/admin/AdminScreen';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -43,8 +46,8 @@ const STAMPS = {
 
 /** Where each side stamp leads. */
 const OPEN: Partial<Record<keyof typeof STAMPS, () => void>> = {
-  characters: () => router.push('/characters'),
-  albums: () => router.push('/albums'),
+  characters: () => openMenu('characters', '/characters'),
+  albums: () => openMenu('albums', '/albums'),
   quests: () => router.push('/quests'),
   shop: () => router.push('/shop'),
 };
@@ -54,6 +57,14 @@ const OPEN: Partial<Record<keyof typeof STAMPS, () => void>> = {
 const LOGO_AR = 806 / 837; // logo with its baked shadow (16 dp padding around a 148 dp logo)
 /** The logo is this much bigger in the middle of the screen during the intro than at its home spot. */
 const INTRO_SCALE = 260 / 148;
+
+/** the menu pages Home keeps built (features/menu/layers): fixed render functions, so a page never redraws because
+ *  a layer opened or closed */
+const PAGES: Record<MenuName, () => ReactNode> = {
+  characters: () => <CharactersGrid />,
+  albums: () => <AlbumsScreen />,
+  admin: () => <AdminScreen />,
+};
 
 const MODES: { key: ModeKey; label: StringKey }[] = [
   { key: 'free', label: 'modeFree' },
@@ -69,7 +80,8 @@ const MODES: { key: ModeKey; label: StringKey }[] = [
  * corners and side stamps sit at the edges, logo and hero grow with the height, the mode buttons stay stacked but wider.
  */
 export function HomeScreen() {
-  useKeepMenusReady();
+  // a kept menu page fully over Home: Home is hidden under it, so the phone does not draw both
+  const [covered, setCovered] = useState(false);
   const { k, colW, colX, spareH } = useFrame();
   const { t, isRTL, heavyFont, lang } = useI18n();
   const insets = useSafeAreaInsets();
@@ -180,6 +192,7 @@ export function HomeScreen() {
 
   return (
     <View style={s.root}>
+      <View style={[StyleSheet.absoluteFill, covered ? { opacity: 0 } : null]} pointerEvents={covered ? 'none' : 'box-none'}>
       <Animated.View style={[{ position: 'absolute', top: -8 * k, bottom: -8 * k, left: -8 * k, right: -8 * k }, shakeSt]}>
         <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
       </Animated.View>
@@ -244,6 +257,8 @@ export function HomeScreen() {
       {run && !done ? <IntroFx k={k} cx={colX + colW / 2} cy={crossY} run={run} /> : null}
       {settings ? <SettingsSheet k={k} onClose={() => setSettings(false)} /> : null}
       {levelOpen ? <LevelSheet k={k} onClose={() => setLevelOpen(false)} /> : null}
+      </View>
+      <MenuLayers pages={PAGES} onCover={setCovered} />
     </View>
   );
 }

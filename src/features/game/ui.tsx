@@ -1,3 +1,4 @@
+import { openMenu } from '@/features/menu/layers';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -221,7 +222,7 @@ export function SettingsSheet({ k, onClose }: { k: number; onClose: () => void }
   const [admin, setAdmin] = useState(!!adminFlags().open);
   const tapTitle = () => { const n = taps + 1; setTaps(n); if (n >= ADMIN_TAPS && !admin) setCode(''); };
   const tryCode = async () => {
-    if (code && (await checkCode(code))) { setAdmin(true); setCode(null); onClose(); router.push('/admin'); } else setCode('');
+    if (code && (await checkCode(code))) { setAdmin(true); setCode(null); onClose(); openMenu('admin', '/admin'); } else setCode('');
   };
   const restore = async () => {
     if (busy) return;
@@ -269,7 +270,7 @@ export function SettingsSheet({ k, onClose }: { k: number; onClose: () => void }
           {link(t('termsLink'), () => { Linking.openURL(`${SITE}/terms/`).catch(() => {}); })}
           {link(t('privacyLink'), () => { Linking.openURL(`${SITE}/privacy/`).catch(() => {}); })}
         </View>
-        {admin ? link('Admin', () => { onClose(); router.push('/admin'); }) : null}
+        {admin ? link('Admin', () => { onClose(); openMenu('admin', '/admin'); }) : null}
       </View>
       <BigButton k={k} tone="cream" label={t('close')} onPress={onClose} />
     </Sheet>

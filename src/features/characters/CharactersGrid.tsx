@@ -3,7 +3,6 @@ import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path, Rect } from 'react-native-svg';
 
 import { Stars } from '@/components/Stars';
 import { TopBar } from '@/components/TopBar';
@@ -14,14 +13,13 @@ import { CHARACTERS, type CharDef } from './data';
 import { usePlayer } from './store';
 
 const BACKDROP = require('../../../assets/images/backdrop.webp');
+// the lock glyph as a ready-made picture (Dec 20: one vector view per locked tile was costly to build)
+const LOCK = require('../../../assets/images/ui/lock.png');
 
 export function LockBadge({ k, size = 24 }: { k: number; size?: number }) {
   return (
     <View style={{ width: size * k, height: size * k, borderRadius: (size / 2) * k, backgroundColor: C.cream, alignItems: 'center', justifyContent: 'center', boxShadow: `0px ${1 * k}px 0px rgba(90,52,32,0.175)` }}>
-      <Svg width={13 * k} height={15 * k} viewBox="0 0 14 16">
-        <Rect x={1.5} y={7} width={11} height={8} rx={2} fill={C.brownMid} />
-        <Path d="M4 7V5a3 3 0 0 1 6 0v2" stroke={C.brownMid} strokeWidth={2} fill="none" />
-      </Svg>
+      <Image source={LOCK} style={{ width: 13 * k, height: 15 * k }} contentFit="contain" transition={0} />
     </View>
   );
 }

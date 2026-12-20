@@ -7,6 +7,7 @@ import { TextInput } from '@/components/AppText';
 import { adminFlags, onAdminFlags } from './gate';
 import { gcNow, prof, slowList } from '@/features/engine/draw';
 import { popSlow } from '@/features/engine/PopLayer';
+import { pageOpens } from '@/features/menu/layers';
 import { commitCount } from '@/lib/commits';
 import { debugNote } from './debug';
 
@@ -55,6 +56,7 @@ function Meter() {
       `slow app-thread moments (>50 ms): ${jsLong.current}`,
       ...jsGaps.current.map((x) => `  app thread ${x}`),
       ...r.slow.filter((x) => x.at >= recAt.current).map((x) => `  slow drawing ${((x.at - recAt.current) / 1000).toFixed(1)}s ${x.game}: ${x.draw} ms, longest part "${x.part}" ${x.ms} ms, memory cleanup ${x.gc ? `${x.gc}x ${x.gcMs} ms` : 'none'}`),
+      ...pageOpens.filter((x) => x.at >= recAt.current).map((x) => `  page opened ${((x.at - recAt.current) / 1000).toFixed(1)}s: ${x.page} ${x.ms} ms${x.built ? ' (kept ready)' : ' (built now)'}`),
       ...popSlow.filter((x) => x.at >= recAt.current).map((x) => `  pop-up words built ${((x.at - recAt.current) / 1000).toFixed(1)}s: ${x.ms} ms "${x.text}"`),
       `drop finder switches on: ${debugNote()}`,
       'JS = app-thread frames (longest gap ms, screen updates); game = rules + drawing per frame in ms (average / worst)',

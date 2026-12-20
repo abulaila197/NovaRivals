@@ -1,7 +1,8 @@
 import { Staged } from '@/components/Staged';
+import { useMenuTab, usePageExit } from '@/features/menu/layers';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { memo, useState } from 'react';
+import { memo, useCallback, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -47,6 +48,7 @@ function Tabs({ k, tab, setTab, w }: { k: number; tab: Tab; setTab: (t: Tab) => 
  * at a size worked out here (no fit-to-width measuring, which lays each text out twice).
  */
 const PhotoTile = memo(function PhotoTile({ k, photo, w, state, placed, waiting }: { k: number; photo: PhotoDef; w: number; state: 'done' | 'open' | 'locked'; placed: number[]; waiting: number }) {
+  const layer = usePageExit() !== null;
   const { t, heavyFont, lang } = useI18n();
   const h = w / PHOTO_AR;
   const total = pieceCount(photo);
@@ -58,7 +60,7 @@ const PhotoTile = memo(function PhotoTile({ k, photo, w, state, placed, waiting 
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={name}
-      onPress={() => (state === 'locked' ? play('wrong') : router.push({ pathname: '/albums/[photo]', params: { photo: photo.id } }))}
+      onPress={() => (state === 'locked' ? play('wrong') : router.push({ pathname: '/albums/[photo]', params: layer ? { photo: photo.id, l: '1' } : { photo: photo.id } }))}
       style={({ pressed }) => ({ width: w, alignItems: 'center', gap: 4 * k, transform: [{ scale: pressed ? 0.96 : 1 }] })}
     >
       <View style={{ width: w, height: h, borderRadius: 12 * k, padding: 3 * k, backgroundColor: C.cream, borderWidth: 1.5 * k, borderColor: '#E0C9A6' }}>
@@ -104,6 +106,9 @@ export function AlbumsScreen() {
   const { t, titleFont, heavyFont, lang, isRTL } = useI18n();
   const params = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState<Tab>(params.tab === 'holder' ? 'holder' : 'albums');
+  // kept-alive (Home layer): the photo screen's "card holder" button switches this page's tab
+  const inLayer = usePageExit() !== null;
+  useMenuTab('albums', useCallback((t: string) => setTab(t === 'holder' ? 'holder' : 'albums'), []), inLayer);
   const { save, current } = useAlbums();
   const ar = lang === 'ar';
   const top = Math.max(34 * k, insets.top + 6 * k) + 56 * k;

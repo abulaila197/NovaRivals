@@ -7,6 +7,7 @@ import { play } from '@/features/sound';
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
 import { SparksPill } from './SparksPill';
+import { usePageExit } from '@/features/menu/layers';
 
 /**
  * Back button, centred title, Sparks pill. Mirrors in Arabic. With `band`, the bar sits on its own solid cream band
@@ -15,6 +16,8 @@ import { SparksPill } from './SparksPill';
 export function TopBar({ k, title, band }: { k: number; title: string; band?: boolean }) {
   const { isRTL, t, titleFont, lang } = useI18n();
   const insets = useSafeAreaInsets();
+  // a kept menu page (features/menu/layers) leaves by fading out instead of leaving the route
+  const exit = usePageExit();
   const top = Math.max(34 * k, insets.top + 6 * k);
   return (
     <>
@@ -28,7 +31,7 @@ export function TopBar({ k, title, band }: { k: number; title: string; band?: bo
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t('back')}
-        onPress={() => { play('page'); if (router.canGoBack()) router.back(); else router.replace('/'); }}
+        onPress={() => { play('page'); if (exit) exit(); else if (router.canGoBack()) router.back(); else router.replace('/'); }}
         style={({ pressed }) => ({
           width: 44 * k, height: 44 * k, borderRadius: 14 * k, backgroundColor: C.cream, alignItems: 'center', justifyContent: 'center',
           boxShadow: `0px ${2 * k}px 0px ${C.shadow}`, transform: [{ scale: pressed ? 0.94 : 1 }],

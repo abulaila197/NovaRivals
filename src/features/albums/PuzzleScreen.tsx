@@ -1,3 +1,4 @@
+import { setMenuTab } from '@/features/menu/layers';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -79,7 +80,7 @@ function TrayPiece({ photo, slot, bs, rest, target, tol, lift, onPlace, onMiss }
  * One photo's jigsaw (Yazan 2026-12-03): the board is blank with the empty spots outlined; the
  * pieces you won wait in the tray under it. Finishing the photo pays its Sparks once and it moves to the card holder.
  */
-export function PuzzleScreen({ photo }: { photo: PhotoDef }) {
+export function PuzzleScreen({ photo, fromLayer }: { photo: PhotoDef; fromLayer?: boolean }) {
   const { k, W, H } = useFrame();
   const insets = useSafeAreaInsets();
   const { t, lang, heavyFont, titleFont, isRTL } = useI18n();
@@ -148,7 +149,8 @@ export function PuzzleScreen({ photo }: { photo: PhotoDef }) {
 
   const onPlace = (i: number) => { place(photo.id, i); play('place'); buzz('light'); };
   const onMiss = () => play('wrong');
-  const toHolder = () => router.replace({ pathname: '/albums', params: { tab: 'holder' } });
+  // opened from the kept Albums page on Home: back to it, on its card holder tab; otherwise the Albums route
+  const toHolder = () => { if (fromLayer && router.canGoBack()) { setMenuTab('albums', 'holder'); router.back(); } else router.replace({ pathname: '/albums', params: { tab: 'holder' } }); };
   // Back (Yazan 2026-12-13): to the page this photo was opened from (a game's win sheet or the album)
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/albums'));
 
