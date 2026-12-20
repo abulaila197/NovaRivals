@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Dimensions, PixelRatio, Platform, Pressable, Share, View } from 'react-native';
+import { AppState, Dimensions, PixelRatio, Platform, Pressable, Share, View } from 'react-native';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Text } from '@/components/AppText';
 import Animated, { useAnimatedProps, useFrameCallback, useSharedValue } from 'react-native-reanimated';
@@ -76,8 +76,12 @@ function Meter() {
     const id = setTimeout(() => setRecLeft((n) => (n > 1 ? n - 1 : n)), 1000);
     return () => clearTimeout(id);
   }, [recLeft]);
+  // Dec 20: Android stops the app while it is in the background, so the first frame back measured the whole time away
+  // (seconds, up to 30 000 ms) as one 'gap'. Coming back now starts the counting fresh.
+  const back = useSharedValue(0);
   useFrameCallback((f) => {
     const s = ui.value;
+    if (back.value) { back.value = back.value === 1 ? 0 : 2; s.t0 = f.timestamp; s.n = 0; s.worst = 0; if (rec.value.on) rec.value.secT0 = f.timestamp; return; }
     const dt = f.timeSincePreviousFrame ?? 16;
     const r = rec.value;
     // the canvas games' own work since the last frame (engine/draw profAdd): a late frame with little game work in it
@@ -118,7 +122,9 @@ function Meter() {
   useEffect(() => {
     let n = 0, t0 = performance.now(), last = t0, gap = 0, c0 = commitCount(), raf = 0;
     let gc = gcNow(), up = commitCount();
+    let away = false;
     const tick = () => {
+      if (away) { last = performance.now(); raf = requestAnimationFrame(tick); return; }
       n += 1;
       const now = performance.now();
       const d = now - last;
@@ -139,7 +145,15 @@ function Meter() {
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    const sub = AppState.addEventListener('change', (st) => {
+      // away: both counters skip frames until the app is fully back (frames can arrive before the 'active' news)
+      if (st !== 'active') { away = true; back.value = 2; return; }
+      away = false;
+      const now = performance.now();
+      last = now; t0 = now; n = 0; gap = 0; c0 = commitCount(); gc = gcNow(); up = c0;
+      back.value = 1;
+    });
+    return () => { cancelAnimationFrame(raf); sub.remove(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const props = useAnimatedProps(() => ({ text: text.value, defaultValue: text.value }) as never);
   return (
