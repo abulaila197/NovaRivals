@@ -56,7 +56,29 @@ const BALOO = require('../../../node_modules/@expo-google-fonts/baloo-bhaijaan-2
 const BIG = 100000;
 /** drop finder: pop-up lines that took long to build (the frame report lists them) */
 export const popSlow: { at: number; ms: number; text: string }[] = [];
+/**
+ * Dec 20 (REC: "Floor 100" took 51 ms to build the first time, 13-21 ms later): the first line in a font pays for
+ * setting up its letters. The words are now (1) warmed once when the fonts load, under the game loading page, with
+ * every digit and letter the lines use in both fonts, and (2) each built line is kept, so a line seen before
+ * ("Floor 200" again, "Perfect!") costs nothing.
+ */
+const kept = new Map<string, SkPicture>();
+const WARM_EN = 'Floor 0123456789 Perfect! Great Combo x+ Nice Boost Shield Saved Wow Best ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz';
+const WARM_AR = 'الدور ٠١٢٣٤٥٦٧٨٩ 0123456789 ممتاز رائع كومبو جميل أفضل ابتثجحخدذرزسشصضطظعغفقكلمنهوي';
+function warmFonts() {
+  const look: PopLook = { size: 40, color: '#FFF3DE', shadow: 'rgba(58,30,16,0.85)', shadowY: 3, blur: 4, maxW: 300 };
+  build(WARM_EN, look, false);
+  build(WARM_AR, look, true);
+}
 function record(text: string, look: PopLook, ar: boolean): SkPicture | null {
+  const key = `${ar ? 'a' : 'e'}|${text}|${look.size}|${look.color}|${look.shadow}|${look.shadowY}|${look.blur}|${look.maxW}`;
+  const got = kept.get(key);
+  if (got) return got;
+  const pic = build(text, look, ar);
+  if (pic) { if (kept.size >= 80) kept.delete(kept.keys().next().value as string); kept.set(key, pic); }
+  return pic;
+}
+function build(text: string, look: PopLook, ar: boolean): SkPicture | null {
   if (!provider) return null;
   const para = Skia.ParagraphBuilder.Make({ textAlign: TextAlign.Center, textDirection: ar ? TextDirection.RTL : TextDirection.LTR }, provider)
     .pushStyle({
@@ -147,6 +169,7 @@ export function PopLayer({ pops, lang, embed }: { pops: Pops; lang: Lang; embed?
     provider = Skia.TypefaceFontProvider.Make();
     provider.registerFont(lilita, 'Lilita');
     provider.registerFont(baloo, 'Baloo');
+    warmFonts();
   }
   pops.lang.current = lang;
   const { meta, pics, width, pic } = pops;
