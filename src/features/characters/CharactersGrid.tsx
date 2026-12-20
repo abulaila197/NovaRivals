@@ -1,5 +1,6 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
+import { memo, useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,8 +10,13 @@ import { TopBar } from '@/components/TopBar';
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
 import { useFrame } from '@/theme/scale';
-import { CHARACTERS, type CharDef } from './data';
+import { usePageExit, SubLayer } from '@/features/menu/layers';
+import { CharacterDetail } from './CharacterDetail';
+import { CHARACTERS, type CharDef, type CharId } from './data';
 import { usePlayer } from './store';
+
+// the grid hiding/showing under it must not redraw the character page
+const Detail = memo(CharacterDetail);
 
 const BACKDROP = require('../../../assets/images/backdrop.webp');
 // the lock glyph as a ready-made picture (Dec 20: one vector view per locked tile was costly to build)
@@ -41,7 +47,7 @@ export function ProgressBar({ k, value, width = 46 }: { k: number; value: number
   );
 }
 
-function Cell({ c, k, w }: { c: CharDef; k: number; w: number }) {
+const Cell = memo(function Cell({ c, k, w, onOpen }: { c: CharDef; k: number; w: number; onOpen?: (id: CharId) => void }) {
   const { t, lang, heavyFont } = useI18n();
   const { player, charState } = usePlayer();
   const owned = player.owned.includes(c.id);
@@ -55,7 +61,7 @@ function Cell({ c, k, w }: { c: CharDef; k: number; w: number }) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      onPress={() => router.push({ pathname: '/characters/[id]', params: { id: c.id } })}
+      onPress={() => (onOpen ? onOpen(c.id) : router.push({ pathname: '/characters/[id]', params: { id: c.id } }))}
       style={({ pressed }) => ({ width: w, alignItems: 'center', gap: 3 * k, transform: [{ scale: pressed ? 0.95 : 1 }] })}
     >
       <View style={{ width: d, height: d }}>
@@ -72,7 +78,7 @@ function Cell({ c, k, w }: { c: CharDef; k: number; w: number }) {
       {paid && c.unlock.kind === 'paid' ? <PriceTag k={k} text={t('shop')} /> : null}
     </Pressable>
   );
-}
+});
 
 /** Characters, step 1 (Yazan picked "grid first, then detail" 2026-11-27): all 13 stamps in a grid. */
 export function CharactersGrid() {
@@ -91,21 +97,41 @@ export function CharactersGrid() {
   const avail = H - top - insets.bottom - 16 * k;
   const g = Math.max(0.6, Math.min(avail / (tiers.length * ROW * k), cellW / (100 * k), 0.86));
   const kc = k * g;
+  // Kept page (Home's Characters layer): ONE character page stays built under the grid and is reused for every
+  // character (Dec 20: opening each one built a whole new page). Built ahead with the Home character.
+  const inLayer = !!usePageExit();
+  const { player } = usePlayer();
+  const [detail, setDetail] = useState<CharId>((player.main ?? 'bibo') as CharId);
+  const [shown, setShown] = useState(false);
+  const [gridHidden, setGridHidden] = useState(false);
+  const openDetail = useCallback((id: CharId) => {
+    setDetail(id);
+    // fade in once the new character's page is on screen (two frames), so the fade never waits on the switch
+    requestAnimationFrame(() => requestAnimationFrame(() => setShown(true)));
+  }, []);
+  const closeDetail = useCallback(() => setShown(false), []);
   return (
     <View style={s.root}>
       <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
+      <View style={[StyleSheet.absoluteFill, { opacity: gridHidden ? 0 : 1 }]}>
       <ScrollView contentContainerStyle={{ paddingTop: top, paddingBottom: insets.bottom + 30 * k, paddingHorizontal: side }}>
         <View style={{ gap: 16 * kc }}>
           {tiers.map((row, i) => (
             <View key={i} style={{ flexDirection: isRTL ? 'row-reverse' : 'row' }}>
               {row.map((c) => (
-                <Cell key={c.id} c={c} k={kc} w={cellW} />
+                <Cell key={c.id} c={c} k={kc} w={cellW} onOpen={inLayer ? openDetail : undefined} />
               ))}
             </View>
           ))}
         </View>
       </ScrollView>
       <TopBar k={k} title={t('characters')} band />
+      </View>
+      {inLayer ? (
+        <SubLayer shown={shown} onClose={closeDetail} onShown={setGridHidden}>
+          <Detail id={detail} />
+        </SubLayer>
+      ) : null}
     </View>
   );
 }

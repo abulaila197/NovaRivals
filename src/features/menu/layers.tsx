@@ -126,3 +126,32 @@ function Layer({ shown, onClose, onShown, children }: { shown: boolean; onClose:
     </Animated.View>
   );
 }
+
+/**
+ * A page inside a kept page (Characters -> one character): stays built and is reused for every item (only its data
+ * changes), shown and hidden with the same fade. Its Back (TopBar, Android back) closes only this inner page.
+ */
+export function SubLayer({ shown, onClose, onShown, children }: { shown: boolean; onClose: () => void; onShown?: (shown: boolean) => void; children: ReactNode }) {
+  const focused = useRef(false);
+  useFocusEffect(useCallback(() => { focused.current = true; return () => { focused.current = false; }; }, []));
+  // added after the outer layer's handler, so Android calls this one first
+  useEffect(() => {
+    if (!shown) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { if (!focused.current) return false; onClose(); return true; });
+    return () => sub.remove();
+  }, [shown, onClose]);
+  const a = useSharedValue(0);
+  const cb = useRef(onShown);
+  cb.current = onShown;
+  useEffect(() => {
+    const done = () => cb.current?.(shown);
+    if (!shown) done(); // the page under it shows again before the fade-out starts
+    a.value = withTiming(shown ? 1 : 0, { duration: FADE_MS }, (fin) => { if (fin && shown) scheduleOnRN(done); });
+  }, [shown]); // eslint-disable-line react-hooks/exhaustive-deps
+  const st = useAnimatedStyle(() => ({ opacity: a.value }));
+  return (
+    <Animated.View pointerEvents={shown ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { zIndex: 10 }, st]} accessibilityElementsHidden={!shown} importantForAccessibility={shown ? 'auto' : 'no-hide-descendants'}>
+      <PageExit.Provider value={onClose}>{children}</PageExit.Provider>
+    </Animated.View>
+  );
+}
