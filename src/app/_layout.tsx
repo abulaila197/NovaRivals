@@ -89,7 +89,8 @@ function AppShell({ loaded }: { loaded: boolean }) {
   const [work, setWork] = useState(false);
   useEffect(() => {
     let on = true;
-    Promise.race([Promise.all([menusReady, loadSounds(), adsReady()]), new Promise((r) => setTimeout(r, SPLASH_MIN_MS + 1000))]).then(() => { if (on) setWork(true); });
+    // a failed piece never holds the splash: it leaves when the rest is done or at the cap
+    Promise.race([Promise.all([menusReady, loadSounds(), adsReady()]).catch(() => {}), new Promise((r) => setTimeout(r, SPLASH_MIN_MS + 1000))]).then(() => { if (on) setWork(true); });
     return () => { on = false; };
   }, []);
   const go = loaded && minDone && startPics && work;
