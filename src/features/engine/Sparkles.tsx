@@ -1,4 +1,6 @@
 import { Canvas, Picture, Skia, type SkPicture } from '@shopify/react-native-skia';
+import { useFrameSlot } from '@/features/engine/liveLoop';
+import { cc, frameBegin, frameEnd } from '@/features/engine/draw';
 import { useCallback, useMemo } from 'react';
 import { StyleSheet } from 'react-native';
 import { makeMutable, measure, useAnimatedRef, useFrameCallback, useSharedValue } from 'react-native-reanimated';
@@ -33,6 +35,7 @@ export function SparkleLayer() {
   const empty = useMemo(() => { const r = Skia.PictureRecorder(); r.beginRecording(Skia.XYWHRect(0, 0, 1, 1)); return r.finishRecordingAsPicture(); }, []);
   const pic = useSharedValue<SkPicture>(empty);
   const idle = useSharedValue(true);
+  const slot = useFrameSlot('sparkles');
   const star = useMemo(() => Skia.Path.MakeFromSVGString('M0 -10 Q0 0 10 0 Q0 0 0 10 Q0 0 -10 0 Q0 0 0 -10Z')!, []);
   const onFrame = useCallback((fi: { timestamp: number }) => {
     'worklet';
@@ -45,8 +48,7 @@ export function SparkleLayer() {
     const now = fi.timestamp;
     const me = measure(ref);
     const ox = me ? me.pageX : 0, oy = me ? me.pageY : 0;
-    const rec = Skia.PictureRecorder();
-    const c = rec.beginRecording(Skia.XYWHRect(0, 0, 4000, 4000));
+    const c = frameBegin(slot);
     const p = Skia.Paint();
     p.setAntiAlias(true);
     const st = Skia.Paint();
@@ -61,7 +63,7 @@ export function SparkleLayer() {
       const u = 1 - (1 - e) * (1 - e) * (1 - e);
       const x = b.x - ox, y = b.y - oy, s = b.size;
       if (b.flash) {
-        p.setColor(Skia.Color('#FFFFFF'));
+        p.setColor(cc('#FFFFFF'));
         p.setAlphaf((1 - u) * 0.7);
         c.drawCircle(x, y, s * 0.55 * (0.6 + 0.6 * u), p);
       }
@@ -70,7 +72,7 @@ export function SparkleLayer() {
         g.setAntiAlias(true);
         g.setStyle(1);
         g.setStrokeWidth(Math.max(2, s * 0.08));
-        g.setColor(Skia.Color('#F5C542'));
+        g.setColor(cc('#F5C542'));
         g.setAlphaf(1 - u);
         g.setMaskFilter(Skia.MaskFilter.MakeBlur(0, s * 0.12, true));
         c.drawCircle(x, y, s * 0.56, g);
@@ -84,17 +86,17 @@ export function SparkleLayer() {
         c.save();
         c.translate(x + Math.cos(a) * d, y + Math.sin(a) * d);
         c.scale(z, z);
-        p.setColor(Skia.Color('#FFFFFF'));
+        p.setColor(cc('#FFFFFF'));
         p.setAlphaf(1 - u);
         c.drawPath(star, p);
         st.setStrokeWidth(1.2);
-        st.setColor(Skia.Color('#F5C542'));
+        st.setColor(cc('#F5C542'));
         st.setAlphaf(0.9 * (1 - u));
         c.drawPath(star, st);
         c.restore();
       }
     }
-    pic.value = rec.finishRecordingAsPicture();
+    pic.value = frameEnd(slot);
     if (!live) bursts.value = [];
   }, [empty]); // eslint-disable-line react-hooks/exhaustive-deps
   useFrameCallback(onFrame);

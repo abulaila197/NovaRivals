@@ -1,4 +1,6 @@
 import { Canvas, Picture, Skia, type SkImage, type SkPicture } from '@shopify/react-native-skia';
+import { useFrameSlot } from '@/features/engine/liveLoop';
+import { frameBegin, frameEnd, rrxy } from '@/features/engine/draw';
 import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { View, type GestureResponderEvent } from 'react-native';
 import { useFrameCallback, useSharedValue } from 'react-native-reanimated';
@@ -82,6 +84,7 @@ export function BoardFx({ fx, S, radius, grid, colorAt, children, unit }: {
     cur.value = { id: fx.id, ms: fx.ms, at: fx.at, prep };
   }, [fx?.at]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const slot = useFrameSlot('fx');
   // one callback for as long as the board's size stays (a new callback every render would re-send it to the UI thread)
   const onFrame = useCallback((fi: { timeSincePreviousFrame: number | null }) => {
     'worklet';
@@ -96,14 +99,13 @@ export function BoardFx({ fx, S, radius, grid, colorAt, children, unit }: {
       scheduleOnRN(finish, cu.at);
       return;
     }
-    const rec = Skia.PictureRecorder();
-    const c = rec.beginRecording(Skia.XYWHRect(0, 0, S, S));
+    const c = frameBegin(slot);
     c.save();
-    c.clipRRect(Skia.RRectXY(Skia.XYWHRect(0, 0, S, S), radius, radius), 1, true);
+    c.clipRRect(rrxy(0, 0, S, S, radius, radius), 1, true);
     drawFx(c, cu.id, t, cu.ms, cu.prep, shapes, noise.value, light.value);
     c.restore();
-    pic.value = rec.finishRecordingAsPicture();
-  }, [S, radius]); // eslint-disable-line react-hooks/exhaustive-deps
+    pic.value = frameEnd(slot);
+  }, [S, radius, slot]); // eslint-disable-line react-hooks/exhaustive-deps
   useFrameCallback(onFrame);
 
   const onTouch = (e: GestureResponderEvent) => { light.value = { x: e.nativeEvent.locationX, y: e.nativeEvent.locationY }; };

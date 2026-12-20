@@ -1,4 +1,6 @@
 import { Canvas, Picture, Skia, TextAlign, TextDirection, useTypeface, type SkPicture, type SkTypefaceFontProvider } from '@shopify/react-native-skia';
+import { useFrameSlot } from '@/features/engine/liveLoop';
+import { frameBegin, frameEnd } from '@/features/engine/draw';
 import { useMemo, useRef } from 'react';
 import { useFrameCallback, useSharedValue, type SharedValue } from 'react-native-reanimated';
 
@@ -136,6 +138,8 @@ export function PopLayer({ pops, lang }: { pops: Pops; lang: Lang }) {
   const none = useMemo(emptyPic, []);
   const pic = useSharedValue<SkPicture>(none);
   const idle = useSharedValue(true);
+  const slot = useFrameSlot('pops');
+  const paint = useMemo(() => Skia.Paint(), []);
   // each frame on the UI thread: while a line is up, the ready pictures are put together with their fade; otherwise
   // nothing is done at all
   const cb = useFrameCallback(() => {
@@ -150,9 +154,8 @@ export function PopLayer({ pops, lang }: { pops: Pops; lang: Lang }) {
     }
     idle.value = false;
     const ps = pics.value;
-    const rec = Skia.PictureRecorder();
-    const c = rec.beginRecording(Skia.XYWHRect(-2000, -2000, 6000, 6000));
-    const p = Skia.Paint();
+    const c = frameBegin(slot);
+    const p = paint;
     for (let i = 0; i < N; i++) {
       const ms = m[i * M + 3];
       const t = now - m[i * M + 2];
@@ -168,7 +171,7 @@ export function PopLayer({ pops, lang }: { pops: Pops; lang: Lang }) {
       c.restore();
       c.restore();
     }
-    pic.value = rec.finishRecordingAsPicture();
+    pic.value = frameEnd(slot);
   }, false);
   pops.run.current = (on) => cb.setActive(on);
   return (

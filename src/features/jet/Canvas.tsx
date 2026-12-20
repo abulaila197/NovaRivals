@@ -1,4 +1,4 @@
-import { useLiveFrames } from '@/features/engine/liveLoop';
+import { useFrameSlot, useLiveFrames } from '@/features/engine/liveLoop';
 import { Skia, type SkCanvas, type SkFont, type SkImage, type SkPaint, type SkPicture, type SkShader } from '@shopify/react-native-skia';
 import { useCallback, useMemo } from 'react';
 import { useSharedValue, type SharedValue } from 'react-native-reanimated';
@@ -9,7 +9,7 @@ import type { Gate } from './course';
 import { CAP_H, CAP_W, NPA, PCOL, TRAIL, type Engine, type JetEvent } from './engine';
 import { jetEngine, mirrorOf, type JetMirror } from './host';
 import { BAND_H, BAR_HALF, BAR_T, BOOST_S, DRONE_R, ease, GATE_W, HERO_H, HERO_X, SPACING, THEME_EVERY, WIND_HALF } from './tune';
-import { makePool, poolPath, rrxy, xywh } from '@/features/engine/draw';
+import { cc, frameBegin, frameEnd, makePool, now, poolPath, profAdd, rrxy, xywh } from '@/features/engine/draw';
 
 /**
  * Jet Hop drawn by the Skia game engine, on the UI thread, in the same frame the rules step (host.ts). Look (Yazan
@@ -82,7 +82,7 @@ function kit(H: number) {
   const rnd = (i: number) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
   const stars: number[] = [];
   for (let i = 0; i < 40; i++) stars.push(rnd(i * 9), rnd(i * 5), rnd(i), 0.4 + 0.6 * rnd(i * 3));
-  const skies: SkShader[] = THEMES.map((th) => Skia.Shader.MakeLinearGradient({ x: 0, y: 0 }, { x: 0, y: H }, [Skia.Color(th.b1), Skia.Color(th.b2)], null, 0));
+  const skies: SkShader[] = THEMES.map((th) => Skia.Shader.MakeLinearGradient({ x: 0, y: 0 }, { x: 0, y: H }, [cc(th.b1), cc(th.b2)], null, 0));
   const hex = Skia.Path.Make();
   for (let i = 0; i < 6; i++) { const a = (i * Math.PI) / 3; if (i === 0) hex.moveTo(Math.cos(a), Math.sin(a)); else hex.lineTo(Math.cos(a), Math.sin(a)); }
   hex.close();
@@ -93,7 +93,7 @@ function kit(H: number) {
     // per-frame paths come from here (engine/draw): no new Skia object each frame
     pool: makePool(0, 7), g3: [0, 0, 0] as number[], cp: [0, 0] as number[],
     bolt: Skia.Path.MakeFromSVGString('M0.15 -1 L-0.55 0.1 L-0.02 0.1 L-0.2 1 L0.6 -0.15 L0.05 -0.15 Z')!,
-    glow: Skia.Shader.MakeRadialGradient({ x: 0, y: 0 }, 1, [Skia.Color('rgba(255,214,90,0.75)'), Skia.Color('rgba(255,214,90,0)')], [0, 1], 0),
+    glow: Skia.Shader.MakeRadialGradient({ x: 0, y: 0 }, 1, [cc('rgba(255,214,90,0.75)'), cc('rgba(255,214,90,0)')], [0, 1], 0),
     dash: Skia.PathEffect.MakeDash([8, 7], 0)!,
     blades: (() => {
       const b = Skia.Path.Make();
@@ -111,7 +111,7 @@ type Kit = ReturnType<typeof kit>;
 
 const col = (p: SkPaint, c: string, a = 1) => {
   'worklet';
-  p.setColor(Skia.Color(c));
+  p.setColor(cc(c));
   p.setAlphaf(a);
 };
 const rr = (x: number, y: number, w: number, h: number, r: number) => {
@@ -150,7 +150,7 @@ function drawSky(c: SkCanvas, K: Kit, v: JetView, e: Engine) {
     col(p, th.deco === 'cloud' ? '#FFE1A6' : '#FFF4D6', a * (th.deco === 'cloud' ? 0.95 : 0.85));
     c.drawCircle(W * 0.78, H * 0.22, 46 * sc + 6, p);
     if (th.deco === 'cloud') {
-      const ca = Skia.Color(th.dc)[3] * a;
+      const ca = cc(th.dc)[3] * a;
       col(p, th.dc, 1);
       p.setAlphaf(ca);
       const span = W + 300;
@@ -471,26 +471,31 @@ export function useJetFrames(o: {
   const { W, H, sc, top, k } = o.view;
   const K = useMemo(() => kit(H), [H]);
   const { host, imgs, clock, running, font, onRN, drive } = o;
+  const slot = useFrameSlot('jet');
   const onFrame = useCallback((fi: { timeSincePreviousFrame: number | null }) => {
     'worklet';
     const e = jetEngine(host);
     if (!imgs || !imgs.hero || !imgs.g0 || !e) return;
     if (drive) drive(e, clock.value);
+    const t0 = now();
     if (running.value) {
       const dt = Math.min(0.05, (fi.timeSincePreviousFrame ?? 16) / 1000);
       clock.value += dt;
       e.step(dt, true);
     }
+    const t1 = now();
     if (e.events.length || clock.value - e.mirAt > 0.066 || e.mirAt < 0) {
       e.mirAt = clock.value;
       scheduleOnRN(onRN, mirrorOf(e), e.drain());
     }
     const v: JetView = { W, H, sc, top, k };
-    const rec = Skia.PictureRecorder();
-    const c = rec.beginRecording(Skia.XYWHRect(0, 0, W, H));
+    const c = frameBegin(slot);
+    e.drawBegin();
     draw(c, K, v, e, imgs, font.value);
-    pic.value = rec.finishRecordingAsPicture();
-  }, [host, W, H, sc, top, k, imgs, K, drive]); // eslint-disable-line react-hooks/exhaustive-deps
+    e.drawEnd();
+    pic.value = frameEnd(slot);
+    profAdd(t1 - t0, now() - t1);
+  }, [host, W, H, sc, top, k, imgs, K, drive, slot]); // eslint-disable-line react-hooks/exhaustive-deps
   useLiveFrames(onFrame);
   return pic;
 }
@@ -520,7 +525,7 @@ export function draw(c: SkCanvas, K: Kit, v: JetView, e: Engine, imgs: JetImgs, 
   if (id === 'underwater') for (const vx of e.vents) {
     const x = X(vx);
     if (x < -60 || x > W + 60) continue;
-    const ga = Skia.Shader.MakeLinearGradient({ x: x - 34 * sc, y: 0 }, { x: x + 34 * sc, y: 0 }, [Skia.Color('rgba(120,210,245,0)'), Skia.Color('rgba(120,210,245,0.28)'), Skia.Color('rgba(120,210,245,0)')], [0, 0.5, 1], 0);
+    const ga = Skia.Shader.MakeLinearGradient({ x: x - 34 * sc, y: 0 }, { x: x + 34 * sc, y: 0 }, [cc('rgba(120,210,245,0)'), cc('rgba(120,210,245,0.28)'), cc('rgba(120,210,245,0)')], [0, 0.5, 1], 0);
     K.fill2.setShader(ga);
     K.fill2.setAlphaf(fk);
     c.drawRect(xywh(x - 34 * sc, top, 68 * sc, BAND_H * sc), K.fill2);
@@ -648,7 +653,7 @@ export function draw(c: SkCanvas, K: Kit, v: JetView, e: Engine, imgs: JetImgs, 
     if (id === 'featherStorm' && slot >= 0) {
       const oy = Y(e.orbY(slot));
       const R = 12 * sc * Math.min(1, fk * 1.5);
-      const og = Skia.Shader.MakeRadialGradient({ x: cx, y: oy }, R * 2.2, [Skia.Color('rgba(255,190,200,0.55)'), Skia.Color('rgba(255,190,200,0)')], null, 0);
+      const og = Skia.Shader.MakeRadialGradient({ x: cx, y: oy }, R * 2.2, [cc('rgba(255,190,200,0.55)'), cc('rgba(255,190,200,0)')], null, 0);
       K.fill2.setShader(og);
       c.drawCircle(cx, oy, R * 2.2, K.fill2);
       K.fill2.setShader(null);
@@ -816,7 +821,7 @@ export function draw(c: SkCanvas, K: Kit, v: JetView, e: Engine, imgs: JetImgs, 
   }
   if (id === 'blackout') {
     // darker than the first look, with a smaller light around the hero; midway after the darkest try (Yazan 2026-12-13)
-    const rg = Skia.Shader.MakeRadialGradient({ x: hx, y: hy }, 131 * sc + 24, [Skia.Color('rgba(8,4,16,0)'), Skia.Color('rgba(8,4,16,0.978)')], [0.235, 1], 0);
+    const rg = Skia.Shader.MakeRadialGradient({ x: hx, y: hy }, 131 * sc + 24, [cc('rgba(8,4,16,0)'), cc('rgba(8,4,16,0.978)')], [0.235, 1], 0);
     K.fill2.setShader(rg);
     K.fill2.setAlphaf(fk);
     c.drawRect(xywh(0, 0, W, H), K.fill2);
@@ -844,7 +849,7 @@ export function draw(c: SkCanvas, K: Kit, v: JetView, e: Engine, imgs: JetImgs, 
     }
     if (dash) {
       const kk = Math.sin((ph / 0.24) * Math.PI);
-      const eg = Skia.Shader.MakeLinearGradient({ x: 0, y: 0 }, { x: W, y: 0 }, [Skia.Color('rgba(224,79,176,0.28)'), Skia.Color('rgba(224,79,176,0)'), Skia.Color('rgba(224,79,176,0)'), Skia.Color('rgba(224,79,176,0.28)')], [0, 0.18, 0.82, 1], 0);
+      const eg = Skia.Shader.MakeLinearGradient({ x: 0, y: 0 }, { x: W, y: 0 }, [cc('rgba(224,79,176,0.28)'), cc('rgba(224,79,176,0)'), cc('rgba(224,79,176,0)'), cc('rgba(224,79,176,0.28)')], [0, 0.18, 0.82, 1], 0);
       K.fill2.setShader(eg);
       K.fill2.setAlphaf(kk);
       c.drawRect(xywh(0, top, W, BAND_H * sc), K.fill2);

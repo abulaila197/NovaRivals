@@ -34,3 +34,111 @@ export const poolPath = (pool: Pool, i: number) => {
   q.reset();
   return q;
 };
+
+/**
+ * One frame's picture (Dec 20 smoothness plan, step 2). Each canvas game used to make a new PictureRecorder every
+ * frame: Skia tells the phone's JS engine that each one weighs about 1 MB, so 60 a second made it stop to clean up
+ * very often (the 30-50 ms worst frames), and the old pictures waited for that cleanup too. Now each drawing spot
+ * keeps ONE recorder on the UI thread for good, records without a lookup tree (a frame's picture is drawn once), and
+ * frees its old pictures itself, keeping the last KEEP alive so the one on screen is never freed early.
+ */
+const KEEP = 3;
+type FrameSlot = { rec: ReturnType<typeof Skia.PictureRecorder>; old: { dispose: () => void }[] };
+const slots = () => {
+  'worklet';
+  const g = globalThis as unknown as { __nrFrames?: Record<string, FrameSlot> };
+  if (!g.__nrFrames) g.__nrFrames = {};
+  return g.__nrFrames;
+};
+/** a drawing spot's name, unique per mounted canvas */
+let slotIds = 0;
+export const frameSlot = (name: string) => `${name}#${++slotIds}`;
+export const frameBegin = (key: string) => {
+  'worklet';
+  const m = slots();
+  let s = m[key];
+  if (!s) { s = { rec: Skia.PictureRecorder(), old: [] }; m[key] = s; }
+  return s.rec.beginRecording();
+};
+export const frameEnd = (key: string) => {
+  'worklet';
+  const s = slots()[key];
+  const p = s.rec.finishRecordingAsPicture();
+  s.old.push(p);
+  if (s.old.length > KEEP) s.old.shift()!.dispose();
+  return p;
+};
+/** the canvas is gone: its recorder and kept pictures are freed (call on the UI thread) */
+export const frameFree = (key: string) => {
+  'worklet';
+  const m = slots();
+  const s = m[key];
+  if (!s) return;
+  delete m[key];
+  // the last pictures may still be on screen for a frame: let the cleanup take them, free only the recorder
+  s.rec.dispose();
+};
+
+/**
+ * Frame profile (Dec 20 plan, step 1): the canvas games add how long their rules and their drawing took each frame;
+ * the Admin frame meter reads it once a second. A late frame whose own work was small was a pause from outside the
+ * game (the phone cleaning up memory, or the system).
+ */
+export type Prof = { n: number; step: number; draw: number; maxStep: number; maxDraw: number; work: number };
+export const now = () => {
+  'worklet';
+  const p = (globalThis as unknown as { performance?: { now?: () => number } }).performance;
+  return p && p.now ? p.now() : Date.now();
+};
+export const prof = (): Prof => {
+  'worklet';
+  const g = globalThis as unknown as { __nrProf?: Prof };
+  if (!g.__nrProf) g.__nrProf = { n: 0, step: 0, draw: 0, maxStep: 0, maxDraw: 0, work: 0 };
+  return g.__nrProf;
+};
+/** called once a frame by a canvas game */
+export const profAdd = (step: number, draw: number) => {
+  'worklet';
+  const p = prof();
+  p.n += 1; p.step += step; p.draw += draw;
+  if (step > p.maxStep) p.maxStep = step;
+  if (draw > p.maxDraw) p.maxDraw = draw;
+  p.work += step + draw;
+};
+
+/**
+ * A colour from its text ('#F0624D', 'rgba(...)'), read once and kept (Skia.Color makes a new value on every call; the
+ * games asked for the same few colours hundreds of times a frame). Colours worked out on the fly can be many, so the
+ * kept list starts over past COLORS_MAX.
+ */
+const COLORS_MAX = 600;
+export const cc = (c: string) => {
+  'worklet';
+  const g = globalThis as unknown as { __nrCol?: Map<string, Float32Array> };
+  let m = g.__nrCol;
+  if (!m) { m = new Map(); g.__nrCol = m; }
+  let v = m.get(c);
+  if (!v) {
+    if (m.size > COLORS_MAX) m.clear();
+    v = Skia.Color(c) as Float32Array;
+    m.set(c, v);
+  }
+  return v;
+};
+
+/**
+ * A paint for this frame from a ring kept on the UI thread (rival effects asked for new paints all through each frame).
+ * RING_PAINTS is far more than one frame uses, so a paint is never handed out again while it is still being drawn with.
+ */
+const RING_PAINTS = 256;
+export const ringPaint = () => {
+  'worklet';
+  const g = globalThis as unknown as { __nrPaints?: { i: number; a: SkPaint[] } };
+  let r = g.__nrPaints;
+  if (!r) { r = { i: 0, a: [] }; g.__nrPaints = r; }
+  if (r.a.length < RING_PAINTS) { const p = Skia.Paint(); r.a.push(p); return p; }
+  const p = r.a[r.i];
+  r.i = (r.i + 1) % RING_PAINTS;
+  p.reset();
+  return p;
+};

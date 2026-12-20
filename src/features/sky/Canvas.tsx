@@ -1,4 +1,5 @@
-import { useLiveFrames } from '@/features/engine/liveLoop';
+import { useFrameSlot, useLiveFrames } from '@/features/engine/liveLoop';
+import { cc, frameBegin, frameEnd, now, profAdd } from '@/features/engine/draw';
 import { Skia, type SkCanvas, type SkFont, type SkImage, type SkPaint, type SkPicture, type SkShader } from '@shopify/react-native-skia';
 import { useCallback, useMemo } from 'react';
 import { useSharedValue, type SharedValue } from 'react-native-reanimated';
@@ -85,7 +86,7 @@ function shapes(W: number, H: number, sc: number) {
   const span = H * 1.2;
   const stars: number[] = [];
   for (let i = 0; i < 34; i++) stars.push(rnd(i * 9) * W, rnd(i * 5) * span, rnd(i), 0.4 + 0.6 * rnd(i * 3));
-  const skies: SkShader[] = THEMES.map((th) => Skia.Shader.MakeLinearGradient({ x: 0, y: 0 }, { x: 0, y: H }, [Skia.Color(th.b1), Skia.Color(th.b2)], null, 0));
+  const skies: SkShader[] = THEMES.map((th) => Skia.Shader.MakeLinearGradient({ x: 0, y: 0 }, { x: 0, y: H }, [cc(th.b1), cc(th.b2)], null, 0));
   const dizzy = Skia.Path.Make();
   for (let n = 0; n < 3; n++) {
     const s = svg('M20 2 l2 4 4 .6 -3 3 .7 4 -3.7 -2 -3.7 2 .7 -4 -3 -3 4 -.6z');
@@ -121,7 +122,7 @@ export type SkyView = { W: number; H: number; sc: number; offX: number; k: numbe
 
 const col = (p: SkPaint, c: string, a = 1) => {
   'worklet';
-  p.setColor(Skia.Color(c));
+  p.setColor(cc(c));
   p.setAlphaf(a);
 };
 /** rectangles as plain values (Skia reads them as they are drawn): no Skia object is made for each one */
@@ -195,7 +196,7 @@ function drawSky(c: SkCanvas, sh: Shapes, v: SkyView, cam: number) {
       const CL = [[0.12, 0.1, 1], [0.72, 0.28, 0.8], [0.3, 0.52, 1.15], [0.85, 0.7, 0.9], [0.18, 0.86, 0.75]];
       col(p, th.dc, a);
       // the theme's colour has its own alpha (rgba): Skia.Color keeps it, setAlphaf would replace it
-      const ca = Skia.Color(th.dc)[3] * a;
+      const ca = cc(th.dc)[3] * a;
       p.setAlphaf(ca);
       for (let rep = 0; rep < 2; rep++) for (const [x, y, s] of CL) {
         const z = sc * s;
@@ -723,6 +724,8 @@ export function useSkyFrames(o: {
   const { W, H, sc, offX, k, ar } = o.view;
   const sh = useMemo(() => shapes(W, H, sc), [W, H, sc]);
   const { host, imgs, pack, looks, clock, running, canSteer, fxOn, font, dragSum, dragOn, onRN, drive } = o;
+  const slotW = useFrameSlot('sky-world');
+  const slotF = useFrameSlot('sky-front');
   const onFrame = useCallback((fi: { timeSincePreviousFrame: number | null }) => {
     'worklet';
     const e = skyEngine(host);
@@ -738,12 +741,14 @@ export function useSkyFrames(o: {
     else if (e.dragWas || !canSteer.value) { e.dragging = false; e.input = 0; }
     e.dragWas = on;
     if (drive) drive(e, clock.value);
+    const t0 = now();
     if (running.value) {
       const dt = Math.min(0.05, (fi.timeSincePreviousFrame ?? 16) / 1000);
       clock.value += dt;
       e.step(dt, true);
     }
     const P = e.snap(clock.value - e.acc);
+    const t1 = now();
     pack.value = P;
     if (e.dirty) {
       e.dirty = false;
@@ -760,8 +765,7 @@ export function useSkyFrames(o: {
     const sy = (wy: number) => H - (wy - n.cam) * sc;
     const pc = { W, H, sc, k, t: n.t, q: P[SK.PWQ], hx: offX + n.x * sc, hy: sy(n.y) };
     // ---------- the world ----------
-    const rec = Skia.PictureRecorder();
-    const c = rec.beginRecording(Skia.XYWHRect(0, 0, W, H));
+    const c = frameBegin(slotW);
     const p = pt(sh, 22);
     p.setAntiAlias(true);
     drawSky(c, sh, v, n.cam);
@@ -784,10 +788,9 @@ export function useSkyFrames(o: {
     const hero = imgs.hero;
     p.setAlphaf(1);
     drawHero(c, sh, v, P, n, hero);
-    world.value = rec.finishRecordingAsPicture();
+    world.value = frameEnd(slotW);
     // ---------- over any effect: you always see yourself, your power, bolts and sparks ----------
-    const rf = Skia.PictureRecorder();
-    const f = rf.beginRecording(Skia.XYWHRect(0, 0, W, H));
+    const f = frameBegin(slotF);
     if (fxOn.value) drawHero(f, sh, v, P, n, hero);
     drawPower(f, P[SK.PW], false, pc, sh.power);
     drawMeteors(f, sh, v, P, n);
@@ -852,8 +855,9 @@ export function useSkyFrames(o: {
     }
     // the rising screen: a soft warm glow at the bottom edge once it starts moving
     if (P[SK.DANGER]) for (let i = 0; i < 6; i++) { col(p, '#F0624D', 0.05 + i * 0.07); f.drawRect(xywh(0, H - 60 + i * 10, W, 10), p); }
-    front.value = rf.finishRecordingAsPicture();
-  }, [host, W, H, sc, offX, k, ar, imgs, sh, drive]); // eslint-disable-line react-hooks/exhaustive-deps
+    front.value = frameEnd(slotF);
+    profAdd(t1 - t0, now() - t1);
+  }, [host, W, H, sc, offX, k, ar, imgs, sh, drive, slotW, slotF]); // eslint-disable-line react-hooks/exhaustive-deps
   useLiveFrames(onFrame);
   return { world, front };
 }

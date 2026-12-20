@@ -1,6 +1,6 @@
 import { Canvas, Picture, Skia, useFont, type SkCanvas, type SkFont, type SkImage, type SkPicture } from '@shopify/react-native-skia';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { useFrameCallback, useSharedValue } from 'react-native-reanimated';
+import { useSharedValue } from 'react-native-reanimated';
 import { scheduleOnUI } from 'react-native-worklets';
 import { FACES } from '@/features/characters/faces';
 import { useSkImages } from '@/features/engine/images';
@@ -8,7 +8,8 @@ import { deadTrack, evalTrack, type Shard, type Track, type TV } from '@/feature
 import { HELPER_ART } from '@/features/game/ui';
 import { iceFrame, NFX, NPART, NPIECE, type Engine, type Out, type UiMsg } from './engine';
 import { SPR } from './sprites';
-import { makePool, poolPaint, rrxy, xywh } from '@/features/engine/draw';
+import { cc, frameBegin, frameEnd, makePool, now as nowMs, poolPaint, profAdd, rrxy, xywh } from '@/features/engine/draw';
+import { useFrameSlot, useLiveFrames } from '@/features/engine/liveLoop';
 
 /**
  * Crystal Rush drawn by the Skia game engine (Yazan 2026-12-07: smooth like the games it is inspired by).
@@ -139,6 +140,7 @@ export function CrystalCanvas({ engine, imgs, size, pad, S, ext, running, onEven
     glint.moveTo(0, -1); glint.quadTo(0.12, -0.12, 1, 0); glint.quadTo(0.12, 0.12, 0, 1); glint.quadTo(-0.12, 0.12, -1, 0); glint.quadTo(-0.12, -0.12, 0, -1); glint.close();
     return { ...makePool(2, 0), glint };
   }, []);
+  const slot = useFrameSlot('crystal');
   const tmp = useMemo(() => ({ v: { x: 0, y: 0, sx: 1, sy: 1, a: 1, r: 0 } as TV, pt: [0, 0] }), []);
   const onFrame = useCallback((fi: { timeSincePreviousFrame: number | null }) => {
     'worklet';
@@ -147,8 +149,8 @@ export function CrystalCanvas({ engine, imgs, size, pad, S, ext, running, onEven
     const now = clock.value;
     const st = store.value;
     const S2 = st.S;
-    const rec = Skia.PictureRecorder();
-    const c = rec.beginRecording(Skia.XYWHRect(0, 0, W, H));
+    const t1 = nowMs();
+    const c = frameBegin(slot);
     const paint = poolPaint(pool, 0);
     // shake: the board moves a little, then settles
     let sx = 0, sy = 0;
@@ -195,7 +197,7 @@ export function CrystalCanvas({ engine, imgs, size, pad, S, ext, running, onEven
       const a = Math.min(1, (q.life - tt) / (q.life * 0.5));
       const x = q.x + q.vx * tt;
       const y = q.y + q.vy * tt + 0.5 * g * (q.g ?? 1) * tt * tt;
-      paint.setColor(Skia.Color(q.c));
+      paint.setColor(cc(q.c));
       const f = q.f ?? 0;
       if (f === 5) {
         // a piece of the crystal's own picture, broken off along a jagged line, spinning as it falls
@@ -238,9 +240,10 @@ export function CrystalCanvas({ engine, imgs, size, pad, S, ext, running, onEven
       c.restore();
     }
     c.restore();
-    pic.value = rec.finishRecordingAsPicture();
-  }, [W, H, ox, oy, innerW, innerH, cols, imgs, pieceClips, pool]); // eslint-disable-line react-hooks/exhaustive-deps
-  useFrameCallback(onFrame);
+    pic.value = frameEnd(slot);
+    profAdd(0, nowMs() - t1);
+  }, [W, H, ox, oy, innerW, innerH, cols, imgs, pieceClips, pool, slot]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLiveFrames(onFrame);
 
   return (
     <Canvas pointerEvents="none" style={{ pointerEvents: 'none', position: 'absolute', left: -ext.l, top: -ext.t, width: W, height: H }}>
@@ -304,17 +307,17 @@ function drawActor(c: SkCanvas, paint: ReturnType<typeof Skia.Paint>, stroke: Re
     const R = w * 0.2;
     const hot = look.n <= 2;
     const cx = w * 0.52, cy = w * 0.56;
-    paint.setColor(Skia.Color(hot ? '#FF5A46' : '#FFF8E6'));
+    paint.setColor(cc(hot ? '#FF5A46' : '#FFF8E6'));
     paint.setAlphaf(v.a);
     c.drawCircle(cx, cy, R, paint);
     stroke.setStyle(1);
     stroke.setStrokeWidth(Math.max(1.5, w * 0.035));
-    stroke.setColor(Skia.Color(BADGE));
+    stroke.setColor(cc(BADGE));
     stroke.setAlphaf(v.a);
     c.drawCircle(cx, cy, R, stroke);
     const txt = String(look.n);
     const tw = font.getTextWidth(txt);
-    paint.setColor(Skia.Color(hot ? '#FFFFFF' : BADGE));
+    paint.setColor(cc(hot ? '#FFFFFF' : BADGE));
     paint.setAlphaf(v.a);
     c.drawText(txt, cx - tw / 2, cy + w * 0.105, paint, font);
   }

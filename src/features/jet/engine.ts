@@ -6,6 +6,9 @@ import {
   CELL_OFF, MAX_FALL, MAX_RISE, OPENS, RING_R, SAFE_S, SLOW_S, SLOW_X, SPACING, speedAt, TAP, WIND_HALF, WIND_K,
 } from './tune';
 
+/** gates made ahead of the one you are at */
+const AHEAD = 50;
+
 /**
  * Jet Hop's engine: one character flying right through a course of gates, at a fixed 120 Hz step (the same course and
  * the same taps always give the same flight). A worklet class: in a game it lives on the UI thread and steps inside the
@@ -245,7 +248,9 @@ export class Engine {
   step(dt: number, exact = false) {
     if (exact) {
       this.acc = Math.min(0.25, this.acc + dt);
-      while (this.acc >= 1 / 120) { this.acc -= 1 / 120; this.tick(1 / 120); }
+      while (this.acc >= 1 / 120) { this.acc -= 1 / 120; this.pDist = this.dist; this.pY = this.y; this.pT = this.t; this.tick(1 / 120); }
+      // the next 50 gates are always made ahead (Dec 20 plan): no frame ever has to make a new part of the course
+      this.course.gate(this.best + AHEAD);
       return;
     }
     const n = Math.min(12, Math.max(1, Math.round(dt / (1 / 120))));
@@ -259,6 +264,30 @@ export class Engine {
     return g;
   }
 
+  /**
+   * Smooth motion (Dec 20 plan, step 5): the rules move in fixed 1/120 s steps, so a 60 Hz frame holds 1, 2 or 3 of
+   * them depending on its exact timing and the picture jumped unevenly. The frame is drawn between the last two steps
+   * instead (by the time left over), the standard fixed-step + in-between drawing of game engines. drawBegin sets the
+   * in-between hero height, distance and time, drawEnd puts the real ones back (the rules never see them).
+   */
+  pDist = 0;
+  pY = 0;
+  pT = 0;
+  private real = [0, 0, 0];
+  drawBegin() {
+    const a = Math.min(1, this.acc * 120);
+    const d = this.dist, y = this.y, t = this.t;
+    this.real[0] = d; this.real[1] = y; this.real[2] = t;
+    // a jump (revive, rewind start, a new run) is drawn where it lands
+    if (Math.abs(d - this.pDist) < 60 && Math.abs(y - this.pY) < 60 && t >= this.pT) {
+      this.dist = this.pDist + (d - this.pDist) * a;
+      this.y = this.pY + (y - this.pY) * a;
+      this.t = this.pT + (t - this.pT) * a;
+    }
+  }
+  drawEnd() {
+    this.dist = this.real[0]; this.y = this.real[1]; this.t = this.real[2];
+  }
   private tick(rdt: number) {
     if (this.dead) return;
     this.t += rdt;

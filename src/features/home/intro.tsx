@@ -1,3 +1,5 @@
+import { useFrameSlot } from '@/features/engine/liveLoop';
+import { frameBegin, frameEnd } from '@/features/engine/draw';
 /**
  * Home intro A, "Saber clash" (approved by Yazan 2026-11-27; preview newapp/motion/intro-preview-AB.html).
  * After the NOVA splash: two sabers slash an X, the logo slams in where they cross, the world shakes, dust and
@@ -113,6 +115,7 @@ export function IntroFx({ k, cx, cy, run }: { k: number; cx: number; cy: number;
   const empty = useMemo(() => { const r = Skia.PictureRecorder(); r.beginRecording(Skia.XYWHRect(0, 0, 1, 1)); return r.finishRecordingAsPicture(); }, []);
   const pic = useSharedValue<SkPicture>(empty);
   const clock = useSharedValue(-1);
+  const slot = useFrameSlot('intro');
   const easeOut = useMemo(() => Easing.bezierFn(0.2, 0.8, 0.2, 1), []);
   useEffect(() => { if (run) clock.value = 0; }, [run]); // eslint-disable-line react-hooks/exhaustive-deps
   useFrameCallback((fi) => {
@@ -122,8 +125,7 @@ export function IntroFx({ k, cx, cy, run }: { k: number; cx: number; cy: number;
     const t = clock.value;
     // progress 0..1 of a part that starts at `at` and lasts `dur`
     const prog = (at: number, dur: number, ease: boolean) => { const x = Math.max(0, Math.min(1, (t - at) / dur)); return ease ? easeOut(x) : x; };
-    const rec = Skia.PictureRecorder();
-    const c = rec.beginRecording(Skia.XYWHRect(0, 0, 4000, 4000));
+    const c = frameBegin(slot);
     const p = Skia.Paint();
     p.setAntiAlias(true);
     c.translate(cx, cy);
@@ -197,7 +199,7 @@ export function IntroFx({ k, cx, cy, run }: { k: number; cx: number; cy: number;
       c.drawPath(kit.star, p);
       c.restore();
     }
-    pic.value = rec.finishRecordingAsPicture();
+    pic.value = frameEnd(slot);
   });
   return (
     <Canvas pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: 15 }}>

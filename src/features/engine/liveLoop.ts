@@ -1,8 +1,10 @@
 import { useIsFocused } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AppState } from 'react-native';
 import { useFrameCallback } from 'react-native-reanimated';
 import type { FrameInfo } from 'react-native-reanimated';
+import { scheduleOnUI } from 'react-native-worklets';
+import { frameFree, frameSlot } from './draw';
 
 /** true while the app is in front (not in the background, not behind a call screen) */
 export function useAppActive() {
@@ -29,4 +31,11 @@ export function useLiveFrames(onFrame: (fi: FrameInfo) => void) {
   // stop on unmount too (the registry drops it; this keeps isActive honest)
   useEffect(() => () => fc.setActive(false), []); // eslint-disable-line react-hooks/exhaustive-deps
   return on;
+}
+
+/** a canvas's own frame recorder (engine/draw frameBegin/frameEnd), freed when the canvas goes */
+export function useFrameSlot(name: string) {
+  const key = useMemo(() => frameSlot(name), []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { scheduleOnUI(frameFree, key); }, [key]);
+  return key;
 }

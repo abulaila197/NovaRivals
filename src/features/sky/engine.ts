@@ -78,7 +78,7 @@ export function autoDir(e: Engine): number {
     const tFall = Math.sqrt((2 * Math.max(0, apex - p.y)) / g);
     const tt = tUp + tFall;
     // a moving platform: where it will be when you come down
-    const [x0, w] = e.geo(p);
+    const g_ = e.geo(p), x0 = g_[0], w = g_[1];
     const x = p.amp && !e.powerIs('timefreeze') ? x0 + platX(p, e.pt + tt) - platX(p, e.pt) : x0;
     const cx = clamp(e.x, x + 14, x + w - 14);
     const reach = MAX_VX * Math.max(0, tt - 0.15) + 30;
@@ -234,12 +234,15 @@ export class Engine {
   /** a platform you could stand on with no effect playing */
   solid(p: Plat) { return p.kind !== 'break' && p.gone < 0; }
   /** left edge and width right now */
+  /** a platform's left edge and width now (written into one kept pair: read it at once, Dec 20 zero-garbage) */
+  private gb: [number, number] = [0, 0];
   geo(p: Plat, pt = this.pt): [number, number] {
     let x = platX(p, pt);
     let w = p.w;
     if (this.hexIs('disco') && p.kind !== 'ground' && p.kind !== 'pad') x = clamp(x + 70 * Math.sin(pt * 3.2 + p.id), INNER_L, INNER_R - w);
     if (this.hexIs('clawSlash') && p.kind !== 'ground' && p.kind !== 'pad') { x += w * 0.225; w *= 0.55; }
-    return [x, w];
+    this.gb[0] = x; this.gb[1] = w;
+    return this.gb;
   }
   /** shown (0..1): Vex's starry night makes platforms blink out, Pixel's fakes look the same as real ones */
   shown(p: Plat) {
@@ -261,8 +264,11 @@ export class Engine {
   get powerLive() { return this.powerOn >= 0 && this.t < this.powerUntil; }
 
   /** platforms near heights [lo, hi] */
+  /** (one kept list, refilled each call: callers read it before asking again) */
+  private nearBuf: Plat[] = [];
   near(lo: number, hi: number) {
-    const out: Plat[] = [];
+    const out = this.nearBuf;
+    out.length = 0;
     const f0 = Math.max(0, Math.floor(lo / FL) - 1);
     const f1 = Math.floor(hi / FL) + 1;
     for (let f = f0; f <= f1; f++) for (const p of this.tower.floor(f)) out.push(p);
@@ -273,7 +279,7 @@ export class Engine {
   /** put the character on floor f's standable platform (the demo and tests start mid-tower) */
   placeAt(f: number) {
     const p = this.tower.floor(f).find((q) => this.solid(q)) ?? this.tower.floor(f + 1).find((q) => this.solid(q));
-    if (p) { const [x, w] = this.geo(p); this.x = x + w / 2; this.y = p.y; } else this.y = f * FL;
+    if (p) { const g_ = this.geo(p), x = g_[0], w = g_[1]; this.x = x + w / 2; this.y = p.y; } else this.y = f * FL;
     this.vy = JUMP;
     this.vx = 0;
     this.best = Math.max(this.best, f);
@@ -316,7 +322,7 @@ export class Engine {
         const to = f + 10;
         const p = this.tower.floor(to).find((q) => this.solid(q)) ?? this.tower.floor(to + 1).find((q) => this.solid(q));
         this.burst(this.x, this.y + 40, '#FF7AD9', 20);
-        if (p) { const [px, pw] = this.geo(p); this.x = px + pw / 2; this.y = p.y + 2; } else this.y += 10 * FL;
+        if (p) { const g_ = this.geo(p), px = g_[0], pw = g_[1]; this.x = px + pw / 2; this.y = p.y + 2; } else this.y += 10 * FL;
         this.vy = JUMP;
         this.vx = 0;
         this.combo = Math.max(1, this.combo) * 2;
@@ -354,6 +360,8 @@ export class Engine {
     if (exact) {
       this.acc = Math.min(0.25, this.acc + dt * this.slow);
       while (this.acc >= 1 / 120) { this.acc -= 1 / 120; this.tick(1 / 120); }
+      // the next 50 floors are always built ahead (Dec 20 plan): no frame ever has to build a new part of the tower
+      this.tower.floor(this.best + 50);
       return;
     }
     const n = Math.min(12, Math.max(1, Math.round((dt * this.slow) / (1 / 120))));
@@ -602,7 +610,7 @@ export class Engine {
   private landCheck(py: number, jumpX: number) {
     for (const p of this.near(this.y - 10, py + 10)) {
       if (!(py >= p.y - 0.01 && this.y <= p.y)) continue;
-      const [x, w] = this.geo(p);
+      const g_ = this.geo(p), x = g_[0], w = g_[1];
       // the feet must be over the wood (not the middle of the picture): at least 2 units of foot on the plank
       const [fl, fr] = this.face >= 0 ? [this.x + this.feet[0], this.x + this.feet[1]] : [this.x - this.feet[1], this.x - this.feet[0]];
       if (Math.min(fr, x + w) - Math.max(fl, x) < 2) continue;
@@ -724,13 +732,20 @@ export class Engine {
    * The numbers the renderer reads this frame (pack.ts), with speeds; `t0` = the UI clock time the state stands at.
    * Also keeps each platform in its own slot (looks change only when a new platform takes a slot: `dirty`).
    */
+  private snapBuf: Plat[] = [];
+  private snapIds = new Set<number>();
   snap(t0: number): number[] {
     const lo = this.cam - 50;
     const hi = this.cam + this.vh + 80;
-    const list = this.near(lo, hi).filter((p) => p.y >= lo && p.y <= hi && !(p.gone >= 0 && this.t - p.gone > 0.8));
+    const all = this.near(lo, hi);
+    const list = this.snapBuf;
+    list.length = 0;
+    for (let i = 0; i < all.length; i++) { const p = all[i]; if (p.y >= lo && p.y <= hi && !(p.gone >= 0 && this.t - p.gone > 0.8)) list.push(p); }
     // keep slots stable: free the ones that left
-    const ids = new Set(list.map((p) => p.id));
-    for (const [id, s] of this.slotOf) if (!ids.has(id)) { this.slotOf.delete(id); this.slotPlat[s] = null; }
+    const ids = this.snapIds;
+    ids.clear();
+    for (let i = 0; i < list.length; i++) ids.add(list[i].id);
+    for (let s = 0; s < this.slotPlat.length; s++) { const q = this.slotPlat[s]; if (q && !ids.has(q.id)) { this.slotOf.delete(q.id); this.slotPlat[s] = null; } }
     for (const p of list) {
       if (this.slotOf.has(p.id)) continue;
       const s = this.slotPlat.indexOf(null);
@@ -752,7 +767,7 @@ export class Engine {
     for (let s = 0; s < NPL; s++) {
       const p = this.slotPlat[s];
       if (!p) continue;
-      const [x, w] = this.geo(p);
+      const g_ = this.geo(p), x = g_[0], w = g_[1];
       const j = PL0 + s * PL;
       const gone = p.gone >= 0 ? this.t - p.gone : -1;
       const fade = p.until !== undefined ? clamp((p.until - this.t) / 0.5, 0, 1) : 1;

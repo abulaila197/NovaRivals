@@ -1,4 +1,4 @@
-import { useLiveFrames } from '@/features/engine/liveLoop';
+import { useFrameSlot, useLiveFrames } from '@/features/engine/liveLoop';
 import { Skia, type SkCanvas, type SkImage, type SkPath, type SkPicture } from '@shopify/react-native-skia';
 import { useCallback, useMemo } from 'react';
 import { useSharedValue, type SharedValue } from 'react-native-reanimated';
@@ -9,7 +9,7 @@ import { mirrorOf, slashEngine, type SlashMirror } from './host';
 import { SPRITES } from './sprites';
 import { ICE_S, SLOW_S } from './tune';
 import { motionAt, type RateSeg, type SlashMsg, type UiBit, type UiBody, type UiHalf, type UiSpark, type UiSplat } from './ui';
-import { makePool, poolPaint, poolPath, rrxy, xywh } from '@/features/engine/draw';
+import { cc, frameBegin, frameEnd, makePool, now as nowMs, poolPaint, poolPath, profAdd, rrxy, xywh } from '@/features/engine/draw';
 
 /**
  * Meteor Slash drawn by the Skia game engine (Yazan 2026-12-07: smooth like the slicing games it is inspired by).
@@ -136,10 +136,13 @@ export function useSlashFrames(o: {
   const pool = useMemo(() => makePool(10, 1), []);
   const { host, imgs, store, clock, running, fingers, touching, uiOn, mirror, engineTrail, onRN } = o;
   const bid = o.blade.id;
+  const slotW = useFrameSlot('slash-world');
+  const slotF = useFrameSlot('slash-front');
   const onFrame = useCallback((fi: { timeSincePreviousFrame: number | null }) => {
     'worklet';
     if (!imgs) return;
     // the rules (host.ts) step here, on the same frame they are drawn; the clock is their game time
+    const t0 = nowMs();
     const e = slashEngine(host);
     if (e) {
       if (running.value) e.step(Math.min(0.05, (fi.timeSincePreviousFrame ?? 16) / 1000), true);
@@ -159,12 +162,12 @@ export function useSlashFrames(o: {
         scheduleOnRN(onRN, mirrorOf(e), e.drain());
       }
     }
+    const t1 = nowMs();
     const now = clock.value;
     const st = store.value;
     const m = motionAt(st.segs, now);
     // ---------- the world ----------
-    const rec = Skia.PictureRecorder();
-    const c = rec.beginRecording(Skia.XYWHRect(0, 0, W, H));
+    const c = frameBegin(slotW);
     const p = poolPaint(pool, 0);
     p.setAntiAlias(true);
     // the slow (ice / slow-mo / Star Core) and fire (x2) tints
@@ -173,8 +176,8 @@ export function useSlashFrames(o: {
     const slow = t.core ? 1 : slowLeft > 0 ? Math.min(1, slowLeft / 0.4, (Math.max(SLOW_S, ICE_S) - slowLeft + 0.3) / 0.3) : 0;
     const fireLeft = t.fireUntil - now;
     const fire = fireLeft > 0 ? Math.min(1, fireLeft / 0.4) : 0;
-    if (slow > 0) { p.setColor(Skia.Color('#8FD8F5')); p.setAlphaf(slow * 0.22); c.drawRect(xywh(0, 0, W, H), p); }
-    if (fire > 0) { p.setColor(Skia.Color('#FF8A3A')); p.setAlphaf(fire * 0.16); c.drawRect(xywh(0, 0, W, H), p); }
+    if (slow > 0) { p.setColor(cc('#8FD8F5')); p.setAlphaf(slow * 0.22); c.drawRect(xywh(0, 0, W, H), p); }
+    if (fire > 0) { p.setColor(cc('#FF8A3A')); p.setAlphaf(fire * 0.16); c.drawRect(xywh(0, 0, W, H), p); }
     let sx = 0, sy = 0;
     if (now < st.shake) { const f = Math.min(1, (st.shake - now) / 0.45); sx = Math.sin(now * 80) * 9 * k * f; sy = Math.cos(now * 65) * 6 * k * f; }
     c.save();
@@ -187,7 +190,7 @@ export function useSlashFrames(o: {
       const a = 0.42 * Math.min(1, age / 0.06) * (age > 1.2 ? Math.max(0, 1 - (age - 1.2)) : 1);
       const sc = s.scale * Math.min(1, age / 0.1) * ((B * 1.1) / 256);
       if (a <= 0 || sc <= 0) continue;
-      p.setColor(Skia.Color(s.tint));
+      p.setColor(cc(s.tint));
       p.setAlphaf(a);
       c.save();
       c.translate(s.x, s.y);
@@ -217,7 +220,7 @@ export function useSlashFrames(o: {
         if (len > 2 && ta > 0.01) {
           const tp = poolPaint(pool, 1);
           tp.setAntiAlias(true);
-          tp.setShader(Skia.Shader.MakeLinearGradient({ x: 0, y: 0 }, { x: len, y: 0 }, [Skia.Color(b.tint), Skia.Color(`${b.tint}00`)], [0, 1], 0));
+          tp.setShader(Skia.Shader.MakeLinearGradient({ x: 0, y: 0 }, { x: len, y: 0 }, [cc(b.tint), cc(`${b.tint}00`)], [0, 1], 0));
           tp.setAlphaf(ta * 0.95);
           c.save();
           c.translate(x, y);
@@ -271,7 +274,7 @@ export function useSlashFrames(o: {
       if (age < 0 || age >= s.life) continue;
       const f = 1 - age / s.life;
       const d = m - s.m0;
-      p.setColor(Skia.Color(s.c));
+      p.setColor(cc(s.c));
       p.setAlphaf(f);
       c.drawCircle(s.x0 + s.vx * d, s.y0 + s.vy * d + 0.5 * s.g * d * d, s.size * (0.4 + 0.6 * f), p);
     }
@@ -281,22 +284,21 @@ export function useSlashFrames(o: {
       if (a < 0 || a >= 1) continue;
       const D = R * 5;
       const fa = Math.max(0, 1 - a * 2.5);
-      if (fa > 0) { p.setColor(Skia.Color('#FFD15A')); p.setAlphaf(fa); c.drawCircle(o2.x, o2.y, (D / 2) * (0.4 + a * 0.8), p); }
+      if (fa > 0) { p.setColor(cc('#FFD15A')); p.setAlphaf(fa); c.drawCircle(o2.x, o2.y, (D / 2) * (0.4 + a * 0.8), p); }
       const rp = poolPaint(pool, 4);
       rp.setAntiAlias(true);
       rp.setStyle(1);
-      rp.setColor(Skia.Color('#FF7A3A'));
+      rp.setColor(cc('#FF7A3A'));
       rp.setAlphaf(1 - a);
       const rr = (D / 2) * (0.3 + a * 1.2);
       rp.setStrokeWidth(R * 0.18 * (0.3 + a * 1.2));
       c.drawCircle(o2.x, o2.y, rr - R * 0.09 * (0.3 + a * 1.2), rp);
     }
     c.restore();
-    world.value = rec.finishRecordingAsPicture();
+    world.value = frameEnd(slotW);
 
     // ---------- the blade (over the meteors and any effect) ----------
-    const rec2 = Skia.PictureRecorder();
-    const f = rec2.beginRecording(Skia.XYWHRect(0, 0, W, zoneH));
+    const f = frameBegin(slotF);
     // cut flashes
     const cutImg = imgs[`b:cut-${bid}`];
     if (cutImg) for (const q of st.cuts) {
@@ -338,7 +340,7 @@ export function useSlashFrames(o: {
         path.close();
         const rp = poolPaint(pool, 6);
         rp.setAntiAlias(true);
-        rp.setColor(Skia.Color(ly.c));
+        rp.setColor(cc(ly.c));
         rp.setAlphaf(ly.o);
         f.drawPath(path, rp);
       }
@@ -375,18 +377,19 @@ export function useSlashFrames(o: {
         lp.setAntiAlias(true);
         lp.setStyle(1);
         lp.setStrokeCap(1);
-        lp.setColor(Skia.Color('#4FE0F0'));
+        lp.setColor(cc('#4FE0F0'));
         lp.setAlphaf(la * 0.5);
         lp.setStrokeWidth(12 * k);
         f.drawLine(lz.x1, lz.y1, lz.x2, lz.y2, lp);
-        lp.setColor(Skia.Color('#FFFFFF'));
+        lp.setColor(cc('#FFFFFF'));
         lp.setAlphaf(la);
         lp.setStrokeWidth(4 * k);
         f.drawLine(lz.x1, lz.y1, lz.x2, lz.y2, lp);
       }
     }
-    front.value = rec2.finishRecordingAsPicture();
-  }, [host, W, oy, zoneH, H, R, k, imgs, ribbon, base, bid]); // eslint-disable-line react-hooks/exhaustive-deps
+    front.value = frameEnd(slotF);
+    profAdd(t1 - t0, nowMs() - t1);
+  }, [host, W, oy, zoneH, H, R, k, imgs, ribbon, base, bid, slotW, slotF]); // eslint-disable-line react-hooks/exhaustive-deps
   useLiveFrames(onFrame);
   return { world, front };
 }

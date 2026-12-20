@@ -1,4 +1,6 @@
 import { Image } from 'expo-image';
+import { useFrameSlot } from '@/features/engine/liveLoop';
+import { cc, frameBegin, frameEnd } from '@/features/engine/draw';
 import { Canvas, Picture, Skia, type SkCanvas, type SkImage, type SkPicture } from '@shopify/react-native-skia';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -160,7 +162,7 @@ function drawFuel(c: SkCanvas, cx: number, cy: number, ang: number, w: number, h
       for (let j = 1; j < band.length; j++) path.lineTo(band[j][0], band[j][1]);
       path.close();
       const gr = L.grad[r.c];
-      p.setShader(Skia.Shader.MakeLinearGradient({ x: Lp[0], y: Lp[1] }, { x: Rp[0], y: Rp[1] }, [Skia.Color(gr[0]), Skia.Color(gr[1]), Skia.Color(gr[2])], [0, 0.45, 1], 0));
+      p.setShader(Skia.Shader.MakeLinearGradient({ x: Lp[0], y: Lp[1] }, { x: Rp[0], y: Rp[1] }, [cc(gr[0]), cc(gr[1]), cc(gr[2])], [0, 0.45, 1], 0));
       c.drawPath(path, p);
     }
     s0 = s1;
@@ -168,7 +170,7 @@ function drawFuel(c: SkCanvas, cx: number, cy: number, ang: number, w: number, h
   p.setShader(null);
   if (Math.abs(ang) < 8) {
     const ry = Math.max(2, g.ww * 0.09);
-    p.setColor(Skia.Color(L.surf[runs[runs.length - 1].c]));
+    p.setColor(cc(L.surf[runs[runs.length - 1].c]));
     c.drawOval(Skia.XYWHRect(cx - g.ww / 2, lv - ry, g.ww, ry * 2), p);
   }
   c.restore();
@@ -251,11 +253,11 @@ function drawPour(c: SkCanvas, an: PourAnim, p: number, slots: Slot[], S: number
     st.setStyle(1);
     st.setStrokeCap(1);
     st.setStrokeWidth(sw);
-    st.setColor(Skia.Color(L.col[an.c]));
+    st.setColor(cc(L.col[an.c]));
     c.drawPath(path, st);
     const sp = Skia.Paint();
     sp.setAntiAlias(true);
-    sp.setColor(Skia.Color(L.splash[an.c]));
+    sp.setColor(cc(L.splash[an.c]));
     sp.setAlphaf(0.8);
     c.drawOval(Skia.XYWHRect(tcx - gb.ww * 0.3, lvB - 2 * k, gb.ww * 0.6, 4 * k), sp);
   }
@@ -376,6 +378,7 @@ export function Board({ k, size, level, tubes, selected, anim, onAnimEnd, glow, 
   const drawn = useSharedValue(false);
   const lifted = -0.4 * w;
   const rocketImg = img?.rocket ?? null;
+  const slot = useFrameSlot('fuel');
   const onFrame = useCallback((fi: { timestamp: number }) => {
     'worklet';
     const cur = pour.value;
@@ -385,14 +388,13 @@ export function Board({ k, size, level, tubes, selected, anim, onAnimEnd, glow, 
     }
     if (cur.t0 < 0) cur.t0 = fi.timestamp;
     const p = Math.min(1, (fi.timestamp - cur.t0) / cur.an.ms);
-    const rec = Skia.PictureRecorder();
-    const c = rec.beginRecording(Skia.XYWHRect(-S, -S, S * 3, S * 3));
+    const c = frameBegin(slot);
     // the last frame stays (rocket home, target filled) until the board shows the new fuel itself
     drawPour(c, cur.an, p, slots, S, k, lifted, rocketImg, looks);
-    pic.value = rec.finishRecordingAsPicture();
+    pic.value = frameEnd(slot);
     drawn.value = true;
     if (p >= 1 && !cur.done) { cur.done = true; scheduleOnRN(ended); }
-  }, [S, k, w, rocketImg, looks, tubes.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [S, k, w, rocketImg, looks, tubes.length, slot]); // eslint-disable-line react-hooks/exhaustive-deps
   useFrameCallback(onFrame);
 
   const runsNow: Run[][] = (anim ? anim.before : tubes).map((t) => runsOf(t));

@@ -1,4 +1,5 @@
 import { Skia, type SkCanvas, type SkImage, type SkPaint, type SkPath, type SkPicture, type SkShader } from '@shopify/react-native-skia';
+import { cc, ringPaint, rrxy, xywh } from '@/features/engine/draw';
 
 /**
  * The 15 rival effects drawn by the Skia engine (Yazan 2026-12-07: effects must always play whole and smooth).
@@ -89,7 +90,7 @@ type Shapes = {
   dark: SkShader;
 };
 let shapes: Shapes | null = null;
-const C = (c: string) => Skia.Color(c);
+const C = (c: string) => cc(c);
 const radial = (stops: [number, string][]) => Skia.Shader.MakeRadialGradient({ x: 0, y: 0 }, 1, stops.map((s) => C(s[1])), stops.map((s) => s[0]), 0);
 const linear = (x1: number, y1: number, stops: [number, string][]) => Skia.Shader.MakeLinearGradient({ x: 0, y: 0 }, { x: x1, y: y1 }, stops.map((s) => C(s[1])), stops.map((s) => s[0]), 0);
 /** the shapes, made on first use (the Skia engine is ready by then on every platform) */
@@ -229,13 +230,13 @@ const layer = (c: SkCanvas, S: number, a: number, fn: () => void) => {
   'worklet';
   if (a <= 0.002) return;
   if (a >= 0.998) { fn(); return; }
-  const p = Skia.Paint();
+  const p = ringPaint();
   p.setAlphaf(a);
-  c.saveLayer(p, Skia.XYWHRect(0, 0, S, S));
+  c.saveLayer(p, xywh(0, 0, S, S));
   fn();
   c.restore();
 };
-const paint = (col: string) => { 'worklet'; const p = Skia.Paint(); p.setAntiAlias(true); p.setColor(Skia.Color(col)); return p; };
+const paint = (col: string) => { 'worklet'; const p = ringPaint(); p.setAntiAlias(true); p.setColor(cc(col)); return p; };
 const stroke = (col: string, w: number) => { 'worklet'; const p = paint(col); p.setStyle(1); p.setStrokeWidth(w); return p; };
 /** a unit gradient stretched over a box */
 const shade = (c: SkCanvas, sh: SkShader, x: number, y: number, w: number, h: number, circle = false) => {
@@ -261,7 +262,7 @@ const shadeFill = (c: SkCanvas, sh: SkShader, cx: number, cy: number, rx: number
   c.drawRect(Skia.XYWHRect(-cx / rx, -cy / ry, S / rx, S / ry), p);
   c.restore();
 };
-const rect = (c: SkCanvas, x: number, y: number, w: number, h: number, p: SkPaint) => { 'worklet'; c.drawRect(Skia.XYWHRect(x, y, w, h), p); };
+const rect = (c: SkCanvas, x: number, y: number, w: number, h: number, p: SkPaint) => { 'worklet'; c.drawRect(xywh(x, y, w, h), p); };
 
 // ---------- the 15 effects ----------
 
@@ -285,9 +286,9 @@ export function drawFx(c: SkCanvas, id: EffectId, t: number, ms: number, P: FxPr
     // Linky: TV static flickers on (0.42 s) and off (0.26 s)
     if (t % 680 < 420 && noise.length) {
       const img = noise[Math.floor(t / 60) % noise.length];
-      const p = Skia.Paint();
+      const p = ringPaint();
       p.setAlphaf(0.92);
-      c.drawImageRect(img, Skia.XYWHRect(0, 0, img.width(), img.height()), Skia.XYWHRect(0, 0, S, S), p);
+      c.drawImageRect(img, xywh(0, 0, img.width(), img.height()), xywh(0, 0, S, S), p);
     }
   } else if (id === 'underwater') {
     // Bloop: deep water, ripples sliding across, bubbles rising
@@ -387,7 +388,7 @@ export function drawFx(c: SkCanvas, id: EffectId, t: number, ms: number, P: FxPr
         rect(c, 0, 0, S, h + 1, bg);
         const off = i % 2 ? -bw / 2 : 0;
         for (let j = 0; j < 6; j++) {
-          const rr = Skia.RRectXY(Skia.XYWHRect(off + j * bw + 2, 2, bw - 4, h - 3), 3, 3);
+          const rr = rrxy(off + j * bw + 2, 2, bw - 4, h - 3, 3, 3);
           c.drawRRect(rr, j % 2 ? b1 : b2);
           c.drawRRect(rr, edge);
         }
