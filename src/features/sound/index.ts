@@ -4,6 +4,7 @@ import { Asset } from 'expo-asset';
 import { AppState, Platform } from 'react-native';
 import { AudioContext, AudioManager, type AudioBuffer, type AudioBufferSourceNode, type GainNode } from 'react-native-audio-api';
 import { tapLog } from '@/lib/tapLog';
+import { debugFlags, onDebugFlags } from '@/features/admin/debug';
 
 /**
  * The game's small sound system: short effects only, no music.
@@ -192,6 +193,7 @@ const live: Partial<Record<SoundName, { src: AudioBufferSourceNode; end: number 
 
 /** plays a sound; vol (0..1) scales it, for things further away */
 export function play(name: SoundName, vol = 1) {
+  if (debugFlags().noSound) return;
   if (!prefs.sound || vol <= 0.02 || !ctx || !out) return;
   check();
   const buf = buffers[name];
@@ -234,6 +236,7 @@ function loopOff(name: LoopName) {
   L.src = null;
 }
 export function loopVol(name: LoopName, vol: number, at?: number) {
+  if (debugFlags().noSound) return;
   if (!prefs.sound || vol <= 0.02 || !ctx || !out) { loopOff(name); return; }
   const buf = buffers[`loop:${name}`];
   if (!buf) return;
@@ -279,7 +282,7 @@ export function stopLoops() {
  */
 let wakeAt = 0;
 function wake(why: string) {
-  if (!ctx || AppState.currentState !== 'active') return;
+  if (!ctx || AppState.currentState !== 'active' || debugFlags().noSound) return;
   wakeAt = Date.now();
   const st = ctx.state;
   if (st === 'running') return;
@@ -306,6 +309,8 @@ function rebuild() {
 function check() {
   if (ctx && ctx.state !== 'running' && Date.now() - wakeAt > 1000) wake('play');
 }
+// drop finder switch 'Sounds off': the output stops completely while it is on
+onDebugFlags((f) => { if (f.noSound) { stopLoops(); ctx?.suspend().catch(() => {}); } else wake('debug'); });
 // the output stream sleeps while the app is in the background, and wakes when the player comes back
 AppState.addEventListener('change', (s) => {
   if (s !== 'active') { stopLoops(); ctx?.suspend().catch(() => {}); } else wake('front');

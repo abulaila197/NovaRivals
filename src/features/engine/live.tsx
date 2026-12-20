@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { debugFlags } from '@/features/admin/debug';
 
 /**
  * A number (or any value) that changes often during play, like a score, a floor or a clock (Yazan 2026-12-07: smooth
@@ -10,6 +11,8 @@ export class Live<T> {
   set(v: T) {
     if (Object.is(v, this.v)) return;
     this.v = v;
+    // drop finder switch 'Score and pop-up words off': the value is kept, the views showing it don't update
+    if (debugFlags().noHud) return;
     this.subs.forEach((f) => f());
   }
   subscribe(f: () => void) {

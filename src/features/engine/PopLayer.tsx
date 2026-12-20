@@ -1,6 +1,7 @@
 import { Canvas, Picture, Skia, TextAlign, TextDirection, useTypeface, type SkPicture, type SkTypefaceFontProvider } from '@shopify/react-native-skia';
 import { useFrameSlot } from '@/features/engine/liveLoop';
 import { frameBegin, frameEnd } from '@/features/engine/draw';
+import { debugFlags } from '@/features/admin/debug';
 import { useMemo, useRef } from 'react';
 import { useFrameCallback, useSharedValue, type SharedValue } from 'react-native-reanimated';
 
@@ -86,6 +87,7 @@ export function usePops(): Pops {
   const api = useMemo<Pops>(() => ({
     lang, pics, meta, width, run,
     show(text, o) {
+      if (debugFlags().noHud) return; // drop finder switch: no pop-up words
       const pic = record(text, o.look, lang.current === 'ar');
       if (!pic) return;
       const now = Date.now();

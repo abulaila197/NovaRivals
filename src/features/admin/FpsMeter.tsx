@@ -6,6 +6,8 @@ import Animated, { useAnimatedProps, useFrameCallback, useSharedValue } from 're
 import { TextInput } from '@/components/AppText';
 import { adminFlags, onAdminFlags } from './gate';
 import { prof } from '@/features/engine/draw';
+import { commitCount } from '@/lib/commits';
+import { debugNote } from './debug';
 
 /**
  * Admin frame meter (Yazan 2026-12-07: see the smoothness yourself). UI = frames the screen really drew per second
@@ -14,6 +16,9 @@ import { prof } from '@/features/engine/draw';
  * REC (Yazan 2026-12-13, frame drops on a 120 Hz phone): records 30 s of play, then opens the share sheet with a short
  * report (per second: UI and JS frames, the worst frame; for the whole time: how many frames were late and by how much)
  * to send from any phone, so a friend's phone can be measured too.
+ * Drop finder (Dec 20): JS also shows the longest gap between two app-thread frames (a slow app-thread moment) and the
+ * screen updates (React commits) of that second; the report adds them per second, the long app-thread moments
+ * (>50 ms) and which drop finder switches were on.
  */
 const REC_S = 30;
 type Rec = { on: boolean; t0: number; sec: number[]; worst: number[]; game: string[]; pauses: number; long20: number; long33: number; long50: number; frames: number; sum: number; secN: number; secT0: number; secWorst: number };
@@ -28,11 +33,12 @@ export function FpsMeter() {
 
 function Meter() {
   const ui = useSharedValue({ n: 0, t0: 0, worst: 0, fps: 0, w: 0, pauses: 0, game: '' });
-  const js = useSharedValue(0);
+  const js = useSharedValue('-');
   const text = useSharedValue('');
   const rec = useSharedValue<Rec>(newRec());
   const [recLeft, setRecLeft] = useState(0);
-  const jsSecs = useRef<number[]>([]);
+  const jsSecs = useRef<string[]>([]);
+  const jsLong = useRef(0);
   const report = (r: Rec) => {
     setRecLeft(0);
     const { width, height } = Dimensions.get('window');
@@ -43,7 +49,9 @@ function Meter() {
       `${Platform.OS} ${String(Platform.Version)}, screen ${Math.round(width)}x${Math.round(height)} @${PixelRatio.get()}`,
       `frames ${r.frames}, average ${avg} ms, late >20 ms ${r.long20}, >33 ms ${r.long33}, >50 ms ${r.long50}`,
       `pauses from outside the game (late frame, game work under 8 ms): ${r.pauses}`,
-      'game = rules + drawing per frame in ms (average / worst)',
+      `slow app-thread moments (>50 ms): ${jsLong.current}`,
+      `drop finder switches on: ${debugNote()}`,
+      'JS = app-thread frames (longest gap ms, screen updates); game = rules + drawing per frame in ms (average / worst)',
       ...lines,
     ].join('\n');
     Share.share({ message: msg }).catch(() => {});
@@ -51,6 +59,7 @@ function Meter() {
   const start = () => {
     if (recLeft) return;
     jsSecs.current = [];
+    jsLong.current = 0;
     rec.value = { ...newRec(), on: true };
     setRecLeft(REC_S);
   };
@@ -99,11 +108,20 @@ function Meter() {
     }
   });
   useEffect(() => {
-    let n = 0, t0 = performance.now(), raf = 0;
+    let n = 0, t0 = performance.now(), last = t0, gap = 0, c0 = commitCount(), raf = 0;
     const tick = () => {
       n += 1;
       const now = performance.now();
-      if (now - t0 >= 1000) { js.value = Math.round((n * 1000) / (now - t0)); n = 0; t0 = now; if (rec.value.on) jsSecs.current.push(js.value); }
+      const d = now - last;
+      last = now;
+      if (d > gap) gap = d;
+      if (d > 50 && rec.value.on) jsLong.current += 1;
+      if (now - t0 >= 1000) {
+        const c = commitCount();
+        js.value = `${Math.round((n * 1000) / (now - t0))} (gap ${Math.round(gap)}, upd ${c - c0})`;
+        n = 0; t0 = now; gap = 0; c0 = c;
+        if (rec.value.on) jsSecs.current.push(js.value);
+      }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);

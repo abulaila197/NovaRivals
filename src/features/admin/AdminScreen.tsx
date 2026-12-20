@@ -18,6 +18,7 @@ import { C } from '@/theme/colors';
 import { useFrame } from '@/theme/scale';
 import * as A from './actions';
 import { supportedRates } from '@/lib/frameRate';
+import { debugFlags, setDebugFlags, type DebugFlags } from './debug';
 import { adminFlags, onAdminFlags, setAdminFlags } from './gate';
 
 /**
@@ -52,6 +53,8 @@ function AdminPage() {
   const [fps, setFps] = useState(!!adminFlags().fps);
   const [hz, setHz] = useState<0 | 60 | 120>(adminFlags().gameHz ?? 60);
   const [sure, setSure] = useState(false);
+  const [dbg, setDbg] = useState<DebugFlags>(debugFlags());
+  const flip = (k: keyof DebugFlags, what: string) => { const v = !dbg[k]; setDebugFlags({ [k]: v }); setDbg({ ...dbg, [k]: v }); setNote(v ? `${what} Turn on the frame meter, play, press REC 30s, then share the report. Turns off by itself when the app restarts.` : 'Back to normal.'); };
 
   const load = async () => {
     setOwned((await A.readPlayer()).owned);
@@ -128,6 +131,14 @@ function AdminPage() {
             <Btn tone="plain" label={`Game frame rate: ${hz ? `${hz} Hz` : 'phone default'}`} onPress={() => { const next = hz === 60 ? 120 : hz === 120 ? 0 : 60; setAdminFlags({ gameHz: next }); setHz(next); setNote(`Android only, from the next game you open. Screen rates here: ${supportedRates().join(', ') || 'unknown (needs build 1.0.2)'}.`); }} />
             <Btn tone="plain" label="Game pictures in memory" onPress={() => { const m = imageStats(); setNote(`Game drawing pictures held now: ${m.count} (${m.mb.toFixed(1)} MB). A game's pictures are freed 20 s after you leave it.`); }} />
             <Btn tone={unlimited ? 'go' : 'plain'} label={unlimited ? 'Unlimited Sparks test: ON' : 'Unlimited Sparks test: OFF'} onPress={() => { setAdminFlags({ unlimited: !unlimited }); setUnlimited(!unlimited); setNote('Shows the Unlimited Sparks view on this phone. Nothing is bought.'); }} />
+          </Row>
+        </Card>
+
+        <Card title="Drop finder (one at a time, with REC 30s)">
+          <Row>
+            <Btn tone={dbg.noDraw ? 'go' : 'plain'} label={dbg.noDraw ? 'Game drawing: OFF' : 'Game drawing: on'} onPress={() => flip('noDraw', 'Sky Tower, Jet Hop and Meteor Slash keep running but the screen keeps its last picture.')} />
+            <Btn tone={dbg.noHud ? 'go' : 'plain'} label={dbg.noHud ? 'Score and words: OFF' : 'Score and words: on'} onPress={() => flip('noHud', 'Score numbers and pop-up words stop updating in all games.')} />
+            <Btn tone={dbg.noSound ? 'go' : 'plain'} label={dbg.noSound ? 'Sounds: OFF' : 'Sounds: on'} onPress={() => flip('noSound', 'The sound output is stopped.')} />
           </Row>
         </Card>
 

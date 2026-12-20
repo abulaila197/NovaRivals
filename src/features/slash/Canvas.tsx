@@ -9,7 +9,7 @@ import { mirrorOf, slashEngine, type SlashMirror } from './host';
 import { SPRITES } from './sprites';
 import { ICE_S, SLOW_S } from './tune';
 import { motionAt, type RateSeg, type SlashMsg, type UiBit, type UiBody, type UiHalf, type UiSpark, type UiSplat } from './ui';
-import { cc, frameBegin, frameEnd, makePool, now as nowMs, poolPaint, poolPath, profAdd, rrxy, xywh } from '@/features/engine/draw';
+import { cc, drawOff, frameBegin, frameEnd, makePool, now as nowMs, poolPaint, poolPath, profAdd, rrxy, xywh } from '@/features/engine/draw';
 
 /**
  * Meteor Slash drawn by the Skia game engine (Yazan 2026-12-07: smooth like the slicing games it is inspired by).
@@ -163,6 +163,7 @@ export function useSlashFrames(o: {
       }
     }
     const t1 = nowMs();
+    if (drawOff()) { profAdd(t1 - t0, 0); return; }
     const now = clock.value;
     const st = store.value;
     const m = motionAt(st.segs, now);

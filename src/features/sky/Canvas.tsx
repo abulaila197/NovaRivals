@@ -1,5 +1,5 @@
 import { useFrameSlot, useLiveFrames } from '@/features/engine/liveLoop';
-import { cc, frameBegin, frameEnd, now, profAdd } from '@/features/engine/draw';
+import { cc, drawOff, frameBegin, frameEnd, now, profAdd } from '@/features/engine/draw';
 import { Skia, type SkCanvas, type SkFont, type SkImage, type SkPaint, type SkPicture, type SkShader } from '@shopify/react-native-skia';
 import { useCallback, useMemo } from 'react';
 import { useSharedValue, type SharedValue } from 'react-native-reanimated';
@@ -798,6 +798,7 @@ export function useSkyFrames(o: {
       e.mirAt = clock.value;
       scheduleOnRN(onRN, mirrorOf(e), e.drain());
     }
+    if (drawOff()) { profAdd(t1 - t0, 0); return; }
     const v: SkyView = { W, H, sc, offX, k, ar };
     const n = moveOn(P, clock.value);
     const sy = (wy: number) => H - (wy - n.cam) * sc;

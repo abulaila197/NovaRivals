@@ -105,6 +105,12 @@ export const profAdd = (step: number, draw: number) => {
   if (draw > p.maxDraw) p.maxDraw = draw;
   p.work += step + draw;
 };
+/** drop finder (admin/debug.ts): true while the Admin switch 'Game drawing off' is on; the game keeps its last picture */
+export const drawOff = () => {
+  'worklet';
+  const d = (globalThis as unknown as { __nrDbg?: { noDraw: boolean } }).__nrDbg;
+  return !!(d && d.noDraw);
+};
 
 /**
  * A colour from its text ('#F0624D', 'rgba(...)'), read once and kept (Skia.Color makes a new value on every call; the

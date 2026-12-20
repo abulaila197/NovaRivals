@@ -9,7 +9,7 @@ import type { Gate } from './course';
 import { CAP_H, CAP_W, NPA, PCOL, TRAIL, type Engine, type JetEvent } from './engine';
 import { jetEngine, mirrorOf, type JetMirror } from './host';
 import { BAND_H, BAR_HALF, BAR_T, BOOST_S, DRONE_R, ease, GATE_W, HERO_H, HERO_X, SPACING, THEME_EVERY, WIND_HALF } from './tune';
-import { cc, frameBegin, frameEnd, makePool, now, poolPath, profAdd, rrxy, xywh } from '@/features/engine/draw';
+import { cc, drawOff, frameBegin, frameEnd, makePool, now, poolPath, profAdd, rrxy, xywh } from '@/features/engine/draw';
 
 /**
  * Jet Hop drawn by the Skia game engine, on the UI thread, in the same frame the rules step (host.ts). Look (Yazan
@@ -520,6 +520,7 @@ export function useJetFrames(o: {
       e.mirAt = clock.value;
       scheduleOnRN(onRN, mirrorOf(e), e.drain());
     }
+    if (drawOff()) { profAdd(t1 - t0, 0); return; }
     const v: JetView = { W, H, sc, top, k };
     const c = frameBegin(slot);
     e.drawBegin();
