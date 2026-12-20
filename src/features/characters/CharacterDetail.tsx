@@ -174,7 +174,7 @@ export function CharacterDetail({ id }: { id: CharId }) {
           accessibilityLabel={owned ? `${t('rename')} ${name}` : name}
           disabled={!owned}
           onPress={() => setNaming(true)}
-          style={{ flexDirection: row, alignItems: 'center', gap: 8 * k, backgroundColor: C.cream, borderRadius: 16 * k, paddingHorizontal: 16 * k, paddingVertical: 2 * k, boxShadow: `0px ${3 * k}px 0px #E2CDB0, 0px ${6 * k}px ${12 * k}px rgba(90,52,32,0.12)` }}
+          style={{ flexDirection: row, alignItems: 'center', gap: 8 * k, backgroundColor: C.cream, borderRadius: 16 * k, paddingHorizontal: 16 * k, paddingVertical: 2 * k, boxShadow: `0px ${3 * k}px 0px #E2CDB0` }}
         >
           <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: titleFont, fontSize: 24 * k, lineHeight: 34 * k, color: C.brownDark, letterSpacing: lang === 'ar' ? 0 : 0.3 * k, includeFontPadding: false }}>{name}</Text>
           {owned ? (

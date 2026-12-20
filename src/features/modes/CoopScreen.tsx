@@ -224,7 +224,7 @@ function MateChip({ k, side, end, label, progress }: { k: number; side: Rival; e
   const flip = end ? !isRTL : isRTL;
   return (
     <View style={{ flexDirection: flip ? 'row-reverse' : 'row', alignItems: 'center', gap: 8 * k }}>
-      <View style={{ width: face, height: face, borderRadius: face / 2, backgroundColor: C.cream, alignItems: 'center', justifyContent: 'center', boxShadow: `0px ${2 * k}px ${8 * k}px ${C.shadow}` }}>
+      <View style={{ width: face, height: face, borderRadius: face / 2, backgroundColor: C.cream, alignItems: 'center', justifyContent: 'center', boxShadow: `0px ${2 * k}px 0px ${C.shadow}` }}>
         <Image source={FACES[side.char]} style={{ width: face * 0.92, height: face * 0.92 }} contentFit="contain" transition={0} />
       </View>
       <View style={{ gap: 3 * k, alignItems: flip ? 'flex-end' : 'flex-start' }}>
@@ -308,7 +308,7 @@ function CoopStrip({ k, top, rtl, ticks, left, help, helpEvery, children }: {
   }, [ticks]);
   const urgent = left.current <= 10;
   const clock = (
-    <View style={{ alignItems: 'center', backgroundColor: urgent ? '#E8454F' : C.cream, borderRadius: 18 * k, paddingHorizontal: 16 * k, paddingVertical: 2 * k, boxShadow: `0px ${2 * k}px ${8 * k}px ${C.shadow}` }}>
+    <View style={{ alignItems: 'center', backgroundColor: urgent ? '#E8454F' : C.cream, borderRadius: 18 * k, paddingHorizontal: 16 * k, paddingVertical: 2 * k, boxShadow: `0px ${2 * k}px 0px ${C.shadow}` }}>
       <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 28 * k, lineHeight: 36 * k, color: urgent ? '#FFFFFF' : C.brownDark }}>{fmtTime(Math.max(0, left.current))}</Text>
     </View>
   );

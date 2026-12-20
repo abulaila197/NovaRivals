@@ -397,7 +397,7 @@ function UndoButton({ k, label, on, onPress }: { k: number; label: string; on: b
   const size = 53 * k;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !on }} disabled={!on} onPress={onPress} style={({ pressed }) => ({ opacity: on ? 1 : 0.4, transform: [{ scale: pressed ? 0.94 : 1 }] })}>
-      <View style={{ width: size, height: size, borderRadius: 17 * k, backgroundColor: C.cream, alignItems: 'center', justifyContent: 'center', boxShadow: `0px ${3 * k}px ${10 * k}px ${C.shadow}` }}>
+      <View style={{ width: size, height: size, borderRadius: 17 * k, backgroundColor: C.cream, alignItems: 'center', justifyContent: 'center', boxShadow: `0px ${3 * k}px 0px ${C.shadow}` }}>
         <Svg width={size * 0.56} height={size * 0.56} viewBox="0 0 24 24">
           <Path d="M9 5 3.5 10.5 9 16" fill="none" stroke={C.brownDark} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
           <Path d="M4 10.5h9.5a6 6 0 0 1 0 12H10" fill="none" stroke={C.brownDark} strokeWidth={3} strokeLinecap="round" />
@@ -415,7 +415,7 @@ function GlowRing({ k, x, y, size }: { k: number; x: number; y: number; size: nu
 /** The face row over the board (memo: dragging a trail does not redraw it unless a pair links or unlinks). */
 const FaceRow = memo(function FaceRow({ k, level, linkedKey, top, left, rowW, rowH, slot, isRTL }: { k: number; level: StarLevel; linkedKey: string; top: number; left: number; rowW: number; rowH: number; slot: number; isRTL: boolean }) {
   return (
-    <View style={{ position: 'absolute', top, left, width: rowW, height: rowH, borderRadius: rowH / 2, backgroundColor: C.cream, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'center', gap: 5 * k, boxShadow: `0px ${3 * k}px ${10 * k}px ${C.shadow}` }}>
+    <View style={{ position: 'absolute', top, left, width: rowW, height: rowH, borderRadius: rowH / 2, backgroundColor: C.cream, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'center', gap: 5 * k, boxShadow: `0px ${3 * k}px 0px ${C.shadow}` }}>
       {level.faces.map((f, j) =>
         linkedKey[j] === '1' ? (
           <StampPop key={`f${j}`} size={slot} delay={250} sparks={4} ring>

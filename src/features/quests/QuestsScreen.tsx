@@ -20,7 +20,7 @@ import { Bolt, CharUnlockedSheet, LookUnlockedSheet, MissionBody, SmallButton, u
 const BACKDROP = require('../../../assets/images/backdrop.webp');
 
 function Card({ k, children }: { k: number; children: React.ReactNode }) {
-  return <View style={{ backgroundColor: C.cream, borderRadius: 20 * k, padding: 14 * k, gap: 10 * k, boxShadow: `0px ${3 * k}px 0px #E2CDB0, 0px ${8 * k}px ${16 * k}px rgba(90,52,32,0.10)` }}>{children}</View>;
+  return <View style={{ backgroundColor: C.cream, borderRadius: 20 * k, padding: 14 * k, gap: 10 * k, boxShadow: `0px ${3 * k}px 0px #E2CDB0` }}>{children}</View>;
 }
 function Heading({ k, children }: { k: number; children: string }) {
   const { titleFont, lang, isRTL } = useI18n();

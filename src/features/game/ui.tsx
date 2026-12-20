@@ -75,7 +75,7 @@ export function RoundButton({ k, onPress, label, children }: { k: number; onPres
       onPress={onPress}
       style={({ pressed }) => ({
         width: 44 * k, height: 44 * k, borderRadius: 14 * k, backgroundColor: C.cream, alignItems: 'center', justifyContent: 'center',
-        boxShadow: `0px ${2 * k}px ${8 * k}px ${C.shadow}`, transform: [{ scale: pressed ? 0.94 : 1 }],
+        boxShadow: `0px ${2 * k}px 0px ${C.shadow}`, transform: [{ scale: pressed ? 0.94 : 1 }],
       })}
     >
       {children}
@@ -96,7 +96,7 @@ export function BigButton({ k, label, onPress, tone = 'green', icon }: { k: numb
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}>
       {({ pressed }) => (
-        <View style={{ height: 50 * k, borderRadius: r, boxShadow: pressed ? `0px ${1 * k}px 0px ${c.ledge}` : `0px ${4 * k}px 0px ${c.ledge}, 0px ${8 * k}px ${14 * k}px rgba(90,52,32,0.14)`, transform: [{ translateY: pressed ? 3 * k : 0 }] }}>
+        <View style={{ height: 50 * k, borderRadius: r, boxShadow: pressed ? `0px ${1 * k}px 0px ${c.ledge}` : `0px ${4 * k}px 0px ${c.ledge}`, transform: [{ translateY: pressed ? 3 * k : 0 }] }}>
           <View style={{ flex: 1, borderRadius: r, borderWidth: 2.5 * k, borderColor: C.cream, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', flexDirection: isRTL ? 'row-reverse' : 'row', gap: 8 * k, paddingHorizontal: 14 * k }}>
             <LinearGradient colors={[c.top, c.bottom]} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
             {/* the icon sits in its own View so it paints above the gradient (on web an absolute layer covers a bare svg) */}
@@ -132,7 +132,7 @@ export function Sheet({ k, children, onClose }: { k: number; children: ReactNode
   return (
     <Animated.View entering={appear()} exiting={disappear()} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(58,30,16,0.45)', alignItems: 'center', justifyContent: 'center', zIndex: 100 }}>
       <Pressable style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} onPress={onClose} accessible={false} />
-      <Animated.View entering={appear()} style={{ width: Math.min(330 * k, 460), backgroundColor: C.cream, borderRadius: 26 * k, padding: 22 * k, gap: 16 * k, boxShadow: `0px ${10 * k}px ${30 * k}px rgba(58,30,16,0.25)` }}>
+      <Animated.View entering={appear()} style={{ width: Math.min(330 * k, 460), backgroundColor: C.cream, borderRadius: 26 * k, padding: 22 * k, gap: 16 * k, boxShadow: `0px ${10 * k}px 0px rgba(58,30,16,0.175)` }}>
         {children}
       </Animated.View>
     </Animated.View>
@@ -196,7 +196,7 @@ function Toggle({ k, on, onPress, label }: { k: number; on: boolean; onPress: ()
     <Pressable accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={label} onPress={() => { play(on ? 'toggleOff' : 'toggleOn'); onPress(); }} style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4 * k }}>
       <Text style={{ fontFamily: heavyFont, fontSize: 19 * k, lineHeight: (lang === 'ar' ? 32 : 26) * k, color: C.brown }}>{label}</Text>
       <View style={{ width: 58 * k, height: 32 * k, borderRadius: 16 * k, backgroundColor: on ? '#76B761' : '#D9C7AE', padding: 3 * k, alignItems: on !== isRTL ? 'flex-end' : 'flex-start' }}>
-        <View style={{ width: 26 * k, height: 26 * k, borderRadius: 13 * k, backgroundColor: '#FFF8EC', boxShadow: `0px ${1 * k}px ${3 * k}px rgba(0,0,0,0.2)` }} />
+        <View style={{ width: 26 * k, height: 26 * k, borderRadius: 13 * k, backgroundColor: '#FFF8EC', boxShadow: `0px ${1 * k}px 0px rgba(0,0,0,0.14)` }} />
       </View>
     </Pressable>
   );
@@ -393,7 +393,7 @@ export function BoxSheet({ k, prize: first, drops: firstDrops = [], onCollect, m
         <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', justifyContent: 'center', gap: 12 * k, flexWrap: 'wrap' }}>
           {items.map((it, i) => (
             <RewardOut key={it.key} k={k} i={i}>
-              <View style={{ width: 58 * k, height: 58 * k, borderRadius: 16 * k, backgroundColor: '#FFFDF7', alignItems: 'center', justifyContent: 'center', boxShadow: `0px ${2 * k}px ${8 * k}px ${C.shadow}` }}>
+              <View style={{ width: 58 * k, height: 58 * k, borderRadius: 16 * k, backgroundColor: '#FFFDF7', alignItems: 'center', justifyContent: 'center', boxShadow: `0px ${2 * k}px 0px ${C.shadow}` }}>
                 {it.art ? (
                   <Image source={it.art} style={{ width: 46 * k, height: 46 * k }} contentFit="contain" />
                 ) : (

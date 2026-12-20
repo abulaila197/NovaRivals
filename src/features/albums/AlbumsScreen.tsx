@@ -32,7 +32,7 @@ function Tabs({ k, tab, setTab, w }: { k: number; tab: Tab; setTab: (t: Tab) => 
         const on = it.key === tab;
         return (
           <Pressable key={it.key} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => { play('tap'); setTab(it.key); }}
-            style={{ flex: 1, height: 38 * k, borderRadius: 14 * k, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.cream : 'transparent', boxShadow: on ? `0px ${2 * k}px ${6 * k}px ${C.shadow}` : undefined }}>
+            style={{ flex: 1, height: 38 * k, borderRadius: 14 * k, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.cream : 'transparent', boxShadow: on ? `0px ${2 * k}px 0px ${C.shadow}` : undefined }}>
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: on ? C.brownDark : C.brownSoft }}>{it.label}</Text>
           </Pressable>
         );

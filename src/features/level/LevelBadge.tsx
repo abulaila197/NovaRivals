@@ -26,7 +26,7 @@ export function LevelBadge({ k, onPress }: { k: number; onPress: () => void }) {
   return (
       <Pressable accessibilityRole="button" accessibilityLabel={`${t('playerLevel')} ${level}`} onPress={() => { play('tap'); onPress(); }}
         style={({ pressed }) => ({ width: size, height: size, transform: [{ scale: pressed ? 0.94 : 1 }] })}>
-        <View style={{ position: 'absolute', width: size, height: size, borderRadius: size / 2, backgroundColor: C.cream, boxShadow: `0px ${2 * k}px ${8 * k}px ${C.shadow}` }} />
+        <View style={{ position: 'absolute', width: size, height: size, borderRadius: size / 2, backgroundColor: C.cream, boxShadow: `0px ${2 * k}px 0px ${C.shadow}` }} />
         <Svg width={size} height={size} viewBox="0 0 44 44" style={{ position: 'absolute' }}>
           <Circle cx={22} cy={22} r={r} stroke="#E2CDB0" strokeWidth={3} fill="none" />
           <Circle cx={22} cy={22} r={r} stroke="#76B761" strokeWidth={3} fill="none" strokeLinecap="round" strokeDasharray={`${len * v} ${len}`} transform="rotate(-90 22 22)" />

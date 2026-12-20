@@ -391,7 +391,7 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
   return (
     <>
       {/* face row: a face lights up (in its colour) when its colour fills a capsule */}
-      <View style={{ position: 'absolute', top: y0, left: (W - rowW) / 2, width: rowW, height: rowH, borderRadius: rowH / 2, backgroundColor: C.cream, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'center', gap: 5 * k, boxShadow: `0px ${3 * k}px ${10 * k}px ${C.shadow}` }}>
+      <View style={{ position: 'absolute', top: y0, left: (W - rowW) / 2, width: rowW, height: rowH, borderRadius: rowH / 2, backgroundColor: C.cream, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'center', gap: 5 * k, boxShadow: `0px ${3 * k}px 0px ${C.shadow}` }}>
         {level.faces.map((f, j) =>
           doneColours.includes(j) && !anim ? (
             <StampPop key={`f${j}`} size={slot} delay={250} sparks={4} ring>

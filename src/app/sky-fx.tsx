@@ -117,7 +117,7 @@ function Preview() {
   return (
     <View style={s.root}>
       {sc ? <SceneView key={i} sc={sc} k={k} W={W} H={H} /> : null}
-      <View style={{ position: 'absolute', top: 14 * k, left: 12 * k, right: 12 * k, minHeight: 52 * k, borderRadius: 18 * k, backgroundColor: '#FFFFFF', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12 * k, gap: 8 * k, boxShadow: `0px ${3 * k}px ${10 * k}px rgba(58,30,16,0.15)` }}>
+      <View style={{ position: 'absolute', top: 14 * k, left: 12 * k, right: 12 * k, minHeight: 52 * k, borderRadius: 18 * k, backgroundColor: '#FFFFFF', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12 * k, gap: 8 * k, boxShadow: `0px ${3 * k}px 0px rgba(58,30,16,0.105)` }}>
         {sc ? <Image source={FACES[sc.fx ? ORDER.find((c) => EFFECT_OF[c] === sc.fx)! : sc.char]} style={{ width: 38 * k, height: 38 * k }} contentFit="contain" /> : null}
         <Text style={{ flex: 1, fontFamily: 'LilitaOne_400Regular', fontSize: 16 * k, lineHeight: 22 * k, color: C.brownDark }}>{sc ? sc.title : 'Sky Tower: all motions'}</Text>
       </View>

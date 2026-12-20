@@ -444,7 +444,7 @@ export function PipePlayArea(props: PipePlayProps) {
   return (
     <>
       {/* pod row: each crew pod's face lights up when power reaches it; the taps left on the end */}
-      <View style={{ position: 'absolute', top: y0, left: (W - rowW) / 2, width: rowW, height: rowH, borderRadius: rowH / 2, backgroundColor: C.cream, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', paddingHorizontal: 10 * k, boxShadow: `0px ${3 * k}px ${10 * k}px ${C.shadow}` }}>
+      <View style={{ position: 'absolute', top: y0, left: (W - rowW) / 2, width: rowW, height: rowH, borderRadius: rowH / 2, backgroundColor: C.cream, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', paddingHorizontal: 10 * k, boxShadow: `0px ${3 * k}px 0px ${C.shadow}` }}>
         <View style={{ flex: 1, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'center', gap: 4 * k }}>
           {level.pods.map((p, j) =>
             on[p] && !noGlow ? (

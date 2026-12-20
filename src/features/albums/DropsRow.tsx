@@ -44,7 +44,7 @@ export function DropsRow({ k, drops, dark }: { k: number; drops: Drop[]; dark?: 
         } else art = <PieceIcon size={box * 0.7} />;
         return (
           <Animated.View key={i} entering={appear(150 + i * 120)} style={{ alignItems: 'center', gap: 2 * k }}>
-            <View style={{ width: box, height: box, borderRadius: 16 * k, backgroundColor: '#FFFDF7', alignItems: 'center', justifyContent: 'center', boxShadow: `0px ${2 * k}px ${8 * k}px ${C.shadow}` }}>
+            <View style={{ width: box, height: box, borderRadius: 16 * k, backgroundColor: '#FFFDF7', alignItems: 'center', justifyContent: 'center', boxShadow: `0px ${2 * k}px 0px ${C.shadow}` }}>
               {art}
             </View>
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 14 * k, lineHeight: (lang === 'ar' ? 24 : 19) * k, color: dark ? '#FFE7B8' : C.brown }}>

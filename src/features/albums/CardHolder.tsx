@@ -28,7 +28,7 @@ export function GlassCard({ photo, photoW }: { photo: PhotoDef; photoW: number }
   // outline of the saver with the thumb notch cut into the top edge
   const outline = `M${r} 0 H${(w - nw) / 2} C${(w - nw) / 2 + nw * 0.15} 0 ${(w - nw) / 2 + nw * 0.1} ${nd} ${w / 2} ${nd} C${(w + nw) / 2 - nw * 0.1} ${nd} ${(w + nw) / 2 - nw * 0.15} 0 ${(w + nw) / 2} 0 H${w - r} Q${w} 0 ${w} ${r} V${h - r} Q${w} ${h} ${w - r} ${h} H${r} Q0 ${h} 0 ${h - r} V${r} Q0 0 ${r} 0 Z`;
   return (
-    <View style={{ width: w, height: h, boxShadow: `0px ${w * 0.04}px ${w * 0.09}px rgba(58,30,16,0.28)`, borderRadius: r }}>
+    <View style={{ width: w, height: h, boxShadow: `0px ${w * 0.04}px 0px rgba(58,30,16,0.196)`, borderRadius: r }}>
       {/* the frosted body behind the photo */}
       <Svg width={w} height={h} style={{ position: 'absolute' }}>
         <Defs>
@@ -66,7 +66,7 @@ export function GlassCard({ photo, photoW }: { photo: PhotoDef; photoW: number }
 function Arrow({ k, dir, off, onPress, label }: { k: number; dir: 1 | -1; off: boolean; onPress: () => void; label: string }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={off} onPress={onPress}
-      style={({ pressed }) => ({ width: 54 * k, height: 54 * k, borderRadius: 27 * k, backgroundColor: C.cream, alignItems: 'center', justifyContent: 'center', opacity: off ? 0.35 : 1, boxShadow: `0px ${3 * k}px ${10 * k}px ${C.shadow}`, transform: [{ scale: pressed ? 0.92 : 1 }] })}>
+      style={({ pressed }) => ({ width: 54 * k, height: 54 * k, borderRadius: 27 * k, backgroundColor: C.cream, alignItems: 'center', justifyContent: 'center', opacity: off ? 0.35 : 1, boxShadow: `0px ${3 * k}px 0px ${C.shadow}`, transform: [{ scale: pressed ? 0.92 : 1 }] })}>
       <Svg width={24 * k} height={24 * k} viewBox="0 0 24 24" fill="none" stroke={C.brownMid} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
         <Path d={dir > 0 ? 'M9 5l7 7-7 7' : 'M15 5l-7 7 7 7'} />
       </Svg>

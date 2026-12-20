@@ -28,7 +28,7 @@ export function GameCard({ game, side, onPress }: { game: GameDef<any>; side?: R
       onPressOut={() => tapLog(`card ${game.id}: finger up`)}
       onPress={() => { tapLog(`card ${game.id}: press`); onPress(); }}
       style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-      <View style={{ width: cardW, borderRadius: 26 * ck, backgroundColor: C.cream, padding: 14 * ck, gap: 10 * ck, boxShadow: `0px ${4 * ck}px 0px #D9C3A0, 0px ${10 * ck}px ${20 * ck}px rgba(90,52,32,0.14)` }}>
+      <View style={{ width: cardW, borderRadius: 26 * ck, backgroundColor: C.cream, padding: 14 * ck, gap: 10 * ck, boxShadow: `0px ${4 * ck}px 0px #D9C3A0` }}>
         <View style={{ height: 210 * ck, borderRadius: 18 * ck, backgroundColor: game.cardTint, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
           {/* the game's scene drawn in Flow; the little board sits on top */}
           <Image source={game.cardBg} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} contentFit="cover" contentPosition="bottom" transition={0} />

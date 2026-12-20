@@ -418,7 +418,7 @@ export function CrystalPlayArea(props: CrystalPlayProps) {
   return (
     <>
       {/* goal pill: each goal with what is left, then the moves */}
-      <View style={{ position: 'absolute', top: y0, left: (W - pillW) / 2, width: pillW, height: pillH, borderRadius: pillH / 2, backgroundColor: C.cream, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', paddingHorizontal: 14 * k, gap: 12 * k, boxShadow: `0px ${3 * k}px ${10 * k}px ${C.shadow}` }}>
+      <View style={{ position: 'absolute', top: y0, left: (W - pillW) / 2, width: pillW, height: pillH, borderRadius: pillH / 2, backgroundColor: C.cream, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', paddingHorizontal: 14 * k, gap: 12 * k, boxShadow: `0px ${3 * k}px 0px ${C.shadow}` }}>
         <LiveView live={left}>{(left) => b.goals.map((g, gi) => (
           <View key={gi} style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 3 * k }}>
             <GoalIcon kind={g.kind} c={g.c} size={32 * k} />
@@ -502,7 +502,7 @@ export function PowerButton({ k, char, fill, label, onPress, pulse, dim }: { k: 
   const bar = useAnimatedStyle(() => ({ height: (size - 8 * k) * fh.value }));
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => ({ opacity: dim ? 0.4 : 1, transform: [{ scale: pressed ? 0.94 : 1 }] })}>
-      <Animated.View style={[{ width: size, height: size, borderRadius: size / 2, backgroundColor: C.cream, alignItems: 'center', justifyContent: 'center', borderWidth: 3 * k, borderColor: full ? '#F6B73C' : '#E8D3B6', boxShadow: full ? `0px 0px ${14 * k}px rgba(246,183,60,0.9)` : `0px ${3 * k}px ${10 * k}px ${C.shadow}` }, st]}>
+      <Animated.View style={[{ width: size, height: size, borderRadius: size / 2, backgroundColor: C.cream, alignItems: 'center', justifyContent: 'center', borderWidth: 3 * k, borderColor: full ? '#F6B73C' : '#E8D3B6', boxShadow: full ? `0px 0px ${14 * k}px rgba(246,183,60,0.9)` : `0px ${3 * k}px 0px ${C.shadow}` }, st]}>
         <View style={{ position: 'absolute', left: 1 * k, right: 1 * k, bottom: 1 * k, top: 1 * k, borderRadius: size, overflow: 'hidden', justifyContent: 'flex-end' }}>
           <Animated.View style={[{ width: '100%', backgroundColor: full ? '#FFD86B' : '#FFE7B0' }, bar]} />
         </View>

@@ -178,7 +178,7 @@ function TableRowView({ k, w, h, gap, from, to, side, isYou, pts, wl, isRTL, you
   const st = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }, { scale: 1 + lift.value * 0.04 }], zIndex: lift.value > 0 ? 5 : 1 }));
   const dir = isRTL ? 'row-reverse' : 'row';
   return (
-    <Animated.View style={[{ position: 'absolute', left: 0, width: w, height: h, borderRadius: 16 * k, backgroundColor: isYou ? '#FFE7A8' : C.cream, flexDirection: dir, alignItems: 'center', paddingHorizontal: 12 * k, gap: 10 * k, boxShadow: `0px ${2 * k}px ${8 * k}px ${C.shadow}` }, st]}>
+    <Animated.View style={[{ position: 'absolute', left: 0, width: w, height: h, borderRadius: 16 * k, backgroundColor: isYou ? '#FFE7A8' : C.cream, flexDirection: dir, alignItems: 'center', paddingHorizontal: 12 * k, gap: 10 * k, boxShadow: `0px ${2 * k}px 0px ${C.shadow}` }, st]}>
       <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 20 * k, width: 26 * k, textAlign: 'center', color: to === 0 ? '#C99A1E' : C.brownSoft }}>{to + 1}</Text>
       <Image source={FACES[side.char]} style={{ width: 40 * k, height: 40 * k }} contentFit="contain" transition={0} />
       <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ flex: 1, fontFamily: heavyFont, fontSize: 17 * k, lineHeight: (lang === 'ar' ? 28 : 22) * k, color: C.brownDark, textAlign: isRTL ? 'right' : 'left' }}>{isYou ? youLabel : side.name[lang]}</Text>

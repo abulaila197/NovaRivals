@@ -515,7 +515,7 @@ function SideChip({ k, side, bar, end, ready, onPress, label, frozen, frozenMs, 
       <View style={{ width: face, height: face }}>
         <Animated.View style={[{ position: 'absolute', top: -5 * k, left: -5 * k, width: face + 10 * k, height: face + 10 * k, borderRadius: face, backgroundColor: '#FFD23F', boxShadow: `0px 0px ${14 * k}px #FFD23F` }, glowSt]} />
         <Animated.View style={[{ position: 'absolute', top: -5 * k, left: -5 * k, width: face + 10 * k, height: face + 10 * k, borderRadius: face, backgroundColor: '#FF7A2F', boxShadow: `0px 0px ${16 * k}px #FF5A1F` }, heatSt]} />
-        <Animated.View style={[{ width: face, height: face, borderRadius: face / 2, backgroundColor: C.cream, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', boxShadow: `0px ${2 * k}px ${8 * k}px ${C.shadow}` }, tiltSt]}>
+        <Animated.View style={[{ width: face, height: face, borderRadius: face / 2, backgroundColor: C.cream, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', boxShadow: `0px ${2 * k}px 0px ${C.shadow}` }, tiltSt]}>
           <Image source={FACES[side.char]} style={{ width: face * 0.92, height: face * 0.92 }} contentFit="contain" transition={0} />
         </Animated.View>
       </View>

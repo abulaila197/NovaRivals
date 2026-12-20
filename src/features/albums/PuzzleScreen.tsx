@@ -157,12 +157,12 @@ export function PuzzleScreen({ photo }: { photo: PhotoDef }) {
       <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
       <TopBar k={k} title={name} />
       <View style={{ position: 'absolute', top: pillY, left: 0, right: 0, alignItems: 'center' }}>
-        <View style={{ backgroundColor: C.cream, borderRadius: 16 * k, paddingHorizontal: 14 * k, minWidth: 74 * k, alignItems: 'center', boxShadow: `0px ${2 * k}px ${8 * k}px ${C.shadow}` }}>
+        <View style={{ backgroundColor: C.cream, borderRadius: 16 * k, paddingHorizontal: 14 * k, minWidth: 74 * k, alignItems: 'center', boxShadow: `0px ${2 * k}px 0px ${C.shadow}` }}>
           <Text style={{ fontFamily: titleFont, fontSize: 18 * k, lineHeight: (ar ? 30 : 26) * k, color: C.brownDark }}>{`${placed.length}/${total}`}</Text>
         </View>
       </View>
 
-      <View style={{ position: 'absolute', left: boardX - 6 * k, top: boardTop - 6 * k, width: boardW + 12 * k, height: boardH + 12 * k, borderRadius: 14 * k, backgroundColor: C.cream, boxShadow: `0px ${4 * k}px ${14 * k}px rgba(58,30,16,0.18)` }} />
+      <View style={{ position: 'absolute', left: boardX - 6 * k, top: boardTop - 6 * k, width: boardW + 12 * k, height: boardH + 12 * k, borderRadius: 14 * k, backgroundColor: C.cream, boxShadow: `0px ${4 * k}px 0px rgba(58,30,16,0.126)` }} />
       <View style={{ position: 'absolute', left: boardX, top: boardTop, width: boardW, height: boardH, borderRadius: 8 * k, overflow: 'hidden' }}>
         <Board photo={photo} width={boardW} placed={placed} />
       </View>
@@ -195,7 +195,7 @@ export function PuzzleScreen({ photo }: { photo: PhotoDef }) {
       {sheet === 'finish' ? (
         <Sheet k={k}>
           <SheetTitle k={k}>{t('photoDone')}</SheetTitle>
-          <Animated.View entering={appear(120)} style={{ alignSelf: 'center', padding: 5 * k, backgroundColor: '#FFFFFF', borderRadius: 12 * k, boxShadow: `0px ${4 * k}px ${12 * k}px ${C.shadow}` }}>
+          <Animated.View entering={appear(120)} style={{ alignSelf: 'center', padding: 5 * k, backgroundColor: '#FFFFFF', borderRadius: 12 * k, boxShadow: `0px ${4 * k}px 0px ${C.shadow}` }}>
             <Image source={photo.src} style={{ width: 132 * k, height: (132 * k) / PHOTO_AR, borderRadius: 8 * k }} contentFit="cover" transition={0} />
           </Animated.View>
           <BigButton k={k} tone="yellow" label={`${t('collect')}  +${finishSparks(photo)}`} icon={<SparkBolt k={k} />} onPress={() => { claim(photo.id); play('box'); setSheet(null); }} />

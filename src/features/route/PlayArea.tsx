@@ -470,7 +470,7 @@ export function RoutePlayArea(props: RoutePlayProps) {
   return (
     <>
       {/* face row: the order to visit; reached = colour, the next one = gold ring, Bibo's fog hides it */}
-      <View style={{ position: 'absolute', top: y0, left: (W - rowW) / 2, width: rowW, height: rowH, borderRadius: rowH / 2, backgroundColor: C.cream, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'center', boxShadow: `0px ${3 * k}px ${10 * k}px ${C.shadow}` }}>
+      <View style={{ position: 'absolute', top: y0, left: (W - rowW) / 2, width: rowW, height: rowH, borderRadius: rowH / 2, backgroundColor: C.cream, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'center', boxShadow: `0px ${3 * k}px 0px ${C.shadow}` }}>
         {faces.map((f, j) => (
           <View key={`r${j}`} style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center' }}>
             {j && arrowW ? (

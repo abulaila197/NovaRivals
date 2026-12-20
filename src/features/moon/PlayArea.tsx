@@ -293,7 +293,7 @@ export function PlayArea({ k, W, top, height, level, hearts, setHearts, locked, 
   return (
     <>
       {/* stamp row: fills with a face for each correct stamp */}
-      <View style={{ position: 'absolute', top: y0, left: (W - rowW) / 2, width: rowW, height: rowH, borderRadius: rowH / 2, backgroundColor: C.cream, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'center', gap: 5 * k, boxShadow: `0px ${3 * k}px ${10 * k}px ${C.shadow}` }}>
+      <View style={{ position: 'absolute', top: y0, left: (W - rowW) / 2, width: rowW, height: rowH, borderRadius: rowH / 2, backgroundColor: C.cream, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'center', gap: 5 * k, boxShadow: `0px ${3 * k}px 0px ${C.shadow}` }}>
         {Array.from({ length: n }, (_, i) =>
           i < order.length ? (
             <StampPop key={`f${i}-${order[i]}`} size={slot} delay={250} sparks={4} ring>

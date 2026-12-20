@@ -1,6 +1,7 @@
 import { LogoRings, LogoSweep } from './LogoSweep';
 import { MODE_ROUTE, openMode } from '@/features/loading/ModeLoading';
 import { Socials } from './Socials';
+import { useKeepMenusReady } from './keepReady';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -68,6 +69,7 @@ const MODES: { key: ModeKey; label: StringKey }[] = [
  * corners and side stamps sit at the edges, logo and hero grow with the height, the mode buttons stay stacked but wider.
  */
 export function HomeScreen() {
+  useKeepMenusReady();
   const { k, colW, colX, spareH } = useFrame();
   const { t, isRTL, heavyFont, lang } = useI18n();
   const insets = useSafeAreaInsets();

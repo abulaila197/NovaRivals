@@ -1,5 +1,5 @@
 import { forwardRef, useRef, useState, type ReactNode } from 'react';
-import { Platform, StyleSheet, Text as RNText, TextInput as RNTextInput, type NativeSyntheticEvent, type StyleProp, type TextInputProps, type TextLayoutEventData, type TextProps, type TextStyle } from 'react-native';
+import { Dimensions, Platform, StyleSheet, Text as RNText, TextInput as RNTextInput, type NativeSyntheticEvent, type StyleProp, type TextInputProps, type TextLayoutEventData, type TextProps, type TextStyle } from 'react-native';
 import { F } from '@/theme/fonts';
 
 /**
@@ -48,26 +48,41 @@ function wordsOf(c: ReactNode): string {
  * iOS keeps its own fitting (it works there); web has none.
  */
 const STEP_DONE = 0.025;
+/**
+ * Dec 20 (menus plan, step E): the size found for the same words in the same font, size and screen is kept, so the
+ * next time (another visit to Characters, Albums, a result sheet) it takes ONE check instead of 3-4 layouts. The kept
+ * size is still checked once; if the words don't fit there (a narrower box), the normal search runs.
+ */
+const fitCache = new Map<string, { fit: number; over: number }>();
 const FitText = forwardRef<RNText, TextProps>(function FitText({ style, numberOfLines = 1, minimumFontScale = 0.5, adjustsFontSizeToFit: _a, onTextLayout, children, ...props }, ref) {
   const base = StyleSheet.flatten(roomy(style)) ?? {};
   const fs = base.fontSize ?? 14;
-  const [scale, setScale] = useState(1);
+  const words = wordsOf(children);
+  const key = `${words}|${base.fontFamily ?? ''}|${fs}|${numberOfLines}|${minimumFontScale}|${String(base.width ?? '')}|${String(base.maxWidth ?? '')}|${Math.round(Dimensions.get('window').width)}`;
+  const kept = fitCache.get(key);
+  const [scale, setScale] = useState(kept ? kept.fit : 1);
   const [fitted, setFitted] = useState(false);
   // hidden only until the very first fit
   const [shown, setShown] = useState(false);
   // the search: biggest scale seen to fit, smallest seen to overflow
-  const range = useRef({ fit: 0, over: Infinity });
-  const words = wordsOf(children);
+  const range = useRef({ fit: 0, over: kept ? kept.over : Infinity });
   const seen = useRef(words);
   // new words: measure again from full size (without the line limit); words that fit show at once, so a clock or a
   // score never blinks
   if (seen.current !== words) {
     seen.current = words;
-    range.current = { fit: 0, over: Infinity };
+    const k2 = fitCache.get(key);
+    range.current = { fit: 0, over: k2 ? k2.over : Infinity };
     if (fitted) setFitted(false);
-    if (scale !== 1) setScale(1);
+    const start = k2 ? k2.fit : 1;
+    if (scale !== start) setScale(start);
   }
-  const done = (sc: number) => { if (sc !== scale) setScale(sc); setFitted(true); setShown(true); };
+  const done = (sc: number) => {
+    if (sc !== scale) setScale(sc);
+    setFitted(true); setShown(true);
+    if (fitCache.size > 400) fitCache.clear();
+    fitCache.set(key, { fit: sc, over: sc >= 1 ? Infinity : Math.min(range.current.over, sc + STEP_DONE * 0.9) });
+  };
   const textLayout = (e: NativeSyntheticEvent<TextLayoutEventData>) => {
     onTextLayout?.(e);
     if (fitted) return;

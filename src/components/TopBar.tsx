@@ -21,7 +21,7 @@ export function TopBar({ k, title, band }: { k: number; title: string; band?: bo
       {band ? (
         <View
           pointerEvents="none"
-          style={{ position: 'absolute', top: 0, left: 0, right: 0, height: top + 56 * k, zIndex: 19, backgroundColor: C.cream, borderBottomLeftRadius: 26 * k, borderBottomRightRadius: 26 * k, borderBottomWidth: 1.5 * k, borderColor: 'rgba(74,42,24,0.10)', boxShadow: `0px ${4 * k}px ${14 * k}px rgba(58,30,16,0.14)` }}
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, height: top + 56 * k, zIndex: 19, backgroundColor: C.cream, borderBottomLeftRadius: 26 * k, borderBottomRightRadius: 26 * k, borderBottomWidth: 1.5 * k, borderColor: 'rgba(74,42,24,0.10)', boxShadow: `0px ${4 * k}px 0px rgba(58,30,16,0.098)` }}
         />
       ) : null}
       <View style={{ position: 'absolute', top, left: 18 * k, right: 18 * k, height: 44 * k, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', zIndex: 20 }}>
@@ -31,7 +31,7 @@ export function TopBar({ k, title, band }: { k: number; title: string; band?: bo
         onPress={() => { play('page'); if (router.canGoBack()) router.back(); else router.replace('/'); }}
         style={({ pressed }) => ({
           width: 44 * k, height: 44 * k, borderRadius: 14 * k, backgroundColor: C.cream, alignItems: 'center', justifyContent: 'center',
-          boxShadow: `0px ${2 * k}px ${8 * k}px ${C.shadow}`, transform: [{ scale: pressed ? 0.94 : 1 }],
+          boxShadow: `0px ${2 * k}px 0px ${C.shadow}`, transform: [{ scale: pressed ? 0.94 : 1 }],
         })}
       >
         <Svg width={22 * k} height={22 * k} viewBox="0 0 24 24" fill="none" stroke={C.brownMid} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" style={{ transform: [{ scaleX: isRTL ? -1 : 1 }] }}>

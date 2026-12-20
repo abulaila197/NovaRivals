@@ -19,8 +19,8 @@ export function ModeButton({ k, h = 48, mode, label, onPress, locked }: { k: num
             height: h * k,
             borderRadius: r,
             boxShadow: pressed
-              ? `0px ${1 * k}px 0px ${c.ledge}, 0px ${4 * k}px ${8 * k}px rgba(90,52,32,0.12)`
-              : `0px ${4 * k}px 0px ${c.ledge}, 0px ${8 * k}px ${14 * k}px rgba(90,52,32,0.14)`,
+              ? `0px ${1 * k}px 0px ${c.ledge}`
+              : `0px ${4 * k}px 0px ${c.ledge}`,
             transform: [{ translateY: pressed ? 3 * k : 0 }],
           }}
         >

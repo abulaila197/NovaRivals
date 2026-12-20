@@ -78,7 +78,7 @@ export function CrystalBoard({ engine, k, size, running, fx, glow, onSwipe, onTa
   const inner = size - pad * 2;
   const world = (
     <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: size, height: size }}>
-      <View style={{ position: 'absolute', left: 0, top: 0, width: size, height: size, borderRadius: 22 * k, backgroundColor: '#FFFFFF', boxShadow: `0px ${4 * k}px ${14 * k}px rgba(90,52,32,0.14)` }} />
+      <View style={{ position: 'absolute', left: 0, top: 0, width: size, height: size, borderRadius: 22 * k, backgroundColor: '#FFFFFF', boxShadow: `0px ${4 * k}px 0px rgba(90,52,32,0.098)` }} />
       <View style={{ position: 'absolute', left: pad - 5 * k, top: pad - 5 * k, width: inner + 10 * k, height: inner + 10 * k, borderRadius: 14 * k, backgroundColor: '#F2E4CD' }} />
       <ShapeFrame engine={engine} S={S} pad={pad} style={frame} />
       <Floor engine={engine} S={S} pad={pad} k={k} />

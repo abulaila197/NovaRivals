@@ -184,7 +184,7 @@ export function PowerButton({ k, char, meter, live, onPress }: { k: number; char
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.93 : 1 }], opacity: live ? 0.6 : 1 })}>
       <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: -6 * k, top: -6 * k, width: size + 12 * k, height: size + 12 * k, borderRadius: size, borderWidth: 3.5 * k, borderColor: L.b, boxShadow: `0px 0px ${14 * k}px ${L.b}` }, gst]} />
-      <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: C.cream, alignItems: 'center', justifyContent: 'center', boxShadow: `0px ${3 * k}px ${10 * k}px ${C.shadow}` }}>
+      <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: C.cream, alignItems: 'center', justifyContent: 'center', boxShadow: `0px ${3 * k}px 0px ${C.shadow}` }}>
         <Image source={STAMP[char]} style={{ width: size * 0.78, height: size * 0.78, borderRadius: size }} contentFit="cover" transition={0} />
         <Svg width={size} height={size} viewBox="0 0 60 60" style={{ position: 'absolute', left: 0, top: 0, transform: [{ rotate: '-90deg' }] }}>
           <Circle cx={30} cy={30} r={R} stroke="rgba(120,80,40,0.18)" strokeWidth={5} fill="none" />

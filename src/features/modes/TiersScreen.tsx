@@ -61,7 +61,7 @@ export function TiersScreen({ mode, game }: { mode: ModeId; game: GameDef<any> }
                   play('tap');
                   router.push(`/${mode}/${game.id}/${tier}`);
                 }}
-                style={({ pressed }) => ({ width: rowW, height: 76 * k, borderRadius: 20 * k, backgroundColor: locked ? '#EADBC3' : C.cream, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', paddingHorizontal: 14 * k, gap: 14 * k, boxShadow: locked ? 'none' : `0px ${4 * k}px 0px #D9C3A0, 0px ${8 * k}px ${16 * k}px rgba(90,52,32,0.12)`, transform: [{ scale: pressed && !locked ? 0.98 : 1 }] })}
+                style={({ pressed }) => ({ width: rowW, height: 76 * k, borderRadius: 20 * k, backgroundColor: locked ? '#EADBC3' : C.cream, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', paddingHorizontal: 14 * k, gap: 14 * k, boxShadow: locked ? 'none' : `0px ${4 * k}px 0px #D9C3A0`, transform: [{ scale: pressed && !locked ? 0.98 : 1 }] })}
               >
                 <Medal k={k} tier={tier} size={52} dim={locked} />
                 <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ flex: 1, fontFamily: heavyFont, fontSize: 20 * k, lineHeight: (lang === 'ar' ? 32 : 26) * k, color: locked ? C.brownSoft : C.brownDark, textAlign: isRTL ? 'right' : 'left' }}>{tierTitle(mode, tier, lang)}</Text>

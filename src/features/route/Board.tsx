@@ -240,7 +240,7 @@ export function Board({ k, size, rules, faces, line, reached, marks, rings, wave
     <GestureDetector gesture={pan}>
     <View
       testID="board"
-      style={{ width: size, height: size, borderRadius: 22 * k, backgroundColor: '#FFFFFF', padding: pad, ...NO_SELECT, boxShadow: `0px ${6 * k}px ${18 * k}px rgba(90,52,32,0.16)` }}
+      style={{ width: size, height: size, borderRadius: 22 * k, backgroundColor: '#FFFFFF', padding: pad, ...NO_SELECT, boxShadow: `0px ${6 * k}px 0px rgba(90,52,32,0.112)` }}
     >
       <View pointerEvents="none" style={{ width: inn, height: inn, borderRadius: 13 * k, overflow: 'hidden', backgroundColor: GRID_BG, transform: mirror ? [{ scaleX: -1 }] : undefined }}>
         {still ? (

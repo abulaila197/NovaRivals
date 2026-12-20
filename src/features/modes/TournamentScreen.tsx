@@ -217,7 +217,7 @@ function ScorePill({ k, x, y, a, b, flip, vertical, you, fresh }: { k: number; x
   return (
     <Animated.View
       entering={fresh ? appear(950) : undefined}
-      style={{ position: 'absolute', left: x - w / 2, top: y - hh / 2, width: w, height: hh, borderRadius: 12 * k, backgroundColor: you ? '#FFD23F' : '#FFF6E6', borderWidth: 2 * k, borderColor: you ? '#B88B26' : '#C9A27A', flexDirection: vertical ? 'column' : 'row', alignItems: 'center', justifyContent: 'center', gap: 3 * k, direction: 'ltr', boxShadow: `0px ${2 * k}px ${4 * k}px ${C.shadow}` }}
+      style={{ position: 'absolute', left: x - w / 2, top: y - hh / 2, width: w, height: hh, borderRadius: 12 * k, backgroundColor: you ? '#FFD23F' : '#FFF6E6', borderWidth: 2 * k, borderColor: you ? '#B88B26' : '#C9A27A', flexDirection: vertical ? 'column' : 'row', alignItems: 'center', justifyContent: 'center', gap: 3 * k, direction: 'ltr', boxShadow: `0px ${2 * k}px 0px ${C.shadow}` }}
     >
       {num(l, l > r)}
       <View style={vertical ? { width: 10 * k, height: 2 * k, backgroundColor: '#C9A27A' } : { width: 6 * k, height: 2 * k, backgroundColor: '#C9A27A' }} />
@@ -236,7 +236,7 @@ function Slot({ k, x, y, fx, fy, face, side, isYou, lost, champion, delay, anima
   const size = champion ? face * 1.6 : face;
   const st = useAnimatedStyle(() => ({ transform: [{ translateX: (fx - x) * (1 - p.value) }, { translateY: (fy - y) * (1 - p.value) }, { scale: 1 + (champion ? 0.2 * Math.sin(p.value * Math.PI) : 0) }] }));
   return (
-    <Animated.View style={[{ position: 'absolute', left: x - size / 2 - 4 * k, top: y - size / 2 - 4 * k, width: size + 8 * k, height: size + 8 * k, borderRadius: size, backgroundColor: isYou ? '#FFD23F' : C.cream, alignItems: 'center', justifyContent: 'center', opacity: lost ? 0.35 : 1, boxShadow: `0px ${2 * k}px ${6 * k}px ${C.shadow}` }, st]}>
+    <Animated.View style={[{ position: 'absolute', left: x - size / 2 - 4 * k, top: y - size / 2 - 4 * k, width: size + 8 * k, height: size + 8 * k, borderRadius: size, backgroundColor: isYou ? '#FFD23F' : C.cream, alignItems: 'center', justifyContent: 'center', opacity: lost ? 0.35 : 1, boxShadow: `0px ${2 * k}px 0px ${C.shadow}` }, st]}>
       <Image source={FACES[side.char]} style={{ width: size, height: size }} contentFit="contain" transition={0} />
       {champion ? (
         <Animated.View entering={appear(900)} style={{ position: 'absolute', top: -size * 0.32, right: -size * 0.22, transform: [{ rotate: '22deg' }] }}>

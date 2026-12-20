@@ -401,7 +401,7 @@ export function Board({ k, size, level, tubes, selected, anim, onAnimEnd, glow, 
   const shown = tubes;
 
   return (
-    <View style={{ width: S, height: S, borderRadius: 22 * k, backgroundColor: '#FFFFFF', padding: 9 * k, boxShadow: `0px ${4 * k}px ${14 * k}px rgba(90,52,32,0.14)` }}>
+    <View style={{ width: S, height: S, borderRadius: 22 * k, backgroundColor: '#FFFFFF', padding: 9 * k, boxShadow: `0px ${4 * k}px 0px rgba(90,52,32,0.098)` }}>
       <View style={{ position: 'absolute', left: 9 * k, top: 9 * k, right: 9 * k, bottom: 9 * k, borderRadius: 14 * k, backgroundColor: BG }} />
       {slots.map((sl, i) => {
         const moving = anim && anim.a === i;

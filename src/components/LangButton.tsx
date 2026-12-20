@@ -29,7 +29,7 @@ export function LangButton({ k }: { k: number }) {
         backgroundColor: C.cream,
         alignItems: 'center',
         justifyContent: 'center',
-        boxShadow: `0px ${2 * k}px ${8 * k}px ${C.shadow}`,
+        boxShadow: `0px ${2 * k}px 0px ${C.shadow}`,
         transform: [{ scale: pressed ? 0.94 : 1 }],
       })}
     >

@@ -73,7 +73,7 @@ export function Board({ k, size, n, wrap, tiles, wallRow, onTap, onLong }: Props
   const inner = size - pad * 2;
   const T = inner / n;
   return (
-    <View style={{ width: size, height: size, borderRadius: 22 * k, backgroundColor: '#FFFFFF', boxShadow: `0px ${6 * k}px ${18 * k}px rgba(90,52,32,0.16)`, ...NO_SELECT }}>
+    <View style={{ width: size, height: size, borderRadius: 22 * k, backgroundColor: '#FFFFFF', boxShadow: `0px ${6 * k}px 0px rgba(90,52,32,0.112)`, ...NO_SELECT }}>
       <View style={{ position: 'absolute', left: pad, top: pad, width: inner, height: inner, borderRadius: 14 * k, backgroundColor: GRID_BG, overflow: 'hidden' }}>
         <Svg width={inner} height={inner} style={{ position: 'absolute', left: 0, top: 0 }}>
           {Array.from({ length: n - 1 }, (_, j) => (
@@ -205,7 +205,7 @@ function Core({ T }: { T: number }) {
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: T, height: T, alignItems: 'center', justifyContent: 'center' }}>
       <Animated.View style={[{ position: 'absolute', width: d * 1.22, height: d * 1.22, borderRadius: d, backgroundColor: '#FFD25A' }, halo]} />
-      <View style={{ width: d, height: d, borderRadius: d, backgroundColor: GOLD, borderWidth: Math.max(2, T * 0.06), borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', boxShadow: `0px 2px 6px rgba(184,122,0,0.45)` }}>
+      <View style={{ width: d, height: d, borderRadius: d, backgroundColor: GOLD, borderWidth: Math.max(2, T * 0.06), borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', boxShadow: `0px 2px 0px rgba(184,122,0,0.315)` }}>
         <Animated.View style={st}>
           <Svg width={d * 0.68} height={d * 0.68} viewBox="-10 -10 20 20"><Path d={starPath(9, 4)} fill="#FFFFFF" /></Svg>
         </Animated.View>

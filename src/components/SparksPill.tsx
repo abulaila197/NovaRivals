@@ -33,7 +33,7 @@ export function SparksPill({ k }: { k: number }) {
           paddingVertical: 3 * k,
           paddingLeft: (isRTL ? 14 : 5) * k,
           paddingRight: (isRTL ? 5 : 14) * k,
-          boxShadow: `0px ${2 * k}px ${8 * k}px ${C.shadow}`,
+          boxShadow: `0px ${2 * k}px 0px ${C.shadow}`,
           transform: [{ scale: pressed ? 0.96 : 1 }],
         },
       ]}

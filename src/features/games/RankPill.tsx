@@ -29,7 +29,7 @@ export function RankPill({ k, rank, from, size = 1 }: { k: number; rank: number;
   const down = from !== undefined && rank > from;
   const z = k * size;
   return (
-    <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', alignSelf: 'center', gap: 6 * z, backgroundColor: '#FFFFFF', borderRadius: 16 * z, paddingHorizontal: 12 * z, paddingVertical: 3 * z, boxShadow: `0px ${2 * z}px ${8 * z}px ${C.shadow}` }}>
+    <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', alignSelf: 'center', gap: 6 * z, backgroundColor: '#FFFFFF', borderRadius: 16 * z, paddingHorizontal: 12 * z, paddingVertical: 3 * z, boxShadow: `0px ${2 * z}px 0px ${C.shadow}` }}>
       <Svg width={18 * z} height={18 * z} viewBox="0 0 24 24"><Path d="M4 20h16M7 20V11h3v9M11 20V6h3v14M15 20v-6h3v6" stroke={C.brownMid} strokeWidth={2.2} fill="none" strokeLinecap="round" strokeLinejoin="round" /></Svg>
       <Text style={{ fontFamily: heavyFont, fontSize: 14 * z, lineHeight: (lang === 'ar' ? 24 : 20) * z, color: C.brownSoft }}>{t('rank')}</Text>
       <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 20 * z, lineHeight: 26 * z, color: C.brownDark }}>{fmt(shown, lang)}</Text>

@@ -73,7 +73,7 @@ function Preview() {
       <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
       <Field host={host} W={W} H={H} oy={top} k={k} blade={blade} running canCut={fx?.id !== 'freeze'} fx={fx} onEvents={() => {}}>
         <View style={{ position: 'absolute', top: 14 * k, left: 0, right: 0, alignItems: 'center' }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 * k, backgroundColor: C.cream, borderRadius: 22 * k, paddingHorizontal: 14 * k, paddingVertical: 5 * k, boxShadow: `0px ${3 * k}px ${10 * k}px ${C.shadow}` }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 * k, backgroundColor: C.cream, borderRadius: 22 * k, paddingHorizontal: 14 * k, paddingVertical: 5 * k, boxShadow: `0px ${3 * k}px 0px ${C.shadow}` }}>
             {ch ? <Image source={FACES[ch.id]} style={{ width: 30 * k, height: 30 * k }} contentFit="contain" transition={0} /> : null}
             <Text style={{ fontFamily: 'LilitaOne_400Regular', fontSize: 19 * k, lineHeight: 26 * k, color: C.brownDark }}>{ch ? `${ch.name.en} ${'★'.repeat(ch.stars)}  ·  ${NAMES[EFFECT_OF[ch.id]]}` : 'Meteor Slash: rival effects'}</Text>
           </View>

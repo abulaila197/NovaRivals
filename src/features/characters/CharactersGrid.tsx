@@ -17,7 +17,7 @@ const BACKDROP = require('../../../assets/images/backdrop.webp');
 
 export function LockBadge({ k, size = 24 }: { k: number; size?: number }) {
   return (
-    <View style={{ width: size * k, height: size * k, borderRadius: (size / 2) * k, backgroundColor: C.cream, alignItems: 'center', justifyContent: 'center', boxShadow: `0px ${1 * k}px ${4 * k}px rgba(90,52,32,0.25)` }}>
+    <View style={{ width: size * k, height: size * k, borderRadius: (size / 2) * k, backgroundColor: C.cream, alignItems: 'center', justifyContent: 'center', boxShadow: `0px ${1 * k}px 0px rgba(90,52,32,0.175)` }}>
       <Svg width={13 * k} height={15 * k} viewBox="0 0 14 16">
         <Rect x={1.5} y={7} width={11} height={8} rx={2} fill={C.brownMid} />
         <Path d="M4 7V5a3 3 0 0 1 6 0v2" stroke={C.brownMid} strokeWidth={2} fill="none" />
