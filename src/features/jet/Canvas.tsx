@@ -88,8 +88,11 @@ function kit(H: number) {
   hex.close();
   return {
     fill: P(), fill2: P(), line: S(3), thin: S(1.5), img: P(), star, stars, skies, hex,
-    // shapes rebuilt every frame (hills, ground stripes): reset and refilled, never made anew
+    // shapes rebuilt every frame (ground stripes): reset and refilled, never made anew
     path: Skia.Path.Make(),
+    // the hill outlines, built once per stretch of travel (hillPath), and where each one starts (4 numbers per layer)
+    hills: [Skia.Path.Make(), Skia.Path.Make()],
+    hillAt: [NaN, 0, 0, 0, NaN, 0, 0, 0] as number[],
     // per-frame paths come from here (engine/draw): no new Skia object each frame
     pool: makePool(0, 7), g3: [0, 0, 0] as number[], cp: [0, 0] as number[],
     bolt: Skia.Path.MakeFromSVGString('M0.15 -1 L-0.55 0.1 L-0.02 0.1 L-0.2 1 L0.6 -0.15 L0.05 -0.15 Z')!,
@@ -134,60 +137,89 @@ function themeNow(e: Engine) {
   return { i: i % 5, j: (i + 1) % 5, k: fr > 0.85 ? ease((fr - 0.85) / 0.15) : 0 };
 }
 
+/**
+ * The two hill layers behind the gates: parallax speed, base height, wave size, the theme colour they take and its
+ * strength. Their outline does not depend on the theme, so (Dec 20 smoothness plan) each layer's outline is built once
+ * for about three screens of travel and only moved each frame; it is rebuilt when you fly past its end. Each theme
+ * fills it in its own colour, so the theme blend stays exactly as smooth as before.
+ */
+const HILLS: [number, number, number, 'wall' | 'wl', number][] = [[0.12, 690, 24, 'wall', 0.28], [0.3, 760, 16, 'wl', 0.4]];
+function hillPath(K: Kit, v: JetView, layer: number, dist: number) {
+  'worklet';
+  const { W, H, sc, top } = v;
+  const par = HILLS[layer][0], base = HILLS[layer][1], amp = HILLS[layer][2];
+  const p0 = dist * par;
+  const a0 = p0 - (OVER + 40) / sc, a1 = p0 + (W + OVER + 40) / sc;
+  const st = K.hillAt;
+  const o = layer * 4;
+  const L = (3 * W) / sc;
+  const path = K.hills[layer];
+  if (!(st[o] <= a0 && st[o] + L >= a1) || st[o + 1] !== sc || st[o + 2] !== top || st[o + 3] !== H) {
+    const u0 = a0 - W / sc / 2;
+    path.reset();
+    path.moveTo(u0 * sc, H + OVER);
+    const du = 20 / sc;
+    for (let u = u0; u <= u0 + L + du; u += du) path.lineTo(u * sc, top + (base - Math.sin(u / 70) * amp - Math.sin(u / 23) * amp * 0.3) * sc);
+    path.lineTo((u0 + L + du) * sc, H + OVER);
+    path.close();
+    st[o] = u0; st[o + 1] = sc; st[o + 2] = top; st[o + 3] = H;
+  }
+  return path;
+}
+
+/** one theme's sky at strength a (the blend draws the next theme over the current one) */
+function skyOf(c: SkCanvas, K: Kit, v: JetView, e: Engine, n: number, a: number) {
+  'worklet';
+  if (a <= 0.002) return;
+  const { W, H, sc } = v;
+  const p = K.fill;
+  const th = THEMES[n];
+  K.fill2.setShader(K.skies[n]);
+  K.fill2.setAlphaf(a);
+  c.drawRect(xywh(-OVER, -OVER, W + 2 * OVER, H + 2 * OVER), K.fill2);
+  K.fill2.setShader(null);
+  // sun or moon
+  col(p, th.deco === 'cloud' ? '#FFE1A6' : '#FFF4D6', a * (th.deco === 'cloud' ? 0.95 : 0.85));
+  c.drawCircle(W * 0.78, H * 0.22, 46 * sc + 6, p);
+  if (th.deco === 'cloud') {
+    const ca = cc(th.dc)[3] * a;
+    col(p, th.dc, 1);
+    p.setAlphaf(ca);
+    const span = W + 300;
+    for (let q = 0; q < 6; q++) {
+      const xx = ((((q * 170 - e.dist * 0.22) * sc) % span) + span) % span - 150;
+      const yy = v.top + (90 + ((q * 131) % 470)) * sc;
+      const z = sc * (0.85 + (q % 3) * 0.2);
+      c.drawOval(xywh(xx - 46 * z, yy - 15 * z, 92 * z, 30 * z), p);
+      c.drawOval(xywh(xx - 4 * z, yy - 23 * z, 60 * z, 28 * z), p);
+      c.drawOval(xywh(xx - 50 * z, yy - 15 * z, 52 * z, 22 * z), p);
+    }
+  } else {
+    const soft = th.deco === 'glow';
+    for (let s = 0; s < K.stars.length; s += 4) {
+      const xx = (((K.stars[s] * W * 1.3 - e.dist * 0.08 * sc) % (W * 1.3)) + W * 1.3) % (W * 1.3);
+      const yy = K.stars[s + 1] * H * 0.8;
+      const r = soft ? 1.5 + K.stars[s + 2] * 1.6 : 1 + K.stars[s + 2] * 1.2;
+      col(p, th.dc, a * (soft ? K.stars[s + 3] * 0.7 : K.stars[s + 3]) * (0.7 + 0.3 * Math.sin(e.t * 2 + s)));
+      c.drawCircle(xx, yy, r, p);
+    }
+  }
+  // two hill layers in the theme's wall colours (outlines built once, moved with the course)
+  for (let l = 0; l < HILLS.length; l++) {
+    const path = hillPath(K, v, l, e.dist);
+    col(p, th[HILLS[l][3]], HILLS[l][4] * a);
+    c.save();
+    c.translate(-e.dist * HILLS[l][0] * sc, 0);
+    c.drawPath(path, p);
+    c.restore();
+  }
+}
+
 function drawSky(c: SkCanvas, K: Kit, v: JetView, e: Engine) {
   'worklet';
-  const { W, H, sc } = v;
-  const { i, j, k } = themeNow(e);
-  const p = K.fill;
-  const one = (n: number, a: number) => {
-    if (a <= 0.002) return;
-    const th = THEMES[n];
-    K.fill2.setShader(K.skies[n]);
-    K.fill2.setAlphaf(a);
-    c.drawRect(xywh(-OVER, -OVER, W + 2 * OVER, H + 2 * OVER), K.fill2);
-    K.fill2.setShader(null);
-    // sun or moon
-    col(p, th.deco === 'cloud' ? '#FFE1A6' : '#FFF4D6', a * (th.deco === 'cloud' ? 0.95 : 0.85));
-    c.drawCircle(W * 0.78, H * 0.22, 46 * sc + 6, p);
-    if (th.deco === 'cloud') {
-      const ca = cc(th.dc)[3] * a;
-      col(p, th.dc, 1);
-      p.setAlphaf(ca);
-      const span = W + 300;
-      for (let q = 0; q < 6; q++) {
-        const xx = ((((q * 170 - e.dist * 0.22) * sc) % span) + span) % span - 150;
-        const yy = v.top + (90 + ((q * 131) % 470)) * sc;
-        const z = sc * (0.85 + (q % 3) * 0.2);
-        c.drawOval(xywh(xx - 46 * z, yy - 15 * z, 92 * z, 30 * z), p);
-        c.drawOval(xywh(xx - 4 * z, yy - 23 * z, 60 * z, 28 * z), p);
-        c.drawOval(xywh(xx - 50 * z, yy - 15 * z, 52 * z, 22 * z), p);
-      }
-    } else {
-      const soft = th.deco === 'glow';
-      for (let s = 0; s < K.stars.length; s += 4) {
-        const xx = (((K.stars[s] * W * 1.3 - e.dist * 0.08 * sc) % (W * 1.3)) + W * 1.3) % (W * 1.3);
-        const yy = K.stars[s + 1] * H * 0.8;
-        const r = soft ? 1.5 + K.stars[s + 2] * 1.6 : 1 + K.stars[s + 2] * 1.2;
-        col(p, th.dc, a * (soft ? K.stars[s + 3] * 0.7 : K.stars[s + 3]) * (0.7 + 0.3 * Math.sin(e.t * 2 + s)));
-        c.drawCircle(xx, yy, r, p);
-      }
-    }
-    // two hill layers in the theme's wall colours
-    for (const [par, base, amp, cc, al] of [[0.12, 690, 24, th.wall, 0.28], [0.3, 760, 16, th.wl, 0.4]] as [number, number, number, string, number][]) {
-      const path = K.path;
-      path.reset();
-      path.moveTo(-OVER, H + OVER);
-      for (let x = -OVER; x <= W + OVER + 20; x += 20) {
-        const wx = x / sc + e.dist * par;
-        path.lineTo(x, v.top + (base - Math.sin(wx / 70) * amp - Math.sin(wx / 23) * amp * 0.3) * sc);
-      }
-      path.lineTo(W + OVER, H + OVER);
-      path.close();
-      col(p, cc, al * a);
-      c.drawPath(path, p);
-    }
-  };
-  if (k > 0) { one(i, 1); one(j, k); } else one(i, 1);
+  const tn = themeNow(e);
+  skyOf(c, K, v, e, tn.i, 1);
+  if (tn.k > 0) skyOf(c, K, v, e, tn.j, tn.k);
 }
 
 /** the ground under the band (touching it is a crash): the theme's wall colour, a lighter top edge with stripes that

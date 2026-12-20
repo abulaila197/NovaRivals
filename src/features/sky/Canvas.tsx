@@ -177,82 +177,120 @@ function moveOn(o: number[], now: number): Now {
   return { d, t: o[SK.T] + d, cam, x, y };
 }
 
-function drawSky(c: SkCanvas, sh: Shapes, v: SkyView, cam: number) {
+/** clouds of the cloudy themes: x, y (share of the screen) and size */
+const CL = [0.12, 0.1, 1, 0.72, 0.28, 0.8, 0.3, 0.52, 1.15, 0.85, 0.7, 0.9, 0.18, 0.86, 0.75];
+/** one theme's sky at strength a (the blend fades the current theme out over the next one) */
+function skyOf(c: SkCanvas, sh: Shapes, v: SkyView, cam: number, n: number, a: number) {
   'worklet';
+  if (a <= 0.002) return;
   const { W, H, sc } = v;
-  const { i, j, k } = themeAt(cam);
   const p = pt(sh, 0);
   p.setAntiAlias(true);
-  const one = (n: number, a: number) => {
-    if (a <= 0.002) return;
-    const th = THEMES[n];
-    const g = pt(sh, 1);
-    g.setShader(sh.skies[n]);
-    g.setAlphaf(a);
-    c.drawRect(xywh(0, 0, W, H), g);
-    if (th.deco === 'cloud') {
-      const span = H * 1.4;
-      const base = -span + (((cam * sc * 0.25) % span) - span * 0.2);
-      const CL = [[0.12, 0.1, 1], [0.72, 0.28, 0.8], [0.3, 0.52, 1.15], [0.85, 0.7, 0.9], [0.18, 0.86, 0.75]];
-      col(p, th.dc, a);
-      // the theme's colour has its own alpha (rgba): Skia.Color keeps it, setAlphaf would replace it
-      const ca = cc(th.dc)[3] * a;
-      p.setAlphaf(ca);
-      for (let rep = 0; rep < 2; rep++) for (const [x, y, s] of CL) {
-        const z = sc * s;
-        const ox = x * W - 75 * z, oy = base + rep * span + y * span;
-        if (oy > H || oy + 56 * z < 0) continue;
-        c.drawOval(xywh(ox + (75 - 62) * z, oy + (36 - 18) * z, 124 * z, 36 * z), p);
-        c.drawOval(xywh(ox + (98 - 36) * z, oy + (24 - 18) * z, 72 * z, 36 * z), p);
-        c.drawOval(xywh(ox + (50 - 30) * z, oy + (28 - 15) * z, 60 * z, 30 * z), p);
-      }
-    } else {
-      const span = H * 1.2;
-      const base = -span + (((cam * 0.2) % span) - span * 0.1);
-      const soft = th.deco === 'glow';
-      for (let rep = 0; rep < 2; rep++) {
-        const oy = base + rep * span;
-        for (let s = 0; s < sh.stars.length; s += 4) {
-          const yy = oy + sh.stars[s + 1];
-          if (yy < -4 || yy > H + 4) continue;
-          const r = soft ? 1.5 + sh.stars[s + 2] * 1.6 : 1 + sh.stars[s + 2] * 1.2;
-          col(p, th.dc, a * (soft ? sh.stars[s + 3] * 0.7 : sh.stars[s + 3]));
-          c.drawCircle(sh.stars[s], yy, r, p);
-        }
+  const th = THEMES[n];
+  const g = pt(sh, 1);
+  g.setShader(sh.skies[n]);
+  g.setAlphaf(a);
+  c.drawRect(xywh(0, 0, W, H), g);
+  if (th.deco === 'cloud') {
+    const span = H * 1.4;
+    const base = -span + (((cam * sc * 0.25) % span) - span * 0.2);
+    col(p, th.dc, a);
+    // the theme's colour has its own alpha (rgba): Skia.Color keeps it, setAlphaf would replace it
+    const ca = cc(th.dc)[3] * a;
+    p.setAlphaf(ca);
+    for (let rep = 0; rep < 2; rep++) for (let q = 0; q < CL.length; q += 3) {
+      const x = CL[q], y = CL[q + 1], z = sc * CL[q + 2];
+      const ox = x * W - 75 * z, oy = base + rep * span + y * span;
+      if (oy > H || oy + 56 * z < 0) continue;
+      c.drawOval(xywh(ox + (75 - 62) * z, oy + (36 - 18) * z, 124 * z, 36 * z), p);
+      c.drawOval(xywh(ox + (98 - 36) * z, oy + (24 - 18) * z, 72 * z, 36 * z), p);
+      c.drawOval(xywh(ox + (50 - 30) * z, oy + (28 - 15) * z, 60 * z, 30 * z), p);
+    }
+  } else {
+    const span = H * 1.2;
+    const base = -span + (((cam * 0.2) % span) - span * 0.1);
+    const soft = th.deco === 'glow';
+    for (let rep = 0; rep < 2; rep++) {
+      const oy = base + rep * span;
+      for (let s = 0; s < sh.stars.length; s += 4) {
+        const yy = oy + sh.stars[s + 1];
+        if (yy < -4 || yy > H + 4) continue;
+        const r = soft ? 1.5 + sh.stars[s + 2] * 1.6 : 1 + sh.stars[s + 2] * 1.2;
+        col(p, th.dc, a * (soft ? sh.stars[s + 3] * 0.7 : sh.stars[s + 3]));
+        c.drawCircle(sh.stars[s], yy, r, p);
       }
     }
-  };
-  if (k > 0) { one(j, 1); one(i, 1 - k); } else one(i, 1);
+  }
+}
+function drawSky(c: SkCanvas, sh: Shapes, v: SkyView, cam: number) {
+  'worklet';
+  const t = themeAt(cam);
+  if (t.k > 0) { skyOf(c, sh, v, cam, t.j, 1); skyOf(c, sh, v, cam, t.i, 1 - t.k); } else skyOf(c, sh, v, cam, t.i, 1);
 }
 
+/**
+ * The brick walls (Dec 20 smoothness plan, step 3). They were about 200 small rectangles every frame. Now each theme's
+ * brick pattern for a wall's width is drawn ONCE into a repeating Skia pattern (two brick rows tall) and each wall is a
+ * single fill that scrolls with the camera. During a theme change the next theme's walls fade in over the current
+ * ones, the same smooth blend as before (it used to mix the two colours; fading one pattern over the other gives the
+ * same colours).
+ */
+function wallPattern(th: number, width: number, sc: number) {
+  'worklet';
+  const g = globalThis as unknown as { __nrWalls?: Map<string, SkShader> };
+  if (!g.__nrWalls) g.__nrWalls = new Map();
+  const key = `${th}:${Math.round(width * 100)}:${Math.round(sc * 1000)}`;
+  let sh = g.__nrWalls.get(key);
+  if (sh) return sh;
+  if (g.__nrWalls.size > 40) g.__nrWalls.clear();
+  const bh = 30 * sc;
+  const rec = Skia.PictureRecorder();
+  const c = rec.beginRecording(Skia.XYWHRect(0, 0, width, 2 * bh));
+  const body = Skia.Paint();
+  body.setColor(cc(THEMES[th].wall));
+  const ln = Skia.Paint();
+  ln.setColor(cc(THEMES[th].wl));
+  c.drawRect(Skia.XYWHRect(0, 0, width, 2 * bh), body);
+  const cols = Math.max(1, Math.ceil(width / (22 * sc)));
+  const bw = width / cols;
+  for (let r = 0; r < 2; r++) {
+    const top = r * bh;
+    c.drawRect(Skia.XYWHRect(0, top, width, 2 * sc), ln);
+    for (let q = 0; q <= cols; q++) c.drawRect(Skia.XYWHRect(q * bw - (r % 2 ? bw / 2 : 0), top, 2 * sc, bh), ln);
+  }
+  const pic = rec.finishRecordingAsPicture();
+  // repeat down the wall (y); across, the pattern is exactly the wall's width
+  sh = pic.makeShader(1, 1, 1, undefined, Skia.XYWHRect(0, 0, width, 2 * bh));
+  g.__nrWalls.set(key, sh);
+  return sh;
+}
+function wallOf(c: SkCanvas, sh: Shapes, v: SkyView, ty: number, left: number, width: number, th: number, a: number) {
+  'worklet';
+  if (width <= 0 || a <= 0.002) return;
+  const p = pt(sh, 3);
+  p.setShader(wallPattern(th, width, v.sc));
+  p.setAlphaf(a);
+  c.save();
+  c.clipRect(xywh(left, 0, width, v.H), 1, true);
+  c.translate(left, ty);
+  c.drawRect(xywh(0, 0, width, v.H - ty + 60 * v.sc), p);
+  c.restore();
+  p.setShader(null);
+}
 function drawWalls(c: SkCanvas, sh: Shapes, v: SkyView, cam: number) {
   'worklet';
-  const { W, H, sc, offX } = v;
+  const { W, sc, offX } = v;
   const bh = 30 * sc;
-  const rows = Math.ceil(H / bh) + 2;
   const ty = ((cam * sc) % (bh * 2)) - bh * 2;
-  const body = pt(sh, 3);
-  col(body, themeColor(cam, 'wall'));
-  const ln = pt(sh, 4);
-  col(ln, themeColor(cam, 'wl'));
-  const wall = (left: number, width: number) => {
-    if (width <= 0) return;
-    c.save();
-    c.clipRect(xywh(left, 0, width, H), 1, true);
-    c.drawRect(xywh(left, 0, width, H), body);
-    const cols = Math.max(1, Math.ceil(width / (22 * sc)));
-    const bw = width / cols;
-    for (let r = 0; r < rows + 2; r++) {
-      const top = ty + r * bh;
-      if (top > H || top + bh < 0) continue;
-      c.drawRect(xywh(left, top, width, 2 * sc), ln);
-      for (let q = 0; q <= cols; q++) c.drawRect(xywh(left + q * bw - (r % 2 ? bw / 2 : 0), top, 2 * sc, bh), ln);
-    }
-    c.restore();
-  };
-  wall(0, offX + WALL * sc);
+  const t = themeAt(cam);
+  const lw = offX + WALL * sc;
   const rx = offX + (WORLD_W - WALL) * sc;
-  wall(rx, W - rx);
+  wallOf(c, sh, v, ty, 0, lw, t.i, 1);
+  wallOf(c, sh, v, ty, rx, W - rx, t.i, 1);
+  if (t.k > 0) {
+    wallOf(c, sh, v, ty, 0, lw, t.j, t.k);
+    wallOf(c, sh, v, ty, rx, W - rx, t.j, t.k);
+  }
 }
 
 /** the plank that breaks under you: old dark wood, nails, sagging in the middle; its halves snap apart and fall */

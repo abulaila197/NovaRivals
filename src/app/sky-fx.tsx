@@ -93,7 +93,9 @@ const ONLY = Q.get('only')?.split(',').map(Number);
 const FREEZE = Number(Q.get('freeze')) || 0;
 /** ?char=bibo plays the scenes with that character */
 const CHAR = Q.get('char') as CharId | null;
-const LIST = (ONLY ? SCENES.filter((_, j) => ONLY.includes(j)) : SCENES).map((x) => (CHAR ? { ...x, char: CHAR } : x));
+/** ?from=96 starts every scene at that floor (theme change checks) */
+const FROM = Number(Q.get('from')) || 0;
+const LIST = (ONLY ? SCENES.filter((_, j) => ONLY.includes(j)) : SCENES).map((x) => (CHAR ? { ...x, char: CHAR } : x)).map((x) => (FROM ? { ...x, from: FROM } : x));
 
 function Preview() {
   const { k, W, H } = useFrame();
