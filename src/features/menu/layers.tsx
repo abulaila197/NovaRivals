@@ -44,8 +44,13 @@ export function useMenuTab(n: MenuName, set: (tab: string) => void, on: boolean)
 }
 export function setMenuTab(n: MenuName, tab: string) { tabs[n]?.(tab); }
 
-// built ahead once start-up is over (sounds decoded, ads started, album thumbs loading at ~6 s), one page at a time
-const AHEAD: { n: MenuName; at: number }[] = [{ n: 'characters', at: 8000 }, { n: 'albums', at: 9500 }];
+// built ahead UNDER THE SPLASH (Dec 20, Yazan: nobody waits 10 s on Home): Home mounts behind the still splash
+// picture, so the pages are built there one per frame and the splash leaves once they are ready (app/_layout waits
+// for menusReady, capped). The logo intro then plays with nothing heavy beside it.
+const AHEAD: MenuName[] = ['characters', 'albums'];
+let readyNow: () => void = () => {};
+/** resolves once the menu pages are built (the splash waits for it, capped) */
+export const menusReady = new Promise<void>((r) => { readyNow = r; });
 const FADE_MS = 160;
 
 export function MenuLayers({ pages, onCover }: { pages: Record<MenuName, () => ReactNode>; onCover: (covered: boolean) => void }) {
@@ -56,11 +61,19 @@ export function MenuLayers({ pages, onCover }: { pages: Record<MenuName, () => R
   const add = useCallback((n: MenuName) => setBuilt((b) => (b.includes(n) ? b : [...b, n])), []);
   useEffect(() => {
     host = { open: (n) => { if (!focused.current) return false; fresh.current = !builtRef.current.includes(n); add(n); setOpen(n); return true; } };
-    const ids = AHEAD.map((a) => setTimeout(() => add(a.n), a.at));
     // low memory: let the hidden pages go (the open one stays); they are built again on the next open
     const mem = AppState.addEventListener('memoryWarning', () => { tapLog('menu pages released (low memory)'); setBuilt((b) => b.filter((x) => x === openRef.current)); });
-    return () => { host = null; ids.forEach(clearTimeout); mem.remove(); };
+    return () => { host = null; mem.remove(); };
   }, [add]);
+  // one page per frame: the next starts on the frame after the last one was put on screen; ready two frames after the last
+  const ahead = useRef(true); // only at start: pages released on low memory are built again on their next open
+  useEffect(() => {
+    if (!ahead.current) return;
+    const next = AHEAD.find((n) => !built.includes(n));
+    let r2 = 0;
+    const r1 = requestAnimationFrame(() => { r2 = requestAnimationFrame(() => { if (next) add(next); else { ahead.current = false; readyNow(); } }); });
+    return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2); };
+  }, [built, add]);
   const builtRef = useRef(built); builtRef.current = built;
   const openRef = useRef(open); openRef.current = open;
   const fresh = useRef(false);

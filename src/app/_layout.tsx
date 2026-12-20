@@ -27,6 +27,7 @@ import { SparkleLayer } from '@/features/engine/Sparkles';
 import { ShopProvider } from '@/features/shop/store';
 import { initAds } from '@/lib/ads';
 import { loadSounds } from '@/features/sound';
+import { menusReady } from '@/features/menu/layers';
 import { tapLog } from '@/lib/tapLog';
 import { initCrash } from '@/lib/crash';
 import { NoticeBar } from '@/features/notice/NoticeBar';
@@ -80,16 +81,20 @@ function AppShell({ loaded }: { loaded: boolean }) {
   // tier 1: the splash also waits for Home's and the intro's pictures (start/preload, capped)
   const [startPics, setStartPics] = useState(false);
   useEffect(() => { preloadStart().then(() => setStartPics(true)); }, []);
-  const go = loaded && minDone && startPics;
+  // Dec 20 (Yazan: Home's first seconds dropped frames; nobody waits on Home for the menus): the heavy start-up work
+  // happens behind the still splash picture, like a game's loading screen: all sounds read into memory and the
+  // Characters + Albums pages built (menu/layers, Home is mounted under the splash). The splash waits for them, never
+  // more than 1 s past its usual time.
+  const [work, setWork] = useState(false);
+  useEffect(() => {
+    let on = true;
+    Promise.race([Promise.all([menusReady, loadSounds()]), new Promise((r) => setTimeout(r, SPLASH_MIN_MS + 1000))]).then(() => { if (on) setWork(true); });
+    return () => { on = false; };
+  }, []);
+  const go = loaded && minDone && startPics && work;
   const { lang } = useI18n();
   // the pictures of the first taps are read during the splash
   useEffect(() => { preloadPictures(lang); }, [lang]);
-  // every sound read into the sound engine's memory a moment after the app is up (sound/index loadSounds)
-  useEffect(() => {
-    if (!go) return;
-    const id = setTimeout(loadSounds, 1500);
-    return () => clearTimeout(id);
-  }, [go]);
   // tier 2, idle: the album tiles, once the sounds are in (start/preload)
   useEffect(() => {
     if (!go) return;
@@ -99,7 +104,8 @@ function AppShell({ loaded }: { loaded: boolean }) {
   // Google's consent form (where the law asks for it) comes a moment after the app is up, then ads get ready
   useEffect(() => {
     if (!go) return;
-    const id = setTimeout(() => { initAds(); }, 2500);
+    // after the logo intro (about 2.5 s from the splash leaving): the ads start is heavy on the phone's main thread
+    const id = setTimeout(() => { initAds(); }, 3200);
     return () => clearTimeout(id);
   }, [go]);
   return (
