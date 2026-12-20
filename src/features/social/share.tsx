@@ -119,10 +119,10 @@ export function ShareRow({ k, onShare, onChallenge }: { k: number; onShare: () =
 
 /** a challenge's target, a small pill under the header */
 export function ChallengePill({ k, y, text }: { k: number; y: number; text: string }) {
-  const { heavyFont, lang } = useI18n();
+  const { heavyFont, lang, isRTL } = useI18n();
   return (
     <View pointerEvents="none" style={{ position: 'absolute', top: y, left: 0, right: 0, alignItems: 'center', zIndex: 6 }}>
-      <View style={{ backgroundColor: C.brownMid, borderRadius: 14 * k, paddingHorizontal: 14 * k, paddingVertical: 3 * k, flexDirection: 'row', alignItems: 'center', gap: 6 * k }}>
+      <View style={{ backgroundColor: C.brownMid, borderRadius: 14 * k, paddingHorizontal: 14 * k, paddingVertical: 3 * k, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 6 * k }}>
         <SwordsLight k={k} />
         <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: '#FFE7B8' }}>{text}</Text>
       </View>

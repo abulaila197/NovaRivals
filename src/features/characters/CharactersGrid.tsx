@@ -40,8 +40,9 @@ export function PriceTag({ k, text, green }: { k: number; text: string; green?: 
 }
 
 export function ProgressBar({ k, value, width = 46 }: { k: number; value: number; width?: number }) {
+  const { isRTL } = useI18n(); // fills from the right in Arabic
   return (
-    <View style={{ width: width * k, height: 6 * k, borderRadius: 3 * k, backgroundColor: '#E2CDB0', overflow: 'hidden' }}>
+    <View style={{ width: width * k, height: 6 * k, borderRadius: 3 * k, backgroundColor: '#E2CDB0', overflow: 'hidden', flexDirection: isRTL ? 'row-reverse' : 'row' }}>
       <View style={{ width: `${Math.round(Math.max(0, Math.min(1, value)) * 100)}%`, height: '100%', backgroundColor: '#76B761' }} />
     </View>
   );

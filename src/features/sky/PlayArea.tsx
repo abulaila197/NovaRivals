@@ -207,11 +207,11 @@ export function HelperRow({ k, y, h, isRTL, counts, label, onPress, pulse, dim, 
 
 /** the power banner: your face and the power's name, a moment when you fire it */
 export function PowerBanner({ k, W, y, char, name }: { k: number; W: number; y: number; char: CharId; name: string }) {
-  const { titleFont } = useI18n();
+  const { titleFont, isRTL } = useI18n();
   const L = POWER_LOOK[POWER_OF[char]];
   return (
     <Animated.View entering={appear()} exiting={disappear()} pointerEvents="none" style={{ position: 'absolute', top: y, left: 0, width: W, alignItems: 'center' }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 * k, backgroundColor: C.cream, borderRadius: 30 * k, paddingLeft: 6 * k, paddingRight: 16 * k, paddingVertical: 5 * k, borderWidth: 3 * k, borderColor: L.b === '#FFFFFF' ? L.a : L.b }}>
+      <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8 * k, backgroundColor: C.cream, borderRadius: 30 * k, paddingLeft: (isRTL ? 16 : 6) * k, paddingRight: (isRTL ? 6 : 16) * k, paddingVertical: 5 * k, borderWidth: 3 * k, borderColor: L.b === '#FFFFFF' ? L.a : L.b }}>
         <Image source={STAMP[char]} style={{ width: 40 * k, height: 40 * k, borderRadius: 20 * k }} contentFit="cover" transition={0} />
         <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: titleFont, fontSize: 22 * k, lineHeight: 32 * k, color: C.brownDark }}>{name}</Text>
       </View>

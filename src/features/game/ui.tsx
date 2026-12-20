@@ -151,8 +151,9 @@ export function BarLoader({ k, ms }: { k: number; ms: number }) {
   const p = useSharedValue(0);
   useEffect(() => { p.value = withTiming(1, { duration: ms, easing: Easing.linear }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const st = useAnimatedStyle(() => ({ width: `${p.value * 100}%` }));
+  const { isRTL } = useI18n(); // fills from the right in Arabic
   return (
-    <View style={{ height: 8 * k, borderRadius: 4 * k, backgroundColor: '#EADBC3', overflow: 'hidden' }}>
+    <View style={{ height: 8 * k, borderRadius: 4 * k, backgroundColor: '#EADBC3', overflow: 'hidden', flexDirection: isRTL ? 'row-reverse' : 'row' }}>
       <Animated.View style={[{ height: '100%', borderRadius: 4 * k, backgroundColor: C.brownMid }, st]} />
     </View>
   );
