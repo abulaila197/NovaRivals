@@ -44,6 +44,8 @@ export function ShopScreen() {
   const w = listWidth(k, W);
   const row = isRTL ? 'row-reverse' : 'row';
   const top = Math.max(34 * k, insets.top + 6 * k) + 62 * k;
+  // the tab bar: text line + its padding + the bar's padding
+  const barH = (lang === 'ar' ? 25 : 22) * k + 12 * k + 8 * k;
 
   const buy = async (p: Product) => {
     if (busy) return;
@@ -68,8 +70,11 @@ export function ShopScreen() {
   return (
     <View style={s.root}>
       <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
-      <ScrollView contentContainerStyle={{ paddingTop: top, paddingBottom: Math.max(30 * k, insets.bottom + 20 * k), alignItems: 'center' }}>
-        <View style={{ width: w, gap: 12 * k }}>
+      {/* Dec 20 (Yazan's REC: swapping Shop tabs dropped frames): each tab used to be built again on every switch.
+          All three now stay built, each in its own list under the tab bar; switching only shows one and hides the
+          others. The tab bar stays in place at the top. */}
+      <View style={{ position: 'absolute', top, left: 0, right: 0, alignItems: 'center', zIndex: 5 }}>
+        <View style={{ width: w }}>
           {/* tabs */}
           <View style={{ flexDirection: row, backgroundColor: '#EAD6B8', borderRadius: 16 * k, padding: 4 * k, gap: 4 * k }}>
             {TABS.map((x) => (
@@ -79,8 +84,14 @@ export function ShopScreen() {
               </Pressable>
             ))}
           </View>
-
-          {tab === 'characters' ? CHAR_PRODUCTS.map((p) => p.kind === 'char' ? (
+        </View>
+      </View>
+      {TABS.map((x) => (
+        <ScrollView key={x} pointerEvents={tab === x ? undefined : 'none'} style={[StyleSheet.absoluteFill, { opacity: tab === x ? 1 : 0 }]}
+          contentContainerStyle={{ paddingTop: top + barH + 12 * k, paddingBottom: Math.max(30 * k, insets.bottom + 20 * k), alignItems: 'center' }}>
+          <View style={{ width: w, gap: 12 * k }}>
+            {x === 'characters' ? <>
+          {CHAR_PRODUCTS.map((p) => p.kind === 'char' ? (
             <Card key={p.id} k={k}>
               <View style={{ flexDirection: row, alignItems: 'center', gap: 14 * k }}>
                 <View style={{ width: 110 * k, height: 130 * k, borderRadius: 16 * k, backgroundColor: '#F6E9D2', alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' }}>
@@ -94,26 +105,27 @@ export function ShopScreen() {
               </View>
               {buyButton(p)}
             </Card>
-          ) : null) : null}
-
-          {tab === 'skins' ? (
-            <View style={{ flexDirection: row, flexWrap: 'wrap', gap: 12 * k }}>
+          ) : null)}
+            </> : null}
+            {x === 'skins' ? (
+                      <View style={{ flexDirection: row, flexWrap: 'wrap', gap: 12 * k }}>
               {/* the first rows at once, then a row a frame (Dec 20 no-hitch plan) */}
               <Staged first={4} per={2}>
                 {SKIN_PRODUCTS.map((p) => p.kind === 'skin' ? <SkinCard key={p.id} k={k} w={(w - 12 * k) / 2} p={p} buy={buyButton(p)} /> : null)}
               </Staged>
             </View>
-          ) : null}
-
-          {tab === 'sparks' ? <SparksTab k={k} buy={buyButton(SUB_PRODUCT, t('perMonth').replace('{p}', shop.price(SUB_PRODUCT)))} /> : null}
-
+            ) : null}
+            {x === 'sparks' ? <>
+          <SparksTab k={k} buy={buyButton(SUB_PRODUCT, t('perMonth').replace('{p}', shop.price(SUB_PRODUCT)))} />
+            </> : null}
           <View style={{ alignItems: 'center', marginTop: 4 * k }}>
             <Pressable accessibilityRole="button" onPress={restore} style={{ paddingHorizontal: 14 * k, paddingVertical: 8 * k }}>
               <Text style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 25 : 21) * k, color: C.brownMid, textDecorationLine: 'underline' }}>{t('restore')}</Text>
             </Pressable>
           </View>
-        </View>
-      </ScrollView>
+          </View>
+        </ScrollView>
+      ))}
       <TopBar k={k} title={t('shop')} band />
       {busy ? <View style={[StyleSheet.absoluteFill, { zIndex: 90 }]} /> : null}
       {note ? (

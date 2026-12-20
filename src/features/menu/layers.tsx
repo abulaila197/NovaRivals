@@ -15,7 +15,7 @@ import { scheduleOnRN } from 'react-native-worklets';
  * - While a layer is fully shown, Home under it is hidden (opacity 0), so the phone does not draw both.
  * - openMenu() falls back to the normal page route when Home is not the screen in front (e.g. Admin from a game).
  */
-export type MenuName = 'characters' | 'albums' | 'admin';
+export type MenuName = 'characters' | 'albums' | 'shop' | 'admin';
 
 const PageExit = createContext<(() => void) | null>(null);
 /** inside a kept-alive layer: closes it; on a normal page route: null */
@@ -47,7 +47,7 @@ export function setMenuTab(n: MenuName, tab: string) { tabs[n]?.(tab); }
 // built ahead UNDER THE SPLASH (Dec 20, Yazan: nobody waits 10 s on Home): Home mounts behind the still splash
 // picture, so the pages are built there one per frame and the splash leaves once they are ready (app/_layout waits
 // for menusReady, capped). The logo intro then plays with nothing heavy beside it.
-const AHEAD: MenuName[] = ['characters', 'albums'];
+const AHEAD: MenuName[] = ['characters', 'albums', 'shop'];
 let readyNow: () => void = () => {};
 /** resolves once the menu pages are built (the splash waits for it, capped) */
 export const menusReady = new Promise<void>((r) => { readyNow = r; });

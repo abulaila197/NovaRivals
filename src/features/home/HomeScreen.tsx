@@ -5,6 +5,7 @@ import { MenuLayers, openMenu, type MenuName } from '@/features/menu/layers';
 import { CharactersGrid } from '@/features/characters/CharactersGrid';
 import { AlbumsScreen } from '@/features/albums/AlbumsScreen';
 import { AdminScreen } from '@/features/admin/AdminScreen';
+import { ShopScreen } from '@/features/shop/ShopScreen';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -49,7 +50,7 @@ const OPEN: Partial<Record<keyof typeof STAMPS, () => void>> = {
   characters: () => openMenu('characters', '/characters'),
   albums: () => openMenu('albums', '/albums'),
   quests: () => router.push('/quests'),
-  shop: () => router.push('/shop'),
+  shop: () => openMenu('shop', '/shop'),
 };
 
 
@@ -63,6 +64,7 @@ const INTRO_SCALE = 260 / 148;
 const PAGES: Record<MenuName, () => ReactNode> = {
   characters: () => <CharactersGrid />,
   albums: () => <AlbumsScreen />,
+  shop: () => <ShopScreen />,
   admin: () => <AdminScreen />,
 };
 
