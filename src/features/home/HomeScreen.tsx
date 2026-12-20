@@ -1,3 +1,4 @@
+import { LogoRings, LogoSweep } from './LogoSweep';
 import { MODE_ROUTE, openMode } from '@/features/loading/ModeLoading';
 import { Socials } from './Socials';
 import { Image } from 'expo-image';
@@ -32,8 +33,6 @@ import { EASE, IntroFx, T, useProgress, useReduceMotion } from './intro';
 
 const BACKDROP = require('../../../assets/images/backdrop.webp');
 const LOGO = require('../../../assets/images/logo-shadow.webp');
-const LOGO_PLAIN = require('../../../assets/images/logo.webp');
-const LOGO_GLOW = require('../../../assets/images/logo-glow.webp');
 const STAMPS = {
   characters: require('../../../assets/stamps/bibo-shadow.webp'),
   quests: require('../../../assets/stamps/quests-shadow.webp'),
@@ -157,15 +156,7 @@ export function HomeScreen() {
       { translateY: interpolate(shake.value, [0, 0.2, 0.4, 0.6, 0.8, 1], [0, 4, -3, 2, -1, 0]) * k },
     ],
   }));
-  // the golden glow (Yazan 2026-12-20, in place of the sweeping shine band, which split on flipped phones): a soft gold
-  // light (a baked picture, logo-glow.webp) blooms behind the logo and fades, with a faint gold wash over it. It only
-  // fades and grows from the logo's middle, so it lines up on every phone and in both directions.
-  const glowA = (v: number) => {
-    'worklet';
-    return v > 0 && v < 1 ? Math.sin(v * Math.PI) : 0;
-  };
-  const glowSt = useAnimatedStyle(() => ({ opacity: 0.85 * glowA(shine.value), transform: [{ scale: 1 + 0.06 * glowA(shine.value) }] }));
-  const washSt = useAnimatedStyle(() => ({ opacity: 0.14 * glowA(shine.value) }));
+  // the logo light (Yazan 2026-12-20): a sweep kept inside the logo + 2 small rings behind it (LogoSweep.tsx)
   const topSt = useAnimatedStyle(() => ({ opacity: uiTop.value }));
   const heroSt = useAnimatedStyle(() => ({ opacity: uiHero.value }));
   const startSideSt = useAnimatedStyle(() => ({ opacity: Math.min(1, uiSide.value) }));
@@ -201,17 +192,9 @@ export function HomeScreen() {
 
         {/* logo */}
         <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: logoTop, left: (colW - logoW) / 2, width: logoW, height: logoH, zIndex: 20 }, logoSt]}>
-          {done ? null : (
-            <Animated.View style={[{ position: 'absolute', top: 0, left: 0, width: logoW, height: logoH }, glowSt]}>
-              <Image source={LOGO_GLOW} style={{ width: logoW, height: logoH }} contentFit="contain" transition={0} />
-            </Animated.View>
-          )}
+          {done ? null : <LogoRings p={shine} w={logoW} h={logoH} k={k} />}
           <Image source={LOGO} style={{ width: logoW, height: logoH }} contentFit="contain" transition={0} accessibilityLabel="Nova Rivals" />
-          {done ? null : (
-            <Animated.View style={[{ position: 'absolute', top: 0, left: 0, width: logoW, height: logoH, padding: logoW * (74 / 837) }, washSt]}>
-              <Image source={LOGO_PLAIN} style={{ flex: 1 }} tintColor="#FFE08A" contentFit="contain" transition={0} />
-            </Animated.View>
-          )}
+          {done ? null : <LogoSweep p={shine} w={logoW} h={logoH} />}
         </Animated.View>
 
         {/* top row: Sparks + settings */}

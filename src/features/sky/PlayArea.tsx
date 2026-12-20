@@ -64,7 +64,7 @@ export function useSkyHost(make: () => SkySpec, deps: unknown[]) {
 /** Sounds and buzzes for a batch of engine events (matches, Free play, How to play). */
 export function soundOf(ev: EngineEvent[]) {
   for (const e of ev) {
-    if (e.type === 'combo') { play('place'); buzz('light'); }
+    if (e.type === 'combo') { play('skyClick'); buzz('light'); }
     // the new sounds (Yazan 2026-12-14) for the things that had a stand-in sound
     else if (e.type === 'spring') play('skyBoing');
     else if (e.type === 'ring') play('skyRing');

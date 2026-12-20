@@ -19,7 +19,6 @@ const START = [
   require('../../../assets/images/backdrop.webp'),
   require('../../../assets/images/logo-shadow.webp'),
   require('../../../assets/images/logo.webp'),
-  require('../../../assets/images/logo-glow.webp'),
   require('../../../assets/stamps/bibo-shadow.webp'),
   require('../../../assets/stamps/quests-shadow.webp'),
   require('../../../assets/stamps/shop-shadow.webp'),

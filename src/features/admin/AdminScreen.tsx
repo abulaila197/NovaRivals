@@ -18,6 +18,7 @@ import { C } from '@/theme/colors';
 import { useFrame } from '@/theme/scale';
 import * as A from './actions';
 import { supportedRates } from '@/lib/frameRate';
+import { Staged } from '@/components/Staged';
 import { debugFlags, setDebugFlags, type DebugFlags } from './debug';
 import { adminFlags, onAdminFlags, setAdminFlags } from './gate';
 
@@ -94,6 +95,7 @@ function AdminPage() {
     <View style={{ flex: 1, backgroundColor: '#F3E5CC' }}>
       <TopBar k={k} title="Admin" band />
       <ScrollView contentContainerStyle={{ paddingTop: top, paddingBottom: Math.max(110 * k, insets.bottom + 100 * k), paddingHorizontal: 16 * k, gap: 14 * k, alignSelf: 'center', width: '100%', maxWidth: 620 }}>
+        <Staged first={2}>
         <Card title="Updates">
           <Small>{upd ? `Channel: ${upd.channel}${upd.enabled ? '' : ' (no updates here)'}\nUpdate: ${upd.id ? upd.id.slice(0, 8) : 'built in'} · runtime ${upd.runtime ?? '-'}` : '...'}</Small>
           <Row>
@@ -209,6 +211,7 @@ function AdminPage() {
             <Btn label="Close admin on this phone" onPress={() => { setAdminFlags({ open: false, unlimited: false }); router.replace('/'); }} />
           </Row>
         </Card>
+        </Staged>
       </ScrollView>
 
       {note || dirty ? (

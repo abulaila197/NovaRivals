@@ -57,6 +57,8 @@ const SOURCES = {
   gateSlide: require('../../../assets/sounds/fx/gateSlide.wav'),
   skyCrack: require('../../../assets/sounds/fx/skyCrack.wav'),
   skyPop: require('../../../assets/sounds/fx/skyPop.wav'),
+  // Sky Tower's click on each new step up (Yazan Dec 20: the old click was too sharp; soft plop)
+  skyClick: require('../../../assets/sounds/fx/skyClick.wav'),
   skyBoing: require('../../../assets/sounds/fx/skyBoing.wav'),
   skyRing: require('../../../assets/sounds/fx/skyRing.wav'),
   themeChime: require('../../../assets/sounds/fx/themeChime.wav'),

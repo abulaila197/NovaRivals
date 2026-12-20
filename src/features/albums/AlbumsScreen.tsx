@@ -1,3 +1,4 @@
+import { Staged } from '@/components/Staged';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { memo, useState } from 'react';
@@ -125,8 +126,8 @@ export function AlbumsScreen() {
       <FlatList
         data={tab === 'albums' ? ALBUMS : []}
         keyExtractor={(a) => a.id}
-        initialNumToRender={2}
-        maxToRenderPerBatch={2}
+        initialNumToRender={1}
+        maxToRenderPerBatch={1}
         windowSize={5}
         removeClippedSubviews
         contentContainerStyle={{ paddingTop: top + 14 * k, paddingBottom: insets.bottom + 30 * k, paddingHorizontal: side }}
@@ -141,11 +142,14 @@ export function AlbumsScreen() {
                 <Text style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (ar ? 26 : 21) * k, color: C.brownSoft }}>{`${n}/${a.photos.length}`}</Text>
               </View>
               <View style={{ flexDirection: row, flexWrap: 'wrap', columnGap: gap, rowGap: 16 * k }}>
-                {a.photos.map((p) => {
-                  const placed = save.placed[p.id] ?? EMPTY;
-                  const waiting = (save.got[p.id]?.length ?? 0) - placed.length;
-                  return <PhotoTile key={p.id} k={k} photo={p} w={tileW} state={stateOf(p)} placed={placed} waiting={waiting} />;
-                })}
+                {/* the first rows at once, then a row a frame (Dec 20 no-hitch plan: opening built every tile in one go) */}
+                <Staged first={cols * 2} per={cols}>
+                  {a.photos.map((p) => {
+                    const placed = save.placed[p.id] ?? EMPTY;
+                    const waiting = (save.got[p.id]?.length ?? 0) - placed.length;
+                    return <PhotoTile key={p.id} k={k} photo={p} w={tileW} state={stateOf(p)} placed={placed} waiting={waiting} />;
+                  })}
+                </Staged>
               </View>
             </View>
           );

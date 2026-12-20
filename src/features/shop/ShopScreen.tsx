@@ -1,3 +1,4 @@
+import { Staged } from '@/components/Staged';
 import { Image } from 'expo-image';
 import * as Linking from 'expo-linking';
 import { useLocalSearchParams } from 'expo-router';
@@ -97,7 +98,10 @@ export function ShopScreen() {
 
           {tab === 'skins' ? (
             <View style={{ flexDirection: row, flexWrap: 'wrap', gap: 12 * k }}>
-              {SKIN_PRODUCTS.map((p) => p.kind === 'skin' ? <SkinCard key={p.id} k={k} w={(w - 12 * k) / 2} p={p} buy={buyButton(p)} /> : null)}
+              {/* the first rows at once, then a row a frame (Dec 20 no-hitch plan) */}
+              <Staged first={4} per={2}>
+                {SKIN_PRODUCTS.map((p) => p.kind === 'skin' ? <SkinCard key={p.id} k={k} w={(w - 12 * k) / 2} p={p} buy={buyButton(p)} /> : null)}
+              </Staged>
             </View>
           ) : null}
 
@@ -123,7 +127,7 @@ export function ShopScreen() {
 }
 
 function Card({ k, children }: { k: number; children: React.ReactNode }) {
-  return <View style={{ backgroundColor: C.cream, borderRadius: 20 * k, padding: 14 * k, gap: 12 * k, boxShadow: `0px ${3 * k}px 0px #E2CDB0, 0px ${8 * k}px ${16 * k}px rgba(90,52,32,0.10)` }}>{children}</View>;
+  return <View style={{ backgroundColor: C.cream, borderRadius: 20 * k, padding: 14 * k, gap: 12 * k, boxShadow: `0px ${3 * k}px 0px #E2CDB0` }}>{children}</View>;
 }
 
 function Perk({ k, text }: { k: number; text: string }) {
@@ -152,7 +156,7 @@ function SkinCard({ k, w, p, buy }: { k: number; w: number; p: Extract<Product, 
   const c = CHAR_BY_ID[p.char];
   const ownsChar = player.owned.includes(p.char);
   return (
-    <View style={{ width: w, backgroundColor: C.cream, borderRadius: 20 * k, padding: 10 * k, gap: 8 * k, boxShadow: `0px ${3 * k}px 0px #E2CDB0, 0px ${8 * k}px ${16 * k}px rgba(90,52,32,0.10)` }}>
+    <View style={{ width: w, backgroundColor: C.cream, borderRadius: 20 * k, padding: 10 * k, gap: 8 * k, boxShadow: `0px ${3 * k}px 0px #E2CDB0` }}>
       <View style={{ height: 130 * k, borderRadius: 14 * k, backgroundColor: '#F6E9D2', alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' }}>
         {look ? <Image source={look.src} style={{ width: w - 28 * k, height: 124 * k }} contentFit="contain" contentPosition="bottom" transition={0} /> : null}
         <Image source={c.stamp} style={{ position: 'absolute', top: 6 * k, [isRTL ? 'right' : 'left']: 6 * k, width: 30 * k, height: 30 * k }} contentFit="contain" transition={0} />
