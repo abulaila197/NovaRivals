@@ -9,7 +9,8 @@ import { scheduleOnUI } from 'react-native-worklets';
  * - noSound: the sound output is stopped and no sound is asked for
  * They are for this session only (never saved), so a phone can't be left with them on after a restart.
  */
-export type DebugFlags = { noDraw?: boolean; noHud?: boolean; noSound?: boolean };
+/** opaque (test): Sky Tower and Jet Hop draw on a solid screen (Android SurfaceView), from the next game opened */
+export type DebugFlags = { noDraw?: boolean; noHud?: boolean; noSound?: boolean; opaque?: boolean };
 let flags: DebugFlags = {};
 const subs = new Set<(f: DebugFlags) => void>();
 
@@ -30,5 +31,6 @@ export function debugNote() {
   if (flags.noDraw) on.push('drawing off');
   if (flags.noHud) on.push('score and words off');
   if (flags.noSound) on.push('sounds off');
+  if (flags.opaque) on.push('solid game screen');
   return on.length ? on.join(', ') : 'none';
 }

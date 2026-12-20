@@ -1,5 +1,6 @@
 import { loopVol } from '@/features/sound';
-import { Canvas, Picture, useFont, type SkFont } from '@shopify/react-native-skia';
+import { useFont, type SkFont } from '@shopify/react-native-skia';
+import { GameSurface, usePictureSlot } from '@/features/engine/GameSurface';
 import { PopLayer, usePops } from '@/features/engine/PopLayer';
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { View } from 'react-native';
@@ -64,6 +65,7 @@ export function Field({ host, W, H, oy, k, char, running, canSteer, fx, onEvents
   const { t, lang } = useI18n();
   // the middle lines (floors, combos) are drawn by the engine's word layer: no app views come and go during play
   const pops = usePops();
+  const fxPic = usePictureSlot();
   const live = useRef({ host, onEvents, t, W, H, k, oy });
   live.current = { host, onEvents, t, W, H, k, oy };
   const sc = towerScale(W, H, k);
@@ -142,18 +144,12 @@ export function Field({ host, W, H, oy, k, char, running, canSteer, fx, onEvents
     <View style={[{ position: 'absolute', left: 0, top: 0, width: W, height: H, overflow: 'hidden', backgroundColor: '#F5E9D3' }, NO_SELECT]}>
       <GestureDetector gesture={pan}>
       <View style={{ position: 'absolute', left: -fX, top: -fY, width: S, height: S }}>
-        <BoardFx fx={fx ?? null} S={S} radius={0} grid={{ n: 6, pad: 0, tile: S / 6, gap: 0 }} unit={(Math.min(W, 520) / 340) * 1.05} colorAt={(x, y) => colorAt(pack, (x - fX - offX) / sc, (y - fY) / sc, H / sc)}>
-          <Canvas pointerEvents="none" style={{ pointerEvents: 'none', position: 'absolute', left: fX, top: fY, width: W, height: H }}>
-            <Picture picture={frames.world} />
-          </Canvas>
+        <BoardFx out={fxPic} fx={fx ?? null} S={S} radius={0} grid={{ n: 6, pad: 0, tile: S / 6, gap: 0 }} unit={(Math.min(W, 520) / 340) * 1.05} colorAt={(x, y) => colorAt(pack, (x - fX - offX) / sc, (y - fY) / sc, H / sc)}>
+          {/* one screen layer: the world, the rival's effect, then over it (so you always see yourself, your power,
+              bolts and sparks) the front and the pop-up words */}
+          <GameSurface solid left={fX} top={fY} W={W} H={H} layers={[{ pic: frames.world }, { pic: fxPic, x: -fX, y: -fY }, { pic: frames.front }, { pic: pops.pic }]} />
         </BoardFx>
-        {/* over any effect: you always see yourself, your power, bolts and sparks */}
-        <View pointerEvents="none" style={{ position: 'absolute', left: fX, top: fY, width: W, height: H }}>
-          <Canvas pointerEvents="none" style={{ pointerEvents: 'none', position: 'absolute', left: 0, top: 0, width: W, height: H }}>
-            <Picture picture={frames.front} />
-          </Canvas>
-          <PopLayer pops={pops} lang={lang} />
-        </View>
+        <PopLayer pops={pops} lang={lang} embed={{ w: W }} />
       </View>
       </GestureDetector>
       {children}

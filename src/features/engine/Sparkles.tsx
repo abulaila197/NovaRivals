@@ -3,7 +3,7 @@ import { useFrameSlot } from '@/features/engine/liveLoop';
 import { cc, frameBegin, frameEnd } from '@/features/engine/draw';
 import { useCallback, useMemo } from 'react';
 import { StyleSheet } from 'react-native';
-import { makeMutable, measure, useAnimatedRef, useFrameCallback, useSharedValue } from 'react-native-reanimated';
+import { makeMutable, measure, useAnimatedRef, useAnimatedStyle, useFrameCallback, useSharedValue } from 'react-native-reanimated';
 import Animated from 'react-native-reanimated';
 
 /**
@@ -100,8 +100,11 @@ export function SparkleLayer() {
     if (!live) bursts.value = [];
   }, [empty]); // eslint-disable-line react-hooks/exhaustive-deps
   useFrameCallback(onFrame);
+  // Dec 20 drop finder: a full-screen canvas is a layer the phone blends on every frame, even when it shows nothing.
+  // While no burst is up the layer is fully transparent, and the phone skips it altogether
+  const shown = useAnimatedStyle(() => ({ opacity: idle.value ? 0 : 1 }));
   return (
-    <Animated.View ref={ref} pointerEvents="none" style={[StyleSheet.absoluteFill, NONE]}>
+    <Animated.View ref={ref} pointerEvents="none" style={[StyleSheet.absoluteFill, NONE, shown]}>
       <Canvas pointerEvents="none" style={FILL}>
         <Picture picture={pic} />
       </Canvas>

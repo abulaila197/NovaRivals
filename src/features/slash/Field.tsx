@@ -1,4 +1,4 @@
-import { Canvas, Picture } from '@shopify/react-native-skia';
+import { GameSurface, usePictureSlot } from '@/features/engine/GameSurface';
 import { PopLayer, usePops } from '@/features/engine/PopLayer';
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { View } from 'react-native';
@@ -67,6 +67,7 @@ export function Field({ host, W, H, oy, k, blade, running, canCut, fx, onEvents,
   const store = useSharedValue<SlashStore>(newSlashStore());
   // score words are drawn by the engine's word layer: no app views come and go during play
   const pops = usePops();
+  const fxPic = usePictureSlot();
   const placed = useRef<{ x: number; y: number; at: number }[]>([]);
   const live = useRef({ host, onEvents, W, k, t, cheers });
   live.current = { host, onEvents, W, k, t, cheers };
@@ -161,29 +162,25 @@ export function Field({ host, W, H, oy, k, blade, running, canCut, fx, onEvents,
       touch(e.x - offX, e.y - offY - oy, 'end');
     }), [id, W, H, oy]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const world = (
-    <Canvas pointerEvents="none" style={{ pointerEvents: 'none', position: 'absolute', left: offX, top: offY, width: W, height: H }}>
-      <Picture picture={frames.world} />
-    </Canvas>
-  );
-
   return (
     <View style={[{ position: 'absolute', left: 0, top: 0, width: W, height: H, overflow: 'hidden' }, NO_SELECT]}>
       <GestureDetector gesture={pan}>
       <View style={{ position: 'absolute', left: -offX, top: -offY, width: S, height: S }}>
-        <BoardFx fx={fx ?? null} S={S} radius={0} grid={{ n: 6, pad: 0, tile: S / 6, gap: 0 }} unit={(Math.min(W, 520) / 340) * 1.05} colorAt={(x, y) => colorAt(store, clock, x - offX, y - offY - oy)}>
-          {world}
+        <BoardFx out={fxPic} fx={fx ?? null} S={S} radius={0} grid={{ n: 6, pad: 0, tile: S / 6, gap: 0 }} unit={(Math.min(W, 520) / 340) * 1.05} colorAt={(x, y) => colorAt(store, clock, x - offX, y - offY - oy)}>
+          {/* one screen layer: the meteors, the rival's effect, then the blade (over any effect, so you always see your
+              swipe) with the pop-up words in the play zone, and the comment line */}
+          <GameSurface left={offX} top={offY} W={W} H={H} layers={[
+            { pic: frames.world },
+            { pic: fxPic, x: -offX, y: -offY },
+            { pic: frames.front, y: oy, clip: { x: 0, y: 0, width: W, height: zoneH } },
+            { pic: pops.pic, y: oy, clip: { x: 0, y: 0, width: W, height: zoneH } },
+            { pic: cheers.pops.pic },
+          ]} />
         </BoardFx>
-        {/* the blade: over the meteors and over any effect, so you always see your swipe */}
-        <View pointerEvents="none" style={{ position: 'absolute', left: offX, top: offY + oy, width: W, height: zoneH }}>
-          <Canvas pointerEvents="none" style={{ pointerEvents: 'none', position: 'absolute', left: 0, top: 0, width: W, height: zoneH }}>
-            <Picture picture={frames.front} />
-          </Canvas>
-          <PopLayer pops={pops} lang={lang} />
-        </View>
+        <PopLayer pops={pops} lang={lang} embed={{ w: W }} />
       </View>
       </GestureDetector>
-      <CheerPop cheers={cheers} k={k} top={oy + H * 0.16} />
+      <CheerPop cheers={cheers} k={k} top={oy + H * 0.16} embed={{ w: W }} />
       {children}
     </View>
   );

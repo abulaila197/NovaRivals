@@ -3,7 +3,7 @@ import { useFrameSlot } from '@/features/engine/liveLoop';
 import { frameBegin, frameEnd, rrxy } from '@/features/engine/draw';
 import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { View, type GestureResponderEvent } from 'react-native';
-import { useFrameCallback, useSharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useFrameCallback, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import type { CharId } from '@/features/characters/data';
 import { loadImage } from '@/features/engine/images';
@@ -57,15 +57,19 @@ type Playing = { id: EffectId; ms: number; at: number; prep: FxPrep };
  * A board with its effect layer. `children` is the board, drawn once; the effect is drawn over it, clipped to the
  * board's rounded corners. `colorAt` gives the colour under a point of the board (for Pixel).
  */
-export function BoardFx({ fx, S, radius, grid, colorAt, children, unit }: {
+export function BoardFx({ fx, S, radius, grid, colorAt, children, unit, out }: {
   fx: BoardEffect | null; S: number; radius: number; grid: BoardGrid; colorAt: (x: number, y: number) => string; children: ReactNode;
   /** optional: the effects' size unit (default S / 340); a full-screen game keeps the pieces at a phone board's size */
   unit?: number;
+  /** optional (Dec 20 drop finder): the effect goes into this picture and BoardFx draws no canvas of its own; the
+   *  game draws it inside its single canvas (in BoardFx's S x S space), so the effect costs no extra screen layer */
+  out?: SharedValue<SkPicture>;
 }) {
   const { hold, done } = useFxClock();
   const u = unit ?? S / 340;
   const empty = useMemo(emptyPicture, []);
-  const pic = useSharedValue<SkPicture>(empty);
+  const own = useSharedValue<SkPicture>(empty);
+  const pic = out ?? own;
   const cur = useSharedValue<Playing | null>(null);
   const tm = useSharedValue(0);
   const noise = useSharedValue<SkImage[]>(noiseImgs);
@@ -108,14 +112,20 @@ export function BoardFx({ fx, S, radius, grid, colorAt, children, unit }: {
   }, [S, radius, slot]); // eslint-disable-line react-hooks/exhaustive-deps
   useFrameCallback(onFrame);
 
+  const shown = useAnimatedStyle(() => ({ opacity: cur.value ? 1 : 0 }));
   const onTouch = (e: GestureResponderEvent) => { light.value = { x: e.nativeEvent.locationX, y: e.nativeEvent.locationY }; };
   const dark = fx?.id === 'blackout';
   return (
     <View style={{ width: S, height: S }} onTouchStart={dark ? onTouch : undefined} onTouchMove={dark ? onTouch : undefined}>
       {children}
-      <Canvas pointerEvents="none" style={{ pointerEvents: 'none', position: 'absolute', left: 0, top: 0, width: S, height: S }}>
-        <Picture picture={pic} />
-      </Canvas>
+      {out ? null : (
+        // no effect playing: fully transparent, so the phone skips this layer (Dec 20 drop finder)
+        <Animated.View pointerEvents="none" style={[{ pointerEvents: 'none', position: 'absolute', left: 0, top: 0, width: S, height: S }, shown]}>
+          <Canvas pointerEvents="none" style={{ pointerEvents: 'none', position: 'absolute', left: 0, top: 0, width: S, height: S }}>
+            <Picture picture={pic} />
+          </Canvas>
+        </Animated.View>
+      )}
     </View>
   );
 }

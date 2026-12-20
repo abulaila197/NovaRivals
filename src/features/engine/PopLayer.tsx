@@ -2,8 +2,8 @@ import { Canvas, Picture, Skia, TextAlign, TextDirection, useTypeface, type SkPi
 import { useFrameSlot } from '@/features/engine/liveLoop';
 import { frameBegin, frameEnd } from '@/features/engine/draw';
 import { debugFlags } from '@/features/admin/debug';
-import { useMemo, useRef } from 'react';
-import { useFrameCallback, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { useEffect, useMemo, useRef } from 'react';
+import Animated, { useAnimatedStyle, useFrameCallback, useSharedValue, type SharedValue } from 'react-native-reanimated';
 
 import type { Lang } from '@/i18n/strings';
 
@@ -41,6 +41,9 @@ export type Pops = {
   pics: SharedValue<(SkPicture | null)[]>;
   meta: SharedValue<number[]>;
   width: SharedValue<number>;
+  /** the words of this frame, put together by the layer; a game drawing its own canvas draws this picture in it
+   *  (PopLayer `embed`), so the words cost no extra screen layer (Dec 20 drop finder) */
+  pic: SharedValue<SkPicture>;
   /** the layer's frame work, switched on while a line is up (set by the layer) */
   run: { current: ((on: boolean) => void) | null };
 };
@@ -77,6 +80,7 @@ function record(text: string, look: PopLook, ar: boolean): SkPicture | null {
 
 export function usePops(): Pops {
   const pics = useSharedValue<(SkPicture | null)[]>(new Array(N).fill(null));
+  const pic = useSharedValue<SkPicture>(emptyPic());
   const meta = useSharedValue<number[]>(new Array(N * M).fill(0));
   const width = useSharedValue(0);
   const lang = useRef<Lang>('en');
@@ -85,7 +89,7 @@ export function usePops(): Pops {
   const run = useRef<((on: boolean) => void) | null>(null);
   const stop = useRef<ReturnType<typeof setTimeout> | null>(null);
   const api = useMemo<Pops>(() => ({
-    lang, pics, meta, width, run,
+    lang, pics, meta, width, run, pic,
     show(text, o) {
       if (debugFlags().noHud) return; // drop finder switch: no pop-up words
       const pic = record(text, o.look, lang.current === 'ar');
@@ -126,7 +130,11 @@ function emptyPic() {
 // one plain style object (the web Canvas can't take a list of styles)
 const FILL = { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, pointerEvents: 'none', zIndex: 9 } as const;
 
-export function PopLayer({ pops, lang }: { pops: Pops; lang: Lang }) {
+/**
+ * `embed` (Dec 20 drop finder: every full-screen canvas is one more layer the phone blends each frame): the layer
+ * draws no canvas of its own; the game draws `pops.pic` inside its own canvas. `embed.w` = the width the lines centre in.
+ */
+export function PopLayer({ pops, lang, embed }: { pops: Pops; lang: Lang; embed?: { w: number } }) {
   // (one typeface each, like the floor numbers' font: this way also works on the web)
   const lilita = useTypeface(LILITA);
   const baloo = useTypeface(BALOO);
@@ -136,9 +144,10 @@ export function PopLayer({ pops, lang }: { pops: Pops; lang: Lang }) {
     provider.registerFont(baloo, 'Baloo');
   }
   pops.lang.current = lang;
-  const { meta, pics, width } = pops;
+  const { meta, pics, width, pic } = pops;
   const none = useMemo(emptyPic, []);
-  const pic = useSharedValue<SkPicture>(none);
+  const ew = embed?.w;
+  useEffect(() => { if (ew !== undefined) width.value = ew; }, [ew]); // eslint-disable-line react-hooks/exhaustive-deps
   const idle = useSharedValue(true);
   const slot = useFrameSlot('pops');
   const paint = useMemo(() => Skia.Paint(), []);
@@ -176,9 +185,14 @@ export function PopLayer({ pops, lang }: { pops: Pops; lang: Lang }) {
     pic.value = frameEnd(slot);
   }, false);
   pops.run.current = (on) => cb.setActive(on);
+  // while no line is up the layer is fully transparent, so the phone skips it (a canvas is a layer blended every frame)
+  const shown = useAnimatedStyle(() => ({ opacity: idle.value ? 0 : 1 }));
+  if (embed) return null;
   return (
-    <Canvas pointerEvents="none" onLayout={(e) => { pops.width.value = e.nativeEvent.layout.width; }} style={FILL}>
-      <Picture picture={pic} />
-    </Canvas>
+    <Animated.View pointerEvents="none" onLayout={(e) => { pops.width.value = e.nativeEvent.layout.width; }} style={[FILL, shown]}>
+      <Canvas pointerEvents="none" style={FILL}>
+        <Picture picture={pic} />
+      </Canvas>
+    </Animated.View>
   );
 }

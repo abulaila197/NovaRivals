@@ -98,8 +98,8 @@ export function useCheer(game: CheerGame) {
  * The comment over the board, in Crystal Rush's original look (Yazan 2026-12-03): one size, gold, soft brown shadow.
  * Put it where the old text sat; it fills its parent and draws on the UI thread. `top` = where the line's box starts.
  */
-export function CheerPop({ cheers, k, top }: { cheers: { pops: Pops; place: { current: Place | null } }; k: number; top: number }) {
+export function CheerPop({ cheers, k, top, embed }: { cheers: { pops: Pops; place: { current: Place | null } }; k: number; top: number; embed?: { w: number } }) {
   const { lang } = useI18n();
   cheers.place.current = { y: top + 24 * k, look: { size: 34 * k, color: '#FFD23F', shadow: 'rgba(58,30,16,0.8)', shadowY: 2 * k, blur: 5 * k, maxW: 9999 } };
-  return <PopLayer pops={cheers.pops} lang={lang} />;
+  return <PopLayer pops={cheers.pops} lang={lang} embed={embed} />;
 }

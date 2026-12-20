@@ -1,5 +1,6 @@
 import { loopVol } from '@/features/sound';
-import { Canvas, Picture, useFont, type SkFont } from '@shopify/react-native-skia';
+import { useFont, type SkFont } from '@shopify/react-native-skia';
+import { GameSurface } from '@/features/engine/GameSurface';
 import { PopLayer, usePops } from '@/features/engine/PopLayer';
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { View } from 'react-native';
@@ -116,10 +117,9 @@ export function JetField({ host, W, H, top, ground, k, char, running, canTap, fx
     <View style={[{ position: 'absolute', left: 0, top: 0, width: W, height: H, overflow: 'hidden', backgroundColor: '#F5E9D3' }, NO_SELECT]}>
       <GestureDetector gesture={tap}>
         <View style={{ position: 'absolute', left: 0, top: 0, width: W, height: H }}>
-          <Canvas pointerEvents="none" style={{ pointerEvents: 'none', position: 'absolute', left: 0, top: 0, width: W, height: H }}>
-            <Picture picture={pic} />
-          </Canvas>
-          <PopLayer pops={pops} lang={lang} />
+          {/* one screen layer: the game and its pop-up words */}
+          <GameSurface solid left={0} top={0} W={W} H={H} layers={[{ pic }, { pic: pops.pic }]} />
+          <PopLayer pops={pops} lang={lang} embed={{ w: W }} />
         </View>
       </GestureDetector>
       {children}
