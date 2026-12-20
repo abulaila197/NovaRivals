@@ -2,7 +2,7 @@ import { Staged } from '@/components/Staged';
 import { useMenuTab, usePageExit } from '@/features/menu/layers';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { memo, useCallback, useState } from 'react';
+import { memo, useCallback, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -105,10 +105,13 @@ export function AlbumsScreen() {
   const insets = useSafeAreaInsets();
   const { t, titleFont, heavyFont, lang, isRTL } = useI18n();
   const params = useLocalSearchParams<{ tab?: string }>();
-  const [tab, setTab] = useState<Tab>(params.tab === 'holder' ? 'holder' : 'albums');
+  const [tab, setTabNow] = useState<Tab>(params.tab === 'holder' ? 'holder' : 'albums');
+  const list = useRef<FlatList<(typeof ALBUMS)[number]>>(null);
+  // the card holder shows under the tabs at the top: the list goes back to the top first
+  const setTab = useCallback((t: Tab) => { if (t === 'holder') list.current?.scrollToOffset({ offset: 0, animated: false }); setTabNow(t); }, []);
   // kept-alive (Home layer): the photo screen's "card holder" button switches this page's tab
   const inLayer = usePageExit() !== null;
-  useMenuTab('albums', useCallback((t: string) => setTab(t === 'holder' ? 'holder' : 'albums'), []), inLayer);
+  useMenuTab('albums', useCallback((t: string) => setTab(t === 'holder' ? 'holder' : 'albums'), [setTab]), inLayer);
   const { save, current } = useAlbums();
   const ar = lang === 'ar';
   const top = Math.max(34 * k, insets.top + 6 * k) + 56 * k;
@@ -128,8 +131,14 @@ export function AlbumsScreen() {
     <View style={s.root}>
       <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
       {/* one row per album, drawn as it scrolls near (Yazan 2026-12-14: opening drew every photo at once) */}
+      {/* Dec 20 (Yazan's REC: switching Albums / Card holder dropped to 28 fps): the tab used to empty the list, so every
+          switch back built all album rows again. Both tabs now stay built: the album rows are only hidden on the card
+          holder tab, and the card holder (built with the page, under the splash) is only hidden on the albums tab. */}
       <FlatList
-        data={tab === 'albums' ? ALBUMS : []}
+        ref={list}
+        data={ALBUMS}
+        extraData={tab}
+        scrollEnabled={tab === 'albums'}
         keyExtractor={(a) => a.id}
         initialNumToRender={1}
         maxToRenderPerBatch={1}
@@ -141,7 +150,7 @@ export function AlbumsScreen() {
         renderItem={({ item: a }) => {
           const n = a.photos.filter((p) => stateOf(p) === 'done').length;
           return (
-            <View style={{ gap: 12 * k }}>
+            <View style={{ gap: 12 * k, opacity: tab === 'albums' ? 1 : 0 }} pointerEvents={tab === 'albums' ? undefined : 'none'}>
               <View style={{ flexDirection: row, alignItems: 'center', justifyContent: 'space-between' }}>
                 <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: titleFont, fontSize: 22 * k, lineHeight: (ar ? 38 : 30) * k, color: C.brownDark }}>{a.name[lang]}</Text>
                 <Text style={{ fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (ar ? 26 : 21) * k, color: C.brownSoft }}>{`${n}/${a.photos.length}`}</Text>
@@ -159,15 +168,17 @@ export function AlbumsScreen() {
             </View>
           );
         }}
-        ListFooterComponent={tab === 'holder' && !finished.length ? (
-          <View style={{ alignItems: 'center', gap: 12 * k, paddingTop: 60 * k }}>
-            <PieceIcon size={70 * k} />
-            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 17 * k, lineHeight: (ar ? 30 : 24) * k, color: C.brownSoft }}>{t('holderEmpty')}</Text>
-          </View>
-        ) : null}
       />
-      {tab === 'holder' && finished.length ? (
-        <CardHolder k={k} W={W} top={top + 14 * k + 46 * k + 16 * k} height={H - (top + 76 * k) - insets.bottom - 18 * k} photos={finished} />
+      {tab === 'holder' && !finished.length ? (
+        <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: top + 14 * k + 46 * k + 18 * k, alignItems: 'center', gap: 12 * k, paddingTop: 60 * k }}>
+          <PieceIcon size={70 * k} />
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: heavyFont, fontSize: 17 * k, lineHeight: (ar ? 30 : 24) * k, color: C.brownSoft }}>{t('holderEmpty')}</Text>
+        </View>
+      ) : null}
+      {finished.length ? (
+        <View pointerEvents={tab === 'holder' ? undefined : 'none'} style={{ position: 'absolute', left: 0, width: W, top: top + 14 * k + 46 * k + 16 * k, height: H - (top + 76 * k) - insets.bottom - 18 * k, opacity: tab === 'holder' ? 1 : 0 }}>
+          <CardHolder k={k} W={W} top={0} height={H - (top + 76 * k) - insets.bottom - 18 * k} photos={finished} />
+        </View>
       ) : null}
       <TopBar k={k} title={t('albums')} band />
     </View>
