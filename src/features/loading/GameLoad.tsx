@@ -55,16 +55,21 @@ export function GameLoad({ game, children }: { game: string; children: ReactNode
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // warm-up: the game is built and draws under the page; the page fades once the screen runs smoothly again
   const good = useSharedValue(0);
+  // the phone's own frame time (smallest seen): 8 ms at 120 Hz, 16.7 at 60, 33 at 30 (battery saver), so "smooth" means
+  // the same thing on every phone instead of a fixed 24 ms that a 30 Hz phone could never meet
+  const base = useSharedValue(1000);
   const off = useMemo(() => () => setPhase((p) => (p === 'warm' ? 'off' : p)), []);
   const watch = useFrameCallback((f) => {
     'worklet';
     const dt = f.timeSincePreviousFrame ?? 99;
-    good.value = dt < 24 ? good.value + 1 : 0;
+    if (dt > 4 && dt < base.value) base.value = dt;
+    good.value = dt < 50 && dt < base.value * 1.5 + 4 ? good.value + 1 : 0;
     if (good.value === WARM_GOOD) scheduleOnRN(off);
   }, false);
   useEffect(() => {
     if (phase !== 'warm') { watch.setActive(false); return; }
     good.value = 0;
+    base.value = 1000;
     // the watch starts on the frame after the game was handed to React, so the build's long frame counts as bad
     const raf = requestAnimationFrame(() => watch.setActive(true));
     const id = setTimeout(off, WARM_MAX_MS);
