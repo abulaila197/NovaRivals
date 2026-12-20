@@ -118,7 +118,7 @@ export function JetField({ host, W, H, top, ground, k, char, running, canTap, fx
       <GestureDetector gesture={tap}>
         <View style={{ position: 'absolute', left: 0, top: 0, width: W, height: H }}>
           {/* one screen layer: the game and its pop-up words */}
-          <GameSurface solid left={0} top={0} W={W} H={H} layers={[{ pic }, { pic: pops.pic }]} />
+          <GameSurface left={0} top={0} W={W} H={H} layers={[{ pic }, { pic: pops.pic }]} />
           <PopLayer pops={pops} lang={lang} embed={{ w: W }} />
         </View>
       </GestureDetector>

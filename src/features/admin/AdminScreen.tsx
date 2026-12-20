@@ -139,7 +139,6 @@ function AdminPage() {
             <Btn tone={dbg.noDraw ? 'go' : 'plain'} label={dbg.noDraw ? 'Game drawing: OFF' : 'Game drawing: on'} onPress={() => flip('noDraw', 'Sky Tower, Jet Hop and Meteor Slash keep running but the screen keeps its last picture.')} />
             <Btn tone={dbg.noHud ? 'go' : 'plain'} label={dbg.noHud ? 'Score and words: OFF' : 'Score and words: on'} onPress={() => flip('noHud', 'Score numbers and pop-up words stop updating in all games.')} />
             <Btn tone={dbg.noSound ? 'go' : 'plain'} label={dbg.noSound ? 'Sounds: OFF' : 'Sounds: on'} onPress={() => flip('noSound', 'The sound output is stopped.')} />
-            <Btn tone={dbg.opaque ? 'go' : 'plain'} label={dbg.opaque ? 'Solid game screen: ON' : 'Solid game screen: off'} onPress={() => flip('opaque', 'Sky Tower and Jet Hop draw on a solid screen that the display shows by itself (Android), from the next game you open.')} />
           </Row>
         </Card>
 

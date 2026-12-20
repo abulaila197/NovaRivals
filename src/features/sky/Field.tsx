@@ -147,7 +147,7 @@ export function Field({ host, W, H, oy, k, char, running, canSteer, fx, onEvents
         <BoardFx out={fxPic} fx={fx ?? null} S={S} radius={0} grid={{ n: 6, pad: 0, tile: S / 6, gap: 0 }} unit={(Math.min(W, 520) / 340) * 1.05} colorAt={(x, y) => colorAt(pack, (x - fX - offX) / sc, (y - fY) / sc, H / sc)}>
           {/* one screen layer: the world, the rival's effect, then over it (so you always see yourself, your power,
               bolts and sparks) the front and the pop-up words */}
-          <GameSurface solid left={fX} top={fY} W={W} H={H} layers={[{ pic: frames.world }, { pic: fxPic, x: -fX, y: -fY }, { pic: frames.front }, { pic: pops.pic }]} />
+          <GameSurface left={fX} top={fY} W={W} H={H} layers={[{ pic: frames.world }, { pic: fxPic, x: -fX, y: -fY }, { pic: frames.front }, { pic: pops.pic }]} />
         </BoardFx>
         <PopLayer pops={pops} lang={lang} embed={{ w: W }} />
       </View>

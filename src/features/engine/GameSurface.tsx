@@ -1,7 +1,5 @@
 import { Canvas, Group, Picture, Skia, type SkPicture } from '@shopify/react-native-skia';
-import { useMemo } from 'react';
 import { useSharedValue, type SharedValue } from 'react-native-reanimated';
-import { debugFlags } from '@/features/admin/debug';
 
 /**
  * One screen layer for a whole canvas game (Dec 20 drop finder). Sky Tower and Meteor Slash used 4-5 full-screen Skia
@@ -10,16 +8,13 @@ import { debugFlags } from '@/features/admin/debug';
  * the same pictures are drawn, in the same order, inside ONE canvas.
  * `x, y` move a picture drawn in another space (the rival effect is drawn in its S x S square); `clip` keeps a picture
  * inside a box (Meteor Slash's play zone).
- * Admin 'Game screen: solid' (debugFlags.opaque, test) makes the canvas opaque, which on Android is a SurfaceView the
- * display chip shows by itself, with no blending at all. Only for games whose picture fills the whole screen.
+ * (A solid SurfaceView screen was tried too, Dec 20: no gain over this, so it was taken out.)
  */
 export type SurfaceLayer = { pic: SharedValue<SkPicture>; x?: number; y?: number; clip?: { x: number; y: number; width: number; height: number } };
 
-export function GameSurface({ left, top, W, H, layers, solid }: { left: number; top: number; W: number; H: number; layers: SurfaceLayer[]; solid?: boolean }) {
-  // read once when the game opens: the native view type can't change while it is shown
-  const opaque = useMemo(() => !!solid && !!debugFlags().opaque, []); // eslint-disable-line react-hooks/exhaustive-deps
+export function GameSurface({ left, top, W, H, layers }: { left: number; top: number; W: number; H: number; layers: SurfaceLayer[] }) {
   return (
-    <Canvas opaque={opaque} pointerEvents="none" style={{ pointerEvents: 'none', position: 'absolute', left, top, width: W, height: H }}>
+    <Canvas pointerEvents="none" style={{ pointerEvents: 'none', position: 'absolute', left, top, width: W, height: H }}>
       {layers.map((l, i) => (l.x || l.y || l.clip ? (
         <Group key={i} clip={l.clip} transform={l.x || l.y ? [{ translateX: l.x ?? 0 }, { translateY: l.y ?? 0 }] : undefined}>
           <Picture picture={l.pic} />
