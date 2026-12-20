@@ -27,7 +27,7 @@ const none = (): Record<HelperId, number> => ({ reveal: 0, fix: 0, scan: 0, undo
 /** boxAt: per game, the last level (or run) number that gave a chest, so a level number never gives two (chestAt) */
 /** firstBox: the player's very first chest came already */
 /** refillAt: when the Spark now refilling started (ms); adDay/adUsed: Sparks ads watched today (local day) */
-export type Wallet = { sparks: number; helpers: Record<HelperId, number>; boxAt: Partial<Record<GameId, number>>; firstBox?: boolean; refillAt?: number; adDay?: string; adUsed?: number };
+export type Wallet = { sparks: number; helpers: Record<HelperId, number>; boxAt: Partial<Record<GameId, number>>; goalAt?: Partial<Record<GameId, number>>; firstBox?: boolean; refillAt?: number; adDay?: string; adUsed?: number };
 const KEY = 'nr.wallet.v1';
 export const SPARKS_MAX = 120;
 /** what one game costs, in every game and mode (Yazan 2026-12-03) */
@@ -47,6 +47,15 @@ const START: Wallet = { sparks: SPARKS_MAX, helpers: { reveal: 1, fix: 1, scan: 
  * shared first-chest count) and gave chests on levels 4, 14, 24.
  */
 export const chestAt = (n: number) => n === 5 || n === 10 || (n >= 20 && n % 10 === 0);
+/**
+ * Score games (Sky Tower, Meteor Slash, Jet Hop; Yazan 2026-12-20): chests come from ALL the points of every run added up,
+ * not from the number of runs. The total is counted in goal units (about one good run each, GOAL_UNIT in level/xp.ts);
+ * crossing unit 5, 10, 20, 30 ... gives a chest, the same steps as levels. One run that crosses two goals gives one chest.
+ */
+export const goalChest = (from: number, to: number) => {
+  for (let n = from + 1; n <= to; n++) if (chestAt(n)) return true;
+  return false;
+};
 /** Each helper on its own: 0 / 1 / 2 at 35 / 45 / 20 % (same odds for all 3), at most 2 helpers per box in all
  * (Yazan 2026-12-06: fewer helpers per chest). */
 const HELPER_ODDS = [35, 45, 20];
@@ -88,6 +97,8 @@ type Ctx = {
   addSparks: (n: number) => void;
   /** call when level (or run) number n of a game is finished; true when it earns a chest (chestAt, once per number) */
   chestFor: (game: GameId, n: number) => boolean;
+  /** score games: the run took the points total from `before` to `after`; true when it crossed a reward goal (goalChest) */
+  goalFor: (game: GameId, before: number, after: number, unit: number) => boolean;
   claimBox: (p: BoxPrize) => void;
   /** takes n Sparks if there are enough (false = not enough, nothing taken) */
   spendSparks: (n: number) => boolean;
@@ -172,6 +183,13 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     if (earned) change((w) => ({ ...w, firstBox: true, boxAt: { ...w.boxAt, [game]: n } }));
     return earned;
   }, [wallet, change]);
+  const goalFor = useCallback((game: GameId, before: number, after: number, unit: number) => {
+    const from = Math.max(Math.floor(before / unit), wallet.goalAt?.[game] ?? 0);
+    const to = Math.floor(after / unit);
+    const earned = goalChest(from, to);
+    if (to > from) change((w) => ({ ...w, firstBox: earned || w.firstBox, goalAt: { ...w.goalAt, [game]: to } }));
+    return earned;
+  }, [wallet, change]);
   const claimBox = useCallback(
     (p: BoxPrize) => {
       track({ t: 'box' });
@@ -183,7 +201,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     },
     [change],
   );
-  const value = useMemo(() => ({ wallet, spendHelper, addHelper, addSparks, chestFor, claimBox, spendSparks, refillMs, adsLeft, adSparks }), [wallet, spendHelper, addHelper, addSparks, chestFor, claimBox, spendSparks, refillMs, adsLeft, adSparks]);
+  const value = useMemo(() => ({ wallet, spendHelper, addHelper, addSparks, chestFor, goalFor, claimBox, spendSparks, refillMs, adsLeft, adSparks }), [wallet, spendHelper, addHelper, addSparks, chestFor, goalFor, claimBox, spendSparks, refillMs, adsLeft, adSparks]);
   return <C.Provider value={value}>{children}</C.Provider>;
 }
 

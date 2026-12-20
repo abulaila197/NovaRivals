@@ -46,6 +46,8 @@ function allPictures() {
   return m;
 }
 const PICS = allPictures();
+/** every Crystal Rush picture (the game loading page reads them ahead) */
+export const CRYSTAL_PICTURES = PICS;
 
 /** the pictures, decoded once (call it early: the loading page waits for nothing else) */
 export function useCrystalPictures() {

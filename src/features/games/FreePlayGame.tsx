@@ -168,7 +168,7 @@ function FreeGame({ game, level: savedLevel, advance, rank, setRank, addScore }:
     <View style={s.root}>
       <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
       <GameHeader k={k} title={`${t('level')} ${lv.number}`} hearts={game.hearts ? hearts : undefined} onBack={() => { setAskQuit(true); setPaused(true); }} onPause={() => { if (!solvedRef.current) setPaused(true); }} />
-      <GameGuard game={game.id}><PlayArea
+      <GameGuard game={game.id} load><PlayArea
         key={`${level}-${attempt}`}
         noPower
         k={k}

@@ -23,7 +23,7 @@ const BG = '#F6EBD9';
 export const WINDOW = '#1F1F1F';
 
 /** The rocket picture: 256 x 829 px, its body (without fins) is x 24..231, its window x 61.5..193.8, y 154.5..742. */
-const ROCKET = require('../../../assets/images/fuel/rocket.webp');
+export const ROCKET = require('../../../assets/images/fuel/rocket.webp');
 const ART = { w: 256, h: 829, bodyX: 24, bodyW: 207, winX: 61.5, winW: 132.3, winY: 154.5, winH: 587.5 };
 /** The picture's box for a rocket whose body is w wide, centred on the body (fins hang over the sides). */
 const artBox = (w: number) => { const s = w / ART.bodyW; return { iw: ART.w * s, ih: ART.h * s }; };

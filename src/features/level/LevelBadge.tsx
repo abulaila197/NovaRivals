@@ -4,7 +4,8 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { Text } from '@/components/AppText';
 import { useAlbums, type Drop } from '@/features/albums/store';
 import { BigButton, BoxSheet, Sheet, SheetTitle } from '@/features/game/ui';
-import { useWallet, type BoxPrize } from '@/features/game/wallet';
+import { ALL_HELPERS, useWallet, type BoxPrize, type HelperId } from '@/features/game/wallet';
+import { GAMES } from '@/features/games/registry';
 import { play } from '@/features/sound';
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
@@ -40,13 +41,15 @@ export function LevelBadge({ k, onPress }: { k: number; onPress: () => void }) {
 
 /** XP bar, the next level's reward, and the chests to open. */
 export function LevelSheet({ k, onClose }: { k: number; onClose: () => void }) {
-  const { level, into, need, chests, openChest } = useLevel();
+  const { level, into, need, chests, openChest, topGames } = useLevel();
   const { claimBox } = useWallet();
   const { grant } = useAlbums();
   const { t, heavyFont, isRTL, lang } = useI18n();
   const [box, setBox] = useState<{ prize: BoxPrize; drops: Drop[] } | null>(null);
+  // level chests hold the helpers of the 3 games you play most (all helpers before any game was played)
+  const set = [...new Set(topGames(3).flatMap((g) => GAMES[g].helpers as HelperId[]))];
   if (box) {
-    return <BoxSheet k={k} prize={box.prize} drops={box.drops} onCollect={() => { claimBox(box.prize); setBox(null); }} />;
+    return <BoxSheet k={k} prize={box.prize} drops={box.drops} more={set.length ? set : ALL_HELPERS} onCollect={() => { claimBox(box.prize); setBox(null); }} />;
   }
   const next = level + 1;
   const kind = chestKind(next);
@@ -69,7 +72,7 @@ export function LevelSheet({ k, onClose }: { k: number; onClose: () => void }) {
       <Text numberOfLines={2} style={{ fontSize: 13 * k, lineHeight: (lang === 'ar' ? 22 : 18) * k, color: C.brownSoft, textAlign: 'center' }}>{t('lvHow')}</Text>
       {chests.length ? (
         <BigButton k={k} tone="yellow" label={`${t(chests[0] === 'big' ? 'lvOpenBig' : 'lvOpenChest')}${chests.length > 1 ? ` (${chests.length})` : ''}`}
-          onPress={() => { const prize = openChest(); if (prize) setBox({ prize, drops: grant(prize.pieces) }); }} />
+          onPress={() => { const prize = openChest(set); if (prize) setBox({ prize, drops: grant(prize.pieces) }); }} />
       ) : null}
       <BigButton k={k} tone="cream" label={t('close')} onPress={onClose} />
     </Sheet>

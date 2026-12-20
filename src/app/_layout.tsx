@@ -13,7 +13,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { BootSplash } from '@/features/start/BootSplash';
 import { CrashCatch } from '@/features/start/CrashCatch';
 import { BootDone } from '@/features/start/boot';
-import { preloadPictures } from '@/features/start/preload';
+import { preloadIdle, preloadPictures, preloadStart } from '@/features/start/preload';
 import { Reload } from '@/features/start/reload';
 import { AlbumsProvider } from '@/features/albums/store';
 import { PlayerProvider } from '@/features/characters/store';
@@ -77,7 +77,10 @@ function AppShell({ loaded }: { loaded: boolean }) {
     const id = setTimeout(() => setMinDone(true), SPLASH_MIN_MS);
     return () => clearTimeout(id);
   }, []);
-  const go = loaded && minDone;
+  // tier 1: the splash also waits for Home's and the intro's pictures (start/preload, capped)
+  const [startPics, setStartPics] = useState(false);
+  useEffect(() => { preloadStart().then(() => setStartPics(true)); }, []);
+  const go = loaded && minDone && startPics;
   const { lang } = useI18n();
   // the pictures of the first taps are read during the splash
   useEffect(() => { preloadPictures(lang); }, [lang]);
@@ -85,6 +88,12 @@ function AppShell({ loaded }: { loaded: boolean }) {
   useEffect(() => {
     if (!go) return;
     const id = setTimeout(loadSounds, 1500);
+    return () => clearTimeout(id);
+  }, [go]);
+  // tier 2, idle: the album tiles, once the sounds are in (start/preload)
+  useEffect(() => {
+    if (!go) return;
+    const id = setTimeout(preloadIdle, 6000);
     return () => clearTimeout(id);
   }, [go]);
   // Google's consent form (where the law asks for it) comes a moment after the app is up, then ads get ready

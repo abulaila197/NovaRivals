@@ -13,8 +13,15 @@ import type { ModeKey } from '@/theme/colors';
 import { useFrame } from '@/theme/scale';
 import { tapLog } from '@/lib/tapLog';
 
-/** Mode loading pages (Yazan 2026-12-02): a full scene per mode for 2 s between Home and the mode. */
-export const LOADING_MS = 2000;
+/**
+ * Mode loading pages (Yazan 2026-12-02): a full scene per mode between Home and the mode. Since Dec 20 a real loading
+ * page: the bar follows the mode page being built underneath (its game cards, reported by GameGrid: buildStep), it
+ * stays at least MIN_MS so it never flashes and leaves as soon as the page is built, never later than MAX_MS.
+ */
+const MIN_MS = 1000;
+const MAX_MS = 4000;
+/** after the last card, two frames and a moment so the finished page has drawn under the cover before it fades */
+const SETTLE_MS = 150;
 
 type Look = {
   kicker: string;
@@ -72,6 +79,13 @@ let cover: Cover = null;
 let coverIds = 0;
 const coverSubs = new Set<() => void>();
 const setCoverState = (c: Cover) => { cover = c; coverSubs.forEach((f) => f()); };
+/** the mode page under the cover reports its build: `done` of `total` cards on screen */
+let build = { done: 0, total: 0 };
+const buildSubs = new Set<(b: typeof build) => void>();
+export function buildStep(done: number, total: number) {
+  build = { done, total };
+  buildSubs.forEach((f) => f(build));
+}
 const useCover = () => useSyncExternalStore((f) => { coverSubs.add(f); return () => { coverSubs.delete(f); }; }, () => cover);
 
 /** Home's mode buttons: lay the loading page over Home, then open the mode page under it. */
@@ -101,7 +115,7 @@ function ModeLoading({ c }: { c: NonNullable<Cover> }) {
   const insets = useSafeAreaInsets();
   const { t, lang, heavyFont } = useI18n();
   const ar = lang === 'ar';
-  // the line fills over the 2 s on the UI thread, so it keeps moving while the mode page builds underneath
+  // the line follows the mode page's build (buildStep), animated on the UI thread
   const fill = useSharedValue(0);
   const [got, setGot] = useState(0);
   const [ready, setReady] = useState(false);
@@ -112,16 +126,32 @@ function ModeLoading({ c }: { c: NonNullable<Cover> }) {
     if (!ready) return;
     tapLog(`loading ${mode}: page complete over Home${got >= 2 ? '' : ' (pictures late)'}`);
     setCoverState({ ...c, phase: 'shown' });
-    fill.value = withTiming(1, { duration: LOADING_MS, easing: Easing.linear });
-    // the mode page opens under the cover once the complete cover has been drawn
-    let raf = requestAnimationFrame(() => { raf = requestAnimationFrame(() => c.go()); });
-    const id = setTimeout(() => {
-      if (cover?.id !== c.id) return;
-      tapLog(`loading ${mode}: cover fades, taps pass`);
+    const t0 = Date.now();
+    build = { done: 0, total: 0 };
+    let ended = false;
+    let wait: ReturnType<typeof setTimeout> | undefined;
+    const end = (why: string) => {
+      if (ended || cover?.id !== c.id) return;
+      ended = true;
+      tapLog(`loading ${mode}: cover fades after ${Date.now() - t0} ms (${why}), taps pass`);
+      fill.value = withTiming(1, { duration: 120 });
       setCoverState({ ...c, phase: 'fading' });
       requestAnimationFrame(() => { if (cover?.id === c.id) setCoverState(null); });
-    }, LOADING_MS);
-    return () => { cancelAnimationFrame(raf); clearTimeout(id); };
+    };
+    // the bar: a small start for the page itself, then each card built underneath
+    fill.value = withTiming(0.12, { duration: 250 });
+    const onBuild = (b: typeof build) => {
+      if (!b.total) return;
+      fill.value = withTiming(0.12 + 0.88 * (b.done / b.total), { duration: 160, easing: Easing.out(Easing.quad) });
+      if (b.done >= b.total && !wait) {
+        wait = setTimeout(() => end('page built'), Math.max(SETTLE_MS, MIN_MS - (Date.now() - t0)));
+      }
+    };
+    buildSubs.add(onBuild);
+    // the mode page opens under the cover once the complete cover has been drawn
+    let raf = requestAnimationFrame(() => { raf = requestAnimationFrame(() => c.go()); });
+    const max = setTimeout(() => end('time cap'), MAX_MS);
+    return () => { buildSubs.delete(onBuild); cancelAnimationFrame(raf); clearTimeout(max); if (wait) clearTimeout(wait); };
   }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
   const barSt = useAnimatedStyle(() => ({ width: `${fill.value * 100}%` }));
   const barW = Math.min(W * 0.56, 240 * k);

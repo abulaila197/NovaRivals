@@ -34,7 +34,7 @@ export const BIG_HELPERS = 2;
 export const chestKind = (level: number): 'big' | 'chest' | null => (level % 10 === 0 ? 'big' : level % 5 === 0 ? 'chest' : null);
 
 /**
- * XP from what the games report. Free play board 10 (+5 with no mistakes) and Sky Tower / Meteor Slash runs up to 20
+ * XP from what the games report. Free play board 10 (+5 with no mistakes) and Sky Tower / Meteor Slash / Jet Hop runs up to 60 (runXp)
  * come in the event itself (xp); rival match won 25, lost 8; League finished 50 (1st place 100); Tournament 50
  * (champion 100); Co-op cleared 30; photo completed 40. Quests (daily 15, mission step / mission 20) come from notices.
  */
@@ -52,5 +52,11 @@ export function xpOf(e: QEvent): number {
 export const XP_DAILY = 15;
 export const XP_MISSION = 20;
 
-/** a run's XP by its result: 5 for playing, up to 20 */
-export const runXp = (score: number, per: number) => Math.min(20, 5 + Math.floor(score / per));
+/**
+ * Score games (Dec 20): a run's XP grows with its score, 5 for playing + 1 per `per` points, up to 60 (was 20),
+ * so a great run is worth more than a board. RUN_PER = points per XP; GOAL_UNIT = points per reward goal (wallet goalChest).
+ */
+export const RUN_XP_MAX = 60;
+export const RUN_PER = { 'sky-tower': 15, 'meteor-slash': 30, 'jet-hop': 12 } as const;
+export const GOAL_UNIT = { 'sky-tower': 150, 'meteor-slash': 300, 'jet-hop': 120 } as const;
+export const runXp = (score: number, per: number) => Math.min(RUN_XP_MAX, 5 + Math.floor(score / per));

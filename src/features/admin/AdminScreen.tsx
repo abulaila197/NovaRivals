@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { imageStats } from '@/features/engine/images';
 import { router } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -125,6 +126,7 @@ function AdminPage() {
           <Row>
             <Btn tone={fps ? 'go' : 'plain'} label={fps ? 'Frame meter: ON' : 'Frame meter: OFF'} onPress={() => { setAdminFlags({ fps: !fps }); setFps(!fps); setNote('Top corner: frames per second of the game (UI) and of the app (JS), and the worst frame of the last second.'); }} />
             <Btn tone="plain" label={`Game frame rate: ${hz ? `${hz} Hz` : 'phone default'}`} onPress={() => { const next = hz === 60 ? 120 : hz === 120 ? 0 : 60; setAdminFlags({ gameHz: next }); setHz(next); setNote(`Android only, from the next game you open. Screen rates here: ${supportedRates().join(', ') || 'unknown (needs build 1.0.2)'}.`); }} />
+            <Btn tone="plain" label="Game pictures in memory" onPress={() => { const m = imageStats(); setNote(`Game drawing pictures held now: ${m.count} (${m.mb.toFixed(1)} MB). A game's pictures are freed 20 s after you leave it.`); }} />
             <Btn tone={unlimited ? 'go' : 'plain'} label={unlimited ? 'Unlimited Sparks test: ON' : 'Unlimited Sparks test: OFF'} onPress={() => { setAdminFlags({ unlimited: !unlimited }); setUnlimited(!unlimited); setNote('Shows the Unlimited Sparks view on this phone. Nothing is bought.'); }} />
           </Row>
         </Card>

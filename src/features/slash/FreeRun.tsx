@@ -1,4 +1,4 @@
-import { runXp } from '@/features/level/xp';
+import { GOAL_UNIT, RUN_PER, runXp } from '@/features/level/xp';
 import { useTaughtDone } from '@/features/first/taught';
 import { takeIntroLine } from '@/features/first/introLine';
 import { track } from '@/features/quests/bus';
@@ -74,8 +74,8 @@ function FreeRun({ best }: { best: number }) {
   const ch = useMemo(() => { const c = parseChallenge(params); return c && c.g === 'meteor-slash' && 's' in c ? c : null; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const kit = useShareKit();
   const blade = useMemo(() => bladeOf(you.char), [you.char]);
-  const { level: runs, advance, addScore, score: savedBest } = useGameProgress('meteor-slash');
-  const { chestFor, claimBox } = useWallet();
+  const { level: runs, advance, addScore, score: savedBest, addPts } = useGameProgress('meteor-slash');
+  const { goalFor, claimBox } = useWallet();
   const { grant } = useAlbums();
   // puzzle pieces this run gave (a run counts as a finish from RUN_PIECE_MIN points, so quitting at once gives nothing)
   const [drops, setDrops] = useState<Drop[]>([]);
@@ -143,9 +143,10 @@ function FreeRun({ best }: { best: number }) {
     if (final > savedBest && savedBest > 0) play('newBest');
     advance();
     setDrops(final >= RUN_PIECE_MIN ? grant(freePieces()) : []);
-    track({ t: 'free', game: 'meteor-slash', xp: runXp(final, 30) });
+    track({ t: 'free', game: 'meteor-slash', xp: runXp(final, RUN_PER['meteor-slash']) });
     if (ch && final > ch.p) track({ t: 'chWin' });
-    if (chestFor('meteor-slash', (runs ?? 0) + 1)) { const prize = rollBox(SLASH_HELPERS); setOver({ kind: 'box', prize, drops: grant(prize.pieces) }); return; }
+    const total = addPts(final);
+    if (goalFor('meteor-slash', total.before, total.after, GOAL_UNIT['meteor-slash'])) { const prize = rollBox(SLASH_HELPERS); setOver({ kind: 'box', prize, drops: grant(prize.pieces) }); return; }
     setOver({ kind: 'end' });
   };
   const onEvents = (ev: EngineEvent[]) => {

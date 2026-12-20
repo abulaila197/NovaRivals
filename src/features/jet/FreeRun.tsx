@@ -1,4 +1,4 @@
-import { runXp } from '@/features/level/xp';
+import { GOAL_UNIT, RUN_PER, runXp } from '@/features/level/xp';
 import { useTaughtDone } from '@/features/first/taught';
 import { takeIntroLine } from '@/features/first/introLine';
 import { track } from '@/features/quests/bus';
@@ -70,8 +70,8 @@ function FreeRun({ best }: { best: number }) {
   const params = useLocalSearchParams();
   const ch = useMemo(() => { const c = parseChallenge(params); return c && c.g === 'jet-hop' && 's' in c ? c : null; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const kit = useShareKit();
-  const { level: runs, advance, addScore, score: savedBest } = useGameProgress('jet-hop');
-  const { chestFor, claimBox } = useWallet();
+  const { level: runs, advance, addScore, score: savedBest, addPts } = useGameProgress('jet-hop');
+  const { goalFor, claimBox } = useWallet();
   const { grant } = useAlbums();
   // puzzle pieces this run gave (a run counts as a finish from RUN_PIECE_MIN points, so quitting at once gives nothing)
   const [drops, setDrops] = useState<Drop[]>([]);
@@ -130,9 +130,10 @@ function FreeRun({ best }: { best: number }) {
     if (final > savedBest && savedBest > 0) play('newBest');
     advance();
     setDrops(final >= RUN_PIECE_MIN ? grant(freePieces()) : []);
-    track({ t: 'free', game: 'jet-hop', xp: runXp(final, 12) });
+    track({ t: 'free', game: 'jet-hop', xp: runXp(final, RUN_PER['jet-hop']) });
     if (ch && final > ch.p) track({ t: 'chWin' });
-    if (chestFor('jet-hop', (runs ?? 0) + 1)) { const prize = rollBox(JET_HELPERS); setOver({ kind: 'box', prize, drops: grant(prize.pieces) }); return; }
+    const total = addPts(final);
+    if (goalFor('jet-hop', total.before, total.after, GOAL_UNIT['jet-hop'])) { const prize = rollBox(JET_HELPERS); setOver({ kind: 'box', prize, drops: grant(prize.pieces) }); return; }
     setOver({ kind: 'end' });
   };
   const timers = useTimers([run]);

@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { GAME_IDS } from '@/features/games/ids';
+import { GAME_IDS, type GameId } from '@/features/games/ids';
 import { PROGRESS_KEYS } from '@/features/games/progress';
 import { ALL_HELPERS, rollBox, useWallet, type BoxPrize, type HelperId } from '@/features/game/wallet';
 import { onNotice, pushNotice } from '@/features/notice/bus';
@@ -13,7 +13,8 @@ import { BIG_HELPERS, BIG_SPARKS, chestKind, LEVEL_SPARKS, levelOf, XP_DAILY, XP
  * in the level sheet until opened, so a level-up never stops a game.
  * A player who already played before this update starts from a level worked out from what they did (see `estimate`).
  */
-type LevelSave = { xp: number; level: number; chests: ('chest' | 'big')[] };
+/** played: games finished per game (Free play boards and runs, matches, Co-op), so level chests hold the helpers of the games you play most */
+type LevelSave = { xp: number; level: number; chests: ('chest' | 'big')[]; played?: Partial<Record<GameId, number>> };
 const KEY = 'nr.level.v1';
 
 type Ctx = {
@@ -25,16 +26,29 @@ type Ctx = {
   need: number;
   /** chests waiting to be opened (oldest first) */
   chests: ('chest' | 'big')[];
-  /** takes the oldest chest and rolls what is in it (the caller shows it and calls claimBox) */
-  openChest: () => BoxPrize | null;
+  /** the games played most, most first (up to `n`; Dec 20: level chests hold their helpers) */
+  topGames: (n: number) => GameId[];
+  /** takes the oldest chest and rolls what is in it from `set` (the caller shows it and calls claimBox) */
+  openChest: (set?: HelperId[]) => BoxPrize | null;
 };
 const C = createContext<Ctx | null>(null);
 
 /** what a big chest holds: 50 Sparks, 2 different helpers, 2 photo pieces */
-function bigPrize(): BoxPrize {
+function bigPrize(set?: HelperId[]): BoxPrize {
   const helpers = Object.fromEntries(ALL_HELPERS.map((h) => [h, 0])) as Record<HelperId, number>;
-  for (const h of [...ALL_HELPERS].sort(() => Math.random() - 0.5).slice(0, BIG_HELPERS)) helpers[h] = 1;
+  const from = set && set.length >= BIG_HELPERS ? set : ALL_HELPERS;
+  for (const h of [...from].sort(() => Math.random() - 0.5).slice(0, BIG_HELPERS)) helpers[h] = 1;
   return { helpers, sparks: BIG_SPARKS, pieces: 2 };
+}
+
+/** games played so far, for a save made before `played` was kept: Free play levels / runs of each game */
+async function playedFrom(): Promise<Partial<Record<GameId, number>>> {
+  const got = await AsyncStorage.multiGet(GAME_IDS.map((g) => PROGRESS_KEYS[g])).catch(() => []);
+  const out: Partial<Record<GameId, number>> = {};
+  GAME_IDS.forEach((g, i) => {
+    try { const v = got[i]?.[1]; const n = v ? (JSON.parse(v) as { level?: number }).level ?? 0 : 0; if (n > 0) out[g] = n; } catch { /* skip */ }
+  });
+  return out;
 }
 
 /**
@@ -72,10 +86,16 @@ export function LevelProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     AsyncStorage.getItem(KEY)
       .then(async (v) => {
-        if (v) { const s = JSON.parse(v) as LevelSave; ref.current = s; setSave(s); return; }
+        if (v) {
+          const s = JSON.parse(v) as LevelSave;
+          ref.current = s;
+          setSave(s);
+          if (!s.played) commit({ ...ref.current, played: await playedFrom() });
+          return;
+        }
         // first run with levels: start where the old progress puts the player (no rewards for those levels)
         const xp = await estimate();
-        commit({ xp, level: levelOf(xp).level, chests: [] });
+        commit({ xp, level: levelOf(xp).level, chests: [], played: await playedFrom() });
       })
       .catch(() => {})
       .finally(() => setReady(true));
@@ -92,7 +112,7 @@ export function LevelProvider({ children }: { children: ReactNode }) {
       const c = chestKind(L);
       if (c) chests.push(c);
     }
-    commit({ xp, level, chests });
+    commit({ ...s, xp, level, chests });
     addSparks(LEVEL_SPARKS * (level - s.level));
     pushNotice({ kind: 'level', level });
   }, [commit, addSparks]);
@@ -100,25 +120,36 @@ export function LevelProvider({ children }: { children: ReactNode }) {
   // XP from the games and from finished quests
   const readyRef = useRef(false);
   readyRef.current = ready;
-  useEffect(() => listen((e) => { if (readyRef.current) addXp(xpOf(e)); }), [addXp]);
+  useEffect(() => listen((e) => {
+    if (!readyRef.current) return;
+    if (e.t === 'free' || e.t === 'match' || e.t === 'coop') {
+      const s = ref.current;
+      commit({ ...s, played: { ...s.played, [e.game]: (s.played?.[e.game] ?? 0) + 1 } });
+    }
+    addXp(xpOf(e));
+  }), [addXp, commit]);
   useEffect(() => onNotice((n) => {
     if (!readyRef.current) return;
     if (n.kind === 'daily') addXp(XP_DAILY);
     else if (n.kind === 'step' || n.kind === 'mission') addXp(XP_MISSION);
   }), [addXp]);
 
-  const openChest = useCallback(() => {
+  const openChest = useCallback((set?: HelperId[]) => {
     const s = ref.current;
     const [first, ...rest] = s.chests;
     if (!first) return null;
     commit({ ...s, chests: rest });
-    return first === 'big' ? bigPrize() : rollBox(ALL_HELPERS);
+    return first === 'big' ? bigPrize(set) : rollBox(set?.length ? set : ALL_HELPERS);
   }, [commit]);
+  const topGames = useCallback((n: number) => {
+    const played = ref.current.played ?? {};
+    return (Object.keys(played) as GameId[]).filter((g) => (played[g] ?? 0) > 0).sort((a, b) => (played[b] ?? 0) - (played[a] ?? 0)).slice(0, n);
+  }, []);
 
   const value = useMemo<Ctx>(() => {
     const { level, into, need } = levelOf(save.xp);
-    return { ready, xp: save.xp, level: Math.max(level, save.level), into, need, chests: save.chests, openChest };
-  }, [save, ready, openChest]);
+    return { ready, xp: save.xp, level: Math.max(level, save.level), into, need, chests: save.chests, topGames, openChest };
+  }, [save, ready, topGames, openChest]);
   return <C.Provider value={value}>{children}</C.Provider>;
 }
 

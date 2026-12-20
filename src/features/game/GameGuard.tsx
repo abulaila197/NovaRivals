@@ -5,6 +5,7 @@ import { Text } from '@/components/AppText';
 import { leaveToGames } from './ui';
 import { holdGameRate } from '@/lib/frameRate';
 import { reportError } from '@/lib/crash';
+import { GameLoad } from '@/features/loading/GameLoad';
 
 /** while a game is on screen, Android holds one steady refresh rate (lib/frameRate) */
 function SteadyRate() {
@@ -19,7 +20,9 @@ function SteadyRate() {
  * can show what happened. The words are in both languages, with plain colours, so the card works whatever failed.
  */
 export const LAST_ERROR_KEY = 'nr.lastError.v1';
-type Props = { game: string; children: ReactNode };
+/** load: open behind the game loading page when its pictures are not in memory (Free play only: in a match the rival's
+ * clock must not run while the page is up, and the VS intro gives the pictures time anyway) */
+type Props = { game: string; load?: boolean; children: ReactNode };
 type State = { error: Error | null; n: number };
 
 export class GameGuard extends Component<Props, State> {
@@ -35,7 +38,7 @@ export class GameGuard extends Component<Props, State> {
   render() {
     const { error, n } = this.state;
     // a new key after "Play again" starts the board from scratch
-    if (!error) return <View key={n} pointerEvents="box-none" style={StyleSheet.absoluteFill}><SteadyRate />{this.props.children}</View>;
+    if (!error) return <View key={n} pointerEvents="box-none" style={StyleSheet.absoluteFill}><SteadyRate />{this.props.load ? <GameLoad game={this.props.game}>{this.props.children}</GameLoad> : this.props.children}</View>;
     return (
       <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 50, backgroundColor: '#F3E5CC', alignItems: 'center', justifyContent: 'center', padding: 28 }}>
         <View style={{ width: '100%', maxWidth: 360, backgroundColor: '#FFF8EC', borderRadius: 22, padding: 20, gap: 12 }}>

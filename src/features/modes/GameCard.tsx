@@ -3,7 +3,7 @@ import { Children, useContext, useEffect, useState, type ReactNode } from 'react
 import { Pressable, View } from 'react-native';
 import { Text } from '@/components/AppText';
 import type { GameDef } from '@/features/games/types';
-import { UnderCover } from '@/features/loading/ModeLoading';
+import { buildStep, UnderCover } from '@/features/loading/ModeLoading';
 import { useI18n } from '@/i18n';
 import { C } from '@/theme/colors';
 import { cardGrid, cardScale, useFrame } from '@/theme/scale';
@@ -53,9 +53,10 @@ export function GameGrid({ children }: { children: ReactNode }) {
   const staged = useContext(UnderCover);
   const [shown, setShown] = useState(staged ? 1 : items.length);
   useEffect(() => {
+    if (staged) buildStep(Math.min(shown, items.length), items.length);
     if (shown >= items.length) return;
     let raf = requestAnimationFrame(() => { raf = requestAnimationFrame(() => setShown((x) => x + 1)); });
     return () => cancelAnimationFrame(raf);
-  }, [shown, items.length]);
+  }, [shown, items.length]); // eslint-disable-line react-hooks/exhaustive-deps
   return <View style={{ width: W, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap }}>{shown >= items.length ? items : items.slice(0, shown)}</View>;
 }
