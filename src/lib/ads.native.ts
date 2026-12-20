@@ -67,6 +67,14 @@ export function initAds(): Promise<void> {
 }
 
 /**
+ * Dec 20 (Yazan's pick: the ads start under the splash): resolves once the SDK has started AND the first ad finished
+ * loading (or either failed), so the heavy first load (the ad's web view) happens behind the still splash.
+ */
+export function adsReady(): Promise<void> {
+  return initAds().then(() => ready!).then((ok) => (ok ? load().then(() => {}) : undefined)).catch(() => {});
+}
+
+/**
  * One rewarded ad object for the whole app, loaded ahead so the next tap plays at once.
  * LevelPlay keeps a loaded ad until it is shown; after each show the next one loads.
  */

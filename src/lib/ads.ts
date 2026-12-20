@@ -3,6 +3,7 @@
  * The phone version is ads.native.ts.
  */
 export async function initAds(): Promise<void> {}
+export async function adsReady(): Promise<void> {}
 
 /** plays one rewarded ad; 'earned' only when the player watched it to the end */
 export async function showRewarded(): Promise<'earned' | 'closed' | 'none'> {
