@@ -277,6 +277,23 @@ function wallOf(c: SkCanvas, sh: Shapes, v: SkyView, ty: number, left: number, w
   c.restore();
   p.setShader(null);
 }
+/**
+ * Dec 20 (Yazan's REC: one 152 ms frame a few seconds before floor 200, longest part "world picture handed over" 140 ms):
+ * the first time a theme's brick pattern is drawn, the phone turns it into a texture and prepares the blend for the
+ * graphics chip, all inside that one frame. Big games warm such things while the loading page is up. So the first
+ * frames of a run each draw one theme's walls (both widths, half see-through, like the blend) into a 2 px corner
+ * nobody sees; by the time the page leaves, every theme change is ready.
+ */
+function warmWalls(c: SkCanvas, sh: Shapes, v: SkyView, th: number) {
+  'worklet';
+  const lw = v.offX + WALL * v.sc;
+  const rw = v.W - (v.offX + (WORLD_W - WALL) * v.sc);
+  c.save();
+  c.clipRect(xywh(0, 0, 2, 2), 1, true);
+  wallOf(c, sh, v, 0, 0, lw, th, 0.5);
+  if (Math.abs(rw - lw) > 0.01) wallOf(c, sh, v, 0, 0, rw, th, 0.5);
+  c.restore();
+}
 function drawWalls(c: SkCanvas, sh: Shapes, v: SkyView, cam: number) {
   'worklet';
   const { W, sc, offX } = v;
@@ -764,6 +781,7 @@ export function useSkyFrames(o: {
   const { host, imgs, pack, looks, clock, running, canSteer, fxOn, font, dragSum, dragOn, onRN, drive } = o;
   const slotW = useFrameSlot('sky-world');
   const slotF = useFrameSlot('sky-front');
+  const warm = useSharedValue(0);
   const onFrame = useCallback((fi: { timeSincePreviousFrame: number | null }) => {
     'worklet';
     const e = skyEngine(host);
@@ -828,6 +846,7 @@ export function useSkyFrames(o: {
     p.setAlphaf(1);
     profMark('drones');
     drawWalls(c, sh, v, n.cam);
+    if (warm.value < THEMES.length) { warmWalls(c, sh, v, warm.value); warm.value += 1; }
     profMark('walls');
     drawWindFans(c, sh, v, P, n);
     drawPower(c, P[SK.PW], true, pc, sh.power);

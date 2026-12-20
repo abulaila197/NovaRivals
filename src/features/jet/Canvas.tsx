@@ -278,6 +278,19 @@ function gateImg(imgs: JetImgs, th: number) {
   'worklet';
   return th === 0 ? imgs.g0 : th === 1 ? imgs.g1 : th === 2 ? imgs.g2 : th === 3 ? imgs.g3 : imgs.g4;
 }
+/**
+ * Dec 20 (same cause as Sky Tower's 140 ms frame): a theme's gate picture goes to the graphics chip the first time it
+ * is drawn, inside that frame. The first frames of a flight each draw one theme's gates, half see-through, into a
+ * 2 px corner nobody sees (under the loading page), so later theme changes find them ready.
+ */
+function warmGates(c: SkCanvas, K: Kit, imgs: JetImgs, th: number) {
+  'worklet';
+  const img = gateImg(imgs, th);
+  if (!img) return;
+  K.img.setAlphaf(0.5);
+  c.drawImageRect(img, xywh(0, 0, img.width(), img.height()), xywh(0, 0, 2, 2), K.img);
+  K.img.setAlphaf(1);
+}
 
 /**
  * The boost pickup (Yazan 2026-12-14): a small gold fuel cell with a white bolt and a soft glow, bobbing; taken = it
@@ -504,6 +517,7 @@ export function useJetFrames(o: {
   const K = useMemo(() => kit(H), [H]);
   const { host, imgs, clock, running, font, onRN, drive } = o;
   const slot = useFrameSlot('jet');
+  const warm = useSharedValue(0);
   const onFrame = useCallback((fi: { timeSincePreviousFrame: number | null }) => {
     'worklet';
     const e = jetEngine(host);
@@ -527,6 +541,7 @@ export function useJetFrames(o: {
     e.drawBegin();
     profMark('begin');
     draw(c, K, v, e, imgs, font.value);
+    if (warm.value < 5) { warmGates(c, K, imgs, warm.value); warm.value += 1; }
     profMark('draw');
     e.drawEnd();
     pic.value = frameEnd(slot);
