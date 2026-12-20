@@ -110,7 +110,7 @@ export function IntroFx({ k, cx, cy, run }: { k: number; cx: number; cy: number;
     const flash = Skia.Shader.MakeRadialGradient(vec(0, 0), 150 * k, ['#FFFBEF', 'rgba(255,232,170,0.9)', 'rgba(255,214,140,0)'].map((c) => Skia.Color(c)), [0, 0.25, 0.65], TileMode.Clamp);
     const star = Skia.Path.MakeFromSVGString(STAR) as SkPath;
     const glow = Skia.MaskFilter.MakeBlur(BlurStyle.Normal, 9 * k, true);
-    return { blade, rr: Skia.RRectXY(blade, 7 * k, 7 * k), glowRR: Skia.RRectXY(Skia.XYWHRect(-316 * k, -13 * k, 632 * k, 26 * k), 13 * k, 13 * k), sabers, flash, star, glow, dust: Skia.Color('#F3DFC0'), dustShade: Skia.Color('rgba(180,130,80,0.18)'), starColor: Skia.Color('#5A3420') };
+    return { paint: (() => { const q = Skia.Paint(); q.setAntiAlias(true); return q; })(), white: Skia.Color('#FFFFFF'), circle: Skia.Path.Make(), blade, rr: Skia.RRectXY(blade, 7 * k, 7 * k), glowRR: Skia.RRectXY(Skia.XYWHRect(-316 * k, -13 * k, 632 * k, 26 * k), 13 * k, 13 * k), sabers, flash, star, glow, dust: Skia.Color('#F3DFC0'), dustShade: Skia.Color('rgba(180,130,80,0.18)'), starColor: Skia.Color('#5A3420') };
   }, [k]);
   const empty = useMemo(() => { const r = Skia.PictureRecorder(); r.beginRecording(Skia.XYWHRect(0, 0, 1, 1)); return r.finishRecordingAsPicture(); }, []);
   const pic = useSharedValue<SkPicture>(empty);
@@ -118,16 +118,26 @@ export function IntroFx({ k, cx, cy, run }: { k: number; cx: number; cy: number;
   const slot = useFrameSlot('intro');
   const easeOut = useMemo(() => Easing.bezierFn(0.2, 0.8, 0.2, 1), []);
   useEffect(() => { if (run) clock.value = 0; }, [run]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Dec 20 (Yazan: the intro lagged on the first start): the effect is now mounted under the splash, and its first 3
+  // frames draw every part (glowing blades, flash, dust, stars) into a 2 px corner, so the phone prepares their drawing
+  // before the intro, not during it. Paint, colour and circle shape are made once (no new objects per frame).
+  const warm = useSharedValue(0);
   useFrameCallback((fi) => {
     'worklet';
-    if (clock.value < 0 || clock.value > FX_END + 50) return;
-    clock.value += fi.timeSincePreviousFrame ?? 16;
-    const t = clock.value;
+    let t: number;
+    const warming = clock.value < 0 && warm.value < 3;
+    if (warming) { t = [300, 800, 1000][warm.value]; warm.value += 1; }
+    else {
+      if (clock.value < 0 || clock.value > FX_END + 50) return;
+      clock.value += fi.timeSincePreviousFrame ?? 16;
+      t = clock.value;
+    }
     // progress 0..1 of a part that starts at `at` and lasts `dur`
     const prog = (at: number, dur: number, ease: boolean) => { const x = Math.max(0, Math.min(1, (t - at) / dur)); return ease ? easeOut(x) : x; };
     const c = frameBegin(slot);
-    const p = Skia.Paint();
-    p.setAntiAlias(true);
+    const p = kit.paint;
+    p.setShader(null); p.setMaskFilter(null); p.setAlphaf(1);
+    if (warming) c.clipRect(Skia.XYWHRect(0, 0, 2, 2), ClipOp.Intersect, false);
     c.translate(cx, cy);
     // the two sabers slash in, glowing
     for (const sb of kit.sabers) {
@@ -145,7 +155,7 @@ export function IntroFx({ k, cx, cy, run }: { k: number; cx: number; cy: number;
       p.setAlphaf(0.55 * op);
       c.drawRRect(kit.glowRR, p);
       p.setMaskFilter(null);
-      p.setColor(Skia.Color('#FFFFFF'));
+      p.setColor(kit.white);
       p.setAlphaf(op);
       p.setShader(sb.shader);
       c.drawRRect(kit.rr, p);
@@ -178,7 +188,9 @@ export function IntroFx({ k, cx, cy, run }: { k: number; cx: number; cy: number;
       p.setColor(kit.dustShade);
       p.setAlphaf(0.18 * op);
       c.save();
-      c.clipPath(circlePath(x, y, r), ClipOp.Intersect, true);
+      kit.circle.reset();
+      kit.circle.addCircle(x, y, r);
+      c.clipPath(kit.circle, ClipOp.Intersect, true);
       c.drawCircle(x + 3 * k, y + 4 * k, r, p);
       c.restore();
     }
@@ -208,12 +220,6 @@ export function IntroFx({ k, cx, cy, run }: { k: number; cx: number; cy: number;
   );
 }
 
-function circlePath(x: number, y: number, r: number) {
-  'worklet';
-  const path = Skia.Path.Make();
-  path.addCircle(x, y, r);
-  return path;
-}
 
 function mulberry(a: number) {
   return () => {

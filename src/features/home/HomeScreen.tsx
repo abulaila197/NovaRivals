@@ -258,7 +258,8 @@ export function HomeScreen() {
         </View>
         <Socials k={k} bottom={socialsY} />
       </View>
-      {run && !done ? <IntroFx k={k} cx={colX + colW / 2} cy={crossY} run={run} /> : null}
+      {/* mounted under the splash (it warms its drawing there), plays when the intro runs */}
+      {!done ? <IntroFx k={k} cx={colX + colW / 2} cy={crossY} run={run} /> : null}
       {settings ? <SettingsSheet k={k} onClose={() => setSettings(false)} /> : null}
       {levelOpen ? <LevelSheet k={k} onClose={() => setLevelOpen(false)} /> : null}
       </View>

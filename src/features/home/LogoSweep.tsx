@@ -1,6 +1,7 @@
 import { Canvas, Group, Image as SkImg, LinearGradient, Rect, useImage, vec } from '@shopify/react-native-skia';
+import { useEffect } from 'react';
 import { View } from 'react-native';
-import Animated, { useAnimatedStyle, useDerivedValue, type SharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useDerivedValue, useSharedValue, type SharedValue } from 'react-native-reanimated';
 
 const LOGO_PLAIN = require('../../../assets/images/logo.webp');
 
@@ -48,7 +49,11 @@ export function LogoSweep({ p, w, h }: { p: SharedValue<number>; w: number; h: n
   const at = useDerivedValue(() => (-0.15 + 1.3 * Math.min(1, p.value / SWEEP)) * L);
   const start = useDerivedValue(() => vec((at.value - band) * ux, (at.value - band) * uy));
   const end = useDerivedValue(() => vec((at.value + band) * ux, (at.value + band) * uy));
-  const op = useDerivedValue(() => (p.value > 0 && p.value < SWEEP ? 1 : 0));
+  // Dec 20: the first frames after the picture loads (under the splash) draw the sweep almost invisibly, so the phone
+  // prepares this blend before the intro instead of during it
+  const warm = useSharedValue(1);
+  useEffect(() => { if (!img) return; const id = setTimeout(() => { warm.value = 0; }, 250); return () => clearTimeout(id); }, [img]); // eslint-disable-line react-hooks/exhaustive-deps
+  const op = useDerivedValue(() => (p.value > 0 && p.value < SWEEP ? 1 : warm.value ? 0.004 : 0));
   if (!img) return null;
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: w, height: h }}>
