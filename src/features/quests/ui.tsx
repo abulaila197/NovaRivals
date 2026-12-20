@@ -6,7 +6,6 @@ import { Text } from '@/components/AppText';
 import { appear, disappear } from '@/theme/motion';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
 import { CHAR_BY_ID, type CharId } from '@/features/characters/data';
 import { LOOKS } from '@/features/characters/looks';
 import { AdBadge, AdBreak, BigButton, Sheet, SheetTitle } from '@/features/game/ui';
@@ -43,8 +42,10 @@ function startsGame(m: Mission, r: string) {
   return !!m.game && (r === GAMES[m.game].route || r.startsWith('/coop/'));
 }
 
+// Dec 20: the outlined Spark bolt as a ready-made picture (a vector view on every quest card was costly to build)
+const BOLT = require('../../../assets/images/ui/bolt-outline.png');
 export function Bolt({ k, size = 14 }: { k: number; size?: number }) {
-  return <Svg width={size * 0.9 * k} height={size * k} viewBox="0 0 16 18"><Path d="M9 0 1 10h6l-1 8 9-11H9z" fill={C.spark} stroke={C.brownMid} strokeWidth={1.2} strokeLinejoin="round" /></Svg>;
+  return <Image source={BOLT} style={{ width: size * 0.9 * k, height: size * k }} contentFit="contain" transition={0} />;
 }
 
 /** progress bar with the count beside it */

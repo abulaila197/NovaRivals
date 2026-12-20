@@ -6,6 +6,7 @@ import { CharactersGrid } from '@/features/characters/CharactersGrid';
 import { AlbumsScreen } from '@/features/albums/AlbumsScreen';
 import { AdminScreen } from '@/features/admin/AdminScreen';
 import { ShopScreen } from '@/features/shop/ShopScreen';
+import { QuestsScreen } from '@/features/quests/QuestsScreen';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -49,7 +50,7 @@ const STAMPS = {
 const OPEN: Partial<Record<keyof typeof STAMPS, () => void>> = {
   characters: () => openMenu('characters', '/characters'),
   albums: () => openMenu('albums', '/albums'),
-  quests: () => router.push('/quests'),
+  quests: () => openMenu('quests', '/quests'),
   shop: () => openMenu('shop', '/shop'),
 };
 
@@ -65,6 +66,7 @@ const PAGES: Record<MenuName, () => ReactNode> = {
   characters: () => <CharactersGrid />,
   albums: () => <AlbumsScreen />,
   shop: () => <ShopScreen />,
+  quests: () => <QuestsScreen />,
   admin: () => <AdminScreen />,
 };
 
