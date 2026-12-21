@@ -1,5 +1,8 @@
 import { useFrameSlot } from '@/features/engine/liveLoop';
 import { frameBegin, frameEnd, saveLayerIn } from '@/features/engine/draw';
+import { splashUp } from '@/features/start/boot';
+import { bootMark } from '@/features/start/bootLog';
+import { scheduleOnRN } from 'react-native-worklets';
 /**
  * Home intro A, "Saber clash" (approved by Yazan 2026-11-27; preview newapp/motion/intro-preview-AB.html).
  * After the NOVA splash: two sabers slash an X, the logo slams in where they cross, the world shakes, dust and
@@ -160,20 +163,26 @@ export function IntroFx({ k, cx, cy, run, logo }: { k: number; cx: number; cy: n
   const slot = useFrameSlot('intro');
   const easeOut = useMemo(() => Easing.bezierFn(0.2, 0.8, 0.2, 1), []);
   useEffect(() => { if (run) clock.value = 0; }, [run]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Dec 20 (Yazan: the intro lagged on the first start): the effect is now mounted under the splash, and its first 3
-  // frames draw every part (glowing blades, flash, dust, stars) into a 2 px corner, so the phone prepares their drawing
-  // before the intro, not during it. Paint, colour and circle shape are made once (no new objects per frame).
+  // Dec 20 (Yazan: the intro lagged on the first start): the effect is mounted under the splash, and its first frames
+  // draw every part (glowing blades, flash, dust, stars, logo light), so the phone prepares their drawing before the
+  // intro, not during it. Dec 22: drawn in their real places, hidden by the NOVA splash on top. They used to be clipped
+  // to a 2 px corner, and Skia skips anything outside the clip, so nothing was really prepared (a profile showed the
+  // drawing programs still being built during the intro). Paint, colour and circle shape are made once.
   const warm = useSharedValue(0);
   useFrameCallback((fi) => {
     'worklet';
     let t: number;
     // the warm-up waits for the logo pictures, so its last frame also prepares the logo light (rings + sweep)
-    const warming = clock.value < 0 && warm.value < 4 && imgs.value !== null;
+    const warming = clock.value < 0 && warm.value < 4 && imgs.value !== null && splashUp.value === 1;
+    if (clock.value < 0 && warm.value === 4) { warm.value = 5; pic.value = empty; return; } // warm-up done: clear it
     if (clock.value < 0 && !warming) return;
     let shineP = -1;
     if (warming) { t = [300, 800, 1000, T.shine + 300][warm.value]; if (warm.value === 3) shineP = 0.3; warm.value += 1; }
     else {
       if (clock.value < 0 || clock.value > FX_END + 50) return;
+      // the intro's first picture: the NOVA splash leaves in this same frame (no blank frame between them)
+      if (clock.value === 0) { splashUp.value = 0; scheduleOnRN(bootMark, 'intro first frame'); }
+      if (clock.value <= FX_END && clock.value + (fi.timeSincePreviousFrame ?? 16) > FX_END) scheduleOnRN(bootMark, 'intro effects end');
       clock.value += fi.timeSincePreviousFrame ?? 16;
       t = clock.value;
     }
@@ -182,7 +191,6 @@ export function IntroFx({ k, cx, cy, run, logo }: { k: number; cx: number; cy: n
     const c = frameBegin(slot);
     const p = kit.paint;
     p.setShader(null); p.setMaskFilter(null); p.setAlphaf(1);
-    if (warming) c.clipRect(Skia.XYWHRect(0, 0, 2, 2), ClipOp.Intersect, false);
     c.translate(cx, cy);
     // the two sabers slash in, glowing
     for (const sb of kit.sabers) {

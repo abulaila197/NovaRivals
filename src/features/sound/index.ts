@@ -1,3 +1,4 @@
+import { bootMark } from '@/features/start/bootLog';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import { Asset } from 'expo-asset';
@@ -173,6 +174,7 @@ export async function loadSounds() {
       ...(Object.keys(SOURCES) as SoundName[]).map((n) => [n, SOURCES[n]] as [SoundName, number]),
       ...(Object.keys(LOOPS) as LoopName[]).map((n) => [`loop:${n}`, LOOPS[n]] as [`loop:${LoopName}`, number]),
     ];
+    bootMark(`sounds: decoding ${all.length}`);
     for (const [key, src] of all) {
       if (buffers[key]) continue;
       // the web engine reads a file address, the phone engine finds the packed file from its number itself

@@ -5,14 +5,14 @@ import { useFonts } from 'expo-font';
 import { Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { BootSplash } from '@/features/start/BootSplash';
 import { CrashCatch } from '@/features/start/CrashCatch';
-import { BootDone } from '@/features/start/boot';
+import { setBootGo, useBootDone } from '@/features/start/boot';
 import { preloadIdle, preloadPictures, preloadStart } from '@/features/start/preload';
 import { Reload } from '@/features/start/reload';
 import { AlbumsProvider } from '@/features/albums/store';
@@ -31,6 +31,7 @@ import { menusReady } from '@/features/menu/layers';
 import { tapLog } from '@/lib/tapLog';
 import { initCrash } from '@/lib/crash';
 import { startQuietChecks } from '@/lib/updates';
+import { bootMark, bootTrack } from '@/features/start/bootLog';
 import { NoticeBar } from '@/features/notice/NoticeBar';
 import { LevelProvider } from '@/features/level/store';
 import { I18nProvider, useI18n } from '@/i18n';
@@ -73,7 +74,12 @@ export default function RootLayout() {
   );
 }
 
-function AppShell({ loaded }: { loaded: boolean }) {
+/**
+ * Start-up: decides when the NOVA splash leaves (go). Its own small component (renders nothing), so its waiting states
+ * never re-render the app under it; go is handed out through a store (start/boot).
+ */
+function BootGate({ loaded }: { loaded: boolean }) {
+  useEffect(() => { setBootGo(false); return () => setBootGo(false); }, []);
   const [minDone, setMinDone] = useState(false);
   useEffect(() => {
     const id = setTimeout(() => setMinDone(true), SPLASH_MIN_MS);
@@ -81,7 +87,7 @@ function AppShell({ loaded }: { loaded: boolean }) {
   }, []);
   // tier 1: the splash also waits for Home's and the intro's pictures (start/preload, capped)
   const [startPics, setStartPics] = useState(false);
-  useEffect(() => { preloadStart().then(() => setStartPics(true)); }, []);
+  useEffect(() => { bootTrack('Home + intro pictures read', preloadStart()).then(() => setStartPics(true)); }, []);
   // Dec 20 (Yazan: Home's first seconds dropped frames; nobody waits on Home for the menus): the heavy start-up work
   // happens behind the still splash picture, like a game's loading screen: all sounds read into memory and the
   // Characters, Albums + Shop pages built (menu/layers, Home is mounted under the splash), and the ads started with
@@ -91,10 +97,15 @@ function AppShell({ loaded }: { loaded: boolean }) {
   useEffect(() => {
     let on = true;
     // a failed piece never holds the splash: it leaves when the rest is done or at the cap
-    Promise.race([Promise.all([menusReady, loadSounds(), adsReady()]).catch(() => {}), new Promise((r) => setTimeout(r, SPLASH_MIN_MS + 1000))]).then(() => { if (on) setWork(true); });
+    const all = Promise.all([bootTrack('menus built', menusReady), bootTrack('sounds decoded', loadSounds()), bootTrack('ads ready (started + first ad)', adsReady())]);
+    bootTrack('all start work done', all);
+    Promise.race([all.catch(() => {}), new Promise((r) => setTimeout(() => { bootMark('splash wait cap reached'); r(null); }, SPLASH_MIN_MS + 1000))]).then(() => { if (on) setWork(true); });
     return () => { on = false; };
   }, []);
   const go = loaded && minDone && startPics && work;
+  useEffect(() => { if (loaded) bootMark('fonts loaded'); }, [loaded]);
+  useEffect(() => { if (minDone) bootMark('splash minimum time'); }, [minDone]);
+  useEffect(() => { if (go) { bootMark('splash leaves (go)'); setBootGo(true); } }, [go]);
   const { lang } = useI18n();
   // the pictures of the first taps are read during the splash
   useEffect(() => { preloadPictures(lang); }, [lang]);
@@ -103,11 +114,21 @@ function AppShell({ loaded }: { loaded: boolean }) {
   // tier 2, idle: the album tiles, once the sounds are in (start/preload)
   useEffect(() => {
     if (!go) return;
-    const id = setTimeout(preloadIdle, 6000);
+    const id = setTimeout(() => { bootMark('album pictures read starts'); preloadIdle(); }, 6000);
     return () => clearTimeout(id);
   }, [go]);
+  return null;
+}
+
+/** shows its children once the splash has left */
+function AfterSplash({ children }: { children: ReactNode }) {
+  return useBootDone() ? <>{children}</> : null;
+}
+
+function AppShell({ loaded }: { loaded: boolean }) {
   return (
-    <View style={{ flex: 1, backgroundColor: go ? '#F3E5CC' : '#000000' }}>
+    <View style={{ flex: 1, backgroundColor: '#F3E5CC' }}>
+      <BootGate loaded={loaded} />
       <PlayerProvider>
         <WalletProvider>
         <ShopProvider>
@@ -120,7 +141,6 @@ function AppShell({ loaded }: { loaded: boolean }) {
           <PageLog />
           <FpsMeter />
           {loaded ? (
-            <BootDone.Provider value={go}>
               <View style={{ flex: 1 }}>
                 {/* freezeOnBlur (as in MedNova): pages under the open one stop redrawing, so Sparks ticks and game timers no
                     longer redraw home and the mode pages behind a game (2026-12-05: lag going back to home). */}
@@ -133,13 +153,12 @@ function AppShell({ loaded }: { loaded: boolean }) {
                   {GAME_ROUTES.map((name) => <Stack.Screen key={name} name={name} options={{ gestureEnabled: false, fullScreenGestureEnabled: false }} />)}
                 </Stack>
               </View>
-            </BootDone.Provider>
           ) : null}
           {/* the app's one sparkle layer (stamps, celebrations): over every page, drawn on the UI thread */}
           {loaded ? <SparkleLayer /> : null}
           {/* the loading page on the way into a mode, laid over Home until complete, then the mode page opens under it */}
           {loaded ? <RootCover /> : null}
-          {go ? <NoticeBar /> : null}
+          <AfterSplash><NoticeBar /></AfterSplash>
         </SparksProvider>
         </QuestsProvider>
         </LevelProvider>
@@ -148,7 +167,7 @@ function AppShell({ loaded }: { loaded: boolean }) {
         </WalletProvider>
       </PlayerProvider>
       {/* outside the save data (as in MedNova): the NOVA splash draws even if loading a save goes wrong */}
-      <BootSplash hide={go} />
+      <BootSplash />
     </View>
   );
 }

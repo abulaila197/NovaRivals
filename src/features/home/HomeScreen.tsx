@@ -28,7 +28,7 @@ import { usePlayer } from '@/features/characters/store';
 import { SettingsSheet } from '@/features/game/ui';
 import { useGameProgress } from '@/features/games/progress';
 import { play } from '@/features/sound';
-import { useBootDone } from '@/features/start/boot';
+import { splashUp, useBootDone } from '@/features/start/boot';
 import { useI18n } from '@/i18n';
 import type { StringKey } from '@/i18n/strings';
 import type { ModeKey } from '@/theme/colors';
@@ -94,6 +94,8 @@ export function HomeScreen() {
   const reduce = useReduceMotion();
   const skip = reduce === true;
   const run = bootDone && reduce === false;
+  // reduce motion: no intro, so the splash leaves as soon as start-up is done
+  useEffect(() => { if (bootDone && skip) splashUp.value = 0; }, [bootDone, skip]);
   const slam = useProgress(run, T.slam, T.slamDur, EASE.slam, skip);
   const shake = useProgress(run, T.shake, 320, Easing.linear, skip);
   const shine = useProgress(run, T.shine, 1100, Easing.linear, skip);

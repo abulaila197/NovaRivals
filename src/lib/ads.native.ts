@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import { AdsConsent, AdsConsentPrivacyOptionsRequirementStatus } from 'react-native-google-mobile-ads';
+import { bootMark } from '@/features/start/bootLog';
 import { getTrackingPermissionsAsync, requestTrackingPermissionsAsync } from 'expo-tracking-transparency';
 import { LevelPlay, LevelPlayInitRequest, LevelPlayPrivacySettings, LevelPlayRewardedAd } from 'unity-levelplay-mediation';
 import { LEVELPLAY } from './keys';
@@ -51,14 +52,15 @@ export function initAds(): Promise<void> {
       } catch {
         // no consent service (offline or no form set up): LevelPlay gets 'no consent' where it applies
       }
+      bootMark('ads: consent checked');
       await passConsent();
       // the app is rated 13+ (Yazan 2026-12-03), not made for children
       try { await LevelPlayPrivacySettings.setCOPPA(false); } catch { /* ignore */ }
       await askTracking();
       return new Promise<boolean>((resolve) => {
         LevelPlay.init(LevelPlayInitRequest.builder(app()).build(), {
-          onInitSuccess: () => { resolve(true); load(); },
-          onInitFailed: () => { ready = null; resolve(false); },
+          onInitSuccess: () => { bootMark('ads: SDK started'); resolve(true); load(); },
+          onInitFailed: () => { bootMark('ads: SDK start failed'); ready = null; resolve(false); },
         }).catch(() => { ready = null; resolve(false); });
       });
     })();
@@ -71,7 +73,7 @@ export function initAds(): Promise<void> {
  * loading (or either failed), so the heavy first load (the ad's web view) happens behind the still splash.
  */
 export function adsReady(): Promise<void> {
-  return initAds().then(() => ready!).then((ok) => (ok ? load().then(() => {}) : undefined)).catch(() => {});
+  return initAds().then(() => ready!).then((ok) => (ok ? load().then((got) => bootMark(got ? 'ads: first ad loaded' : 'ads: no ad loaded')) : undefined)).catch(() => {});
 }
 
 /**

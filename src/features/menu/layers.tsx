@@ -1,3 +1,4 @@
+import { bootMark } from '@/features/start/bootLog';
 import { router, useFocusEffect } from 'expo-router';
 import { createContext, memo, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState, BackHandler, StyleSheet } from 'react-native';
@@ -71,7 +72,7 @@ export function MenuLayers({ pages, onCover }: { pages: Record<MenuName, () => R
     if (!ahead.current) return;
     const next = AHEAD.find((n) => !built.includes(n));
     let r2 = 0;
-    const r1 = requestAnimationFrame(() => { r2 = requestAnimationFrame(() => { if (next) add(next); else { ahead.current = false; readyNow(); } }); });
+    const r1 = requestAnimationFrame(() => { r2 = requestAnimationFrame(() => { if (next) { bootMark(`menu building: ${next}`); add(next); } else { ahead.current = false; readyNow(); } }); });
     return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2); };
   }, [built, add]);
   const builtRef = useRef(built); builtRef.current = built;

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AppState, Dimensions, PixelRatio, Platform, Pressable, Share, View } from 'react-native';
-import { scheduleOnRN } from 'react-native-worklets';
+import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 import { Text } from '@/components/AppText';
 import Animated, { useAnimatedProps, useFrameCallback, useSharedValue } from 'react-native-reanimated';
 import { TextInput } from '@/components/AppText';
@@ -8,6 +8,7 @@ import { adminFlags, onAdminFlags } from './gate';
 import { gcNow, prof, slowList } from '@/features/engine/draw';
 import { popSlow } from '@/features/engine/PopLayer';
 import { pageOpens } from '@/features/menu/layers';
+import { BOOT_T0, bootMarks } from '@/features/start/bootLog';
 import { commitCount } from '@/lib/commits';
 import { debugNote } from './debug';
 
@@ -23,6 +24,9 @@ import { debugNote } from './debug';
  * (>50 ms) and which drop finder switches were on.
  */
 const REC_S = 30;
+/** start-up frames: kept per quarter second for the first 20 s after the app's code began (START report) */
+const START_STEP = 250;
+const START_N = 80;
 type Rec = { on: boolean; t0: number; sec: number[]; worst: number[]; game: string[]; pauses: number; long20: number; long33: number; long50: number; frames: number; sum: number; secN: number; secT0: number; secWorst: number };
 const newRec = (): Rec => ({ on: false, t0: 0, sec: [], worst: [], game: [], pauses: 0, long20: 0, long33: 0, long50: 0, frames: 0, sum: 0, secN: 0, secT0: 0, secWorst: 0 });
 const ATextInput = Animated.createAnimatedComponent(TextInput);
@@ -43,6 +47,38 @@ function Meter() {
   const jsLong = useRef(0);
   const jsGaps = useRef<string[]>([]);
   const recAt = useRef(0);
+  // start-up frames per quarter second (UI thread: frames + worst; app thread: frames + worst gap)
+  const startUi = useSharedValue({ n: new Array<number>(START_N).fill(0), w: new Array<number>(START_N).fill(0) });
+  const startJs = useRef({ n: new Array<number>(START_N).fill(0), w: new Array<number>(START_N).fill(0) });
+  // the UI-thread counts are copied over from the UI thread first (they are changed there in place)
+  const shareStart = () => {
+    scheduleOnUI(() => {
+      'worklet';
+      const su = startUi.value;
+      scheduleOnRN(writeStart, { n: [...su.n], w: [...su.w] });
+    });
+  };
+  const writeStart = (u: { n: number[]; w: number[] }) => {
+    const j = startJs.current;
+    const marks = [...bootMarks].sort((a, b) => a.ms - b.ms).map((m) => `${(m.ms / 1000).toFixed(2).padStart(6)}s  ${m.name}`);
+    const rows: string[] = [];
+    for (let i = 0; i < START_N; i++) {
+      if (!u.n[i] && !j.n[i]) continue;
+      const fps = (n: number) => Math.round((n * 1000) / START_STEP);
+      rows.push(`${((i * START_STEP) / 1000).toFixed(2).padStart(6)}s  UI ${String(fps(u.n[i])).padStart(3)} fps worst ${String(Math.round(u.w[i])).padStart(3)} ms   JS ${String(fps(j.n[i])).padStart(3)} fps worst ${String(Math.round(j.w[i])).padStart(3)} ms`);
+    }
+    const { width, height } = Dimensions.get('window');
+    const msg = [
+      'Nova Rivals start-up report',
+      `${Platform.OS} ${String(Platform.Version)}, screen ${Math.round(width)}x${Math.round(height)} @${PixelRatio.get()}`,
+      'times from the moment the app\'s code began (the black screen before it is not counted)',
+      'START PIECES',
+      ...marks,
+      'FRAMES per quarter second (fps = the speed that quarter ran at)',
+      ...rows,
+    ].join('\n');
+    Share.share({ message: msg }).catch(() => {});
+  };
   const report = (r: Rec & { slow: { at: number; game: string; part: string; ms: number; draw: number; gc: number; gcMs: number }[] }) => {
     setRecLeft(0);
     const { width, height } = Dimensions.get('window');
@@ -83,6 +119,10 @@ function Meter() {
   const back = useSharedValue(0);
   useFrameCallback((f) => {
     const s = ui.value;
+    {
+      const b = Math.floor((Date.now() - BOOT_T0) / START_STEP);
+      if (b >= 0 && b < START_N) { const su = startUi.value; su.n[b] += 1; const d = f.timeSincePreviousFrame ?? 0; if (d > su.w[b]) su.w[b] = d; }
+    }
     if (back.value) { back.value = back.value === 1 ? 0 : 2; s.t0 = f.timestamp; s.n = 0; s.worst = 0; if (rec.value.on) rec.value.secT0 = f.timestamp; return; }
     const dt = f.timeSincePreviousFrame ?? 16;
     const r = rec.value;
@@ -132,6 +172,10 @@ function Meter() {
       const d = now - last;
       last = now;
       if (d > gap) gap = d;
+      {
+        const b = Math.floor((Date.now() - BOOT_T0) / START_STEP);
+        if (b >= 0 && b < START_N) { startJs.current.n[b] += 1; if (d > startJs.current.w[b]) startJs.current.w[b] = d; }
+      }
       const g2 = gcNow(), u2 = commitCount();
       if (d > 50 && rec.value.on) {
         jsLong.current += 1;
@@ -163,6 +207,9 @@ function Meter() {
       <View pointerEvents="none" style={{ backgroundColor: 'rgba(0,0,0,0.65)', borderRadius: 6, paddingHorizontal: 6 }}>
         <ATextInput editable={false} multiline scrollEnabled={false} animatedProps={props} style={{ color: '#7CFC00', fontSize: 11, fontFamily: 'monospace', padding: 2, minWidth: 170, maxWidth: 300 }} />
       </View>
+      <Pressable onPress={shareStart} hitSlop={8} style={{ backgroundColor: 'rgba(0,0,0,0.65)', borderRadius: 6, paddingHorizontal: 7, paddingVertical: 3 }}>
+        <Text style={{ color: '#FFFFFF', fontSize: 11, fontFamily: 'monospace' }}>START</Text>
+      </Pressable>
       <Pressable onPress={start} hitSlop={8} style={{ backgroundColor: recLeft ? '#E5484D' : 'rgba(0,0,0,0.65)', borderRadius: 6, paddingHorizontal: 7, paddingVertical: 3 }}>
         <Text style={{ color: '#FFFFFF', fontSize: 11, fontFamily: 'monospace' }}>{recLeft ? `REC ${recLeft}` : 'REC 30s'}</Text>
       </Pressable>

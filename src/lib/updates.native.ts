@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Updates from 'expo-updates';
+import { bootMark } from '@/features/start/bootLog';
 import { AppState, DevSettings } from 'react-native';
 
 /**
@@ -57,6 +58,7 @@ let quietOn = false;
 async function quietCheck() {
   if (Date.now() - lastQuiet < QUIET_GAP_MS) return;
   lastQuiet = Date.now();
+  bootMark('update check');
   try {
     const r = await Updates.checkForUpdateAsync();
     if (r.isAvailable) await Updates.fetchUpdateAsync();
