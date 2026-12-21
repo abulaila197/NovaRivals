@@ -151,7 +151,8 @@ function AppShell({ loaded }: { loaded: boolean }) {
 }
 
 /** every route that is a game (a board, a run, a puzzle): see the Stack above */
-const GAME_ROUTES = ['moon-camp', 'star-links', 'fuel-up', 'meteor-slash', 'crystal-rush', 'sky-tower', 'power-grid', 'crew-route', 'jet-hop', 'first', 'c', 'league/[game]/[tier]', 'tournament/[game]/[tier]', 'coop/[game]', 'albums/[photo]'];
+const GAME_ROUTES = ['moon-camp', 'star-links', 'fuel-up', 'meteor-slash', 'crystal-rush', 'sky-tower', 'power-grid', 'crew-route', 'jet-hop', 'first', 'c', 'coop/[game]', 'albums/[photo]'];
+// League and Tournament tier pages are a hub (swipe-back stays) with the match inside: Match turns the swipe off itself
 
 /** writes each page change to the tap log (lib/tapLog.ts), so a game that took two taps to open shows where it waited */
 function PageLog() {

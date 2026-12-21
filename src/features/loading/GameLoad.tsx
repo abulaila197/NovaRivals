@@ -67,7 +67,8 @@ export function GameLoad({ game, children }: { game: string; children: ReactNode
   // the phone's own frame time (smallest seen): 8 ms at 120 Hz, 16.7 at 60, 33 at 30 (battery saver), so "smooth" means
   // the same thing on every phone instead of a fixed 24 ms that a 30 Hz phone could never meet
   const base = useSharedValue(1000);
-  const off = useMemo(() => () => setPhase((p) => (p === 'warm' ? 'off' : p)), []);
+  // the samples stop the moment the page starts to leave (not a frame later, when React has caught up)
+  const off = useMemo(() => () => { covered.value = 0; setPhase((p) => (p === 'warm' ? 'off' : p)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const watch = useFrameCallback((f) => {
     'worklet';
     const dt = f.timeSincePreviousFrame ?? 99;

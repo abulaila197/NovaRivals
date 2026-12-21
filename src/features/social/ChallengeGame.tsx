@@ -59,7 +59,7 @@ export function ChallengeGame({ ch }: { ch: Extract<Challenge, { l: number }> })
   return (
     <View style={s.root}>
       <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
-      <GameHeader k={k} title={t('chTitle')} hearts={game.hearts ? hearts : undefined} onBack={() => { setAskQuit(true); setPaused(true); }} onPause={() => { if (!over) setPaused(true); }} />
+      <GameHeader k={k} title={t('chTitle')} hearts={game.hearts ? hearts : undefined} onBack={() => { if (over) { if (over.kind !== 'ad') leave(); return; } setAskQuit(true); setPaused(true); }} onPause={() => { if (!over) setPaused(true); }} />
       <ChallengePill k={k} y={topY + 62 * k} text={t('chTarget').replace('{name}', ch.name).replace('{time}', clockText(ch.t))} />
       <GameGuard game={game.id}><PlayArea
         key={attempt}

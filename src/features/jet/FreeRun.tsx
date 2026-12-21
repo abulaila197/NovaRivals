@@ -201,7 +201,7 @@ function FreeRun({ best }: { best: number }) {
         <JetHelperRow k={k} y={H - bottomPad - helpH} h={helpH} isRTL={isRTL} counts={helpers.wallet.helpers} label={(h) => t(h)} onPress={(h) => { if (canUse) helpers.press(h); else if (fx) helpers.say(t('skyPowerWait')); }} />
         {helpers.sheetEl(k)}
       </JetField>
-      <GameHeader k={k} title={t('jetHop')} onBack={() => { setAskQuit(true); setPaused(true); }} onPause={() => { if (!over) setPaused(true); }} />
+      <GameHeader k={k} title={t('jetHop')} onBack={() => { if (over) { if (over.kind !== 'box' && over.kind !== 'ad') (router.canGoBack() ? router.back() : router.replace('/')); return; } setAskQuit(true); setPaused(true); }} onPause={() => { if (!over) setPaused(true); }} />
 
       {fxd.stage}
       {talk && caster ? <OpeningChat force={talk === t('introLine')} k={k} W={W} H={H} rival={caster} say={talk} onDone={() => setTalk(null)} /> : null}

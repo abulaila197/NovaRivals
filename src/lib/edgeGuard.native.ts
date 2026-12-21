@@ -16,12 +16,26 @@ const mod = Platform.OS === 'android' ? requireOptionalNativeModule<Mod>('NovaEd
 const EDGE = 48;
 const MAX_H = 200;
 
-const send = (rects: number[][]) => { mod?.set(rects).catch(() => {}); };
+/**
+ * Every guard that is mounted on the page in front, newest last. Only the newest is sent (a How to play board over a
+ * paused game guards its own board; when it closes, the game's board is guarded again), because Android honours only
+ * 200 dp per edge anyway.
+ */
+type Guard = { rects: number[][] };
+const live: Guard[] = [];
+let sent = '';
+const sync = () => {
+  const top = live[live.length - 1];
+  const rects = top ? top.rects : [];
+  const key = JSON.stringify(rects);
+  if (key === sent) return;
+  sent = key;
+  mod?.set(rects).catch(() => {});
+};
 
 export function useEdgeGuard() {
   const ref = useRef<View>(null);
-  const rects = useRef<number[][]>([]);
-  const focused = useRef(false);
+  const me = useRef<Guard>({ rects: [] });
   const measure = useCallback(() => {
     if (!mod) return;
     ref.current?.measureInWindow((x, y, w, h) => {
@@ -29,15 +43,21 @@ export function useEdgeGuard() {
       const W = Dimensions.get('window').width;
       const gh = Math.min(h, MAX_H);
       const gy = y + (h - gh) / 2;
-      rects.current = [[0, gy, EDGE, gh], [W - EDGE, gy, EDGE, gh]];
-      if (focused.current) send(rects.current);
+      me.current.rects = [[0, gy, EDGE, gh], [W - EDGE, gy, EDGE, gh]];
+      sync();
     });
   }, []);
   useFocusEffect(useCallback(() => {
-    focused.current = true;
-    if (rects.current.length) send(rects.current);
+    if (!mod) return undefined;
+    const g = me.current;
+    live.push(g);
+    if (g.rects.length) sync();
     else measure();
-    return () => { focused.current = false; send([]); };
+    return () => {
+      const i = live.indexOf(g);
+      if (i >= 0) live.splice(i, 1);
+      sync();
+    };
   }, [measure]));
   return { ref: mod ? ref : undefined, onLayout: mod ? measure : undefined };
 }

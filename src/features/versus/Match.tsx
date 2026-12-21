@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { useNavigation } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/AppText';
@@ -75,6 +76,13 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
   const { t, lang, isRTL, heavyFont } = useI18n();
   const topY = useTopY(k);
   const [phase, setPhase] = useState<'chat' | 'intro' | 'play' | 'end' | 'result'>(talk ? 'chat' : 'intro');
+  // no iPhone edge swipe-back while the match is on screen (Yazan 2026-12-21: board swipes near the edge left the
+  // game); the League / Tournament hub around it keeps its swipe (app/_layout)
+  const nav = useNavigation();
+  useEffect(() => {
+    nav.setOptions({ gestureEnabled: false, fullScreenGestureEnabled: false });
+    return () => nav.setOptions({ gestureEnabled: true, fullScreenGestureEnabled: false });
+  }, [nav]);
   const [round, setRound] = useState(0);
   const [results, setResults] = useState<RoundResult[]>([]);
   const [hearts, setHearts] = useState(HEARTS);
@@ -400,7 +408,7 @@ export function Match({ game, you, rival, levels, talk = true, ctx, title, repla
       <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
       {/* a full-screen game (Meteor Slash) plays behind the header and strip */}
       {game.fullScreen ? area : null}
-      <GameHeader k={k} title={title ?? `${t('round')} ${round + 1}/${levels.length}`} hearts={game.hearts ? hearts : undefined} pill={game.fullScreen} onBack={() => { if (phase === 'play' || phase === 'intro') { setAskQuit(true); setPaused(true); } else onQuit?.(); }} onPause={() => { if (phase === 'play' || phase === 'intro') setPaused(true); }} />
+      <GameHeader k={k} title={title ?? `${t('round')} ${round + 1}/${levels.length}`} hearts={game.hearts ? hearts : undefined} pill={game.fullScreen} onBack={() => { if (phase === 'play' || phase === 'intro' || phase === 'end') { setAskQuit(true); setPaused(true); } else onQuit?.(); }} onPause={() => { if (phase === 'play' || phase === 'intro') setPaused(true); }} />
 
       {/* you vs rival strip: faces, effect bars, your play time in the middle (it alone follows the clock) */}
       <Strip k={k} top={stripTop} h={stripH} you={you} rival={rival} clock={clock} now={gc.now} feed={feed} timed={game.timed} locked={locked} playing={phase === 'play'} onCast={youCast} />

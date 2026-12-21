@@ -167,7 +167,7 @@ function FreeGame({ game, level: savedLevel, advance, rank, setRank, addScore }:
     <FxClockContext.Provider value={fxd.clock}>
     <View style={s.root}>
       <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
-      <GameHeader k={k} title={`${t('level')} ${lv.number}`} hearts={game.hearts ? hearts : undefined} onBack={() => { setAskQuit(true); setPaused(true); }} onPause={() => { if (!solvedRef.current) setPaused(true); }} />
+      <GameHeader k={k} title={`${t('level')} ${lv.number}`} hearts={game.hearts ? hearts : undefined} onBack={() => { if (overlay) { if (overlay.kind === 'rankDrop') setOverlay(null); else if (overlay.kind === 'win' || overlay.kind === 'hearts') (router.canGoBack() ? router.back() : router.replace('/')); return; } setAskQuit(true); setPaused(true); }} onPause={() => { if (!solvedRef.current) setPaused(true); }} />
       <GameGuard game={game.id} load><PlayArea
         key={`${level}-${attempt}`}
         noPower

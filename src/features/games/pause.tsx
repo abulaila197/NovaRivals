@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentType } from 'react';
-import { AppState, View } from 'react-native';
+import { AppState, BackHandler, View } from 'react-native';
 import { Text } from '@/components/AppText';
 import { BigButton, Sheet, SheetTitle, SettingsSheet } from '@/features/game/ui';
 import { useI18n } from '@/i18n';
@@ -72,6 +72,18 @@ export function PauseSheet({ k, onContinue, onRestart, onQuit, quitWarn, askQuit
   const { t, heavyFont, lang } = useI18n();
   // askQuit: opened by the back arrow, straight to the quit question (Yazan 2026-12-02: back asks like Quit)
   const [view, setView] = useState<'menu' | 'settings' | 'quit' | 'howTo'>(askQuit ? 'quit' : 'menu');
+  // Android back on this sheet does what its own Back buttons do (Dec 21: back in a game now opens this sheet, so a
+  // second back must close it, not open it again). Registered last, so it runs before the game header's.
+  const back = useRef(() => {});
+  back.current = () => {
+    if (view === 'menu') onContinue();
+    else if (view === 'quit') { if (askQuit) onContinue(); else setView('menu'); }
+    else setView('menu');
+  };
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { back.current(); return true; });
+    return () => sub.remove();
+  }, [view]);
   return (
     <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#F3E5CC', zIndex: 120 }}>
       {view === 'settings' ? <SettingsSheet k={k} onClose={() => setView('menu')} /> : null}

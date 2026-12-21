@@ -225,7 +225,7 @@ function FreeRun({ best }: { best: number }) {
         <HelperRow k={k} y={H - bottomPad - helpH} h={helpH} isRTL={isRTL} counts={helpers.wallet.helpers} label={(h) => t(h)} onPress={(h) => { if (canCut) helpers.press(h); }} />
         {helpers.sheetEl(k)}
       </Field>
-      <GameHeader k={k} title={t('meteorSlash')} onBack={() => { setAskQuit(true); setPaused(true); }} onPause={() => { if (!over) setPaused(true); }} />
+      <GameHeader k={k} title={t('meteorSlash')} onBack={() => { if (over) { if (over.kind !== 'box' && over.kind !== 'ad') (router.canGoBack() ? router.back() : router.replace('/')); return; } setAskQuit(true); setPaused(true); }} onPause={() => { if (!over) setPaused(true); }} />
 
       {fxd.stage}
       {talk && caster ? <OpeningChat force={talk === t('introLine')} k={k} W={W} H={H} rival={caster} say={talk} onDone={() => setTalk(null)} /> : null}
