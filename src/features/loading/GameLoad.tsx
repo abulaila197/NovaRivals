@@ -1,3 +1,4 @@
+import { gameSoundsReady, loadGameSounds } from '@/features/sound';
 import { Image } from 'expo-image';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -41,7 +42,8 @@ type Phase = 'loading' | 'warm' | 'off';
 export function GameLoad({ game, children }: { game: string; children: ReactNode }) {
   const you = useYou();
   const srcs = useMemo(() => gamePictures(game, you.char), [game]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [phase, setPhase] = useState<Phase>(() => (readyNow(srcs) ? 'warm' : 'loading'));
+  // ready = the game's pictures AND its own sounds are in memory (sound/index.ts GAME_SOUNDS)
+  const [phase, setPhase] = useState<Phase>(() => (readyNow(srcs) && gameSoundsReady(game) ? 'warm' : 'loading'));
   const shown = phase !== 'off' || undefined;
   const covered = useSharedValue(1);
   useEffect(() => { if (phase === 'off') covered.value = 0; }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -58,7 +60,7 @@ export function GameLoad({ game, children }: { game: string; children: ReactNode
     let warm = 0;
     const go = () => { if (!live || warm) return; warm = 1; tapLog(`game load ${game}: ready in ${Date.now() - t0} ms`); setPhase('warm'); };
     const max = setTimeout(go, MAX_MS);
-    Promise.all(srcs.map((s) => loadImage(s).then(() => { n++; if (live) fill.value = withTiming(n / srcs.length, { duration: 180, easing: Easing.out(Easing.quad) }); })))
+    Promise.all([...srcs.map((s) => loadImage(s).then(() => { n++; if (live) fill.value = withTiming(n / srcs.length, { duration: 180, easing: Easing.out(Easing.quad) }); })), loadGameSounds(game)])
       .then(() => { const left = MIN_MS - (Date.now() - t0); if (left > 0) setTimeout(go, left); else go(); });
     return () => { live = false; clearTimeout(max); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps

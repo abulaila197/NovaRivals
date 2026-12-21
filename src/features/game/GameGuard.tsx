@@ -6,6 +6,7 @@ import { leaveToGames } from './ui';
 import { holdGameRate } from '@/lib/frameRate';
 import { reportError } from '@/lib/crash';
 import { GameLoad } from '@/features/loading/GameLoad';
+import { loadGameSounds } from '@/features/sound';
 
 /** while a game is on screen, Android holds one steady refresh rate (lib/frameRate) */
 function SteadyRate() {
@@ -27,6 +28,11 @@ type State = { error: Error | null; n: number };
 
 export class GameGuard extends Component<Props, State> {
   state: State = { error: null, n: 0 };
+  constructor(props: Props) {
+    super(props);
+    // the game's own sounds are read while it opens (under its loading page / the match's VS intro)
+    loadGameSounds(props.game);
+  }
   static getDerivedStateFromError(error: Error): Partial<State> {
     return { error };
   }

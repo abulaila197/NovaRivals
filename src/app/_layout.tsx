@@ -5,7 +5,7 @@ import { useFonts } from 'expo-font';
 import { Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -31,7 +31,9 @@ import { menusReady } from '@/features/menu/layers';
 import { tapLog } from '@/lib/tapLog';
 import { initCrash } from '@/lib/crash';
 import { startQuietChecks } from '@/lib/updates';
-import { bootMark, bootTrack } from '@/features/start/bootLog';
+import { BOOT_T0, bootMark, bootTrack } from '@/features/start/bootLog';
+import { useFrameCallback, useSharedValue } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { NoticeBar } from '@/features/notice/NoticeBar';
 import { LevelProvider } from '@/features/level/store';
 import { I18nProvider, useI18n } from '@/i18n';
@@ -46,6 +48,10 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 SplashScreen.setOptions({ fade: false });
 /** The NOVA splash stays up at least this long so it is seen even on a fast start. */
 const SPLASH_MIN_MS = 2200; // +1 s (Yazan 2026-12-06)
+/** the splash never stays longer than this from the app's start, even if the start-up work isn't done (Dec 22) */
+const SPLASH_MAX_MS = 6000;
+/** frames in a row at the phone's own speed before the splash leaves (as a game's loading page: GameLoad WARM_GOOD) */
+const CALM_FRAMES = 6;
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
@@ -92,17 +98,44 @@ function BootGate({ loaded }: { loaded: boolean }) {
   // happens behind the still splash picture, like a game's loading screen: all sounds read into memory and the
   // Characters, Albums + Shop pages built (menu/layers, Home is mounted under the splash), and the ads started with
   // their first ad loaded (Yazan's pick; Google's consent form, where the law asks for it, and the iPhone tracking
-  // question show here). The splash waits for them, never more than 1 s past its usual time.
+  // question show here). Dec 22 (Yazan, from his start-up report: the splash gave up at 3.9 s while the work still ran
+  // into the intro): the splash now waits for ALL of it, then for the phone to run smoothly for a few frames (the same
+  // rule as a game's loading page), so the intro plays alone. Safety limit: SPLASH_MAX_MS after the app's code began.
   const [work, setWork] = useState(false);
   useEffect(() => {
     let on = true;
-    // a failed piece never holds the splash: it leaves when the rest is done or at the cap
-    const all = Promise.all([bootTrack('menus built', menusReady), bootTrack('sounds decoded', loadSounds()), bootTrack('ads ready (started + first ad)', adsReady())]);
+    // a failed piece never holds the splash (each one ends, failed or not)
+    const all = Promise.all([bootTrack('menus built', menusReady), bootTrack('shared sounds decoded', loadSounds()), bootTrack('ads ready (started + first ad)', adsReady())]);
     bootTrack('all start work done', all);
-    Promise.race([all.catch(() => {}), new Promise((r) => setTimeout(() => { bootMark('splash wait cap reached'); r(null); }, SPLASH_MIN_MS + 1000))]).then(() => { if (on) setWork(true); });
+    all.catch(() => {}).then(() => { if (on) setWork(true); });
     return () => { on = false; };
   }, []);
-  const go = loaded && minDone && startPics && work;
+  const ready = loaded && minDone && startPics && work;
+  // calm: after everything is done, the splash leaves once CALM_FRAMES frames in a row ran at the phone's own speed
+  const [calm, setCalm] = useState(false);
+  const good = useSharedValue(0);
+  const base = useSharedValue(1000);
+  const calmDone = useMemo(() => () => { bootMark('phone calm'); setCalm(true); }, []);
+  const watch = useFrameCallback((f) => {
+    'worklet';
+    const dt = f.timeSincePreviousFrame ?? 99;
+    if (dt > 4 && dt < base.value) base.value = dt;
+    good.value = dt < 50 && dt < base.value * 1.5 + 4 ? good.value + 1 : 0;
+    if (good.value === CALM_FRAMES) scheduleOnRN(calmDone);
+  }, false);
+  useEffect(() => {
+    if (!ready || calm) return;
+    good.value = 0;
+    const raf = requestAnimationFrame(() => watch.setActive(true));
+    return () => { cancelAnimationFrame(raf); watch.setActive(false); };
+  }, [ready, calm]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the safety limit: never a splash longer than SPLASH_MAX_MS from the app's start (needs the fonts at least)
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => { bootMark('splash safety limit reached'); setLate(true); }, Math.max(0, SPLASH_MAX_MS - (Date.now() - BOOT_T0)));
+    return () => clearTimeout(id);
+  }, []);
+  const go = loaded && ((ready && calm) || late);
   useEffect(() => { if (loaded) bootMark('fonts loaded'); }, [loaded]);
   useEffect(() => { if (minDone) bootMark('splash minimum time'); }, [minDone]);
   useEffect(() => { if (go) { bootMark('splash leaves (go)'); setBootGo(true); } }, [go]);

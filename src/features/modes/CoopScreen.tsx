@@ -1,3 +1,4 @@
+import { loadGameSounds } from '@/features/sound';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -41,6 +42,8 @@ const BACKDROP = require('../../../assets/images/backdrop.webp');
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function CoopScreen({ game }: { game: GameDef<any> }) {
   const [modes, ok] = useModes(game.id);
+  // the game's own sounds are read while the Co-op page is up (sound/index.ts)
+  useEffect(() => { loadGameSounds(game.id); }, [game.id]);
   const you = useYou();
   const mate = useMemo<Rival>(() => makeRivals(1, { not: [you.char], usedNames: [you.name.en, you.name.ar], first: modes.firsts.coop ? undefined : game.firstChar })[0], [ok]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!ok) return <View style={s.root} />;

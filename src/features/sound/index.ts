@@ -164,27 +164,75 @@ function engine() {
   return ctx;
 }
 
-/** reads every sound into memory, one after another, a moment after the app is up (called once from _layout) */
+type Key = SoundName | `loop:${LoopName}`;
+/**
+ * Each game's own sounds (Yazan 2026-12-22: start-up decoded all 96 sounds in 3.1 s on his phone). The sounds every
+ * game and menu shares are read at start, under the splash; a game's own sounds are read under that game's loading
+ * page (GameGuard starts it, GameLoad waits for it), so nothing is read after the intro and every game has its sounds
+ * from its first second. A sound can belong to several games. Sounds not listed here are shared ones.
+ */
+const GAME_SOUNDS: Record<string, Key[]> = {
+  'sky-tower': ['laserBuzz', 'droneClank', 'laserZap', 'meteorFall', 'skyCrack', 'skyPop', 'skyClick', 'skyBoing', 'skyRing', 'land', 'loop:drone', 'loop:fan'],
+  'jet-hop': ['gateSlide', 'jetPuff', 'jetBoost', 'jetCheck', 'jetClose', 'loop:drone', 'loop:fan', 'loop:bars'],
+  'meteor-slash': ['slice', 'msIce', 'msIron', 'msGold', 'msFire', 'msCombo', 'tick', 'tickLast'],
+  'crystal-rush': ['slice', 'matchPop', 'crPop0', 'crPop1', 'crPop2', 'crPop3', 'crPop4', 'crPop5', 'crLine', 'crBomb', 'loop:drone'],
+  'power-grid': ['pipeClick', 'powerOn'],
+  'fuel-up': ['pour', 'fuelReveal'],
+  'crew-route': ['reachChime'],
+  'star-links': ['linkBlip'],
+  'moon-camp': [],
+};
+const IN_GAMES = new Set<Key>(Object.values(GAME_SOUNDS).flat());
+const srcOf = (key: Key) => (key.startsWith('loop:') ? LOOPS[key.slice(5) as LoopName] : SOURCES[key as SoundName]);
+const decoding: Partial<Record<Key, Promise<void>>> = {};
+/** reads one sound into memory (once; a second ask waits for the first) */
+function decode(key: Key): Promise<void> {
+  if (buffers[key]) return Promise.resolve();
+  const was = decoding[key];
+  if (was) return was;
+  const p = (async () => {
+    try {
+      const c = engine();
+      const src = srcOf(key);
+      // the web engine reads a file address, the phone engine finds the packed file from its number itself
+      buffers[key] = await c.decodeAudioData(Platform.OS === 'web' ? Asset.fromModule(src).uri : src);
+    } catch {
+      // one bad file never stops the rest
+    } finally {
+      delete decoding[key];
+    }
+  })();
+  decoding[key] = p;
+  return p;
+}
+async function decodeAll(keys: Key[]) {
+  for (const k of keys) await decode(k);
+}
+
+/** reads the shared sounds into memory, one after another, under the splash (called once from _layout) */
 export async function loadSounds() {
   if (loading) return;
   loading = true;
-  try {
-    const c = engine();
-    const all: [SoundName | `loop:${LoopName}`, number][] = [
-      ...(Object.keys(SOURCES) as SoundName[]).map((n) => [n, SOURCES[n]] as [SoundName, number]),
-      ...(Object.keys(LOOPS) as LoopName[]).map((n) => [`loop:${n}`, LOOPS[n]] as [`loop:${LoopName}`, number]),
-    ];
-    bootMark(`sounds: decoding ${all.length}`);
-    for (const [key, src] of all) {
-      if (buffers[key]) continue;
-      // the web engine reads a file address, the phone engine finds the packed file from its number itself
-      try { buffers[key] = await c.decodeAudioData(Platform.OS === 'web' ? Asset.fromModule(src).uri : src); } catch {
-        // one bad file never stops the rest
-      }
-    }
-  } catch {
-    // no sound engine (should not happen): the game plays silent
+  const all = [...(Object.keys(SOURCES) as SoundName[]), ...(Object.keys(LOOPS) as LoopName[]).map((n) => `loop:${n}` as Key)];
+  const shared = all.filter((k) => !IN_GAMES.has(k));
+  bootMark(`sounds: decoding ${shared.length} shared`);
+  await decodeAll(shared);
+}
+
+const gameLoads: Record<string, Promise<void>> = {};
+/** reads one game's own sounds (started when the game's screen opens; its loading page waits for it) */
+export function loadGameSounds(game: string): Promise<void> {
+  const keys = GAME_SOUNDS[game];
+  if (!keys) return Promise.resolve();
+  if (!gameLoads[game]) {
+    const t0 = Date.now();
+    gameLoads[game] = decodeAll(keys).then(() => { tapLog(`game sounds ${game}: ${keys.length} in ${Date.now() - t0} ms`); });
   }
+  return gameLoads[game];
+}
+/** true once a game's own sounds are in memory */
+export function gameSoundsReady(game: string): boolean {
+  return (GAME_SOUNDS[game] ?? []).every((k) => !!buffers[k]);
 }
 
 /**
