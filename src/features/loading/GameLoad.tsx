@@ -11,6 +11,7 @@ import { isGameId } from '@/features/games/ids';
 import { useYou } from '@/features/versus/you';
 import { useI18n } from '@/i18n';
 import { tapLog } from '@/lib/tapLog';
+import { CoverWarm } from './coverWarm';
 import { disappear } from '@/theme/motion';
 import { useFrame } from '@/theme/scale';
 
@@ -29,13 +30,21 @@ const MIN_MS = 1000;
 const MAX_MS = 4000;
 const WARM_GOOD = 4;
 const WARM_MAX_MS = 1500;
+/** Dec 21 (Yazan: a drop at the start of the first game after the update, iPhone): the first game of each app start
+ * prepares its graphics with nothing ready yet (after an install the phone has also thrown away its own ready copies),
+ * so it may take longer to run smoothly. It gets up to this long; the page still leaves as soon as frames are smooth. */
+const FIRST_WARM_MAX_MS = 3000;
+let warmedOnce = false;
 type Phase = 'loading' | 'warm' | 'off';
+
 
 export function GameLoad({ game, children }: { game: string; children: ReactNode }) {
   const you = useYou();
   const srcs = useMemo(() => gamePictures(game, you.char), [game]); // eslint-disable-line react-hooks/exhaustive-deps
   const [phase, setPhase] = useState<Phase>(() => (readyNow(srcs) ? 'warm' : 'loading'));
   const shown = phase !== 'off' || undefined;
+  const covered = useSharedValue(1);
+  useEffect(() => { if (phase === 'off') covered.value = 0; }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
   const fill = useSharedValue(readyNow(srcs) ? 1 : 0);
 
   // the game's pictures stay held while the game is open (freed a little after you leave: engine/images)
@@ -72,13 +81,14 @@ export function GameLoad({ game, children }: { game: string; children: ReactNode
     base.value = 1000;
     // the watch starts on the frame after the game was handed to React, so the build's long frame counts as bad
     const raf = requestAnimationFrame(() => watch.setActive(true));
-    const id = setTimeout(off, WARM_MAX_MS);
+    const id = setTimeout(off, warmedOnce ? WARM_MAX_MS : FIRST_WARM_MAX_MS);
+    warmedOnce = true;
     return () => { cancelAnimationFrame(raf); clearTimeout(id); watch.setActive(false); };
   }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <>
-      {phase !== 'loading' ? children : null}
+      {phase !== 'loading' ? <CoverWarm.Provider value={covered}>{children}</CoverWarm.Provider> : null}
       {shown ? <LoadPage game={game} fill={fill} /> : null}
     </>
   );

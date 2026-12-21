@@ -7,7 +7,8 @@ import Animated, { useAnimatedStyle, useFrameCallback, useSharedValue, type Shar
 import { scheduleOnRN } from 'react-native-worklets';
 import type { CharId } from '@/features/characters/data';
 import { loadImage } from '@/features/engine/images';
-import { drawFx, fxShapes, prepFx, type EffectId, type FxPrep } from './fxDraw';
+import { drawFx, EFFECT_IDS, fxShapes, prepFx, type EffectId, type FxPrep } from './fxDraw';
+import { useCoverWarm } from '@/features/loading/coverWarm';
 import { useFxClock } from './fxClock';
 
 export { gearPath, SPLAT, type EffectId } from './fxDraw';
@@ -88,12 +89,38 @@ export function BoardFx({ fx, S, radius, grid, colorAt, children, unit, out }: {
     cur.value = { id: fx.id, ms: fx.ms, at: fx.at, prep };
   }, [fx?.at]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Dec 21 (first-game drop after the update): under the game loading page, every rival effect is drawn once (fading
+  // in, and at full strength), one per frame, so the graphics chip has them ready before the first rival casts
+  const covered = useCoverWarm();
+  const warmList = useSharedValue<{ id: EffectId; prep: FxPrep }[]>([]);
+  const warmI = useSharedValue(0);
+  useEffect(() => {
+    if (covered.value !== 1) return;
+    warmList.value = EFFECT_IDS.map((id) => ({ id, prep: prepFx(id, S, u, cellCenters(grid), colorAt) }));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const slot = useFrameSlot('fx');
   // one callback for as long as the board's size stays (a new callback every render would re-send it to the UI thread)
   const onFrame = useCallback((fi: { timeSincePreviousFrame: number | null }) => {
     'worklet';
     const cu = cur.value;
-    if (!cu) { if (pic.value !== empty) pic.value = empty; return; }
+    if (!cu) {
+      const wl = warmList.value;
+      if (covered.value === 1 && warmI.value < wl.length) {
+        const w = wl[warmI.value];
+        warmI.value += 1;
+        const c = frameBegin(slot);
+        c.save();
+        c.clipRRect(rrxy(0, 0, S, S, radius, radius), 1, true);
+        drawFx(c, w.id, 120, 3000, w.prep, shapes, noise.value, light.value);
+        drawFx(c, w.id, 1500, 3000, w.prep, shapes, noise.value, light.value);
+        c.restore();
+        pic.value = frameEnd(slot);
+        return;
+      }
+      if (pic.value !== empty) pic.value = empty;
+      return;
+    }
     const dt = Math.min(50, fi.timeSincePreviousFrame ?? 16);
     if (!(hold && hold.value)) tm.value += dt;
     const t = tm.value;

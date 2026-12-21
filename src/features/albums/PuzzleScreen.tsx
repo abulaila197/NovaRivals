@@ -1,4 +1,5 @@
 import { setMenuTab } from '@/features/menu/layers';
+import { useEdgeGuard } from '@/lib/edgeGuard';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -114,6 +115,7 @@ export function PuzzleScreen({ photo, fromLayer }: { photo: PhotoDef; fromLayer?
   const boardW = Math.min(W - 36 * k, availH * PHOTO_AR);
   const boardH = boardW / PHOTO_AR;
   const boardX = (W - boardW) / 2;
+  const edge = useEdgeGuard();
   const bs = boardW / VW;
   const trayW = listWidth(k, W);
   const trayX = (W - trayW) / 2;
@@ -164,7 +166,7 @@ export function PuzzleScreen({ photo, fromLayer }: { photo: PhotoDef; fromLayer?
         </View>
       </View>
 
-      <View style={{ position: 'absolute', left: boardX - 6 * k, top: boardTop - 6 * k, width: boardW + 12 * k, height: boardH + 12 * k, borderRadius: 14 * k, backgroundColor: C.cream, boxShadow: `0px ${4 * k}px 0px rgba(58,30,16,0.126)` }} />
+      <View ref={edge.ref} onLayout={edge.onLayout} style={{ position: 'absolute', left: boardX - 6 * k, top: boardTop - 6 * k, width: boardW + 12 * k, height: boardH + 12 * k, borderRadius: 14 * k, backgroundColor: C.cream, boxShadow: `0px ${4 * k}px 0px rgba(58,30,16,0.126)` }} />
       <View style={{ position: 'absolute', left: boardX, top: boardTop, width: boardW, height: boardH, borderRadius: 8 * k, overflow: 'hidden' }}>
         <Board photo={photo} width={boardW} placed={placed} />
       </View>

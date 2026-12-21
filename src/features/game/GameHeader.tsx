@@ -1,6 +1,6 @@
-import { router } from 'expo-router';
-import { useState, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { router, useNavigation } from 'expo-router';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { BackHandler, View } from 'react-native';
 import { Text } from '@/components/AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
@@ -20,6 +20,27 @@ export const hudMidY = (topY: number, k: number) => topY + 53 * k;
 const COG =
   'M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z';
 
+/**
+ * Android back (button or edge swipe) in a game does what the header's Back does: pause + "Quit?" (Yazan 2026-12-21:
+ * the system back used to close any game at once, no question). Only while this page is in front; the newest header
+ * wins (a How to play opened over the game handles back first).
+ */
+function useAndroidBack(onBack?: () => void) {
+  const nav = useNavigation();
+  const ref = useRef(onBack);
+  ref.current = onBack;
+  const has = !!onBack;
+  useEffect(() => {
+    if (!has) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!nav.isFocused() || !ref.current) return false;
+      ref.current();
+      return true;
+    });
+    return () => sub.remove();
+  }, [has, nav]);
+}
+
 export function useTopY(k: number) {
   const insets = useSafeAreaInsets();
   return Math.max(34 * k, insets.top + 6 * k);
@@ -35,6 +56,7 @@ export function GameHeader({ k, title, hearts, pill, onBack, right, onSettings, 
   const topY = useTopY(k);
   const [settings, setSettings] = useState(false);
   const open = (v: boolean) => { setSettings(v); onSettings?.(v); };
+  useAndroidBack(onBack);
   return (
     <>
       <View style={{ position: 'absolute', top: topY, left: 18 * k, right: 18 * k, height: 44 * k, flexDirection: isRTL ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center', zIndex: 10 }}>

@@ -1,6 +1,6 @@
 import { requireOptionalNativeModule } from 'expo-modules-core';
 import { Platform } from 'react-native';
-import { adminFlags } from '@/features/admin/gate';
+import { adminFlags, GAME_HZ } from '@/features/admin/gate';
 
 /**
  * Even frame pacing on fast Android phones (Yazan 2026-12-13, the S26 recording): while a game is on screen the app
@@ -19,8 +19,8 @@ const apply = (hz: number) => { mod?.setRate(hz).catch(() => {}); };
 export function holdGameRate(): () => void {
   if (!mod) return () => {};
   holds += 1;
-  const want = adminFlags().gameHz ?? 60;
-  if (holds === 1) apply(want);
+  const want = adminFlags().gameHz ?? GAME_HZ;
+  if (holds === 1 && want) apply(want);
   let done = false;
   return () => {
     if (done) return;

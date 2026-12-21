@@ -1,5 +1,6 @@
 import { useFrameSlot, useLiveFrames } from '@/features/engine/liveLoop';
-import { Skia, type SkCanvas, type SkImage, type SkPath, type SkPicture } from '@shopify/react-native-skia';
+import { useCoverWarm } from '@/features/loading/coverWarm';
+import { Skia, type SkCanvas, type SkImage, type SkPaint, type SkPath, type SkPicture } from '@shopify/react-native-skia';
 import { useCallback, useMemo } from 'react';
 import { useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { BLADE_ART, type Blade } from './blades';
@@ -119,6 +120,26 @@ export type SlashView = {
  * The frame loop on the UI thread: moves the clock when running, then records the world and the blade. `fingers`:
  * the finger's own swipe points (x, y, wall-clock s) unless the engine draws the swipe (`engineTrail`).
  */
+/**
+ * Dec 21 (first-game drop after the update): every rock and pickup picture goes to the graphics chip the first time it
+ * is drawn, inside that frame (a heart or Star Core appearing for the first time mid-run). While the loading page still
+ * hides the run (useCoverWarm), the first frames draw every picture and splat shape once into a 2 px corner.
+ */
+function warmSprites(c: SkCanvas, imgs: Record<string, SkImage>, shapes: SkPath[], p: SkPaint) {
+  'worklet';
+  c.save();
+  c.clipRect(xywh(0, 0, 2, 2), 1, true);
+  p.setAlphaf(0.5);
+  const keys = Object.keys(imgs);
+  for (let i = 0; i < keys.length; i++) {
+    const img = imgs[keys[i]];
+    if (img) c.drawImageRect(img, xywh(0, 0, img.width(), img.height()), xywh(0, 0, 2, 2), p);
+  }
+  for (let i = 0; i < shapes.length; i++) c.drawPath(shapes[i], p);
+  p.setAlphaf(1);
+  c.restore();
+}
+
 export function useSlashFrames(o: {
   host: number; view: SlashView; blade: Blade; imgs: Record<string, SkImage> | null; store: SharedValue<SlashStore>; clock: SharedValue<number>;
   running: SharedValue<boolean>; fingers: SharedValue<number[]>; touching: SharedValue<number>; uiOn: SharedValue<boolean>;
@@ -138,6 +159,8 @@ export function useSlashFrames(o: {
   const bid = o.blade.id;
   const slotW = useFrameSlot('slash-world');
   const slotF = useFrameSlot('slash-front');
+  const covered = useCoverWarm();
+  const sample = useSharedValue(0);
   const onFrame = useCallback((fi: { timeSincePreviousFrame: number | null }) => {
     'worklet';
     if (!imgs) return;
@@ -172,6 +195,7 @@ export function useSlashFrames(o: {
     const c = frameBegin(slotW);
     const p = poolPaint(pool, 0);
     p.setAntiAlias(true);
+    if (covered.value === 1 && sample.value < 2) { warmSprites(c, imgs, shapes, p); sample.value += 1; }
     // the slow (ice / slow-mo / Star Core) and fire (x2) tints
     const t = st.tint;
     const slowLeft = Math.max(t.slowUntil, t.iceUntil) - now;

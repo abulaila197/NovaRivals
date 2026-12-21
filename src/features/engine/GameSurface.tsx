@@ -1,5 +1,7 @@
 import { Canvas, Group, Picture, Skia, type SkPicture } from '@shopify/react-native-skia';
+import { View } from 'react-native';
 import { useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { useEdgeGuard } from '@/lib/edgeGuard';
 
 /**
  * One screen layer for a whole canvas game (Dec 20 drop finder). Sky Tower and Meteor Slash used 4-5 full-screen Skia
@@ -13,7 +15,11 @@ import { useSharedValue, type SharedValue } from 'react-native-reanimated';
 export type SurfaceLayer = { pic: SharedValue<SkPicture>; x?: number; y?: number; clip?: { x: number; y: number; width: number; height: number } };
 
 export function GameSurface({ left, top, W, H, layers }: { left: number; top: number; W: number; H: number; layers: SurfaceLayer[] }) {
+  // Android: the system back swipe is kept off the play field's edges (lib/edgeGuard); an empty view gives the size
+  const edge = useEdgeGuard();
   return (
+    <>
+    {edge.ref ? <View ref={edge.ref} onLayout={edge.onLayout} pointerEvents="none" style={{ position: 'absolute', left, top, width: W, height: H }} /> : null}
     <Canvas pointerEvents="none" style={{ pointerEvents: 'none', position: 'absolute', left, top, width: W, height: H }}>
       {layers.map((l, i) => (l.x || l.y || l.clip ? (
         <Group key={i} clip={l.clip} transform={l.x || l.y ? [{ translateX: l.x ?? 0 }, { translateY: l.y ?? 0 }] : undefined}>
@@ -21,6 +27,7 @@ export function GameSurface({ left, top, W, H, layers }: { left: number; top: nu
         </Group>
       ) : <Picture key={i} picture={l.pic} />))}
     </Canvas>
+    </>
   );
 }
 

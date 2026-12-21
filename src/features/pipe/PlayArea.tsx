@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { useEdgeGuard } from '@/lib/edgeGuard';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Text } from '@/components/AppText';
@@ -425,6 +426,7 @@ export function PipePlayArea(props: PipePlayProps) {
   const helpH = hideHelpers ? 0 : 70 * k;
   const gapV = 18 * k;
   const boardSize = Math.min(W - 12 * k, height - rowH - helpH - gapV * 2, 720);
+  const edge = useEdgeGuard();
   const stackH = rowH + helpH + boardSize + gapV * 2;
   const y0 = top + Math.max(0, (height - stackH) / 2.4);
   const chipW = freeMoves ? 0 : 64 * k;
@@ -465,7 +467,7 @@ export function PipePlayArea(props: PipePlayProps) {
       </View>
 
       {/* board */}
-      <View style={{ position: 'absolute', top: y0 + rowH + gapV, left: (W - boardSize) / 2 }}>
+      <View ref={edge.ref} onLayout={edge.onLayout} style={{ position: 'absolute', top: y0 + rowH + gapV, left: (W - boardSize) / 2 }}>
         <BoardFx fx={boardFx ?? null} S={boardSize} radius={22 * k} grid={{ n: g.n, pad: pad, tile: T, gap: 0 }} colorAt={colorAt}>
           <View style={mirror ? { transform: [{ scaleX: -1 }] } : undefined}>
             <Board k={k} size={boardSize} n={g.n} wrap={g.wrap} tiles={tiles} wallRow={hexOn?.row ?? null} onTap={tap} onLong={longPress} />

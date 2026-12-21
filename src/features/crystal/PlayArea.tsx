@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useEdgeGuard } from '@/lib/edgeGuard';
 import { LiveView, useLive } from '@/features/engine/live';
 import { Image } from 'expo-image';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -400,6 +401,7 @@ export function CrystalPlayArea(props: CrystalPlayProps) {
   const helpH = hideHelpers ? 0 : 70 * k;
   const gapV = 14 * k;
   const boardSize = Math.min(W - 12 * k, height - pillH - helpH - gapV * 2, 640);
+  const edge = useEdgeGuard();
   const stackH = pillH + helpH + boardSize + gapV * 2;
   const y0 = top + Math.max(0, (height - stackH) / 2.4);
   const pillW = Math.min(W - 24 * k, boardSize + 6 * k);
@@ -441,7 +443,7 @@ export function CrystalPlayArea(props: CrystalPlayProps) {
       </View>
 
       {/* board */}
-      <View style={{ position: 'absolute', top: y0 + pillH + gapV, left: (W - boardSize) / 2 }}>
+      <View ref={edge.ref} onLayout={edge.onLayout} style={{ position: 'absolute', top: y0 + pillH + gapV, left: (W - boardSize) / 2 }}>
         <CrystalBoard engine={engine} k={k} size={boardSize} running={running} fx={boardFx} glow={glow} onSwipe={swipe} onTap={tapCell} onEvents={onEvents} frame={frameOf(level)}>
           {banner ? <PowerBanner key={banner.id} k={k} size={boardSize} char={banner.char} name={`${CHAR_BY_ID[banner.char].name[lang]}: ${t(POWER_KEY[banner.power])}`} font={titleFont} isRTL={isRTL} /> : null}
           <CheerPop cheers={cheers} k={k} top={boardSize * 0.4} />

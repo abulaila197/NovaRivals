@@ -1,4 +1,5 @@
 import { useFrameSlot, useLiveFrames } from '@/features/engine/liveLoop';
+import { useCoverWarm } from '@/features/loading/coverWarm';
 import { Skia, type SkCanvas, type SkFont, type SkImage, type SkPaint, type SkPicture, type SkShader } from '@shopify/react-native-skia';
 import { useCallback, useMemo } from 'react';
 import { useSharedValue, type SharedValue } from 'react-native-reanimated';
@@ -505,6 +506,23 @@ function hero(c: SkCanvas, K: Kit, v: JetView, e: Engine, img: SkImage, x: numbe
  * The frame loop on the UI thread: moves the clock and steps the engine when running, draws the frame, and sends
  * events and the few numbers the screens read back to the app thread (with each batch, else about 15 times a second).
  */
+/**
+ * Dec 21 (first-game drop after the update): while the loading page still hides the flight (useCoverWarm), the first
+ * frames also draw one of every thing a flight can show later (fuel cell whole and taken, spinning bar, both fans,
+ * trail star), so the graphics chip prepares them under the page instead of the first time each comes along.
+ */
+function warmThings(c: SkCanvas, K: Kit, v: JetView, f: number) {
+  'worklet';
+  const { W, sc, top } = v;
+  const y = top + 120 * sc;
+  fuelCell(c, K, W * 0.3, y, sc, f * 0.1, 1, 0);
+  fuelCell(c, K, W * 0.5, y, sc, f * 0.1, 0.5, 0.5);
+  bar(c, K, W * 0.7, y, f * 0.3, sc);
+  fan(c, K, v, W * 0.4, 1, f * 0.1);
+  fan(c, K, v, W * 0.6, -1, f * 0.1);
+  starAt(c, K, W * 0.2, y, 5 * sc, '#FFE27A', 0.8);
+}
+
 export function useJetFrames(o: {
   host: number; view: JetView; imgs: JetImgs | null; clock: SharedValue<number>; running: SharedValue<boolean>; font: SharedValue<SkFont | null>;
   onRN: (m: JetMirror, ev: JetEvent[]) => void;
@@ -518,6 +536,8 @@ export function useJetFrames(o: {
   const { host, imgs, clock, running, font, onRN, drive } = o;
   const slot = useFrameSlot('jet');
   const warm = useSharedValue(0);
+  const covered = useCoverWarm();
+  const sample = useSharedValue(0);
   const onFrame = useCallback((fi: { timeSincePreviousFrame: number | null }) => {
     'worklet';
     const e = jetEngine(host);
@@ -542,6 +562,7 @@ export function useJetFrames(o: {
     profMark('begin');
     draw(c, K, v, e, imgs, font.value);
     if (warm.value < 5) { warmGates(c, K, imgs, warm.value); warm.value += 1; }
+    if (covered.value === 1 && sample.value < 3) { warmThings(c, K, v, sample.value); sample.value += 1; }
     profMark('draw');
     e.drawEnd();
     pic.value = frameEnd(slot);

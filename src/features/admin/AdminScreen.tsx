@@ -20,7 +20,7 @@ import * as A from './actions';
 import { supportedRates } from '@/lib/frameRate';
 import { Staged } from '@/components/Staged';
 import { debugFlags, setDebugFlags, type DebugFlags } from './debug';
-import { adminFlags, onAdminFlags, setAdminFlags } from './gate';
+import { adminFlags, GAME_HZ, onAdminFlags, setAdminFlags } from './gate';
 
 /**
  * Admin page (Yazan 2026-12-03, only on phones where the secret code was entered). It edits this phone's save:
@@ -80,7 +80,7 @@ function AdminPage() {
   const [upd, setUpd] = useState<UpdateInfo | null>(null);
   const [unlimited, setUnlimited] = useState(!!adminFlags().unlimited);
   const [fps, setFps] = useState(!!adminFlags().fps);
-  const [hz, setHz] = useState<0 | 60 | 120>(adminFlags().gameHz ?? 60);
+  const [hz, setHz] = useState<0 | 60 | 120>(adminFlags().gameHz ?? GAME_HZ);
   const [sure, setSure] = useState(false);
   const [dbg, setDbg] = useState<DebugFlags>(debugFlags());
   const flip = (k: keyof DebugFlags, what: string) => { const v = !dbg[k]; setDebugFlags({ [k]: v }); setDbg({ ...dbg, [k]: v }); setNote(v ? `${what} Turn on the frame meter, play, press REC 30s, then share the report. Turns off by itself when the app restarts.` : 'Back to normal.'); };

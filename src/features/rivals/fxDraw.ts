@@ -1,5 +1,5 @@
 import { Skia, type SkCanvas, type SkImage, type SkPaint, type SkPath, type SkPicture, type SkShader } from '@shopify/react-native-skia';
-import { cc, ringPaint, rrxy, xywh } from '@/features/engine/draw';
+import { cc, ringPaint, rrxy, saveLayerIn, xywh } from '@/features/engine/draw';
 
 /**
  * The 15 rival effects drawn by the Skia engine (Yazan 2026-12-07: effects must always play whole and smooth).
@@ -10,6 +10,9 @@ import { cc, ringPaint, rrxy, xywh } from '@/features/engine/draw';
 export type EffectId =
   | 'visorFog' | 'static' | 'underwater' | 'pixelate' | 'boltRain' | 'cautionTape' | 'groundPound' | 'starryNight'
   | 'snowDrift' | 'clawSlash' | 'mindBlur' | 'disco' | 'freeze' | 'blackout' | 'featherStorm';
+/** every effect (the loading page draws each once to warm it: effects.tsx) */
+export const EFFECT_IDS: EffectId[] = ['visorFog', 'static', 'underwater', 'pixelate', 'boltRain', 'cautionTape', 'groundPound', 'starryNight',
+  'snowDrift', 'clawSlash', 'mindBlur', 'disco', 'freeze', 'blackout', 'featherStorm'];
 
 const rnd = (seed: number) => {
   let a = seed >>> 0;
@@ -232,7 +235,7 @@ const layer = (c: SkCanvas, S: number, a: number, fn: () => void) => {
   if (a >= 0.998) { fn(); return; }
   const p = ringPaint();
   p.setAlphaf(a);
-  c.saveLayer(p, xywh(0, 0, S, S));
+  saveLayerIn(c, p, 0, 0, S, S);
   fn();
   c.restore();
 };

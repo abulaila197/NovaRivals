@@ -2,13 +2,27 @@
  * Drawing helpers for the frame loops on the UI thread (Yazan 2026-12-14: worst frames 33-50 ms). A Skia rectangle,
  * paint or path made each frame is a native object the phone must later clean up, in pauses; hundreds a frame added
  * up. Skia reads plain rectangles ({x, y, width, height}, {rect, rx, ry}) just as well, so the loops pass those, and
- * keep their paints and paths in a pool made once and emptied before each use.
+ * keep their paints and paths in a pool made once and emptied before each use. Exception: saveLayer (see saveLayerIn).
  */
-import { Skia, type SkPaint, type SkPath } from '@shopify/react-native-skia';
+import { Skia, type SkCanvas, type SkPaint, type SkPath, type SkHostRect } from '@shopify/react-native-skia';
 
 export const xywh = (x: number, y: number, width: number, height: number) => {
   'worklet';
   return { x, y, width, height };
+};
+/**
+ * canvas.saveLayer with bounds. NEVER pass saveLayer a plain {x, y, width, height}: React Native Skia's phone code
+ * (JsiSkCanvas::saveLayer) keeps only a raw pointer to the rectangle it makes from a plain object, and that rectangle
+ * is freed before the layer is made, so the layer gets garbage bounds: what is drawn inside vanishes, blinks, or
+ * becomes a huge costly layer (Dec 21: Sky's one-use bars invisible, rival effect fades). Web is not affected.
+ * Here the bounds are one real Skia rectangle per thread, reused (zero allocation per frame).
+ */
+export const saveLayerIn = (c: SkCanvas, paint: SkPaint, x: number, y: number, width: number, height: number) => {
+  'worklet';
+  const g = globalThis as unknown as { __nrLayerRect?: SkHostRect };
+  let r = g.__nrLayerRect;
+  if (!r) { r = Skia.XYWHRect(x, y, width, height); g.__nrLayerRect = r; } else r.setXYWH(x, y, width, height);
+  c.saveLayer(paint, r);
 };
 export const rrxy = (x: number, y: number, width: number, height: number, rx: number, ry: number) => {
   'worklet';

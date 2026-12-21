@@ -1,10 +1,11 @@
 import { useFrameSlot, useLiveFrames } from '@/features/engine/liveLoop';
-import { cc, drawOff, frameBegin, frameEnd, now, profAdd, profMark, profSlow, profStart } from '@/features/engine/draw';
+import { cc, drawOff, saveLayerIn, frameBegin, frameEnd, now, profAdd, profMark, profSlow, profStart } from '@/features/engine/draw';
 import { Skia, type SkCanvas, type SkFont, type SkImage, type SkPaint, type SkPicture, type SkShader } from '@shopify/react-native-skia';
 import { useCallback, useMemo } from 'react';
 import { useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import type { Engine, EngineEvent } from './engine';
+import { POWER_IDS, type Engine, type EngineEvent } from './engine';
+import { useCoverWarm } from '@/features/loading/coverWarm';
 import { mirrorOf, skyEngine, type SkyMirror } from './host';
 import type { CharId } from '@/features/characters/data';
 import { gearPath, SPLAT } from '@/features/rivals/fxDraw';
@@ -294,6 +295,45 @@ function warmWalls(c: SkCanvas, sh: Shapes, v: SkyView, th: number) {
   if (Math.abs(rw - lw) > 0.01) wallOf(c, sh, v, 0, 0, rw, th, 0.5);
   c.restore();
 }
+/**
+ * Dec 21 (Yazan: a drop at the start of the first game after the update): the first time a kind of thing is drawn
+ * (a one-use bar, a laser, a meteor, a ring, wind, a jetpack...), the graphics chip prepares it inside that frame. While
+ * the loading page still hides the game (useCoverWarm), the first frames draw a copy of the state with one of every
+ * kind placed in view, and one power look per frame, so all of it is ready before you see the tower.
+ */
+const WARM_LOOKS = ['plain', 'number:12', 'ground', 'break:110:7', 'break:110:3', 'once', 'move', 'spring', 'pad', 'stair', 'bridge', 'mate'];
+const WARM_FRAMES = POWER_IDS.length;
+function warmSky(P: number[], L: SkyLook[], f: number) {
+  'worklet';
+  const Q = P.slice();
+  const LK = L.slice();
+  const cam = Q[SK.CAM], vh = Q[SK.VH];
+  for (let i = 0; i < WARM_LOOKS.length && i < NPL; i++) {
+    const s = NPL - 1 - i, j = PL0 + s * PL;
+    LK[s] = parseLook(WARM_LOOKS[i]);
+    Q[j] = INNER_L + 10 + (i % 3) * 110;
+    Q[j + 1] = 0;
+    Q[j + 2] = cam + vh * (0.12 + 0.065 * i);
+    Q[j + 3] = 90;
+    Q[j + 4] = 1;
+    Q[j + 5] = i === 4 ? 12 : 0;
+    Q[j + 6] = i === 0 ? F_TAPE | F_VISOR | F_LAND : i === 7 ? F_SPRING : 0;
+  }
+  const mid = cam + vh * 0.5;
+  Q[DR0] = 120; Q[DR0 + 1] = mid; Q[DR0 + 2] = 1; Q[DR0 + 3] = 0;
+  Q[BO0] = 200; Q[BO0 + 1] = mid; Q[BO0 + 2] = 1;
+  for (let q = 0; q < 2; q++) {
+    const j = PA0 + q * PA;
+    Q[j] = 150 + q * 40; Q[j + 1] = mid; Q[j + 2] = 0; Q[j + 3] = 0; Q[j + 4] = 4; Q[j + 5] = 0; Q[j + 6] = 1; Q[j + 7] = q ? STAR : 1;
+  }
+  for (let r = 0; r < 2 && r < NRI; r++) { const j = RI0 + r * RI; Q[j] = 120 + r * 120; Q[j + 1] = mid + 60; Q[j + 2] = 1; Q[j + 3] = r * 0.5; }
+  for (let l = 0; l < 2 && l < NLA; l++) { const j = LA0 + l * LA; Q[j] = INNER_L; Q[j + 1] = INNER_R; Q[j + 2] = mid - 80 - l * 60; Q[j + 3] = 1 - l; Q[j + 4] = l * 0.5; }
+  Q[WI0] = cam + vh * 0.2; Q[WI0 + 1] = cam + vh * 0.8; Q[WI0 + 2] = f % 2 ? -1 : 1;
+  for (let m = 0; m < 2 && m < NME; m++) { const j = ME0 + m * ME; Q[j] = 100 + m * 150; Q[j + 1] = mid + 120; Q[j + 2] = -200; Q[j + 3] = m ? 0 : 0.5; Q[j + 4] = 1; }
+  Q[SK.JET] = 0.5; Q[SK.BOOTS] = 0.5; Q[SK.SHIELD] = 1; Q[SK.DANGER] = 1;
+  Q[SK.PW] = (f % POWER_IDS.length) + 1; Q[SK.PWQ] = 0.5;
+  return { P: Q, L: LK };
+}
 function drawWalls(c: SkCanvas, sh: Shapes, v: SkyView, cam: number) {
   'worklet';
   const { W, sc, offX } = v;
@@ -404,7 +444,7 @@ function drawPlanks(c: SkCanvas, sh: Shapes, v: SkyView, o: number[], looks: Sky
     const f = o[j + 6];
     const r = h / 2;
     const fade = a < 0.997;
-    if (fade) { const lp = pt(sh, 9); lp.setAlphaf(a); c.saveLayer(lp, xywh(left - 20 * sc, top - 30 * sc, w + 40 * sc, h + 70 * sc)); }
+    if (fade) { const lp = pt(sh, 9); lp.setAlphaf(a); saveLayerIn(c, lp, left - 20 * sc, top - 30 * sc, w + 40 * sc, h + 70 * sc); }
     c.save();
     c.translate(left, top);
     if (lk.kind === 'break') drawBreak(c, sh, lk.bw * sc, h, lk.seed, o[j + 5], sc);
@@ -782,6 +822,8 @@ export function useSkyFrames(o: {
   const slotW = useFrameSlot('sky-world');
   const slotF = useFrameSlot('sky-front');
   const warm = useSharedValue(0);
+  const covered = useCoverWarm();
+  const sample = useSharedValue(0);
   const onFrame = useCallback((fi: { timeSincePreviousFrame: number | null }) => {
     'worklet';
     const e = skyEngine(host);
@@ -803,7 +845,7 @@ export function useSkyFrames(o: {
       clock.value += dt;
       e.step(dt, true);
     }
-    const P = e.snap(clock.value - e.acc);
+    let P = e.snap(clock.value - e.acc);
     const t1 = now();
     pack.value = P;
     if (e.dirty) {
@@ -817,6 +859,8 @@ export function useSkyFrames(o: {
       scheduleOnRN(onRN, mirrorOf(e), e.drain());
     }
     if (drawOff()) { profAdd(t1 - t0, 0); return; }
+    let LK = looks.value;
+    if (covered.value === 1 && sample.value < WARM_FRAMES) { const w = warmSky(P, LK, sample.value); P = w.P; LK = w.L; sample.value += 1; }
     const v: SkyView = { W, H, sc, offX, k, ar };
     const n = moveOn(P, clock.value);
     const sy = (wy: number) => H - (wy - n.cam) * sc;
@@ -829,7 +873,7 @@ export function useSkyFrames(o: {
     profMark('begin');
     drawSky(c, sh, v, n.cam);
     profMark('sky');
-    drawPlanks(c, sh, v, P, looks.value, n, font.value);
+    drawPlanks(c, sh, v, P, LK, n, font.value);
     profMark('planks');
     drawNewThings(c, sh, v, P, n);
     profMark('rings/lasers/wind');

@@ -1,6 +1,29 @@
-import { Skia, type SkCanvas, type SkPaint, type SkPath, type SkPathEffect } from '@shopify/react-native-skia';
+import { Skia, type SkCanvas, type SkMaskFilter, type SkPaint, type SkPath, type SkPathEffect } from '@shopify/react-native-skia';
+import { cc, ringPaint, rrxy, xywh } from '@/features/engine/draw';
 import { POWER_IDS, type PowerId } from './engine';
 import { HERO_K } from './tune';
+
+/**
+ * Dec 21: a power's look used to make new paints, colours, rectangles, blurs and paths every frame while it played
+ * (garbage the phone must clean up in pauses). Now paints come from the frame ring, colours from the colour cache,
+ * rectangles are plain, and the few blurs and the one stripe path are made once on the UI thread and kept.
+ */
+const blurOf = (sigma: number) => {
+  'worklet';
+  const g = globalThis as unknown as { __nrBlurs?: Map<number, SkMaskFilter> };
+  if (!g.__nrBlurs) g.__nrBlurs = new Map();
+  const key = Math.round(sigma * 2) / 2;
+  let m = g.__nrBlurs.get(key);
+  if (!m) { m = Skia.MaskFilter.MakeBlur(0, key, true); g.__nrBlurs.set(key, m); }
+  return m;
+};
+const stripePath = () => {
+  'worklet';
+  const g = globalThis as unknown as { __nrStripe?: SkPath };
+  if (!g.__nrStripe) g.__nrStripe = Skia.Path.Make();
+  g.__nrStripe.reset();
+  return g.__nrStripe;
+};
 
 /**
  * The 15 climb powers' own pictures (Yazan 2026-12-02: each power looks like its character, in its colours), drawn by
@@ -72,7 +95,7 @@ const fill = (c: SkCanvas, p: SkPaint, path: SkPath, col: string, a = 1) => {
   'worklet';
   p.setStyle(0);
   p.setPathEffect(null);
-  p.setColor(Skia.Color(col));
+  p.setColor(cc(col));
   p.setAlphaf(a);
   c.drawPath(path, p);
 };
@@ -83,7 +106,7 @@ const line = (c: SkCanvas, p: SkPaint, path: SkPath, col: string, w: number, a =
   p.setStrokeCap(1);
   p.setStrokeJoin(1);
   p.setPathEffect(fx);
-  p.setColor(Skia.Color(col));
+  p.setColor(cc(col));
   p.setAlphaf(a);
   c.drawPath(path, p);
 };
@@ -92,7 +115,7 @@ const circ = (c: SkCanvas, p: SkPaint, x: number, y: number, r: number, col: str
   p.setStyle(w ? 1 : 0);
   p.setStrokeWidth(w);
   p.setPathEffect(fx);
-  p.setColor(Skia.Color(col));
+  p.setColor(cc(col));
   p.setAlphaf(a);
   c.drawCircle(x, y, r, p);
 };
@@ -101,19 +124,19 @@ const oval = (c: SkCanvas, p: SkPaint, cx: number, cy: number, rx: number, ry: n
   p.setStyle(w ? 1 : 0);
   p.setStrokeWidth(w);
   p.setPathEffect(fx);
-  p.setColor(Skia.Color(col));
+  p.setColor(cc(col));
   p.setAlphaf(a);
-  c.drawOval(Skia.XYWHRect(cx - rx, cy - ry, rx * 2, ry * 2), p);
+  c.drawOval(xywh(cx - rx, cy - ry, rx * 2, ry * 2), p);
 };
 const rect = (c: SkCanvas, p: SkPaint, x: number, y: number, w: number, h: number, r: number, col: string, a = 1, sw = 0) => {
   'worklet';
   p.setStyle(sw ? 1 : 0);
   p.setStrokeWidth(sw);
   p.setPathEffect(null);
-  p.setColor(Skia.Color(col));
+  p.setColor(cc(col));
   p.setAlphaf(a);
-  if (r) c.drawRRect(Skia.RRectXY(Skia.XYWHRect(x, y, w, h), r, r), p);
-  else c.drawRect(Skia.XYWHRect(x, y, w, h), p);
+  if (r) c.drawRRect(rrxy(x, y, w, h, r, r), p);
+  else c.drawRect(xywh(x, y, w, h), p);
 };
 
 /** a 100-unit box of size `s` px centred over the character (`dy` design units down), then `fn` draws in it */
@@ -137,7 +160,7 @@ export function drawPower(c: SkCanvas, idx: number, behind: boolean, o: PowerCtx
   const id = POWER_IDS[idx - 1];
   if (BEHIND.indexOf(id) >= 0 !== behind) return;
   const L = POWER_LOOK[id];
-  const p = Skia.Paint();
+  const p = ringPaint();
   p.setAntiAlias(true);
   const { sc, t, q } = o;
   const K = sc * HERO_K;
@@ -223,19 +246,19 @@ export function drawPower(c: SkCanvas, idx: number, behind: boolean, o: PowerCtx
     const h = 26 * sc;
     const top = o.H - h - 8 * sc;
     const a = 0.75 + 0.25 * Math.sin(t * 8);
-    const g = Skia.Paint();
+    const g = ringPaint();
     g.setAntiAlias(true);
-    g.setColor(Skia.Color(L.b));
+    g.setColor(cc(L.b));
     g.setAlphaf(0.6 * a);
-    g.setMaskFilter(Skia.MaskFilter.MakeBlur(0, 8 * sc, true));
-    c.drawRect(Skia.XYWHRect(0, top, o.W, h), g);
+    g.setMaskFilter(blurOf(8 * sc));
+    c.drawRect(xywh(0, top, o.W, h), g);
     c.save();
-    c.clipRect(Skia.XYWHRect(0, top, o.W, h), 1, true);
+    c.clipRect(xywh(0, top, o.W, h), 1, true);
     rect(c, p, 0, top, o.W, h, 0, '#2A2A2A', a);
     const n = Math.ceil(o.W / (18 * sc)) + 4;
     for (let i = 0; i < n; i += 2) {
       const x = (i - 1) * 18 * sc;
-      const sk = Skia.Path.Make();
+      const sk = stripePath();
       sk.moveTo(x + h * 0.46, top - h * 0.3);
       sk.lineTo(x + h * 0.46 + 18 * sc, top - h * 0.3);
       sk.lineTo(x - h * 0.46 + 18 * sc, top + h * 1.3);
@@ -348,13 +371,13 @@ export function drawPower(c: SkCanvas, idx: number, behind: boolean, o: PowerCtx
     }
     const u = 100 / (170 * K);
     const hw = 44 * sc * u, hh = 12 * sc * u;
-    const g = Skia.Paint();
+    const g = ringPaint();
     g.setAntiAlias(true);
     g.setStyle(1);
     g.setStrokeWidth(3.5 * sc * u);
-    g.setColor(Skia.Color('#F5C542'));
-    g.setMaskFilter(Skia.MaskFilter.MakeBlur(0, 5 * sc * u, true));
-    c.drawOval(Skia.XYWHRect(50 - hw / 2, 12, hw, hh), g);
+    g.setColor(cc('#F5C542'));
+    g.setMaskFilter(blurOf(5 * sc * u));
+    c.drawOval(xywh(50 - hw / 2, 12, hw, hh), g);
     oval(c, p, 50, 12 + hh / 2, hw / 2, hh / 2, '#F5C542', 1, 3.5 * sc * u);
   });
 }

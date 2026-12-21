@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { useEdgeGuard } from '@/lib/edgeGuard';
 import { memo, useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -302,6 +303,7 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
   const gapV = 20 * k;
   // the board takes nearly the whole width (big boards go up to 15x15)
   const boardSize = Math.min(W - 12 * k, height - rowH - helpH - gapV * 2, 720);
+  const edge = useEdgeGuard();
   const stackH = rowH + helpH + boardSize + gapV * 2;
   const y0 = top + Math.max(0, (height - stackH) / 2.4);
   const rowW = Math.min(boardSize, 360 * k + K * 4 * k);
@@ -329,7 +331,7 @@ export function StarPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
       <FaceRow k={k} level={level} linkedKey={linked.map((v) => (v ? 1 : 0)).join('')} top={y0} left={(W - rowW) / 2} rowW={rowW} rowH={rowH} slot={slot} isRTL={isRTL} />
 
       {/* board */}
-      <View style={{ position: 'absolute', top: y0 + rowH + gapV, left: (W - boardSize) / 2 }}>
+      <View ref={edge.ref} onLayout={edge.onLayout} style={{ position: 'absolute', top: y0 + rowH + gapV, left: (W - boardSize) / 2 }}>
         <BoardFx fx={boardFx ?? null} S={boardSize} radius={22 * k} grid={{ n, pad, tile, gap: 0 }} colorAt={colorAt}>
         <Board
           k={k}

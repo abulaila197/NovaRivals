@@ -1,4 +1,5 @@
 import { FACES } from '@/features/characters/faces';
+import { useEdgeGuard } from '@/lib/edgeGuard';
 import { Image } from 'expo-image';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
@@ -448,6 +449,7 @@ export function RoutePlayArea(props: RoutePlayProps) {
   const helpH = hideHelpers ? 0 : 70 * k;
   const gapV = 20 * k;
   const boardSize = Math.min(W - 12 * k, height - rowH - helpH - gapV * 2, 720);
+  const edge = useEdgeGuard();
   const stackH = rowH + helpH + boardSize + gapV * 2;
   const y0 = top + Math.max(0, (height - stackH) / 2.2);
   const rowW = Math.min(W - 16 * k, Math.max(boardSize, 330 * k));
@@ -498,7 +500,7 @@ export function RoutePlayArea(props: RoutePlayProps) {
       </View>
 
       {/* board */}
-      <View style={{ position: 'absolute', top: y0 + rowH + gapV, left: (W - boardSize) / 2 }}>
+      <View ref={edge.ref} onLayout={edge.onLayout} style={{ position: 'absolute', top: y0 + rowH + gapV, left: (W - boardSize) / 2 }}>
         <BoardFx fx={boardFx ?? null} S={boardSize} radius={22 * k} grid={{ n, pad, tile: T, gap: 0 }} colorAt={colorAt}>
           <Board
             k={k}

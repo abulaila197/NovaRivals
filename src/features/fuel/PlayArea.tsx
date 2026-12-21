@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { useEdgeGuard } from '@/lib/edgeGuard';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Text } from '@/components/AppText';
@@ -364,6 +365,7 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
   const helpH = hideHelpers ? 0 : 66 * k;
   const gapV = 20 * k;
   const boardSize = Math.min(W - 12 * k, height - rowH - helpH - gapV * 2, 720);
+  const edge = useEdgeGuard();
   const stackH = rowH + helpH + boardSize + gapV * 2;
   const y0 = top + Math.max(0, (height - stackH) / 2.4);
   const rowW = Math.min(boardSize, 360 * k + n * 4 * k);
@@ -407,7 +409,7 @@ export function FuelPlayArea({ k, W, top, height, level, hearts, setHearts, onOu
       </View>
 
       {/* board */}
-      <View style={{ position: 'absolute', top: y0 + rowH + gapV, left: (W - boardSize) / 2 }}>
+      <View ref={edge.ref} onLayout={edge.onLayout} style={{ position: 'absolute', top: y0 + rowH + gapV, left: (W - boardSize) / 2 }}>
         <BoardFx fx={boardFx ?? null} S={boardSize} radius={22 * k} grid={{ n: 6, pad, tile: (boardSize - pad * 2) / 6, gap: 0 }} colorAt={colorAt}>
           <Board
             k={k}

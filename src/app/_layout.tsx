@@ -125,6 +125,9 @@ function AppShell({ loaded }: { loaded: boolean }) {
                   {/* the mode pages open and close with no cross-fade (Yazan 2026-12-06: going back to Home showed the
                       mode page fading over Home like an in-between screen); their own loading page covers the way in */}
                   {['free', 'league/index', 'tournament/index', 'coop/index'].map((name) => <Stack.Screen key={name} name={name} options={{ animation: 'none' }} />)}
+                  {/* game screens: no edge swipe-back (Yazan 2026-12-21: a board swipe near the edge closed the game). Back
+                      goes through the game's own Back (pause + "Quit?"), Android back too (GameHeader) */}
+                  {GAME_ROUTES.map((name) => <Stack.Screen key={name} name={name} options={{ gestureEnabled: false, fullScreenGestureEnabled: false }} />)}
                 </Stack>
               </View>
             </BootDone.Provider>
@@ -146,6 +149,9 @@ function AppShell({ loaded }: { loaded: boolean }) {
     </View>
   );
 }
+
+/** every route that is a game (a board, a run, a puzzle): see the Stack above */
+const GAME_ROUTES = ['moon-camp', 'star-links', 'fuel-up', 'meteor-slash', 'crystal-rush', 'sky-tower', 'power-grid', 'crew-route', 'jet-hop', 'first', 'c', 'league/[game]/[tier]', 'tournament/[game]/[tier]', 'coop/[game]', 'albums/[photo]'];
 
 /** writes each page change to the tap log (lib/tapLog.ts), so a game that took two taps to open shows where it waited */
 function PageLog() {
