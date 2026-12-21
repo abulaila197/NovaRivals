@@ -30,6 +30,7 @@ import { loadSounds } from '@/features/sound';
 import { menusReady } from '@/features/menu/layers';
 import { tapLog } from '@/lib/tapLog';
 import { initCrash } from '@/lib/crash';
+import { startQuietChecks } from '@/lib/updates';
 import { NoticeBar } from '@/features/notice/NoticeBar';
 import { LevelProvider } from '@/features/level/store';
 import { I18nProvider, useI18n } from '@/i18n';
@@ -97,6 +98,8 @@ function AppShell({ loaded }: { loaded: boolean }) {
   const { lang } = useI18n();
   // the pictures of the first taps are read during the splash
   useEffect(() => { preloadPictures(lang); }, [lang]);
+  // update checks happen quietly once Home is up, never before the splash (lib/updates)
+  useEffect(() => { if (go) startQuietChecks(); }, [go]);
   // tier 2, idle: the album tiles, once the sounds are in (start/preload)
   useEffect(() => {
     if (!go) return;

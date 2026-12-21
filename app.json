@@ -129,7 +129,7 @@
     },
     "updates": {
       "url": "https://u.expo.dev/bad6d2a7-2a37-4c47-af86-9f82a5eb9bc3",
-      "checkAutomatically": "ON_LOAD",
+      "checkAutomatically": "ON_ERROR_RECOVERY",
       "fallbackToCacheTimeout": 0
     },
     "locales": {

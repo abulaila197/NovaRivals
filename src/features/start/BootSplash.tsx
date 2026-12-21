@@ -1,9 +1,6 @@
 import { Image } from 'expo-image';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect, useState } from 'react';
-import { StyleSheet, useWindowDimensions } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 const NOVA = require('../../../assets/images/splash-nova.webp');
 // Same NOVA splash as MedNova: a 1320 x 504 picture whose letters span 1240 px; letters drawn at 0.8 x 0.8 of the width.
@@ -12,28 +9,19 @@ const ART_AR = 504 / PIC_W;
 const LETTERS = 0.8 * 0.8;
 
 /**
- * The phone's own splash is plain black (app.json); this NOVA splash takes over at once and fades out once `hide` is true.
+ * The phone's own splash is plain black (app.json); this NOVA splash takes over at once and leaves at once when `hide`
+ * is true. No fade in or out (Yazan 2026-12-22: any splash in/out effect looks like lag); Home's intro starts then.
  */
 export function BootSplash({ hide }: { hide: boolean }) {
   const { width, height } = useWindowDimensions();
-  const [gone, setGone] = useState(false);
-  const o = useSharedValue(1);
-  useEffect(() => {
-    if (hide) o.value = withTiming(0, { duration: 300 }, (fin) => { if (fin) scheduleOnRN(setGone, true); });
-  }, [hide, o]);
-  const fade = useAnimatedStyle(() => ({ opacity: o.value }));
-  if (gone) return null;
+  if (hide) return null;
   // On a tablet the letters follow the phone-like column, not the full width.
   const base = Math.min(width, height * 0.62);
   const w = ((base * LETTERS) / 1120) * PIC_W;
   return (
-    <Animated.View
-      style={[StyleSheet.absoluteFill, s.root, fade]}
-      pointerEvents={hide ? 'none' : 'auto'}
-      onLayout={() => void SplashScreen.hideAsync()}
-    >
+    <View style={[StyleSheet.absoluteFill, s.root]} onLayout={() => void SplashScreen.hideAsync()}>
       <Image source={NOVA} style={{ width: w, height: w * ART_AR }} contentFit="contain" transition={0} />
-    </Animated.View>
+    </View>
   );
 }
 

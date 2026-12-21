@@ -1,4 +1,3 @@
-import { LogoRings, LogoSweep } from './LogoSweep';
 import { MODE_ROUTE, openMode } from '@/features/loading/ModeLoading';
 import { Socials } from './Socials';
 import { MenuLayers, openMenu, type MenuName } from '@/features/menu/layers';
@@ -9,7 +8,7 @@ import { ShopScreen } from '@/features/shop/ShopScreen';
 import { QuestsScreen } from '@/features/quests/QuestsScreen';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '@/components/AppText';
 import { appear, disappear } from '@/theme/motion';
@@ -35,7 +34,7 @@ import type { StringKey } from '@/i18n/strings';
 import type { ModeKey } from '@/theme/colors';
 import { useFrame } from '@/theme/scale';
 import { HEROES } from './heroes';
-import { EASE, IntroFx, T, useProgress, useReduceMotion } from './intro';
+import { EASE, IntroFx, T, useProgress, useReduceMotion, type LogoPlace } from './intro';
 
 const BACKDROP = require('../../../assets/images/backdrop.webp');
 const LOGO = require('../../../assets/images/logo-shadow.webp');
@@ -90,16 +89,11 @@ export function HomeScreen() {
   const { t, isRTL, heavyFont, lang } = useI18n();
   const insets = useSafeAreaInsets();
 
-  // Intro A plays once the NOVA splash fades (it takes 300 ms); reduce-motion skips it.
+  // Intro A plays the moment the NOVA splash leaves (Dec 22, Yazan: the splash has no fade in or out); reduce-motion skips it.
   const bootDone = useBootDone();
   const reduce = useReduceMotion();
   const skip = reduce === true;
-  const [run, setRun] = useState(false);
-  useEffect(() => {
-    if (!bootDone || reduce !== false) return;
-    const id = setTimeout(() => setRun(true), 300);
-    return () => clearTimeout(id);
-  }, [bootDone, reduce]);
+  const run = bootDone && reduce === false;
   const slam = useProgress(run, T.slam, T.slamDur, EASE.slam, skip);
   const shake = useProgress(run, T.shake, 320, Easing.linear, skip);
   const shine = useProgress(run, T.shine, 1100, Easing.linear, skip);
@@ -174,7 +168,11 @@ export function HomeScreen() {
       { translateY: interpolate(shake.value, [0, 0.2, 0.4, 0.6, 0.8, 1], [0, 4, -3, 2, -1, 0]) * k },
     ],
   }));
-  // the logo light (Yazan 2026-12-20): a sweep kept inside the logo + 2 small rings behind it (LogoSweep.tsx)
+  // the logo light (Yazan 2026-12-20: a sweep kept inside the logo + 2 small rings behind it) is drawn by IntroFx
+  const logoPlace = useMemo<LogoPlace>(
+    () => ({ cx: colX + colW / 2, cy: logoTop + logoH / 2, w: logoW, h: logoH, dy: introDY, s0: INTRO_SCALE, slam, glide, shine }),
+    [colX, colW, logoTop, logoH, logoW, introDY, slam, glide, shine],
+  );
   const topSt = useAnimatedStyle(() => ({ opacity: uiTop.value }));
   const heroSt = useAnimatedStyle(() => ({ opacity: uiHero.value }));
   const startSideSt = useAnimatedStyle(() => ({ opacity: Math.min(1, uiSide.value) }));
@@ -211,9 +209,7 @@ export function HomeScreen() {
 
         {/* logo */}
         <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: logoTop, left: (colW - logoW) / 2, width: logoW, height: logoH, zIndex: 20 }, logoSt]}>
-          {done ? null : <LogoRings p={shine} w={logoW} h={logoH} k={k} />}
           <Image source={LOGO} style={{ width: logoW, height: logoH }} contentFit="contain" transition={0} accessibilityLabel="Nova Rivals" />
-          {done ? null : <LogoSweep p={shine} w={logoW} h={logoH} />}
         </Animated.View>
 
         {/* top row: Sparks + settings */}
@@ -259,7 +255,7 @@ export function HomeScreen() {
         <Socials k={k} bottom={socialsY} />
       </View>
       {/* mounted under the splash (it warms its drawing there), plays when the intro runs */}
-      {!done ? <IntroFx k={k} cx={colX + colW / 2} cy={crossY} run={run} /> : null}
+      {!done ? <IntroFx k={k} cx={colX + colW / 2} cy={crossY} run={run} logo={logoPlace} /> : null}
       {settings ? <SettingsSheet k={k} onClose={() => setSettings(false)} /> : null}
       {levelOpen ? <LevelSheet k={k} onClose={() => setLevelOpen(false)} /> : null}
       </View>

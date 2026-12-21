@@ -11,3 +11,5 @@ export async function checkNow(): Promise<'reloading' | 'none' | 'off' | 'error'
 export async function reloadApp(): Promise<void> {
   if (typeof window !== 'undefined') window.location.reload();
 }
+/** Web: nothing to check */
+export function startQuietChecks(): void {}
