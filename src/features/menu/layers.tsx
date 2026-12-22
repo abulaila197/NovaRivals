@@ -80,6 +80,9 @@ let readyNow: () => void = () => {};
 /** resolves once the menu pages are built (the splash waits for it, capped) */
 export const menusReady = new Promise<void>((r) => { readyNow = r; });
 const FADE_MS = 160;
+/** a fully shown page is plain React opacity, not only an animated value (Android can rebuild views from React's styles
+ *  after the app comes back, see home/HomeScreen) */
+const SHOWN = { opacity: 1 };
 
 export function MenuLayers({ pages, onCover }: { pages: Record<MenuName, () => ReactNode>; onCover: (covered: boolean) => void }) {
   const [built, setBuilt] = useState<MenuName[]>([]);
@@ -147,13 +150,16 @@ function Layer({ shown, onClose, onShown, children }: { shown: boolean; onClose:
   const shownCb = useRef(onShown);
   shownCb.current = onShown;
   const [live, hide] = useLive(shown);
+  const [full, setFull] = useState(false);
   useEffect(() => {
-    const done = () => shownCb.current();
+    const done = () => { if (shownRef.current) setFull(true); shownCb.current(); };
+    if (!shown) setFull(false);
     a.value = withTiming(shown ? 1 : 0, { duration: FADE_MS }, (fin) => { if (fin) scheduleOnRN(shown ? done : hide); });
   }, [shown]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shownRef = useRef(shown); shownRef.current = shown;
   const st = useAnimatedStyle(() => ({ opacity: a.value }));
   return (
-    <Animated.View pointerEvents={shown ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { zIndex: 50 }, st]} accessibilityElementsHidden={!shown} importantForAccessibility={shown ? 'auto' : 'no-hide-descendants'}>
+    <Animated.View pointerEvents={shown ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { zIndex: 50 }, shown && full ? SHOWN : st]} accessibilityElementsHidden={!shown} importantForAccessibility={shown ? 'auto' : 'no-hide-descendants'}>
       <Detach live={shown || live}><SparksVisible.Provider value={shown}><PageExit.Provider value={onClose}>{children}</PageExit.Provider></SparksVisible.Provider></Detach>
     </Animated.View>
   );
@@ -176,14 +182,17 @@ export function SubLayer({ shown, onClose, onShown, children }: { shown: boolean
   const cb = useRef(onShown);
   cb.current = onShown;
   const [live, hide] = useLive(shown);
+  const [full, setFull] = useState(false);
+  const shownRef = useRef(shown); shownRef.current = shown;
   useEffect(() => {
     const done = () => cb.current?.(shown);
-    if (!shown) done(); // the page under it shows again before the fade-out starts
-    a.value = withTiming(shown ? 1 : 0, { duration: FADE_MS }, (fin) => { if (fin) scheduleOnRN(shown ? done : hide); });
+    const fullIn = () => { if (shownRef.current) setFull(true); done(); };
+    if (!shown) { setFull(false); done(); } // the page under it shows again before the fade-out starts
+    a.value = withTiming(shown ? 1 : 0, { duration: FADE_MS }, (fin) => { if (fin) scheduleOnRN(shown ? fullIn : hide); });
   }, [shown]); // eslint-disable-line react-hooks/exhaustive-deps
   const st = useAnimatedStyle(() => ({ opacity: a.value }));
   return (
-    <Animated.View pointerEvents={shown ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { zIndex: 10 }, st]} accessibilityElementsHidden={!shown} importantForAccessibility={shown ? 'auto' : 'no-hide-descendants'}>
+    <Animated.View pointerEvents={shown ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { zIndex: 10 }, shown && full ? SHOWN : st]} accessibilityElementsHidden={!shown} importantForAccessibility={shown ? 'auto' : 'no-hide-descendants'}>
       <Detach live={shown || live}><PageExit.Provider value={onClose}>{children}</PageExit.Provider></Detach>
     </Animated.View>
   );

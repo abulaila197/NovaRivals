@@ -180,6 +180,11 @@ export function HomeScreen() {
   const heroSt = useAnimatedStyle(() => ({ opacity: uiHero.value }));
   const startSideSt = useAnimatedStyle(() => ({ opacity: Math.min(1, uiSide.value) }));
   const endSideSt = useAnimatedStyle(() => ({ opacity: Math.min(1, uiSide.value) }));
+  // Once the intro is over, Home's final look is plain React styles (Dec 22, Yazan's screenshot: after leaving the app and
+  // coming back, Home showed only the social buttons): Android can rebuild the screen's views from React's own styles,
+  // which still held the intro's first frame (everything at opacity 0), so a finished intro must not live only in
+  // animated values.
+  const fin = done ? SETTLED : null;
 
   const { waiting } = useAlbums();
   const { claimable } = useQuests();
@@ -198,25 +203,25 @@ export function HomeScreen() {
   return (
     <View style={s.root}>
       <View style={[StyleSheet.absoluteFill, covered ? { opacity: 0 } : null]} pointerEvents={covered ? 'none' : 'box-none'}>
-      <Animated.View style={[{ position: 'absolute', top: -8 * k, bottom: -8 * k, left: -8 * k, right: -8 * k }, shakeSt]}>
+      <Animated.View style={[{ position: 'absolute', top: -8 * k, bottom: -8 * k, left: -8 * k, right: -8 * k }, fin ?? shakeSt]}>
         <Image source={BACKDROP} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top right" transition={0} />
       </Animated.View>
 
       <View style={[s.col, { left: colX, width: colW }]} pointerEvents={done ? 'auto' : 'none'}>
         {/* hero = the player's main character (fade into the buttons is baked into each picture); waits for the saved pick */}
         {ready ? (
-          <Animated.View style={[{ position: 'absolute', top: hero.top * k + midY, left: colW / 2 - hero.cx * hero.s * k, width: heroW, height: heroH }, heroSt]}>
+          <Animated.View style={[{ position: 'absolute', top: hero.top * k + midY, left: colW / 2 - hero.cx * hero.s * k, width: heroW, height: heroH }, fin ?? heroSt]}>
             <Image source={hero.src} style={{ width: heroW, height: heroH }} contentFit="fill" transition={0} accessibilityIgnoresInvertColors />
           </Animated.View>
         ) : null}
 
         {/* logo */}
-        <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: logoTop, left: (colW - logoW) / 2, width: logoW, height: logoH, zIndex: 20 }, logoSt]}>
+        <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: logoTop, left: (colW - logoW) / 2, width: logoW, height: logoH, zIndex: 20 }, fin ?? logoSt]}>
           <Image source={LOGO} style={{ width: logoW, height: logoH }} contentFit="contain" transition={0} accessibilityLabel="Nova Rivals" />
         </Animated.View>
 
         {/* top row: Sparks + settings */}
-        <Animated.View style={[s.topRow, { top: topY, left: 18 * k, right: 18 * k, flexDirection: isRTL ? 'row-reverse' : 'row' }, topSt]}>
+        <Animated.View style={[s.topRow, { top: topY, left: 18 * k, right: 18 * k, flexDirection: isRTL ? 'row-reverse' : 'row' }, fin ?? topSt]}>
           <SparksVisible.Provider value={!covered}><SparksPill k={k} /></SparksVisible.Provider>
           <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', gap: 10 * k }}>
             <LevelBadge k={k} onPress={() => setLevelOpen(true)} />
@@ -226,12 +231,12 @@ export function HomeScreen() {
         </Animated.View>
 
         {/* side stamps */}
-        <Animated.View style={[s.side, { top: 226 * k + midY, left: sideX, gap: 18 * k }, startSideSt]}>
+        <Animated.View style={[s.side, { top: 226 * k + midY, left: sideX, gap: 18 * k }, fin ?? startSideSt]}>
           {startCol.map((b) => (
             <StampButton key={b.key} k={k} source={STAMPS[b.key]} label={b.label} onPress={OPEN[b.key]} badge={badgeOf(b.key)} />
           ))}
         </Animated.View>
-        <Animated.View style={[s.side, { top: 226 * k + midY, right: sideX, gap: 18 * k }, endSideSt]}>
+        <Animated.View style={[s.side, { top: 226 * k + midY, right: sideX, gap: 18 * k }, fin ?? endSideSt]}>
           {endCol.map((b) => (
             <StampButton key={b.key} k={k} source={STAMPS[b.key]} label={b.label} onPress={OPEN[b.key]} badge={badgeOf(b.key)} />
           ))}
@@ -249,7 +254,7 @@ export function HomeScreen() {
           {MODES.map((m, i) => {
             const locked = m.key !== 'free' && !modesOpen;
             return (
-              <ModeRise key={m.key} p={uiModes[i]} k={k}>
+              <ModeRise key={m.key} p={uiModes[i]} k={k} done={done}>
                 <ModeButton k={k} h={52} mode={m.key} label={t(m.label)} locked={locked} onPress={() => { if (locked) { play('wrong'); setLockNote(Date.now()); } else openMode(m.key, () => router.push(MODE_ROUTE[m.key] as never)); }} />
               </ModeRise>
             );
@@ -267,10 +272,13 @@ export function HomeScreen() {
   );
 }
 
-function ModeRise({ p, k, children }: { p: SharedValue<number>; k: number; children: ReactNode }) {
+function ModeRise({ p, k, done, children }: { p: SharedValue<number>; k: number; done: boolean; children: ReactNode }) {
   const st = useAnimatedStyle(() => ({ opacity: Math.min(1, p.value) }));
-  return <Animated.View style={st}>{children}</Animated.View>;
+  return <Animated.View style={done ? SETTLED : st}>{children}</Animated.View>;
 }
+
+/** Home's look once the intro is over (see HomeScreen: fin) */
+const SETTLED = { opacity: 1, transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 1 }] };
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#F3E5CC' },
