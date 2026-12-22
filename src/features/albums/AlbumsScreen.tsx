@@ -1,5 +1,5 @@
 import { Staged } from '@/components/Staged';
-import { useMenuTab, usePageExit } from '@/features/menu/layers';
+import { KeptTab, useMenuTab, usePageExit } from '@/features/menu/layers';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { memo, useCallback, useRef, useState } from 'react';
@@ -176,9 +176,9 @@ export function AlbumsScreen() {
         </View>
       ) : null}
       {finished.length ? (
-        <View pointerEvents={tab === 'holder' ? undefined : 'none'} style={{ position: 'absolute', left: 0, width: W, top: top + 14 * k + 46 * k + 16 * k, height: H - (top + 76 * k) - insets.bottom - 18 * k, opacity: tab === 'holder' ? 1 : 0 }}>
+        <KeptTab on={tab === 'holder'}><View style={{ position: 'absolute', left: 0, width: W, top: top + 14 * k + 46 * k + 16 * k, height: H - (top + 76 * k) - insets.bottom - 18 * k }}>
           <CardHolder k={k} W={W} top={0} height={H - (top + 76 * k) - insets.bottom - 18 * k} photos={finished} />
-        </View>
+        </View></KeptTab>
       ) : null}
       <TopBar k={k} title={t('albums')} band />
     </View>

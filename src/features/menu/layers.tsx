@@ -215,3 +215,12 @@ function Detach({ live, children }: { live: boolean; children: ReactNode }) {
     </Activity>
   );
 }
+
+/**
+ * A tab inside a kept page (Shop tabs, Albums' card holder): kept built, but off the live screen while another tab is
+ * shown, so opening the page only puts the tab you see back on screen (Dec 22: Albums 186 ms, Shop 155 ms when every
+ * tab came back at once). Its one child must be a view.
+ */
+export function KeptTab({ on, children }: { on: boolean; children: ReactNode }) {
+  return <Activity mode={on ? 'visible' : 'hidden'}>{children}</Activity>;
+}

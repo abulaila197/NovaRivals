@@ -1,3 +1,4 @@
+import { KeptTab } from '@/features/menu/layers';
 import { Staged } from '@/components/Staged';
 import { Image } from 'expo-image';
 import * as Linking from 'expo-linking';
@@ -87,7 +88,7 @@ export function ShopScreen() {
         </View>
       </View>
       {TABS.map((x) => (
-        <ScrollView key={x} pointerEvents={tab === x ? undefined : 'none'} style={[StyleSheet.absoluteFill, { opacity: tab === x ? 1 : 0 }]}
+        <KeptTab key={x} on={tab === x}><ScrollView style={StyleSheet.absoluteFill}
           contentContainerStyle={{ paddingTop: top + barH + 12 * k, paddingBottom: Math.max(30 * k, insets.bottom + 20 * k), alignItems: 'center' }}>
           <View style={{ width: w, gap: 12 * k }}>
             {x === 'characters' ? <>
@@ -124,7 +125,7 @@ export function ShopScreen() {
             </Pressable>
           </View>
           </View>
-        </ScrollView>
+        </ScrollView></KeptTab>
       ))}
       <TopBar k={k} title={t('shop')} band />
       {busy ? <View style={[StyleSheet.absoluteFill, { zIndex: 90 }]} /> : null}
