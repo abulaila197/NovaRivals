@@ -45,7 +45,10 @@ initCrash();
 keepPhoneLtr();
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
-SplashScreen.setOptions({ fade: false });
+// No fade when the phone's own splash leaves (Dec 22, Yazan's video: NOVA appeared dim, then bright ~0.6 s later).
+// On Android expo-splash-screen ignores `fade` and always fades its black cover out over `duration` (default 400 ms)
+// on top of our NOVA splash; with start-up work running that fade showed as 1-2 stepped frames. duration 0 = cut.
+SplashScreen.setOptions({ fade: false, duration: 0 });
 /** The NOVA splash stays up at least this long so it is seen even on a fast start. */
 const SPLASH_MIN_MS = 2200; // +1 s (Yazan 2026-12-06)
 /** the splash never stays longer than this from the app's start, even if the start-up work isn't done (Dec 22) */
