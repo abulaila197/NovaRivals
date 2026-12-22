@@ -1,6 +1,6 @@
 import { tapLog } from '@/lib/tapLog';
 import { router } from 'expo-router';
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Text } from '@/components/AppText';
 import Svg, { Path } from 'react-native-svg';
@@ -25,17 +25,44 @@ type Ctx = {
 };
 const Gate = createContext<Ctx | null>(null);
 
+/**
+ * Whether the Sparks countdown here is on screen. Dec 22 (Yazan's start-up report: one 67-83 ms frame every second):
+ * every Sparks pill had its own 1-second timer, and with the menu pages kept ready under Home 6 of them ticked in the
+ * same frame. Now there is ONE shared second for the whole app, and a countdown on a hidden page (a kept menu page,
+ * Home under one) doesn't follow it. Kept menu layers and Home set this (menu/layers, home/HomeScreen).
+ */
+export const SparksVisible = createContext(true);
+let second = Date.now();
+const secSubs = new Set<() => void>();
+let secTimer: ReturnType<typeof setTimeout> | null = null;
+function tickSecond() {
+  second = Date.now();
+  secSubs.forEach((f) => f());
+  // the next tick on the next whole second, so every countdown changes in step with the clock
+  secTimer = setTimeout(tickSecond, 1000 - (Date.now() % 1000) + 5);
+}
+function subSecond(f: () => void) {
+  secSubs.add(f);
+  if (!secTimer) { second = Date.now(); secTimer = setTimeout(tickSecond, 1000 - (Date.now() % 1000) + 5); }
+  return () => {
+    secSubs.delete(f);
+    if (!secSubs.size && secTimer) { clearTimeout(secTimer); secTimer = null; }
+  };
+}
+const noSub = () => () => {};
+/** the app's one shared second (only while `on`) */
+function useSecond(on: boolean) {
+  return useSyncExternalStore(on ? subSecond : noSub, () => (on ? second : 0));
+}
+
 /** ms until the next refilled Spark (null = bar full or Unlimited) */
 export function useNextSpark(): number | null {
   const { wallet, refillMs } = useWallet();
   const { unlimited } = useShop();
-  const [now, setNow] = useState(Date.now());
+  const visible = useContext(SparksVisible);
   const counting = !unlimited && wallet.sparks < SPARKS_MAX && wallet.refillAt !== undefined;
-  useEffect(() => {
-    if (!counting) return;
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, [counting]);
+  const tick = useSecond(counting && visible);
+  const now = tick || Date.now();
   if (!counting || wallet.refillAt === undefined) return null;
   return Math.max(0, wallet.refillAt + refillMs - now);
 }

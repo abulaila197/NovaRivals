@@ -20,6 +20,7 @@ import * as A from './actions';
 import { supportedRates } from '@/lib/frameRate';
 import { Staged } from '@/components/Staged';
 import { debugFlags, setDebugFlags, type DebugFlags } from './debug';
+import { setNoAdsNextStart } from '@/lib/ads';
 import { adminFlags, GAME_HZ, onAdminFlags, setAdminFlags } from './gate';
 
 /**
@@ -151,6 +152,7 @@ function AdminPage() {
             <Btn k={k} tone={dbg.noDraw ? 'go' : 'plain'} label={dbg.noDraw ? 'Game drawing: OFF' : 'Game drawing: on'} onPress={() => flip('noDraw', 'Sky Tower, Jet Hop and Meteor Slash keep running but the screen keeps its last picture.')} />
             <Btn k={k} tone={dbg.noHud ? 'go' : 'plain'} label={dbg.noHud ? 'Score and words: OFF' : 'Score and words: on'} onPress={() => flip('noHud', 'Score numbers and pop-up words stop updating in all games.')} />
             <Btn k={k} tone={dbg.noSound ? 'go' : 'plain'} label={dbg.noSound ? 'Sounds: OFF' : 'Sounds: on'} onPress={() => flip('noSound', 'The sound output is stopped.')} />
+            <Btn k={k} tone="plain" label="Next start: no ads" onPress={() => { void setNoAdsNextStart(); setNote('The next time the app starts, ads are not started (only that once). Close the app fully, open it, wait 10 s on Home, then share the START report.'); }} />
           </Row>
         </Card>
 

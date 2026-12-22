@@ -4,6 +4,11 @@ import { bootMark } from '@/features/start/bootLog';
 import { getTrackingPermissionsAsync, requestTrackingPermissionsAsync } from 'expo-tracking-transparency';
 import { LevelPlay, LevelPlayInitRequest, LevelPlayPrivacySettings, LevelPlayRewardedAd } from 'unity-levelplay-mediation';
 import { LEVELPLAY } from './keys';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+/** Admin: the next app start skips the ads (start-up test); cleared by that start */
+const NO_ADS_NEXT = 'nr.admin.noAdsNext';
+export function setNoAdsNextStart() { return AsyncStorage.setItem(NO_ADS_NEXT, '1').catch(() => {}); }
 
 /**
  * Rewarded ads through Unity LevelPlay (Yazan 2026-12-08: AdMob never approved the account, AppLovin closed sign-ups).
@@ -72,7 +77,15 @@ export function initAds(): Promise<void> {
  * Dec 20 (Yazan's pick: the ads start under the splash): resolves once the SDK has started AND the first ad finished
  * loading (or either failed), so the heavy first load (the ad's web view) happens behind the still splash.
  */
-export function adsReady(): Promise<void> {
+export async function adsReady(): Promise<void> {
+  // Admin test (Dec 22): one start with no ads at all, to compare start-up reports with and without them
+  try {
+    if ((await AsyncStorage.getItem(NO_ADS_NEXT)) === '1') {
+      await AsyncStorage.removeItem(NO_ADS_NEXT);
+      bootMark('ads: skipped this start (Admin test)');
+      return;
+    }
+  } catch { /* storage error: start ads as usual */ }
   return initAds().then(() => ready!).then((ok) => (ok ? load().then((got) => bootMark(got ? 'ads: first ad loaded' : 'ads: no ad loaded')) : undefined)).catch(() => {});
 }
 
@@ -105,7 +118,8 @@ function unit(): LevelPlayRewardedAd {
     load(); // ready for the next tap
   };
   ad.setListener({
-    onAdLoaded: () => loaded(true),
+    // the start-up report names which network's ad came in (Dec 22: some networks keep preparing their ad after it loads)
+    onAdLoaded: (info) => { bootMark(`ads: ad loaded from ${info?.adNetwork ?? '?'}${info?.instanceName ? ` (${info.instanceName})` : ''}`); loaded(true); },
     onAdLoadFailed: () => loaded(false),
     onAdDisplayed: () => {},
     onAdDisplayFailed: () => end('none'),

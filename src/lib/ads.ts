@@ -16,3 +16,6 @@ export function privacyChoicesNeeded(): boolean {
   return false;
 }
 export async function showPrivacyChoices(): Promise<void> {}
+
+/** Web: no ads */
+export function setNoAdsNextStart(): Promise<void> { return Promise.resolve(); }

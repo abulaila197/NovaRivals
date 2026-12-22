@@ -29,6 +29,7 @@ import { SettingsSheet } from '@/features/game/ui';
 import { useGameProgress } from '@/features/games/progress';
 import { play } from '@/features/sound';
 import { splashUp, useBootDone } from '@/features/start/boot';
+import { SparksVisible } from '@/features/game/sparks';
 import { useI18n } from '@/i18n';
 import type { StringKey } from '@/i18n/strings';
 import type { ModeKey } from '@/theme/colors';
@@ -216,7 +217,7 @@ export function HomeScreen() {
 
         {/* top row: Sparks + settings */}
         <Animated.View style={[s.topRow, { top: topY, left: 18 * k, right: 18 * k, flexDirection: isRTL ? 'row-reverse' : 'row' }, topSt]}>
-          <SparksPill k={k} />
+          <SparksVisible.Provider value={!covered}><SparksPill k={k} /></SparksVisible.Provider>
           <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', gap: 10 * k }}>
             <LevelBadge k={k} onPress={() => setLevelOpen(true)} />
             <LangButton k={k} />

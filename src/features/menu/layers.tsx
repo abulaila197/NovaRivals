@@ -1,4 +1,5 @@
 import { bootMark } from '@/features/start/bootLog';
+import { SparksVisible } from '@/features/game/sparks';
 import { router, useFocusEffect } from 'expo-router';
 import { createContext, memo, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState, BackHandler, StyleSheet } from 'react-native';
@@ -123,7 +124,7 @@ function Layer({ shown, onClose, onShown, children }: { shown: boolean; onClose:
   const st = useAnimatedStyle(() => ({ opacity: a.value }));
   return (
     <Animated.View pointerEvents={shown ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { zIndex: 50 }, st]} accessibilityElementsHidden={!shown} importantForAccessibility={shown ? 'auto' : 'no-hide-descendants'}>
-      <PageExit.Provider value={onClose}>{children}</PageExit.Provider>
+      <SparksVisible.Provider value={shown}><PageExit.Provider value={onClose}>{children}</PageExit.Provider></SparksVisible.Provider>
     </Animated.View>
   );
 }
