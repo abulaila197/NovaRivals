@@ -12,6 +12,11 @@ import { bootMark, bootMarks, onBootMark } from './bootLog';
 const NOVA = require('../../../assets/images/splash-nova.webp');
 /** the loading page's photo (album Rivals, Final Charge), 768 x 1376 */
 const PHOTO = require('../../../assets/albums/rivals/whole-crew.webp');
+const PHOTO_W = 768;
+const PHOTO_H = 1376;
+/** a darker shade of the photo's ground along its bottom edge (#3b645c) */
+const BAND = '#1B2E2A';
+const BAND_CLEAR = 'rgba(27,46,42,0)';
 // Same NOVA splash as MedNova: a 1320 x 504 picture whose letters span 1240 px; letters drawn at 0.8 x 0.8 of the width.
 const PIC_W = 1320;
 const ART_AR = 504 / PIC_W;
@@ -92,11 +97,21 @@ function LoadPage() {
   useEffect(() => onBootMark(() => { fill.value = withTiming(progress(), { duration: 250 }); }), [fill]);
   const barSt = useAnimatedStyle(() => ({ width: `${fill.value * 100}%` }));
   const barW = Math.min(W * 0.62, 260 * k);
+  // the whole photo at full width (Dec 22, Yazan: filling a tall phone's screen zoomed it ~18% and cut its sides); the
+  // space left under it is a dark band in the photo's ground colour, with the bar in it. A screen too short for the
+  // full-width photo (tablets) fills with it instead.
+  const photoH = (W * PHOTO_H) / PHOTO_W;
+  const fits = photoH <= H - 60 * k;
+  const bandH = fits ? H - photoH : 0;
   return (
-    <View style={StyleSheet.absoluteFill}>
-      <Image source={PHOTO} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top" transition={0} onLoad={setLoadPhotoReady} onError={setLoadPhotoReady} />
-      <LinearGradient colors={['rgba(14,8,24,0)', 'rgba(14,8,24,0.75)']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: H * 0.3 }} />
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom + 46 * k, alignItems: 'center' }}>
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: BAND }]}>
+      <Image source={PHOTO} style={fits ? { position: 'absolute', top: 0, left: 0, width: W, height: photoH } : StyleSheet.absoluteFill} contentFit="cover" contentPosition="top" transition={0} onLoad={setLoadPhotoReady} onError={setLoadPhotoReady} />
+      {fits ? (
+        <LinearGradient colors={[BAND_CLEAR, BAND]} style={{ position: 'absolute', left: 0, right: 0, top: photoH - 70 * k, height: 70 * k }} />
+      ) : (
+        <LinearGradient colors={[BAND_CLEAR, BAND]} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: H * 0.25 }} />
+      )}
+      <View style={{ position: 'absolute', left: 0, right: 0, bottom: fits ? Math.max(insets.bottom, 0) + (bandH - insets.bottom - 11 * k) / 2 : insets.bottom + 46 * k, alignItems: 'center' }}>
         <View style={{ width: barW, height: 11 * k, borderRadius: 6 * k, backgroundColor: 'rgba(26,14,40,0.7)', borderWidth: 1.5 * k, borderColor: '#FFE9B0', overflow: 'hidden', alignItems: ar ? 'flex-end' : 'flex-start' }}>
           <Animated.View style={[{ height: '100%', borderRadius: 6 * k, overflow: 'hidden' }, barSt]}>
             <LinearGradient colors={['#C98A12', '#FFE27A']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ width: barW, height: '100%', position: 'absolute', [ar ? 'right' : 'left']: 0 }} />
