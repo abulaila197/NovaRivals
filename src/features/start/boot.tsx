@@ -58,3 +58,8 @@ export const useLoadPageMode = () => useSyncExternalStore(psub, () => (modeRead 
 /** the loading page's photo is drawn (under the NOVA splash), so the page shows complete at once */
 export function setLoadPhotoReady() { if (!photoNow) { photoNow = true; emit(); } }
 export const useLoadPhotoReady = () => useSyncExternalStore(psub, () => photoNow);
+
+/** resolves when the NOVA splash is first on screen (the loading-page test counts NOVA's 2 s from here) */
+let novaShownNow: () => void = () => {};
+export const novaShown = new Promise<void>((r) => { novaShownNow = r; });
+export function setNovaShown() { novaShownNow(); }

@@ -12,7 +12,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { BootSplash } from '@/features/start/BootSplash';
 import { CrashCatch } from '@/features/start/CrashCatch';
-import { setBootGo, setBootPhase, useBootDone, useLoadPageMode, useLoadPhotoReady } from '@/features/start/boot';
+import { novaShown, setBootGo, setBootPhase, useBootDone, useLoadPageMode, useLoadPhotoReady } from '@/features/start/boot';
 import { preloadIdle, preloadPictures, preloadStart } from '@/features/start/preload';
 import { Reload } from '@/features/start/reload';
 import { AlbumsProvider } from '@/features/albums/store';
@@ -123,7 +123,13 @@ function BootGate({ loaded }: { loaded: boolean }) {
   const [menusDone, setMenusDone] = useState(false);
   useEffect(() => { menusReady.then(() => setMenusDone(true)); }, []);
   const [b2, setB2] = useState(false);
-  useEffect(() => { const id = setTimeout(() => setB2(true), LOAD_SPLASH_MS); return () => clearTimeout(id); }, []);
+  // NOVA stays a full LOAD_SPLASH_MS on screen, counted from when it is drawn (Yazan Dec 22: it left so fast it felt useless)
+  useEffect(() => {
+    let id: ReturnType<typeof setTimeout> | undefined;
+    let on = true;
+    novaShown.then(() => { if (on) id = setTimeout(() => setB2(true), LOAD_SPLASH_MS); });
+    return () => { on = false; if (id) clearTimeout(id); };
+  }, []);
   const [loadAt, setLoadAt] = useState(0);
   const splashPart = loaded && b2 && startPics && photo && (mode === 'B' || menusDone);
   useEffect(() => {
