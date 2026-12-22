@@ -2,8 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { bootMark } from '@/features/start/bootLog';
 import { SparksVisible } from '@/features/game/sparks';
 import { router, useFocusEffect } from 'expo-router';
-import { createContext, memo, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AppState, BackHandler, StyleSheet } from 'react-native';
+import { Activity, createContext, memo, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { AppState, BackHandler, StyleSheet, View } from 'react-native';
 import { tapLog } from '@/lib/tapLog';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -17,6 +17,10 @@ import { scheduleOnRN } from 'react-native-worklets';
  * - A page inside a layer leaves through usePageExit() (TopBar's back button and Android's back button use it).
  * - While a layer is fully shown, Home under it is hidden (opacity 0), so the phone does not draw both.
  * - openMenu() falls back to the normal page route when Home is not the screen in front (e.g. Admin from a game).
+ * - DETACHED WHILE HIDDEN (Dec 22, Yazan's START reports: with the 4 pages kept only see-through, every screen update
+ *   cost ~67 ms instead of ~5 ms and the intro ran at 16-24 fps): a hidden page sits in a React <Activity> set to
+ *   hidden, so it keeps everything it built but its views leave the live screen (display none) and its effects and
+ *   timers stop. Showing it attaches it again. Each page is built once attached (pictures, effects), then detached.
  */
 export type MenuName = 'characters' | 'albums' | 'shop' | 'quests' | 'admin';
 
@@ -52,15 +56,26 @@ export function setMenuTab(n: MenuName, tab: string) { tabs[n]?.(tab); }
 // for menusReady, capped). The logo intro then plays with nothing heavy beside it.
 const AHEAD: MenuName[] = ['characters', 'albums', 'shop', 'quests'];
 /**
- * Admin test (Dec 22: is every small update slow because the 4 kept pages make the screen 5x bigger?): the next start
- * keeps no pages ready (each is built on its first open, the old way). Only that one start; it clears itself.
+ * Admin start tests (one start only, they clear themselves), for START reports:
+ * - 'none': no pages built ahead (each is built on its first open)
+ * - 'attached': the pages kept the Dec 20 way (only see-through, still attached), 'attached:<page>' only that page
  */
-const NO_KEEP_NEXT = 'nr.admin.noKeepNext';
-let keepAhead: boolean | null = null;
-const keepCheck = AsyncStorage.getItem(NO_KEEP_NEXT)
-  .then((v) => { keepAhead = v !== '1'; if (v === '1') AsyncStorage.removeItem(NO_KEEP_NEXT).catch(() => {}); })
-  .catch(() => { keepAhead = true; });
-export function setNoKeepNextStart() { return AsyncStorage.setItem(NO_KEEP_NEXT, '1').catch(() => {}); }
+const MENU_TEST_NEXT = 'nr.admin.menuTestNext';
+export type MenuTest = 'none' | 'attached' | `attached:${MenuName}`;
+let menuTest: MenuTest | '' | null = null;
+let ahead_: MenuName[] = AHEAD;
+/** hidden pages detached (the normal way); off only in the 'attached' tests */
+let DETACH = true;
+const keepCheck = AsyncStorage.getItem(MENU_TEST_NEXT)
+  .then((v) => {
+    menuTest = (v ?? '') as MenuTest | '';
+    if (!v) return;
+    AsyncStorage.removeItem(MENU_TEST_NEXT).catch(() => {});
+    if (v === 'none') ahead_ = [];
+    else if (v.startsWith('attached')) { DETACH = false; const only = v.split(':')[1] as MenuName | undefined; if (only) ahead_ = [only]; }
+  })
+  .catch(() => { menuTest = ''; });
+export function setMenuTestNext(v: MenuTest) { return AsyncStorage.setItem(MENU_TEST_NEXT, v).catch(() => {}); }
 let readyNow: () => void = () => {};
 /** resolves once the menu pages are built (the splash waits for it, capped) */
 export const menusReady = new Promise<void>((r) => { readyNow = r; });
@@ -80,12 +95,12 @@ export function MenuLayers({ pages, onCover }: { pages: Record<MenuName, () => R
   }, [add]);
   // one page per frame: the next starts on the frame after the last one was put on screen; ready two frames after the last
   const ahead = useRef(true); // only at start: pages released on low memory are built again on their next open
-  const [checked, setChecked] = useState(keepAhead !== null);
+  const [checked, setChecked] = useState(menuTest !== null);
   useEffect(() => { if (!checked) keepCheck.then(() => setChecked(true)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!ahead.current || !checked) return;
-    if (keepAhead === false) { ahead.current = false; bootMark('menus not kept ready (Admin test)'); readyNow(); return; }
-    const next = AHEAD.find((n) => !built.includes(n));
+    if (menuTest && built.length === 0) bootMark(`menus Admin test: ${menuTest === 'none' ? 'not kept ready' : menuTest.replace('attached', 'kept attached (old way)')}`);
+    const next = ahead_.find((n) => !built.includes(n));
     let r2 = 0;
     const r1 = requestAnimationFrame(() => { r2 = requestAnimationFrame(() => { if (next) { bootMark(`menu building: ${next}`); add(next); } else { ahead.current = false; readyNow(); } }); });
     return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2); };
@@ -131,14 +146,15 @@ function Layer({ shown, onClose, onShown, children }: { shown: boolean; onClose:
   const a = useSharedValue(0);
   const shownCb = useRef(onShown);
   shownCb.current = onShown;
+  const [live, hide] = useLive(shown);
   useEffect(() => {
     const done = () => shownCb.current();
-    a.value = withTiming(shown ? 1 : 0, { duration: FADE_MS }, (fin) => { if (fin && shown) scheduleOnRN(done); });
+    a.value = withTiming(shown ? 1 : 0, { duration: FADE_MS }, (fin) => { if (fin) scheduleOnRN(shown ? done : hide); });
   }, [shown]); // eslint-disable-line react-hooks/exhaustive-deps
   const st = useAnimatedStyle(() => ({ opacity: a.value }));
   return (
     <Animated.View pointerEvents={shown ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { zIndex: 50 }, st]} accessibilityElementsHidden={!shown} importantForAccessibility={shown ? 'auto' : 'no-hide-descendants'}>
-      <SparksVisible.Provider value={shown}><PageExit.Provider value={onClose}>{children}</PageExit.Provider></SparksVisible.Provider>
+      <Detach live={shown || live}><SparksVisible.Provider value={shown}><PageExit.Provider value={onClose}>{children}</PageExit.Provider></SparksVisible.Provider></Detach>
     </Animated.View>
   );
 }
@@ -159,15 +175,43 @@ export function SubLayer({ shown, onClose, onShown, children }: { shown: boolean
   const a = useSharedValue(0);
   const cb = useRef(onShown);
   cb.current = onShown;
+  const [live, hide] = useLive(shown);
   useEffect(() => {
     const done = () => cb.current?.(shown);
     if (!shown) done(); // the page under it shows again before the fade-out starts
-    a.value = withTiming(shown ? 1 : 0, { duration: FADE_MS }, (fin) => { if (fin && shown) scheduleOnRN(done); });
+    a.value = withTiming(shown ? 1 : 0, { duration: FADE_MS }, (fin) => { if (fin) scheduleOnRN(shown ? done : hide); });
   }, [shown]); // eslint-disable-line react-hooks/exhaustive-deps
   const st = useAnimatedStyle(() => ({ opacity: a.value }));
   return (
     <Animated.View pointerEvents={shown ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { zIndex: 10 }, st]} accessibilityElementsHidden={!shown} importantForAccessibility={shown ? 'auto' : 'no-hide-descendants'}>
-      <PageExit.Provider value={onClose}>{children}</PageExit.Provider>
+      <Detach live={shown || live}><PageExit.Provider value={onClose}>{children}</PageExit.Provider></Detach>
     </Animated.View>
+  );
+}
+
+/**
+ * Attached while shown or fading out, and for its first two frames (so a page built ahead really builds: pictures,
+ * effects); detached once the fade-out ends. Returns [kept attached, detach now].
+ */
+function useLive(shown: boolean): [boolean, () => void] {
+  const [live, setLive] = useState(true);
+  const shownRef = useRef(shown); shownRef.current = shown;
+  useEffect(() => { if (shown) setLive(true); }, [shown]);
+  const hide = useCallback(() => { if (!shownRef.current) setLive(false); }, []);
+  useEffect(() => {
+    let r2 = 0;
+    const r1 = requestAnimationFrame(() => { r2 = requestAnimationFrame(hide); });
+    return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2); };
+  }, [hide]);
+  return [live, hide];
+}
+
+/** a hidden page keeps everything it built, but leaves the live screen (see the top of this file) */
+function Detach({ live, children }: { live: boolean; children: ReactNode }) {
+  if (!DETACH) return <>{children}</>;
+  return (
+    <Activity mode={live ? 'visible' : 'hidden'}>
+      <View style={StyleSheet.absoluteFill}>{children}</View>
+    </Activity>
   );
 }

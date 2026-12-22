@@ -21,7 +21,7 @@ import { supportedRates } from '@/lib/frameRate';
 import { Staged } from '@/components/Staged';
 import { debugFlags, setDebugFlags, type DebugFlags } from './debug';
 import { setNoAdsNextStart } from '@/lib/ads';
-import { setNoKeepNextStart } from '@/features/menu/layers';
+import { setMenuTestNext, type MenuTest } from '@/features/menu/layers';
 import { adminFlags, GAME_HZ, onAdminFlags, setAdminFlags } from './gate';
 
 /**
@@ -66,6 +66,9 @@ function Small({ k, children }: { k: number; children: ReactNode }) {
   return <Text style={{ ...font, fontFamily: 'Baloo2_700Bold', fontSize: 13 * k, color: C.brownSoft }}>{children}</Text>;
 }
 
+const OLD_KEPT: MenuTest[] = ['attached', 'attached:characters', 'attached:albums', 'attached:shop', 'attached:quests'];
+const OLD_KEPT_LABEL = ['all 4', 'Characters', 'Albums', 'Shop', 'Quests'];
+
 function AdminPage() {
   const { k } = useFrame();
   const { t } = useI18n();
@@ -73,6 +76,8 @@ function AdminPage() {
   const top = Math.max(34 * k, insets.top + 6 * k) + 64 * k;
   const [dirty, setDirty] = useState(false);
   const [note, setNote] = useState('');
+  const [oldKept, setOldKept] = useState(0);
+  const startTest = (v: MenuTest, what: string) => { void setMenuTestNext(v); setNote(`The next time the app starts (only that once): ${what} Close the app fully, open it, wait 10 s on Home with Sparks not full, then share the START report.`); };
   const [taps, setTaps] = useState<string[]>([]);
   useEffect(() => { readTapLog().then((r) => setTaps([...r])); }, []);
   const [lastErr, setLastErr] = useState<{ game: string; at: string; msg: string; stack: string } | null>(null);
@@ -153,7 +158,8 @@ function AdminPage() {
             <Btn k={k} tone={dbg.noDraw ? 'go' : 'plain'} label={dbg.noDraw ? 'Game drawing: OFF' : 'Game drawing: on'} onPress={() => flip('noDraw', 'Sky Tower, Jet Hop and Meteor Slash keep running but the screen keeps its last picture.')} />
             <Btn k={k} tone={dbg.noHud ? 'go' : 'plain'} label={dbg.noHud ? 'Score and words: OFF' : 'Score and words: on'} onPress={() => flip('noHud', 'Score numbers and pop-up words stop updating in all games.')} />
             <Btn k={k} tone={dbg.noSound ? 'go' : 'plain'} label={dbg.noSound ? 'Sounds: OFF' : 'Sounds: on'} onPress={() => flip('noSound', 'The sound output is stopped.')} />
-            <Btn k={k} tone="plain" label="Next start: menus not kept ready" onPress={() => { void setNoKeepNextStart(); setNote('The next time the app starts, Characters, Albums, Shop and Quests are not built ahead (each builds on its first open), only that once. Close the app fully, open it, wait 10 s on Home, then share the START report.'); }} />
+            <Btn k={k} tone="plain" label="Next start: menus not kept ready" onPress={() => startTest('none', 'Characters, Albums, Shop and Quests are not built ahead (each builds on its first open).')} />
+            <Btn k={k} tone="plain" label={`Next start: old kept pages (${OLD_KEPT_LABEL[oldKept]})`} onPress={() => { const v = OLD_KEPT[oldKept]; setOldKept((oldKept + 1) % OLD_KEPT.length); startTest(v, `${OLD_KEPT_LABEL[oldKept] === 'all 4' ? 'All 4 pages are' : `Only ${OLD_KEPT_LABEL[oldKept]} is`} kept ready the old way (see-through, still attached). Tap again for the next choice.`); }} />
             <Btn k={k} tone="plain" label="Next start: no ads" onPress={() => { void setNoAdsNextStart(); setNote('The next time the app starts, ads are not started (only that once). Close the app fully, open it, wait 10 s on Home, then share the START report.'); }} />
           </Row>
         </Card>
