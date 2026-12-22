@@ -6,23 +6,17 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useI18n } from '@/i18n';
-import { setLoadPhotoReady, setNovaShown, splashUp, useBootDone, useBootPhase, useLoadPageMode } from './boot';
+import { setLoadPhotoReady, setNovaShown, splashUp, useBootDone, useBootPhase } from './boot';
 import { bootMark, bootMarks, onBootMark } from './bootLog';
 
 const NOVA = require('../../../assets/images/splash-nova.webp');
-/** the loading page's photo (album Rivals, Final Charge), 768 x 1376 */
-const PHOTOS = {
-  /** album Rivals, Final Charge; band = a darker shade of its grass along the bottom edge (#3b645c) */
-  crew: { src: require('../../../assets/albums/rivals/whole-crew.webp'), band: '#1B2E2A', clear: 'rgba(27,46,42,0)' },
-  /** Sovereign raising his sceptre (Yazan, Dec 22); band = a darker shade of its bottom edge (#2e2d2d) */
-  sovereign: { src: require('../../../assets/images/loading-sovereign.webp'), band: '#1C1B1B', clear: 'rgba(28,27,27,0)' },
-};
-const LOAD_PHOTO = PHOTOS.sovereign;
-const PHOTO = LOAD_PHOTO.src;
-const PHOTO_W = 768; // both photos are 768 x 1376
+/** the loading page's photo: Sovereign raising his sceptre (Yazan, Dec 22), 768 x 1376 */
+const PHOTO = require('../../../assets/images/loading-sovereign.webp');
+const PHOTO_W = 768;
 const PHOTO_H = 1376;
-const BAND = LOAD_PHOTO.band;
-const BAND_CLEAR = LOAD_PHOTO.clear;
+/** a darker shade of the photo's bottom edge (#2e2d2d), the band under the photo that holds the bar */
+const BAND = '#1C1B1B';
+const BAND_CLEAR = 'rgba(28,27,27,0)';
 // Same NOVA splash as MedNova: a 1320 x 504 picture whose letters span 1240 px; letters drawn at 0.8 x 0.8 of the width.
 const PIC_W = 1320;
 const ART_AR = 504 / PIC_W;
@@ -32,8 +26,9 @@ const NO_INTRO_MS = 600;
 
 /**
  * The phone's own splash is plain black (app.json); this NOVA splash takes over at once and leaves at once. No fade in
- * or out (Yazan 2026-12-22: any splash in/out effect looks like lag). Once `hide` is true the home intro removes it in
- * the frame of its first picture (boot.ts splashUp); then it is unmounted.
+ * or out (Yazan 2026-12-22: any splash in/out effect looks like lag). After NOVA's 2 s the Sovereign loading page
+ * (drawn underneath from the start) shows while the rest of the start-up work runs (app/_layout BootGate). Once `hide`
+ * is true the home intro removes both in the frame of its first picture (boot.ts splashUp); then they are unmounted.
  */
 export function BootSplash() {
   const hide = useBootDone();
@@ -47,7 +42,6 @@ export function BootSplash() {
     return () => { clearTimeout(a); clearTimeout(b); };
   }, [hide]);
   const st = useAnimatedStyle(() => ({ opacity: splashUp.value ? 1 : 0 }));
-  const mode = useLoadPageMode();
   const phase = useBootPhase();
   if (gone) return null;
   // On a tablet the letters follow the phone-like column, not the full width.
@@ -59,8 +53,8 @@ export function BootSplash() {
       pointerEvents={hide ? 'none' : 'auto'}
       onLayout={() => { bootMark('NOVA splash drawn'); setNovaShown(); void SplashScreen.hideAsync(); }}
     >
-      {/* test loading page: drawn under NOVA from the start, so it shows complete the moment NOVA goes */}
-      {mode !== 'off' ? <LoadPage /> : null}
+      {/* the loading page: drawn under NOVA from the start, so it shows complete the moment NOVA goes */}
+      <LoadPage />
       {phase === 'splash' ? (
         <View style={[StyleSheet.absoluteFill, s.nova]}>
           <Image source={NOVA} style={{ width: w, height: w * ART_AR }} contentFit="contain" transition={0} />

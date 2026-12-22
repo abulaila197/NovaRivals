@@ -1,4 +1,3 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { bootMark } from '@/features/start/bootLog';
 import { SparksVisible } from '@/features/game/sparks';
 import { router, useFocusEffect } from 'expo-router';
@@ -55,27 +54,6 @@ export function setMenuTab(n: MenuName, tab: string) { tabs[n]?.(tab); }
 // picture, so the pages are built there one per frame and the splash leaves once they are ready (app/_layout waits
 // for menusReady, capped). The logo intro then plays with nothing heavy beside it.
 const AHEAD: MenuName[] = ['characters', 'albums', 'shop', 'quests'];
-/**
- * Admin start tests (one start only, they clear themselves), for START reports:
- * - 'none': no pages built ahead (each is built on its first open)
- * - 'attached': the pages kept the Dec 20 way (only see-through, still attached), 'attached:<page>' only that page
- */
-const MENU_TEST_NEXT = 'nr.admin.menuTestNext';
-export type MenuTest = 'none' | 'attached' | `attached:${MenuName}`;
-let menuTest: MenuTest | '' | null = null;
-let ahead_: MenuName[] = AHEAD;
-/** hidden pages detached (the normal way); off only in the 'attached' tests */
-let DETACH = true;
-const keepCheck = AsyncStorage.getItem(MENU_TEST_NEXT)
-  .then((v) => {
-    menuTest = (v ?? '') as MenuTest | '';
-    if (!v) return;
-    AsyncStorage.removeItem(MENU_TEST_NEXT).catch(() => {});
-    if (v === 'none') ahead_ = [];
-    else if (v.startsWith('attached')) { DETACH = false; const only = v.split(':')[1] as MenuName | undefined; if (only) ahead_ = [only]; }
-  })
-  .catch(() => { menuTest = ''; });
-export function setMenuTestNext(v: MenuTest) { return AsyncStorage.setItem(MENU_TEST_NEXT, v).catch(() => {}); }
 let readyNow: () => void = () => {};
 /** resolves once the menu pages are built (the splash waits for it, capped) */
 export const menusReady = new Promise<void>((r) => { readyNow = r; });
@@ -94,20 +72,17 @@ export function MenuLayers({ pages, onCover }: { pages: Record<MenuName, () => R
     host = { open: (n) => { if (!focused.current) return false; fresh.current = !builtRef.current.includes(n); add(n); setOpen(n); return true; } };
     // low memory: let the hidden pages go (the open one stays); they are built again on the next open
     const mem = AppState.addEventListener('memoryWarning', () => { tapLog('menu pages released (low memory)'); setBuilt((b) => b.filter((x) => x === openRef.current)); });
-    return () => { host = null; mem.remove(); };
+    return () => { host = null; mem?.remove(); }; // web has no memory warnings (no subscription)
   }, [add]);
   // one page per frame: the next starts on the frame after the last one was put on screen; ready two frames after the last
   const ahead = useRef(true); // only at start: pages released on low memory are built again on their next open
-  const [checked, setChecked] = useState(menuTest !== null);
-  useEffect(() => { if (!checked) keepCheck.then(() => setChecked(true)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (!ahead.current || !checked) return;
-    if (menuTest && built.length === 0) bootMark(`menus Admin test: ${menuTest === 'none' ? 'not kept ready' : menuTest.replace('attached', 'kept attached (old way)')}`);
-    const next = ahead_.find((n) => !built.includes(n));
+    if (!ahead.current) return;
+    const next = AHEAD.find((n) => !built.includes(n));
     let r2 = 0;
     const r1 = requestAnimationFrame(() => { r2 = requestAnimationFrame(() => { if (next) { bootMark(`menu building: ${next}`); add(next); } else { ahead.current = false; readyNow(); } }); });
     return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2); };
-  }, [built, add, checked]);
+  }, [built, add]);
   const builtRef = useRef(built); builtRef.current = built;
   const openRef = useRef(open); openRef.current = open;
   const fresh = useRef(false);
@@ -217,7 +192,6 @@ function useLive(shown: boolean): [boolean, () => void] {
 
 /** a hidden page keeps everything it built, but leaves the live screen (see the top of this file) */
 function Detach({ live, children }: { live: boolean; children: ReactNode }) {
-  if (!DETACH) return <>{children}</>;
   return (
     <Activity mode={live ? 'visible' : 'hidden'}>
       <View style={StyleSheet.absoluteFill}>{children}</View>

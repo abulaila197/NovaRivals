@@ -1,4 +1,3 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import { makeMutable } from 'react-native-reanimated';
 
@@ -25,26 +24,7 @@ export const useBootDone = () => useSyncExternalStore(sub, () => goNow);
  */
 export const splashUp = makeMutable(1);
 
-/**
- * TEST (Dec 22, Yazan: try a loading page after the NOVA splash, with the Final Charge photo and a bar). Which work
- * each cover holds, switched in Admin (kept until changed, read at start):
- * - 'B': NOVA ~2 s (fonts + Home/intro pictures + the photo), then the loading page while menus, sounds and the
- *   first ad finish (page capped at 6 s)
- * - 'A': NOVA also holds the menu building (the screen-freezing part), the loading page only waits for sounds + ad
- * - 'off': no loading page (NOVA holds everything, as before)
- */
-export type LoadPageMode = 'B' | 'A' | 'off';
-const LOAD_PAGE_KEY = 'nr.admin.loadPage';
-let modeNow: LoadPageMode = 'B';
-let modeRead = false;
-export const loadPageModeReady = AsyncStorage.getItem(LOAD_PAGE_KEY)
-  .then((v) => { if (v === 'A' || v === 'off' || v === 'B') modeNow = v; })
-  .catch(() => {})
-  .then(() => { modeRead = true; emit(); return modeNow; });
-export function setLoadPageMode(v: LoadPageMode) { return AsyncStorage.setItem(LOAD_PAGE_KEY, v).catch(() => {}); }
-export function loadPageModeNow() { return modeNow; }
-
-/** what covers the screen before the intro: the NOVA splash, then (test) the loading page */
+/** what covers the screen before the intro: the NOVA splash, then the loading page (start/BootSplash) */
 export type BootPhase = 'splash' | 'loading';
 let phaseNow: BootPhase = 'splash';
 let photoNow = false;
@@ -53,8 +33,6 @@ const emit = () => psubs.forEach((f) => f());
 const psub = (f: () => void) => { psubs.add(f); return () => { psubs.delete(f); }; };
 export function setBootPhase(v: BootPhase) { if (phaseNow !== v) { phaseNow = v; emit(); } }
 export const useBootPhase = () => useSyncExternalStore(psub, () => phaseNow);
-/** the loading page's mode once read ('off' until then, so nothing extra is drawn before it is known) */
-export const useLoadPageMode = () => useSyncExternalStore(psub, () => (modeRead ? modeNow : 'off'));
 /** the loading page's photo is drawn (under the NOVA splash), so the page shows complete at once */
 export function setLoadPhotoReady() { if (!photoNow) { photoNow = true; emit(); } }
 export const useLoadPhotoReady = () => useSyncExternalStore(psub, () => photoNow);

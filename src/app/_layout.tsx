@@ -5,14 +5,14 @@ import { useFonts } from 'expo-font';
 import { Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { BootSplash } from '@/features/start/BootSplash';
 import { CrashCatch } from '@/features/start/CrashCatch';
-import { novaShown, setBootGo, setBootPhase, useBootDone, useLoadPageMode, useLoadPhotoReady } from '@/features/start/boot';
+import { novaShown, setBootGo, setBootPhase, useBootDone, useLoadPhotoReady } from '@/features/start/boot';
 import { preloadIdle, preloadPictures, preloadStart } from '@/features/start/preload';
 import { Reload } from '@/features/start/reload';
 import { AlbumsProvider } from '@/features/albums/store';
@@ -31,7 +31,7 @@ import { menusReady } from '@/features/menu/layers';
 import { tapLog } from '@/lib/tapLog';
 import { initCrash } from '@/lib/crash';
 import { startQuietChecks } from '@/lib/updates';
-import { BOOT_T0, bootMark, bootTrack } from '@/features/start/bootLog';
+import { bootMark, bootTrack } from '@/features/start/bootLog';
 import { useFrameCallback, useSharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { NoticeBar } from '@/features/notice/NoticeBar';
@@ -49,15 +49,14 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 // On Android expo-splash-screen ignores `fade` and always fades its black cover out over `duration` (default 400 ms)
 // on top of our NOVA splash; with start-up work running that fade showed as 1-2 stepped frames. duration 0 = cut.
 SplashScreen.setOptions({ fade: false, duration: 0 });
-/** The NOVA splash stays up at least this long so it is seen even on a fast start. */
-const SPLASH_MIN_MS = 2200; // +1 s (Yazan 2026-12-06)
-/** the splash never stays longer than this from the app's start, even if the start-up work isn't done (Dec 22) */
-const SPLASH_MAX_MS = 6000;
-/** frames in a row at the phone's own speed before the splash leaves (as a game's loading page: GameLoad WARM_GOOD) */
-const CALM_FRAMES = 6;
-/** TEST loading page (start/boot): NOVA's part lasts at least this, the page itself at most LOAD_PAGE_MAX_MS */
-const LOAD_SPLASH_MS = 2000;
+/** NOVA shows this long, counted from when it is drawn, even when its part is done sooner (Yazan Dec 22) */
+const NOVA_MS = 2000;
+/** NOVA never waits longer than this for its part (the loading page then shows anyway) */
+const NOVA_MAX_MS = 4000;
+/** the loading page's own limit: the intro starts this long after the page showed, even if work is still running */
 const LOAD_PAGE_MAX_MS = 6000;
+/** frames in a row at the phone's own speed before the loading page leaves (as a game's loading page: GameLoad WARM_GOOD) */
+const CALM_FRAMES = 6;
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
@@ -92,11 +91,6 @@ export default function RootLayout() {
  */
 function BootGate({ loaded }: { loaded: boolean }) {
   useEffect(() => { setBootGo(false); setBootPhase('splash'); return () => setBootGo(false); }, []);
-  const [minDone, setMinDone] = useState(false);
-  useEffect(() => {
-    const id = setTimeout(() => setMinDone(true), SPLASH_MIN_MS);
-    return () => clearTimeout(id);
-  }, []);
   // tier 1: the splash also waits for Home's and the intro's pictures (start/preload, capped)
   const [startPics, setStartPics] = useState(false);
   useEffect(() => { bootTrack('Home + intro pictures read', preloadStart()).then(() => setStartPics(true)); }, []);
@@ -106,7 +100,7 @@ function BootGate({ loaded }: { loaded: boolean }) {
   // their first ad loaded (Yazan's pick; Google's consent form, where the law asks for it, and the iPhone tracking
   // question show here). Dec 22 (Yazan, from his start-up report: the splash gave up at 3.9 s while the work still ran
   // into the intro): the splash now waits for ALL of it, then for the phone to run smoothly for a few frames (the same
-  // rule as a game's loading page), so the intro plays alone. Safety limit: SPLASH_MAX_MS after the app's code began.
+  // rule as a game's loading page), so the intro plays alone.
   const [work, setWork] = useState(false);
   useEffect(() => {
     let on = true;
@@ -116,33 +110,34 @@ function BootGate({ loaded }: { loaded: boolean }) {
     all.catch(() => {}).then(() => { if (on) setWork(true); });
     return () => { on = false; };
   }, []);
-  // TEST loading page (start/boot, Admin switch): NOVA leaves for it once its own part is done (B: ~2 s, fonts and
-  // pictures; A: also the menus), the page then holds the rest and has its own 6 s limit
-  const mode = useLoadPageMode();
+  // Dec 22 (Yazan picked "split B" after trying it): NOVA shows a fixed NOVA_MS, counted from when it is drawn, and
+  // holds only the light part (fonts, Home's and the intro's pictures, the loading page's photo); then the Sovereign
+  // loading page (start/BootSplash) holds the rest, its bar following the real work, with its own LOAD_PAGE_MAX_MS limit.
   const photo = useLoadPhotoReady();
-  const [menusDone, setMenusDone] = useState(false);
-  useEffect(() => { menusReady.then(() => setMenusDone(true)); }, []);
-  const [b2, setB2] = useState(false);
-  // NOVA stays a full LOAD_SPLASH_MS on screen, counted from when it is drawn (Yazan Dec 22: it left so fast it felt useless)
+  const [novaTime, setNovaTime] = useState(false);
   useEffect(() => {
     let id: ReturnType<typeof setTimeout> | undefined;
     let on = true;
-    novaShown.then(() => { if (on) id = setTimeout(() => setB2(true), LOAD_SPLASH_MS); });
+    novaShown.then(() => { if (on) id = setTimeout(() => setNovaTime(true), NOVA_MS); });
     return () => { on = false; if (id) clearTimeout(id); };
   }, []);
   const [loadAt, setLoadAt] = useState(0);
-  const splashPart = loaded && b2 && startPics && photo && (mode === 'B' || menusDone);
+  const showPage = useCallback((why: string) => { setBootPhase('loading'); bootMark(`loading page shown${why}`); setLoadAt(Date.now()); }, []);
+  const novaPart = loaded && novaTime && startPics && !!photo;
+  // the page only shows if there is still work to wait for (a restart in a new language has none: NOVA goes straight
+  // to the intro instead of flashing the page for a moment)
   useEffect(() => {
-    if (mode === 'off' || loadAt || !splashPart) return;
-    setBootPhase('loading'); bootMark(`loading page shown (split ${mode})`); setLoadAt(Date.now());
-  }, [mode, splashPart, loadAt]);
-  // NOVA never stays past the old safety limit waiting for its part (e.g. the photo could not be read)
+    if (!loadAt && novaPart && !work) showPage('');
+  }, [loadAt, novaPart, work, showPage]);
+  // NOVA never waits past NOVA_MAX_MS for its part (e.g. the photo could not be read)
+  // counted from when this gate started (a restart in a new language mounts it again, long after the app's code began)
+  const [startAt] = useState(() => Date.now());
   useEffect(() => {
-    if (mode === 'off' || loadAt) return;
-    const id = setTimeout(() => { if (!loadAt) { setBootPhase('loading'); bootMark(`loading page shown (split ${mode}, NOVA limit)`); setLoadAt(Date.now()); } }, Math.max(0, SPLASH_MAX_MS - (Date.now() - BOOT_T0)));
+    if (loadAt || (novaPart && work)) return;
+    const id = setTimeout(() => showPage(' (NOVA limit)'), Math.max(0, startAt + NOVA_MAX_MS - Date.now()));
     return () => clearTimeout(id);
-  }, [mode, loadAt]);
-  const ready = loaded && (mode === 'off' ? minDone : loadAt > 0) && startPics && work;
+  }, [loadAt, novaPart, work, showPage, startAt]);
+  const ready = loaded && (loadAt > 0 || novaPart) && startPics && work;
   // calm: after everything is done, the splash leaves once CALM_FRAMES frames in a row ran at the phone's own speed
   const [calm, setCalm] = useState(false);
   const good = useSharedValue(0);
@@ -161,19 +156,16 @@ function BootGate({ loaded }: { loaded: boolean }) {
     const raf = requestAnimationFrame(() => watch.setActive(true));
     return () => { cancelAnimationFrame(raf); watch.setActive(false); };
   }, [ready, calm]); // eslint-disable-line react-hooks/exhaustive-deps
-  // the safety limit: never a splash longer than SPLASH_MAX_MS from the app's start (needs the fonts at least)
+  // the loading page's limit, counted from when it shows (it needs the fonts at least: go waits for them)
   const [late, setLate] = useState(false);
   const left = ready && calm;
   useEffect(() => {
-    if (left) return; // already gone: no safety limit needed
-    if (mode !== 'off' && !loadAt) return; // the loading page's limit counts from when it shows
-    const end = mode === 'off' ? BOOT_T0 + SPLASH_MAX_MS : loadAt + LOAD_PAGE_MAX_MS;
-    const id = setTimeout(() => { bootMark(mode === 'off' ? 'splash safety limit reached' : 'loading page limit reached'); setLate(true); }, Math.max(0, end - Date.now()));
+    if (left || !loadAt) return;
+    const id = setTimeout(() => { bootMark('loading page limit reached'); setLate(true); }, Math.max(0, loadAt + LOAD_PAGE_MAX_MS - Date.now()));
     return () => clearTimeout(id);
-  }, [left, mode, loadAt]);
+  }, [left, loadAt]);
   const go = loaded && (left || late);
   useEffect(() => { if (loaded) bootMark('fonts loaded'); }, [loaded]);
-  useEffect(() => { if (minDone) bootMark('splash minimum time'); }, [minDone]);
   useEffect(() => { if (go) { bootMark('splash leaves (go)'); setBootGo(true); } }, [go]);
   const { lang } = useI18n();
   // the pictures of the first taps are read during the splash

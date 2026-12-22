@@ -8,7 +8,7 @@ export const BOOT_T0 = Date.now();
 export const bootMarks: { ms: number; name: string }[] = [];
 const markSubs = new Set<() => void>();
 export function bootMark(name: string) {
-  bootMarks.push({ ms: Date.now() - BOOT_T0, name });
+  if (bootMarks.length < 300) bootMarks.push({ ms: Date.now() - BOOT_T0, name }); // later marks (ads reloading) are not needed
   markSubs.forEach((f) => f());
 }
 /** called after every new mark (the start-up loading bar follows them) */

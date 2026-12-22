@@ -21,8 +21,6 @@ import { supportedRates } from '@/lib/frameRate';
 import { Staged } from '@/components/Staged';
 import { debugFlags, setDebugFlags, type DebugFlags } from './debug';
 import { setNoAdsNextStart } from '@/lib/ads';
-import { setMenuTestNext, type MenuTest } from '@/features/menu/layers';
-import { loadPageModeNow, setLoadPageMode, type LoadPageMode } from '@/features/start/boot';
 import { adminFlags, GAME_HZ, onAdminFlags, setAdminFlags } from './gate';
 
 /**
@@ -67,16 +65,6 @@ function Small({ k, children }: { k: number; children: ReactNode }) {
   return <Text style={{ ...font, fontFamily: 'Baloo2_700Bold', fontSize: 13 * k, color: C.brownSoft }}>{children}</Text>;
 }
 
-const LOAD_PAGE_NEXT: Record<LoadPageMode, LoadPageMode> = { B: 'A', A: 'off', off: 'B' };
-const LOAD_PAGE_LABEL: Record<LoadPageMode, string> = { B: 'split B', A: 'split A', off: 'off' };
-const LOAD_PAGE_NOTE: Record<LoadPageMode, string> = {
-  B: 'NOVA about 2 s, then the Final Charge loading page holds the menus, sounds and first ad.',
-  A: 'NOVA also holds the menu building, then the loading page only waits for sounds and the first ad.',
-  off: 'no loading page, NOVA holds everything (as before).',
-};
-const OLD_KEPT: MenuTest[] = ['attached', 'attached:characters', 'attached:albums', 'attached:shop', 'attached:quests'];
-const OLD_KEPT_LABEL = ['all 4', 'Characters', 'Albums', 'Shop', 'Quests'];
-
 function AdminPage() {
   const { k } = useFrame();
   const { t } = useI18n();
@@ -84,9 +72,6 @@ function AdminPage() {
   const top = Math.max(34 * k, insets.top + 6 * k) + 64 * k;
   const [dirty, setDirty] = useState(false);
   const [note, setNote] = useState('');
-  const [oldKept, setOldKept] = useState(0);
-  const [loadPage, setLoadPage] = useState<LoadPageMode>(loadPageModeNow());
-  const startTest = (v: MenuTest, what: string) => { void setMenuTestNext(v); setNote(`The next time the app starts (only that once): ${what} Close the app fully, open it, wait 10 s on Home with Sparks not full, then share the START report.`); };
   const [taps, setTaps] = useState<string[]>([]);
   useEffect(() => { readTapLog().then((r) => setTaps([...r])); }, []);
   const [lastErr, setLastErr] = useState<{ game: string; at: string; msg: string; stack: string } | null>(null);
@@ -167,9 +152,6 @@ function AdminPage() {
             <Btn k={k} tone={dbg.noDraw ? 'go' : 'plain'} label={dbg.noDraw ? 'Game drawing: OFF' : 'Game drawing: on'} onPress={() => flip('noDraw', 'Sky Tower, Jet Hop and Meteor Slash keep running but the screen keeps its last picture.')} />
             <Btn k={k} tone={dbg.noHud ? 'go' : 'plain'} label={dbg.noHud ? 'Score and words: OFF' : 'Score and words: on'} onPress={() => flip('noHud', 'Score numbers and pop-up words stop updating in all games.')} />
             <Btn k={k} tone={dbg.noSound ? 'go' : 'plain'} label={dbg.noSound ? 'Sounds: OFF' : 'Sounds: on'} onPress={() => flip('noSound', 'The sound output is stopped.')} />
-            <Btn k={k} tone="go" label={`Start loading page: ${LOAD_PAGE_LABEL[loadPage]}`} onPress={() => { const v = LOAD_PAGE_NEXT[loadPage]; setLoadPage(v); void setLoadPageMode(v); setNote(`From the next start (until you change it): ${LOAD_PAGE_NOTE[v]} Close the app fully and open it to see it.`); }} />
-            <Btn k={k} tone="plain" label="Next start: menus not kept ready" onPress={() => startTest('none', 'Characters, Albums, Shop and Quests are not built ahead (each builds on its first open).')} />
-            <Btn k={k} tone="plain" label={`Next start: old kept pages (${OLD_KEPT_LABEL[oldKept]})`} onPress={() => { const v = OLD_KEPT[oldKept]; setOldKept((oldKept + 1) % OLD_KEPT.length); startTest(v, `${OLD_KEPT_LABEL[oldKept] === 'all 4' ? 'All 4 pages are' : `Only ${OLD_KEPT_LABEL[oldKept]} is`} kept ready the old way (see-through, still attached). Tap again for the next choice.`); }} />
             <Btn k={k} tone="plain" label="Next start: no ads" onPress={() => { void setNoAdsNextStart(); setNote('The next time the app starts, ads are not started (only that once). Close the app fully, open it, wait 10 s on Home, then share the START report.'); }} />
           </Row>
         </Card>
