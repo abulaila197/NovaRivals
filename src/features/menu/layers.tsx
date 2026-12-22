@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { bootMark } from '@/features/start/bootLog';
 import { SparksVisible } from '@/features/game/sparks';
 import { router, useFocusEffect } from 'expo-router';
@@ -50,6 +51,16 @@ export function setMenuTab(n: MenuName, tab: string) { tabs[n]?.(tab); }
 // picture, so the pages are built there one per frame and the splash leaves once they are ready (app/_layout waits
 // for menusReady, capped). The logo intro then plays with nothing heavy beside it.
 const AHEAD: MenuName[] = ['characters', 'albums', 'shop', 'quests'];
+/**
+ * Admin test (Dec 22: is every small update slow because the 4 kept pages make the screen 5x bigger?): the next start
+ * keeps no pages ready (each is built on its first open, the old way). Only that one start; it clears itself.
+ */
+const NO_KEEP_NEXT = 'nr.admin.noKeepNext';
+let keepAhead: boolean | null = null;
+const keepCheck = AsyncStorage.getItem(NO_KEEP_NEXT)
+  .then((v) => { keepAhead = v !== '1'; if (v === '1') AsyncStorage.removeItem(NO_KEEP_NEXT).catch(() => {}); })
+  .catch(() => { keepAhead = true; });
+export function setNoKeepNextStart() { return AsyncStorage.setItem(NO_KEEP_NEXT, '1').catch(() => {}); }
 let readyNow: () => void = () => {};
 /** resolves once the menu pages are built (the splash waits for it, capped) */
 export const menusReady = new Promise<void>((r) => { readyNow = r; });
@@ -69,13 +80,16 @@ export function MenuLayers({ pages, onCover }: { pages: Record<MenuName, () => R
   }, [add]);
   // one page per frame: the next starts on the frame after the last one was put on screen; ready two frames after the last
   const ahead = useRef(true); // only at start: pages released on low memory are built again on their next open
+  const [checked, setChecked] = useState(keepAhead !== null);
+  useEffect(() => { if (!checked) keepCheck.then(() => setChecked(true)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (!ahead.current) return;
+    if (!ahead.current || !checked) return;
+    if (keepAhead === false) { ahead.current = false; bootMark('menus not kept ready (Admin test)'); readyNow(); return; }
     const next = AHEAD.find((n) => !built.includes(n));
     let r2 = 0;
     const r1 = requestAnimationFrame(() => { r2 = requestAnimationFrame(() => { if (next) { bootMark(`menu building: ${next}`); add(next); } else { ahead.current = false; readyNow(); } }); });
     return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2); };
-  }, [built, add]);
+  }, [built, add, checked]);
   const builtRef = useRef(built); builtRef.current = built;
   const openRef = useRef(open); openRef.current = open;
   const fresh = useRef(false);

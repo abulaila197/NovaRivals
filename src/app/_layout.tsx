@@ -131,11 +131,13 @@ function BootGate({ loaded }: { loaded: boolean }) {
   }, [ready, calm]); // eslint-disable-line react-hooks/exhaustive-deps
   // the safety limit: never a splash longer than SPLASH_MAX_MS from the app's start (needs the fonts at least)
   const [late, setLate] = useState(false);
+  const left = ready && calm;
   useEffect(() => {
+    if (left) return; // already gone: no safety limit needed
     const id = setTimeout(() => { bootMark('splash safety limit reached'); setLate(true); }, Math.max(0, SPLASH_MAX_MS - (Date.now() - BOOT_T0)));
     return () => clearTimeout(id);
-  }, []);
-  const go = loaded && ((ready && calm) || late);
+  }, [left]);
+  const go = loaded && (left || late);
   useEffect(() => { if (loaded) bootMark('fonts loaded'); }, [loaded]);
   useEffect(() => { if (minDone) bootMark('splash minimum time'); }, [minDone]);
   useEffect(() => { if (go) { bootMark('splash leaves (go)'); setBootGo(true); } }, [go]);
