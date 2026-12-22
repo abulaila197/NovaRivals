@@ -93,6 +93,7 @@ const STEPS: [string, number][] = [
   ['menu building: shop', 2],
   ['menu building: quests', 2],
   ['menus built', 2],
+  ['game code ready', 1],
   ['shared sounds decoded', 2],
   ['ads: consent checked', 1],
   ['ads: SDK started', 2],
@@ -101,7 +102,7 @@ const STEPS: [string, number][] = [
 const STEPS_ALL = STEPS.reduce((a, [, n]) => a + n, 0);
 function progress() {
   let done = 0;
-  for (const [name, n] of STEPS) if (bootMarks.some((m) => m.name === name || (name === 'menus built' && m.name.startsWith('menus Admin test')))) done += n;
+  for (const [name, n] of STEPS) if (bootMarks.some((m) => m.name === name)) done += n;
   return done / STEPS_ALL;
 }
 

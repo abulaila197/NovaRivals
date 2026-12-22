@@ -128,7 +128,7 @@ export function parseLevel(raw: string, number: number, seed: number, turn = 0, 
  * not look like the free-play board). */
 const bySize: Record<number, { hard: number[]; normal: number[] }> = {};
 for (let i = 0; i < LEVEL_COUNT; i++) {
-  const n = getLevel(i).n;
+  const n = RAW[i].split('|')[1].length; // the board's side, without building the whole board (this runs at start)
   const b = (bySize[n] ??= { hard: [], normal: [] });
   (isHard(i) ? b.hard : b.normal).push(i);
 }

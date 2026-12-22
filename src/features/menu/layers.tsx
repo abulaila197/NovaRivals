@@ -1,7 +1,8 @@
 import { bootMark } from '@/features/start/bootLog';
+import { useBootDone, useBootPhase } from '@/features/start/boot';
 import { SparksVisible } from '@/features/game/sparks';
 import { router, useFocusEffect } from 'expo-router';
-import { Activity, createContext, memo, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Activity, createContext, memo, useCallback, useContext, useEffect, useRef, useState, startTransition, type ReactNode } from 'react';
 import { AppState, BackHandler, StyleSheet, View } from 'react-native';
 import { tapLog } from '@/lib/tapLog';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -55,6 +56,7 @@ export function setMenuTab(n: MenuName, tab: string) { tabs[n]?.(tab); }
 // for menusReady, capped). The logo intro then plays with nothing heavy beside it.
 const AHEAD: MenuName[] = ['characters', 'albums', 'shop', 'quests'];
 let readyNow: () => void = () => {};
+let builtOnce = false;
 /** resolves once the menu pages are built (the splash waits for it, capped) */
 export const menusReady = new Promise<void>((r) => { readyNow = r; });
 const FADE_MS = 160;
@@ -74,15 +76,22 @@ export function MenuLayers({ pages, onCover }: { pages: Record<MenuName, () => R
     const mem = AppState.addEventListener('memoryWarning', () => { tapLog('menu pages released (low memory)'); setBuilt((b) => b.filter((x) => x === openRef.current)); });
     return () => { host = null; mem?.remove(); }; // web has no memory warnings (no subscription)
   }, [add]);
+  // Dec 22 (Yazan's START report: NOVA stayed 3.2 s, not its 2 s): building the first page held the app for ~1.4 s right
+  // when NOVA had to leave. The pages now start once the loading page is up (at a restart in a new language there is no
+  // loading page: at once), and each is built as a transition: React works in short slices and lets anything more urgent
+  // (the bar, a sound that finished) go in between.
+  const phase = useBootPhase();
+  const bootDone = useBootDone();
+  const may = phase === 'loading' || bootDone || builtOnce;
   // one page per frame: the next starts on the frame after the last one was put on screen; ready two frames after the last
   const ahead = useRef(true); // only at start: pages released on low memory are built again on their next open
   useEffect(() => {
-    if (!ahead.current) return;
+    if (!ahead.current || !may) return;
     const next = AHEAD.find((n) => !built.includes(n));
     let r2 = 0;
-    const r1 = requestAnimationFrame(() => { r2 = requestAnimationFrame(() => { if (next) { bootMark(`menu building: ${next}`); add(next); } else { ahead.current = false; readyNow(); } }); });
+    const r1 = requestAnimationFrame(() => { r2 = requestAnimationFrame(() => { if (next) { bootMark(`menu building: ${next}`); startTransition(() => add(next)); } else { ahead.current = false; builtOnce = true; readyNow(); } }); });
     return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2); };
-  }, [built, add]);
+  }, [built, add, may]);
   const builtRef = useRef(built); builtRef.current = built;
   const openRef = useRef(open); openRef.current = open;
   const fresh = useRef(false);
