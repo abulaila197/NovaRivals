@@ -12,7 +12,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { BootSplash } from '@/features/start/BootSplash';
 import { CrashCatch } from '@/features/start/CrashCatch';
-import { setBootGo, useBootDone } from '@/features/start/boot';
+import { setBootGo, setBootPhase, useBootDone, useLoadPageMode, useLoadPhotoReady } from '@/features/start/boot';
 import { preloadIdle, preloadPictures, preloadStart } from '@/features/start/preload';
 import { Reload } from '@/features/start/reload';
 import { AlbumsProvider } from '@/features/albums/store';
@@ -55,6 +55,9 @@ const SPLASH_MIN_MS = 2200; // +1 s (Yazan 2026-12-06)
 const SPLASH_MAX_MS = 6000;
 /** frames in a row at the phone's own speed before the splash leaves (as a game's loading page: GameLoad WARM_GOOD) */
 const CALM_FRAMES = 6;
+/** TEST loading page (start/boot): NOVA's part lasts at least this, the page itself at most LOAD_PAGE_MAX_MS */
+const LOAD_SPLASH_MS = 2000;
+const LOAD_PAGE_MAX_MS = 6000;
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
@@ -88,7 +91,7 @@ export default function RootLayout() {
  * never re-render the app under it; go is handed out through a store (start/boot).
  */
 function BootGate({ loaded }: { loaded: boolean }) {
-  useEffect(() => { setBootGo(false); return () => setBootGo(false); }, []);
+  useEffect(() => { setBootGo(false); setBootPhase('splash'); return () => setBootGo(false); }, []);
   const [minDone, setMinDone] = useState(false);
   useEffect(() => {
     const id = setTimeout(() => setMinDone(true), SPLASH_MIN_MS);
@@ -113,7 +116,27 @@ function BootGate({ loaded }: { loaded: boolean }) {
     all.catch(() => {}).then(() => { if (on) setWork(true); });
     return () => { on = false; };
   }, []);
-  const ready = loaded && minDone && startPics && work;
+  // TEST loading page (start/boot, Admin switch): NOVA leaves for it once its own part is done (B: ~2 s, fonts and
+  // pictures; A: also the menus), the page then holds the rest and has its own 6 s limit
+  const mode = useLoadPageMode();
+  const photo = useLoadPhotoReady();
+  const [menusDone, setMenusDone] = useState(false);
+  useEffect(() => { menusReady.then(() => setMenusDone(true)); }, []);
+  const [b2, setB2] = useState(false);
+  useEffect(() => { const id = setTimeout(() => setB2(true), LOAD_SPLASH_MS); return () => clearTimeout(id); }, []);
+  const [loadAt, setLoadAt] = useState(0);
+  const splashPart = loaded && b2 && startPics && photo && (mode === 'B' || menusDone);
+  useEffect(() => {
+    if (mode === 'off' || loadAt || !splashPart) return;
+    setBootPhase('loading'); bootMark(`loading page shown (split ${mode})`); setLoadAt(Date.now());
+  }, [mode, splashPart, loadAt]);
+  // NOVA never stays past the old safety limit waiting for its part (e.g. the photo could not be read)
+  useEffect(() => {
+    if (mode === 'off' || loadAt) return;
+    const id = setTimeout(() => { if (!loadAt) { setBootPhase('loading'); bootMark(`loading page shown (split ${mode}, NOVA limit)`); setLoadAt(Date.now()); } }, Math.max(0, SPLASH_MAX_MS - (Date.now() - BOOT_T0)));
+    return () => clearTimeout(id);
+  }, [mode, loadAt]);
+  const ready = loaded && (mode === 'off' ? minDone : loadAt > 0) && startPics && work;
   // calm: after everything is done, the splash leaves once CALM_FRAMES frames in a row ran at the phone's own speed
   const [calm, setCalm] = useState(false);
   const good = useSharedValue(0);
@@ -137,9 +160,11 @@ function BootGate({ loaded }: { loaded: boolean }) {
   const left = ready && calm;
   useEffect(() => {
     if (left) return; // already gone: no safety limit needed
-    const id = setTimeout(() => { bootMark('splash safety limit reached'); setLate(true); }, Math.max(0, SPLASH_MAX_MS - (Date.now() - BOOT_T0)));
+    if (mode !== 'off' && !loadAt) return; // the loading page's limit counts from when it shows
+    const end = mode === 'off' ? BOOT_T0 + SPLASH_MAX_MS : loadAt + LOAD_PAGE_MAX_MS;
+    const id = setTimeout(() => { bootMark(mode === 'off' ? 'splash safety limit reached' : 'loading page limit reached'); setLate(true); }, Math.max(0, end - Date.now()));
     return () => clearTimeout(id);
-  }, [left]);
+  }, [left, mode, loadAt]);
   const go = loaded && (left || late);
   useEffect(() => { if (loaded) bootMark('fonts loaded'); }, [loaded]);
   useEffect(() => { if (minDone) bootMark('splash minimum time'); }, [minDone]);

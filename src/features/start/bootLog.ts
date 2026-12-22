@@ -6,9 +6,13 @@
  */
 export const BOOT_T0 = Date.now();
 export const bootMarks: { ms: number; name: string }[] = [];
+const markSubs = new Set<() => void>();
 export function bootMark(name: string) {
   bootMarks.push({ ms: Date.now() - BOOT_T0, name });
+  markSubs.forEach((f) => f());
 }
+/** called after every new mark (the start-up loading bar follows them) */
+export function onBootMark(f: () => void) { markSubs.add(f); return () => { markSubs.delete(f); }; }
 /** marks a promise's end (and whether it failed), passes it through */
 export function bootTrack<T>(name: string, p: Promise<T>): Promise<T> {
   p.then(() => bootMark(name), () => bootMark(`${name} (failed)`));

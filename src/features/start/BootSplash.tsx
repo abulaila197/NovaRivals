@@ -1,12 +1,17 @@
 import { Image } from 'expo-image';
 import * as SplashScreen from 'expo-splash-screen';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
-import { StyleSheet, useWindowDimensions } from 'react-native';
-import Animated, { useAnimatedStyle } from 'react-native-reanimated';
-import { splashUp, useBootDone } from './boot';
-import { bootMark } from './bootLog';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useI18n } from '@/i18n';
+import { setLoadPhotoReady, splashUp, useBootDone, useBootPhase, useLoadPageMode } from './boot';
+import { bootMark, bootMarks, onBootMark } from './bootLog';
 
 const NOVA = require('../../../assets/images/splash-nova.webp');
+/** the loading page's photo (album Rivals, Final Charge), 768 x 1376 */
+const PHOTO = require('../../../assets/albums/rivals/whole-crew.webp');
 // Same NOVA splash as MedNova: a 1320 x 504 picture whose letters span 1240 px; letters drawn at 0.8 x 0.8 of the width.
 const PIC_W = 1320;
 const ART_AR = 504 / PIC_W;
@@ -31,6 +36,8 @@ export function BootSplash() {
     return () => { clearTimeout(a); clearTimeout(b); };
   }, [hide]);
   const st = useAnimatedStyle(() => ({ opacity: splashUp.value ? 1 : 0 }));
+  const mode = useLoadPageMode();
+  const phase = useBootPhase();
   if (gone) return null;
   // On a tablet the letters follow the phone-like column, not the full width.
   const base = Math.min(width, height * 0.62);
@@ -41,9 +48,66 @@ export function BootSplash() {
       pointerEvents={hide ? 'none' : 'auto'}
       onLayout={() => { bootMark('NOVA splash drawn'); void SplashScreen.hideAsync(); }}
     >
-      <Image source={NOVA} style={{ width: w, height: w * ART_AR }} contentFit="contain" transition={0} />
+      {/* test loading page: drawn under NOVA from the start, so it shows complete the moment NOVA goes */}
+      {mode !== 'off' ? <LoadPage /> : null}
+      {phase === 'splash' ? (
+        <View style={[StyleSheet.absoluteFill, s.nova]}>
+          <Image source={NOVA} style={{ width: w, height: w * ART_AR }} contentFit="contain" transition={0} />
+        </View>
+      ) : null}
     </Animated.View>
   );
 }
 
-const s = StyleSheet.create({ root: { backgroundColor: '#000000', alignItems: 'center', justifyContent: 'center', zIndex: 50 } });
+/**
+ * The bar follows the real start-up pieces as they end (start/bootLog marks), weighted by how long each usually takes
+ * on Yazan's phone. It never runs ahead of the work; each step glides in 250 ms on the UI thread.
+ */
+const STEPS: [string, number][] = [
+  ['Home + intro pictures read', 1],
+  ['fonts loaded', 1],
+  ['menu building: albums', 2], // = Characters built
+  ['menu building: shop', 2],
+  ['menu building: quests', 2],
+  ['menus built', 2],
+  ['shared sounds decoded', 2],
+  ['ads: consent checked', 1],
+  ['ads: SDK started', 2],
+  ['ads ready (started + first ad)', 3],
+];
+const STEPS_ALL = STEPS.reduce((a, [, n]) => a + n, 0);
+function progress() {
+  let done = 0;
+  for (const [name, n] of STEPS) if (bootMarks.some((m) => m.name === name || (name === 'menus built' && m.name.startsWith('menus Admin test')))) done += n;
+  return done / STEPS_ALL;
+}
+
+function LoadPage() {
+  const { width: W, height: H } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const { lang } = useI18n();
+  const ar = lang === 'ar';
+  const k = Math.min(W / 390, H / 844);
+  const fill = useSharedValue(progress());
+  useEffect(() => onBootMark(() => { fill.value = withTiming(progress(), { duration: 250 }); }), [fill]);
+  const barSt = useAnimatedStyle(() => ({ width: `${fill.value * 100}%` }));
+  const barW = Math.min(W * 0.62, 260 * k);
+  return (
+    <View style={StyleSheet.absoluteFill}>
+      <Image source={PHOTO} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top" transition={0} onLoad={setLoadPhotoReady} onError={setLoadPhotoReady} />
+      <LinearGradient colors={['rgba(14,8,24,0)', 'rgba(14,8,24,0.75)']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: H * 0.3 }} />
+      <View style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom + 46 * k, alignItems: 'center' }}>
+        <View style={{ width: barW, height: 11 * k, borderRadius: 6 * k, backgroundColor: 'rgba(26,14,40,0.7)', borderWidth: 1.5 * k, borderColor: '#FFE9B0', overflow: 'hidden', alignItems: ar ? 'flex-end' : 'flex-start' }}>
+          <Animated.View style={[{ height: '100%', borderRadius: 6 * k, overflow: 'hidden' }, barSt]}>
+            <LinearGradient colors={['#C98A12', '#FFE27A']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ width: barW, height: '100%', position: 'absolute', [ar ? 'right' : 'left']: 0 }} />
+          </Animated.View>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  root: { backgroundColor: '#000000', alignItems: 'center', justifyContent: 'center', zIndex: 50 },
+  nova: { backgroundColor: '#000000', alignItems: 'center', justifyContent: 'center' },
+});
