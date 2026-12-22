@@ -6,7 +6,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useI18n } from '@/i18n';
-import { setLoadPhotoReady, setNovaShown, splashUp, useBootDone, useBootPhase } from './boot';
+import { setLoadPhotoReady, setNovaShown, splashUp, useBootDone, useBootPhase, useNovaShown } from './boot';
 import { bootMark, bootMarks, onBootMark } from './bootLog';
 
 const NOVA = require('../../../assets/images/splash-nova.webp');
@@ -23,11 +23,20 @@ const ART_AR = 504 / PIC_W;
 const LETTERS = 0.8 * 0.8;
 /** if no intro takes over (reduce motion, a link opened another page), the splash leaves this long after `hide` */
 const NO_INTRO_MS = 600;
+/** if the phone never reports NOVA's picture as shown, start-up goes on this long after NOVA's page is up */
+const NOVA_PICTURE_MAX_MS = 1500;
+
+/** NOVA is on screen: the phone's black launch cover leaves and the start-up work begins (boot.ts useNovaShown) */
+function novaUp(how: string) {
+  bootMark(how);
+  setNovaShown();
+  void SplashScreen.hideAsync();
+}
 
 /**
  * The phone's own splash is plain black (app.json); this NOVA splash takes over at once and leaves at once. No fade in
  * or out (Yazan 2026-12-22: any splash in/out effect looks like lag). After NOVA's 2 s the Sovereign loading page
- * (drawn underneath from the start) shows while the rest of the start-up work runs (app/_layout BootGate). Once `hide`
+ * (drawn underneath once NOVA is visible) shows while the rest of the start-up work runs (app/_layout BootGate). Once `hide`
  * is true the home intro removes both in the frame of its first picture (boot.ts splashUp); then they are unmounted.
  */
 export function BootSplash() {
@@ -43,6 +52,13 @@ export function BootSplash() {
   }, [hide]);
   const st = useAnimatedStyle(() => ({ opacity: splashUp.value ? 1 : 0 }));
   const phase = useBootPhase();
+  const shown = useNovaShown();
+  const [laidOut, setLaidOut] = useState(false);
+  useEffect(() => {
+    if (!laidOut || shown) return;
+    const id = setTimeout(() => novaUp('NOVA picture not reported (limit)'), NOVA_PICTURE_MAX_MS);
+    return () => clearTimeout(id);
+  }, [laidOut, shown]);
   if (gone) return null;
   // On a tablet the letters follow the phone-like column, not the full width.
   const base = Math.min(width, height * 0.62);
@@ -51,13 +67,15 @@ export function BootSplash() {
     <Animated.View
       style={[StyleSheet.absoluteFill, s.root, st]}
       pointerEvents={hide ? 'none' : 'auto'}
-      onLayout={() => { bootMark('NOVA splash drawn'); setNovaShown(); void SplashScreen.hideAsync(); }}
+      onLayout={() => { if (!laidOut) { bootMark('NOVA page up (no picture yet)'); setLaidOut(true); } }}
     >
-      {/* the loading page: drawn under NOVA from the start, so it shows complete the moment NOVA goes */}
-      <LoadPage />
+      {/* the loading page: drawn under NOVA once NOVA is visible (its big photo must not hold NOVA's picture back), so
+          it shows complete the moment NOVA goes */}
+      {shown ? <LoadPage /> : null}
       {phase === 'splash' ? (
         <View style={[StyleSheet.absoluteFill, s.nova]}>
-          <Image source={NOVA} style={{ width: w, height: w * ART_AR }} contentFit="contain" transition={0} />
+          <Image source={NOVA} style={{ width: w, height: w * ART_AR }} contentFit="contain" transition={0} priority="high"
+            onDisplay={() => { if (!shown) novaUp('NOVA picture shown'); }} onError={() => { if (!shown) novaUp('NOVA picture failed'); }} />
         </View>
       ) : null}
     </Animated.View>

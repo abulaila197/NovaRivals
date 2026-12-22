@@ -8,7 +8,7 @@ import { adminFlags, onAdminFlags } from './gate';
 import { gcNow, prof, slowList } from '@/features/engine/draw';
 import { popSlow } from '@/features/engine/PopLayer';
 import { pageOpens } from '@/features/menu/layers';
-import { BOOT_T0, bootMarks } from '@/features/start/bootLog';
+import { BOOT_T0, bootMarks, nativeMarks } from '@/features/start/bootLog';
 import { commitCount } from '@/lib/commits';
 import { debugNote } from './debug';
 
@@ -60,6 +60,7 @@ function Meter() {
   };
   const writeStart = (u: { n: number[]; w: number[] }) => {
     const j = startJs.current;
+    const before = [...nativeMarks].sort((a, b) => a.ms - b.ms).map((m) => `${(m.ms / 1000).toFixed(2).padStart(6)}s  ${m.name}`);
     const marks = [...bootMarks].sort((a, b) => a.ms - b.ms).map((m) => `${(m.ms / 1000).toFixed(2).padStart(6)}s  ${m.name}`);
     const rows: string[] = [];
     for (let i = 0; i < START_N; i++) {
@@ -71,7 +72,9 @@ function Meter() {
     const msg = [
       'Nova Rivals start-up report',
       `${Platform.OS} ${String(Platform.Version)}, screen ${Math.round(width)}x${Math.round(height)} @${PixelRatio.get()}`,
-      'times from the moment the app\'s code began (the black screen before it is not counted)',
+      'times from the moment the app\'s code began (minus = before it)',
+      'BEFORE THE APP\'S CODE',
+      ...before,
       'START PIECES',
       ...marks,
       'FRAMES per quarter second (fps = the speed that quarter ran at)',

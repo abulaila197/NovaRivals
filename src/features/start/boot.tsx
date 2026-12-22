@@ -37,7 +37,12 @@ export const useBootPhase = () => useSyncExternalStore(psub, () => phaseNow);
 export function setLoadPhotoReady() { if (!photoNow) { photoNow = true; emit(); } }
 export const useLoadPhotoReady = () => useSyncExternalStore(psub, () => photoNow);
 
-/** resolves when the NOVA splash is first on screen (the loading-page test counts NOVA's 2 s from here) */
-let novaShownNow: () => void = () => {};
-export const novaShown = new Promise<void>((r) => { novaShownNow = r; });
-export function setNovaShown() { novaShownNow(); }
+/**
+ * True once NOVA's picture is really on the glass (not only its black page). Dec 22 (Yazan's video of 1.0.6: NOVA's
+ * page was up ~0.9 s with no picture, and on a first open NOVA never showed): the start-up work began in the same
+ * moment as the page and held the picture back, while NOVA's 2 s already ran. Now the 2 s and all other start-up work
+ * begin here (app/_layout).
+ */
+let novaNow = false;
+export function setNovaShown() { if (!novaNow) { novaNow = true; emit(); } }
+export const useNovaShown = () => useSyncExternalStore(psub, () => novaNow);

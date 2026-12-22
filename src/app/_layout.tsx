@@ -12,7 +12,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { BootSplash } from '@/features/start/BootSplash';
 import { CrashCatch } from '@/features/start/CrashCatch';
-import { novaShown, setBootGo, setBootPhase, useBootDone, useLoadPhotoReady } from '@/features/start/boot';
+import { setBootGo, setBootPhase, useBootDone, useLoadPhotoReady, useNovaShown } from '@/features/start/boot';
 import { preloadIdle, preloadPictures, preloadStart } from '@/features/start/preload';
 import { Reload } from '@/features/start/reload';
 import { AlbumsProvider } from '@/features/albums/store';
@@ -32,6 +32,7 @@ import { tapLog } from '@/lib/tapLog';
 import { initCrash } from '@/lib/crash';
 import { startQuietChecks } from '@/lib/updates';
 import { bootMark, bootTrack } from '@/features/start/bootLog';
+import { readNativeStart } from '@/features/start/nativeStart';
 import { useFrameCallback, useSharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { NoticeBar } from '@/features/notice/NoticeBar';
@@ -49,7 +50,7 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 // On Android expo-splash-screen ignores `fade` and always fades its black cover out over `duration` (default 400 ms)
 // on top of our NOVA splash; with start-up work running that fade showed as 1-2 stepped frames. duration 0 = cut.
 SplashScreen.setOptions({ fade: false, duration: 0 });
-/** NOVA shows this long, counted from when it is drawn, even when its part is done sooner (Yazan Dec 22) */
+/** NOVA shows this long, counted from when its picture is visible, even when its part is done sooner (Yazan Dec 22) */
 const NOVA_MS = 2000;
 /** NOVA never waits longer than this for its part (the loading page then shows anyway) */
 const NOVA_MAX_MS = 4000;
@@ -70,13 +71,15 @@ export default function RootLayout() {
   const loaded = fontsLoaded || !!fontError;
   // Bumping gen remounts the whole app under the providers: a full restart from the splash, in the new language.
   const [gen, setGen] = useState(0);
+  // nothing else is built or started until NOVA's picture is visible (start/boot useNovaShown)
+  const nova = useNovaShown();
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: '#000000', overflow: 'hidden', ...LTR }}>
       <SafeAreaProvider>
         <CrashCatch>
           <I18nProvider>
             <Reload.Provider value={() => setGen((g) => g + 1)}>
-              <AppShell key={gen} loaded={loaded} />
+              <AppShell key={gen} loaded={loaded} nova={nova} />
             </Reload.Provider>
           </I18nProvider>
         </CrashCatch>
@@ -90,6 +93,7 @@ export default function RootLayout() {
  * never re-render the app under it; go is handed out through a store (start/boot).
  */
 function BootGate({ loaded }: { loaded: boolean }) {
+  useEffect(() => { readNativeStart(); }, []);
   useEffect(() => { setBootGo(false); setBootPhase('splash'); return () => setBootGo(false); }, []);
   // tier 1: the splash also waits for Home's and the intro's pictures (start/preload, capped)
   const [startPics, setStartPics] = useState(false);
@@ -114,12 +118,11 @@ function BootGate({ loaded }: { loaded: boolean }) {
   // holds only the light part (fonts, Home's and the intro's pictures, the loading page's photo); then the Sovereign
   // loading page (start/BootSplash) holds the rest, its bar following the real work, with its own LOAD_PAGE_MAX_MS limit.
   const photo = useLoadPhotoReady();
+  // this gate mounts when NOVA is visible (AppShell), so its own start is NOVA's start
   const [novaTime, setNovaTime] = useState(false);
   useEffect(() => {
-    let id: ReturnType<typeof setTimeout> | undefined;
-    let on = true;
-    novaShown.then(() => { if (on) id = setTimeout(() => setNovaTime(true), NOVA_MS); });
-    return () => { on = false; if (id) clearTimeout(id); };
+    const id = setTimeout(() => setNovaTime(true), NOVA_MS);
+    return () => clearTimeout(id);
   }, []);
   const [loadAt, setLoadAt] = useState(0);
   const showPage = useCallback((why: string) => { setBootPhase('loading'); bootMark(`loading page shown${why}`); setLoadAt(Date.now()); }, []);
@@ -186,10 +189,15 @@ function AfterSplash({ children }: { children: ReactNode }) {
   return useBootDone() ? <>{children}</> : null;
 }
 
-function AppShell({ loaded }: { loaded: boolean }) {
+/**
+ * nova: NOVA's picture is visible. Until then only NOVA itself is drawn: the saves, the pages, the sounds, the ads and
+ * the loading page's photo all wait for it, so nothing competes with the one picture the player is waiting for.
+ */
+function AppShell({ loaded, nova }: { loaded: boolean; nova: boolean }) {
   return (
     <View style={{ flex: 1, backgroundColor: '#F3E5CC' }}>
-      <BootGate loaded={loaded} />
+      {nova ? <BootGate loaded={loaded} /> : null}
+      {nova ? (
       <PlayerProvider>
         <WalletProvider>
         <ShopProvider>
@@ -227,6 +235,7 @@ function AppShell({ loaded }: { loaded: boolean }) {
         </ShopProvider>
         </WalletProvider>
       </PlayerProvider>
+      ) : null}
       {/* outside the save data (as in MedNova): the NOVA splash draws even if loading a save goes wrong */}
       <BootSplash />
     </View>

@@ -11,6 +11,8 @@ export function bootMark(name: string) {
   if (bootMarks.length < 300) bootMarks.push({ ms: Date.now() - BOOT_T0, name }); // later marks (ads reloading) are not needed
   markSubs.forEach((f) => f());
 }
+/** what the phone did before the app's code began (start/nativeStart), ms relative to BOOT_T0 (negative = before) */
+export const nativeMarks: { ms: number; name: string }[] = [];
 /** called after every new mark (the start-up loading bar follows them) */
 export function onBootMark(f: () => void) { markSubs.add(f); return () => { markSubs.delete(f); }; }
 /** marks a promise's end (and whether it failed), passes it through */
