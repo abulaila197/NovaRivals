@@ -93,7 +93,6 @@ const STEPS: [string, number][] = [
   ['menu building: shop', 2],
   ['menu building: quests', 2],
   ['menus built', 2],
-  ['game code ready', 1],
   ['shared sounds decoded', 2],
   ['ads: consent checked', 1],
   ['ads: SDK started', 2],

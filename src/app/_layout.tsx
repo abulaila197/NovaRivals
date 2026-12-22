@@ -33,7 +33,6 @@ import { initCrash } from '@/lib/crash';
 import { startQuietChecks } from '@/lib/updates';
 import { bootMark, bootTrack } from '@/features/start/bootLog';
 import { readNativeStart } from '@/features/start/nativeStart';
-import { warmGames } from '@/features/start/warmGames';
 import { useFrameCallback, useSharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { NoticeBar } from '@/features/notice/NoticeBar';
@@ -110,7 +109,7 @@ function BootGate({ loaded }: { loaded: boolean }) {
   useEffect(() => {
     let on = true;
     // a failed piece never holds the splash (each one ends, failed or not)
-    const all = Promise.all([bootTrack('menus built', menusReady).then(warmGames), bootTrack('shared sounds decoded', loadSounds()), bootTrack('ads ready (started + first ad)', adsReady())]);
+    const all = Promise.all([bootTrack('menus built', menusReady), bootTrack('shared sounds decoded', loadSounds()), bootTrack('ads ready (started + first ad)', adsReady())]);
     bootTrack('all start work done', all);
     all.catch(() => {}).then(() => { if (on) setWork(true); });
     return () => { on = false; };
@@ -172,7 +171,7 @@ function BootGate({ loaded }: { loaded: boolean }) {
   useEffect(() => { if (loaded) bootMark('fonts loaded'); }, [loaded]);
   useEffect(() => { if (go) { bootMark('splash leaves (go)'); setBootGo(true); } }, [go]);
   const { lang } = useI18n();
-  // the pictures of the first taps are read during the loading page (their list runs every game's code: not under NOVA)
+  // the pictures of the first taps are read during the loading page, not under NOVA (NOVA has to leave on time)
   const novaLeft = loadAt > 0 || go;
   useEffect(() => { if (novaLeft) preloadPictures(lang); }, [lang, novaLeft]);
   // update checks happen quietly once Home is up, never before the splash (lib/updates)
