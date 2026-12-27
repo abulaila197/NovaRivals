@@ -3,7 +3,7 @@ import { useTaughtDone } from '@/features/first/taught';
 import { takeIntroLine } from '@/features/first/introLine';
 import { track } from '@/features/quests/bus';
 import { Image } from 'expo-image';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '@/components/AppText';
@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GameHeader, hudMidY, useTopY } from '@/features/game/GameHeader';
 import { useSparks } from '@/features/game/sparks';
 import { AdBadge, AdBreak, BigButton, BoxSheet, HeartIcon, Sheet, SheetTitle } from '@/features/game/ui';
-import { BackToGames } from '@/features/game/ui';
+import { BackToGames, leaveToGames } from '@/features/game/ui';
 import { rollBox, useWallet, type BoxPrize } from '@/features/game/wallet';
 import { freePieces, RUN_PIECE_MIN } from '@/features/albums/data';
 import { DropsRow } from '@/features/albums/DropsRow';
@@ -130,7 +130,11 @@ function FreeRun({ best }: { best: number }) {
     return () => gc.clear();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // a run is saved once, whichever way it ends (fall, clock, Run over, Quit)
+  const ended = useRef(false);
   const endRun = () => {
+    if (ended.current) return;
+    ended.current = true;
     const final = engine.score;
     // a run of at least 20 points over 20 s teaches (not when Blast was used, or a long idle is capped)
     const learn = timer.current.learnable(lastPoint.current);
@@ -172,6 +176,7 @@ function FreeRun({ best }: { best: number }) {
   /** the run's one ad continue was used */
   const continued = useRef(false);
   const again = () => pay(() => {
+    ended.current = false;
     overRef.current = false;
     continued.current = false;
     leftL.set(RUN_S);
@@ -182,6 +187,17 @@ function FreeRun({ best }: { best: number }) {
     setOver(null);
     setRun((r) => r + 1);
   });
+
+  /**
+   * Quit in the pause sheet ends the run like Run over does: score, best and rewards are saved, then the end sheet
+   * (Yazan 2026-12-27: leaving used to lose the run without a word). A run with no points yet just leaves.
+   */
+  const quitRun = () => {
+    if (!over && engine.score <= 0) { leaveToGames(); return; }
+    setPaused(false);
+    setAskQuit(false);
+    if (!over || over.kind === 'hearts') { overRef.current = true; endRun(); }
+  };
 
   const running = !paused && !over && !helpers.busy && !cast && !talk;
   // rival effects never stop your blade, except Argo's freeze
@@ -225,7 +241,7 @@ function FreeRun({ best }: { best: number }) {
         <HelperRow k={k} y={H - bottomPad - helpH} h={helpH} isRTL={isRTL} counts={helpers.wallet.helpers} label={(h) => t(h)} onPress={(h) => { if (canCut) helpers.press(h); }} />
         {helpers.sheetEl(k)}
       </Field>
-      <GameHeader k={k} title={t('meteorSlash')} onBack={() => { if (over) { if (over.kind !== 'box' && over.kind !== 'ad') (router.canGoBack() ? router.back() : router.replace('/')); return; } setAskQuit(true); setPaused(true); }} onPause={() => { if (!over) setPaused(true); }} />
+      <GameHeader k={k} title={t('meteorSlash')} onBack={() => { if (over) { if (over.kind === 'hearts') { setOutOfHearts(true); endRun(); } else if (over.kind === 'end') leaveToGames(); return; } setAskQuit(true); setPaused(true); }} onPause={() => { if (!over) setPaused(true); }} />
 
       {fxd.stage}
       {talk && caster ? <OpeningChat force={talk === t('introLine')} k={k} W={W} H={H} rival={caster} say={talk} onDone={() => setTalk(null)} /> : null}
@@ -254,7 +270,6 @@ function FreeRun({ best }: { best: number }) {
           <Text style={{ textAlign: 'center', fontFamily: heavyFont, fontSize: 15 * k, lineHeight: (lang === 'ar' ? 26 : 21) * k, color: C.brownSoft }}>{t('msRefillLine')}</Text>
           <BigButton k={k} tone="yellow" label={t('msRefill')} icon={<AdBadge k={k} />} onPress={() => setOver({ kind: 'ad' })} />
           <BigButton k={k} tone="cream" label={t('msRunOver')} onPress={() => { setOutOfHearts(true); endRun(); }} />
-          <BackToGames k={k} />
         </Sheet>
       ) : null}
       {over?.kind === 'ad' ? (
@@ -271,7 +286,7 @@ function FreeRun({ best }: { best: number }) {
       {over?.kind === 'box' ? <BoxSheet k={k} prize={over.prize} drops={over.drops} more={SLASH_HELPERS} onCollect={() => { claimBox(over.prize); setOver({ kind: 'end' }); }} /> : null}
       {ch && !over ? <ChallengePill k={k} y={topY + 60 * k} text={t('chTargetScore').replace('{name}', ch.name).replace('{score}', ch.p.toLocaleString('en-US'))} /> : null}
       {kit.host}
-      {paused ? <PauseSheet k={k} howTo={SlashTutorial} askQuit={askQuit} onContinue={() => { setPaused(false); setAskQuit(false); }} onRestart={() => { setPaused(false); again(); }} onQuit={() => (router.canGoBack() ? router.back() : router.replace('/'))} /> : null}
+      {paused ? <PauseSheet k={k} howTo={SlashTutorial} askQuit={askQuit} onContinue={() => { setPaused(false); setAskQuit(false); }} onRestart={() => { setPaused(false); again(); }} onQuit={quitRun} /> : null}
     </View>
     </FxClockContext.Provider>
   );

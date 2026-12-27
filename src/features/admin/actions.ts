@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ALL_PHOTOS, pieceCount } from '@/features/albums/data';
-import type { AlbumsSave } from '@/features/albums/store';
+import { fit, type AlbumsSave } from '@/features/albums/save';
 import { CHARACTERS, type CharId } from '@/features/characters/data';
 import { LOOKS } from '@/features/characters/looks';
 import type { CharState, Player } from '@/features/characters/store';
@@ -92,7 +92,7 @@ export async function finishMissions() {
 
 /** n more pieces for the photos in album order (the next missing pieces) */
 export async function addPieces(n: number) {
-  const s = await read<AlbumsSave>('nr.albums.v1', { got: {}, placed: {}, done: [] });
+  const s = fit(await read<Partial<AlbumsSave>>('nr.albums.v1', {}));
   const got = { ...s.got };
   let left = n;
   for (const p of ALL_PHOTOS) {

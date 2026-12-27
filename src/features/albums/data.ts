@@ -39,20 +39,10 @@ const sizes = (...counts: number[]): [number, number][] => counts.map((n) => GRI
 
 /** [id, title, picture]; grids are handed out in order from the album's size list */
 type Entry = [string, Name, number];
-const album = (id: string, name: Name, grids: [number, number][], entries: Entry[], order?: (photos: PhotoDef[]) => PhotoDef[]): AlbumDef => {
+const album = (id: string, name: Name, grids: [number, number][], entries: Entry[]): AlbumDef => {
   if (grids.length !== entries.length) throw new Error(`album ${id}: ${entries.length} photos but ${grids.length} sizes`);
   const photos = entries.map(([pid, title, src], i): PhotoDef => ({ id: `${id}-${pid}`, name: title, src, ...THUMBS[`${id}/${pid}`], cols: grids[i][0], rows: grids[i][1] }));
-  return { id, name, photos: order ? order(photos) : photos };
-};
-
-/**
- * The Crew's order on screen (Dec 20, Yazan): calm and action photos take turns, Bibo, Bibo in action, Linky, Linky in
- * action... Each photo keeps the grid it had in the old order (calm 15, then action 15), so photos already started
- * never change their piece count.
- */
-const calmThenAction = (photos: PhotoDef[]) => {
-  const half = photos.length / 2;
-  return photos.slice(0, half).flatMap((calm, i) => [calm, photos[half + i]]);
+  return { id, name, photos };
 };
 
 /**
@@ -60,45 +50,44 @@ const calmThenAction = (photos: PhotoDef[]) => {
  * in size photo by photo, 60 pieces at most.
  */
 export const ALBUMS: AlbumDef[] = [
-  // Characters screen order; sizes as when all 15 calm photos came first, then all 15 action photos (Yazan
-  // 2026-12-03), 8 -> 60 pieces; shown calm and action in turn (calmThenAction).
+  // Characters screen order, each character's calm photo then its action photo (Yazan 2026-12-20). The sizes follow
+  // this order, 8 -> 60 pieces (Yazan 2026-12-27: they used to jump 8, 45, 15, 45...).
   album(
     'crew',
     { en: 'The Crew', ar: 'الطاقم' },
     sizes(8, 15, 15, 18, 18, 24, 24, 28, 28, 32, 32, 36, 36, 40, 40, 45, 45, 45, 50, 50, 50, 54, 54, 54, 60, 60, 60, 60, 60, 60),
     [
       ['bibo', charName('bibo'), require('../../../assets/albums/crew/bibo.webp')],
-      ['linky', charName('linky'), require('../../../assets/albums/crew/linky.webp')],
-      ['bloop', charName('bloop'), require('../../../assets/albums/crew/bloop.webp')],
-      ['pixel', charName('pixel'), require('../../../assets/albums/crew/pixel.webp')],
-      ['sprocket', charName('sprocket'), require('../../../assets/albums/crew/sprocket.webp')],
-      ['kit', charName('kit'), require('../../../assets/albums/crew/kit.webp')],
-      ['bulwark', charName('bulwark'), require('../../../assets/albums/crew/bulwark.webp')],
-      ['vex', charName('vex'), require('../../../assets/albums/crew/vex.webp')],
-      ['nimbus', charName('nimbus'), require('../../../assets/albums/crew/nimbus.webp')],
-      ['ember', charName('ember'), require('../../../assets/albums/crew/ember.webp')],
-      ['cortex', charName('cortex'), require('../../../assets/albums/crew/cortex.webp')],
-      ['zenith', charName('zenith'), require('../../../assets/albums/crew/zenith.webp')],
-      ['argo', charName('argo'), require('../../../assets/albums/crew/argo.webp')],
-      ['sovereign', charName('sovereign'), require('../../../assets/albums/crew/sovereign.webp')],
-      ['halo', charName('halo'), require('../../../assets/albums/crew/halo.webp')],
       ['bibo-action', charName('bibo'), require('../../../assets/albums/crew/bibo-action.webp')],
+      ['linky', charName('linky'), require('../../../assets/albums/crew/linky.webp')],
       ['linky-action', charName('linky'), require('../../../assets/albums/crew/linky-action.webp')],
+      ['bloop', charName('bloop'), require('../../../assets/albums/crew/bloop.webp')],
       ['bloop-action', charName('bloop'), require('../../../assets/albums/crew/bloop-action.webp')],
+      ['pixel', charName('pixel'), require('../../../assets/albums/crew/pixel.webp')],
       ['pixel-action', charName('pixel'), require('../../../assets/albums/crew/pixel-action.webp')],
+      ['sprocket', charName('sprocket'), require('../../../assets/albums/crew/sprocket.webp')],
       ['sprocket-action', charName('sprocket'), require('../../../assets/albums/crew/sprocket-action.webp')],
+      ['kit', charName('kit'), require('../../../assets/albums/crew/kit.webp')],
       ['kit-action', charName('kit'), require('../../../assets/albums/crew/kit-action.webp')],
+      ['bulwark', charName('bulwark'), require('../../../assets/albums/crew/bulwark.webp')],
       ['bulwark-action', charName('bulwark'), require('../../../assets/albums/crew/bulwark-action.webp')],
+      ['vex', charName('vex'), require('../../../assets/albums/crew/vex.webp')],
       ['vex-action', charName('vex'), require('../../../assets/albums/crew/vex-action.webp')],
+      ['nimbus', charName('nimbus'), require('../../../assets/albums/crew/nimbus.webp')],
       ['nimbus-action', charName('nimbus'), require('../../../assets/albums/crew/nimbus-action.webp')],
+      ['ember', charName('ember'), require('../../../assets/albums/crew/ember.webp')],
       ['ember-action', charName('ember'), require('../../../assets/albums/crew/ember-action.webp')],
+      ['cortex', charName('cortex'), require('../../../assets/albums/crew/cortex.webp')],
       ['cortex-action', charName('cortex'), require('../../../assets/albums/crew/cortex-action.webp')],
+      ['zenith', charName('zenith'), require('../../../assets/albums/crew/zenith.webp')],
       ['zenith-action', charName('zenith'), require('../../../assets/albums/crew/zenith-action.webp')],
+      ['argo', charName('argo'), require('../../../assets/albums/crew/argo.webp')],
       ['argo-action', charName('argo'), require('../../../assets/albums/crew/argo-action.webp')],
+      ['sovereign', charName('sovereign'), require('../../../assets/albums/crew/sovereign.webp')],
       ['sovereign-action', charName('sovereign'), require('../../../assets/albums/crew/sovereign-action.webp')],
+      ['halo', charName('halo'), require('../../../assets/albums/crew/halo.webp')],
       ['halo-action', charName('halo'), require('../../../assets/albums/crew/halo-action.webp')],
     ],
-    calmThenAction,
   ),
   // Games page order. 24 -> 60 pieces.
   album(
@@ -144,6 +133,21 @@ export const ALBUMS: AlbumDef[] = [
 export const ALL_PHOTOS: PhotoDef[] = ALBUMS.flatMap((a) => a.photos);
 export const PHOTO_BY_ID: Record<string, PhotoDef> = Object.fromEntries(ALL_PHOTOS.map((p) => [p.id, p]));
 export const pieceCount = (p: PhotoDef) => p.cols * p.rows;
+
+/**
+ * Crew piece counts up to version 1.0.6, whose saves do not say which counts they were made with (store.tsx fit):
+ * handed out as if all calm photos came first, then all action photos.
+ */
+const OLD_CREW = {
+  chars: ['bibo', 'linky', 'bloop', 'pixel', 'sprocket', 'kit', 'bulwark', 'vex', 'nimbus', 'ember', 'cortex', 'zenith', 'argo', 'sovereign', 'halo'],
+  calm: [8, 15, 15, 18, 18, 24, 24, 28, 28, 32, 32, 36, 36, 40, 40],
+  action: [45, 45, 45, 50, 50, 50, 54, 54, 54, 60, 60, 60, 60, 60, 60],
+};
+export const OLD_COUNTS: Record<string, number> = Object.fromEntries(
+  OLD_CREW.chars.flatMap((c, i) => [[`crew-${c}`, OLD_CREW.calm[i]], [`crew-${c}-action`, OLD_CREW.action[i]]]),
+);
+/** the grid of a piece count */
+export const gridOf = (count: number): [number, number] | undefined => GRIDS[count];
 
 /** Sparks for finishing a photo, growing with its size: 8 pieces 20 ... 60 pieces 85. */
 export const finishSparks = (p: PhotoDef) => 5 * Math.round((pieceCount(p) * 1.25 + 10) / 5);

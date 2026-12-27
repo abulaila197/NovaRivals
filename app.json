@@ -3,7 +3,7 @@
     "name": "Nova Rivals",
     "slug": "nova-rivals",
     "scheme": "novarivals",
-    "version": "1.0.6",
+    "version": "1.0.7",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "backgroundColor": "#000000",
