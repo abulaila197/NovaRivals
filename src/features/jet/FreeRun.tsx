@@ -177,6 +177,8 @@ function FreeRun({ best }: { best: number }) {
     setAskQuit(false);
     if (!over || over.kind === 'fell') endRun();
   };
+  /** Restart in the pause sheet: a run with points is saved first (its end sheet has Play again), then a new one starts */
+  const restartRun = () => { if (engine.best > 0) quitRun(); else { setPaused(false); again(); } };
 
   const running = !paused && !over && !helpers.busy && !cast && !talk;
   // a rival effect locks your helpers and power (it changes the flight itself)
@@ -252,7 +254,7 @@ function FreeRun({ best }: { best: number }) {
       {over?.kind === 'box' ? <BoxSheet k={k} prize={over.prize} drops={over.drops} more={JET_HELPERS} onCollect={() => { claimBox(over.prize); setOver({ kind: 'end' }); }} /> : null}
       {ch && !over ? <ChallengePill k={k} y={topY + 60 * k} text={t('chTargetScore').replace('{name}', ch.name).replace('{score}', ch.p.toLocaleString('en-US'))} /> : null}
       {kit.host}
-      {paused ? <PauseSheet k={k} howTo={JetTutorial} askQuit={askQuit} onContinue={() => { setPaused(false); setAskQuit(false); }} onRestart={() => { setPaused(false); again(); }} onQuit={quitRun} /> : null}
+      {paused ? <PauseSheet k={k} howTo={JetTutorial} askQuit={askQuit} onContinue={() => { setPaused(false); setAskQuit(false); }} onRestart={restartRun} onQuit={quitRun} /> : null}
     </View>
     </FxClockContext.Provider>
   );
